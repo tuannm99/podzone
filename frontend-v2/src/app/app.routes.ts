@@ -10,6 +10,7 @@ import { VerifyEmailPage } from './features/auth/verify-email-page/verify-email-
 import { TenantHomePage } from './features/backoffice/tenant-home-page/tenant-home-page.component';
 import { StoreListPage } from './features/backoffice/store-list-page/store-list-page.component';
 import { RoutedOrderListPage } from './features/backoffice/routed-order-list-page/routed-order-list-page.component';
+import { MembersPage } from './features/members/members-page.component';
 import { Shell } from './shell/shell.component';
 import { authGuard } from './core/auth/auth.guard';
 import { tenantGuard } from './core/auth/tenant.guard';
@@ -51,6 +52,8 @@ export const routes: Routes = [
       { path: 'backoffice/stores', component: StoreListPage },
       // Second declarative-collection screen — see PZEP-0014.
       { path: 'backoffice/orders', component: RoutedOrderListPage },
+      // Who is in the workspace — see PZEP-0024.
+      { path: 'members', component: MembersPage },
     ],
   },
   // Platform admin console — sibling of t/:tenantId, not nested under it:

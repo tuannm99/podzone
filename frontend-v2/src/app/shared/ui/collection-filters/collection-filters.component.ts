@@ -54,9 +54,20 @@ export class CollectionFilters<T> {
     () => this.selectedFieldOverride() ?? this.filterableFields()[0]?.field ?? '',
   );
 
+  private readonly selectedSpec = computed(() =>
+    this.filterableFields().find((item) => item.field === this.selectedField()),
+  );
+
+  protected valueOptions = computed(() => this.selectedSpec()?.options ?? []);
+
   protected operatorOptions = computed(() => {
-    const field = this.filterableFields().find((item) => item.field === this.selectedField());
-    return field ? operatorsFor(field.kind) : [];
+    const field = this.selectedSpec();
+    if (!field) return [];
+    const operators = operatorsFor(field.kind);
+    // The value is picked from a list, one at a time.
+    return field.options
+      ? operators.filter((operator) => operator !== 'FILTER_OPERATOR_IN')
+      : operators;
   });
 
   protected effectiveOperator = computed(
@@ -68,12 +79,13 @@ export class CollectionFilters<T> {
   protected onFieldChange(field: string) {
     this.selectedFieldOverride.set(field);
     this.selectedOperator.set(null);
+    this.value.set('');
   }
 
   protected onSubmit(event: SubmitEvent) {
     event.preventDefault();
     const field = this.selectedField();
-    const normalized = this.value().trim();
+    const normalized = (this.value() || this.valueOptions()[0]?.value || '').trim();
     if (!field || !normalized) return;
 
     const operator = this.effectiveOperator();
@@ -94,6 +106,13 @@ export class CollectionFilters<T> {
 
   protected removeFilter(index: number) {
     this.filtersChange.emit(this.filters().filter((_, itemIndex) => itemIndex !== index));
+  }
+
+  protected valuesFor(filter: CollectionFilter): string {
+    const options = this.fields().find((item) => item.field === filter.field)?.options;
+    return filter.values
+      .map((value) => options?.find((option) => option.value === value)?.label ?? value)
+      .join(', ');
   }
 
   protected labelFor(field: string): string {

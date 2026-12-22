@@ -1,0 +1,56 @@
+:host {
+  display: block;
+}
+
+.members-page__content {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.members-page__title {
+  margin: 0;
+  font: var(--mat-sys-title-large);
+}
+
+.members-page__add-form,
+.members-page__controls,
+.members-page__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.members-page__email {
+  flex: 1 1 16rem;
+  max-width: 24rem;
+}
+
+.members-page__select {
+  height: 2.25rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 8px;
+  padding: 0 0.5rem;
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+}
+
+.members-page__confirm {
+  border: 1px solid var(--mat-sys-error);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+}
+
+.members-page__confirm-text {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+.members-page__name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}

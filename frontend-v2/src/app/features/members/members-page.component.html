@@ -1,0 +1,128 @@
+<app-card>
+  <div class="members-page__content">
+    <h1 class="members-page__title">Members</h1>
+
+    @if (members.canManage()) {
+      <form class="members-page__add-form" (submit)="onAdd($event)">
+        <app-input-field
+          class="members-page__email"
+          label="Email"
+          type="email"
+          placeholder="name@example.com"
+          [value]="newEmail()"
+          (valueChange)="newEmail.set($event)"
+        />
+        <select
+          class="members-page__select"
+          aria-label="Role of the new member"
+          (change)="newRole.set($any($event.target).value)"
+        >
+          @for (role of roles; track role.value) {
+            <option [value]="role.value" [selected]="role.value === newRole()">
+              {{ role.label }}
+            </option>
+          }
+        </select>
+        <app-button type="submit" [loading]="members.saving()">Add member</app-button>
+      </form>
+    }
+
+    @if (actionError()) {
+      <app-error-alert>{{ actionError() }}</app-error-alert>
+    }
+
+    @if (pending()) {
+      <div class="members-page__confirm" role="alertdialog" aria-label="Confirm change">
+        <p class="members-page__confirm-text">{{ confirmation() }}</p>
+        <app-button variant="stroked" (buttonClick)="pending.set(null)">Cancel</app-button>
+        <app-button color="warn" (buttonClick)="onConfirm()">Confirm</app-button>
+      </div>
+    }
+
+    <div class="members-page__controls">
+      <app-collection-toolbar
+        [search]="members.query().search || ''"
+        searchPlaceholder="Search name or email"
+        (searchChange)="onSearch($event)"
+      />
+      <app-collection-filters
+        [fields]="fieldSpec"
+        [filters]="members.query().filters || []"
+        (filtersChange)="onFiltersChange($event)"
+      />
+    </div>
+
+    <ng-template #nameCell let-row>
+      <span class="members-page__name">
+        {{ row.name }}
+        @if (isSelf(row)) {
+          <app-badge>You</app-badge>
+        }
+        @if (isCreator(row)) {
+          <app-badge>Workspace creator</app-badge>
+        }
+        @if (!row.active) {
+          <app-badge tone="warning">Inactive</app-badge>
+        }
+      </span>
+    </ng-template>
+
+    <ng-template #roleCell let-row>
+      @if (canChange(row) && row.active) {
+        <select
+          #roleSelect
+          class="members-page__select"
+          [attr.aria-label]="'Role of ' + row.name"
+          [disabled]="members.saving()"
+          (change)="onRoleChange(row, roleSelect)"
+        >
+          @for (role of roles; track role.value) {
+            <option [value]="role.value" [selected]="role.value === row.roleName">
+              {{ role.label }}
+            </option>
+          }
+        </select>
+      } @else {
+        {{ roleLabel(row.roleName) }}
+      }
+    </ng-template>
+
+    <ng-template #addedCell let-row>{{ row.createdAt | date: 'mediumDate' }}</ng-template>
+
+    <ng-template #actionsCell let-row>
+      @if (canChange(row)) {
+        <app-button
+          variant="stroked"
+          color="warn"
+          [ariaLabel]="'Remove ' + row.name"
+          [disabled]="members.saving()"
+          (buttonClick)="onRemove(row)"
+        >
+          Remove
+        </app-button>
+      }
+    </ng-template>
+
+    <app-data-table
+      [columns]="columns()"
+      [rows]="members.rows()"
+      [loading]="members.page.isLoading()"
+      [error]="members.page.error()?.message ?? ''"
+      emptyTitle="No members"
+      emptyCopy="Nobody matches the current search and filters."
+      [totalCount]="members.total()"
+      [pageSize]="members.query().pageSize"
+      [pageIndex]="members.query().page - 1"
+      [sortActive]="members.query().sortBy || 'createdAt'"
+      [sortDirection]="sortDirection()"
+      (pageChange)="onPageChange($event)"
+      (sortChange)="onSortChange($event)"
+    />
+
+    @if (members.page.error()) {
+      <div>
+        <app-button variant="stroked" (buttonClick)="members.reload()">Try again</app-button>
+      </div>
+    }
+  </div>
+</app-card>

@@ -28,6 +28,7 @@ export class Shell {
       { label: 'Home', href: `/t/${tenantId}/backoffice`, exact: true },
       { label: 'Stores', href: `/t/${tenantId}/backoffice/stores`, exact: true },
       { label: 'Orders', href: `/t/${tenantId}/backoffice/orders`, exact: true },
+      { label: 'Members', href: `/t/${tenantId}/members`, exact: true },
     ];
   });
 

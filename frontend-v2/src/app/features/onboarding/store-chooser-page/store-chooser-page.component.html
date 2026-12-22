@@ -12,9 +12,12 @@
         </p>
       </div>
     </div>
-    <app-button variant="stroked" ariaLabel="Log out" (buttonClick)="logout()">
-      <mat-icon aria-hidden="true">logout</mat-icon>
-    </app-button>
+    <div class="store-chooser-page__actions">
+      <app-button variant="stroked" [href]="'/t/' + tenantId() + '/members'">Members</app-button>
+      <app-button variant="stroked" ariaLabel="Log out" (buttonClick)="logout()">
+        <mat-icon aria-hidden="true">logout</mat-icon>
+      </app-button>
+    </div>
   </div>
 
   <app-store-chooser
