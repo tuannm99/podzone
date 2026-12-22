@@ -13,6 +13,7 @@ type UserRepository interface {
 	Update(e entity.User) error
 	UpdateById(id uint, e entity.User) error
 	CreateByEmailIfNotExisted(email string) (*entity.User, error)
+	GetByUsername(username string) (*entity.User, error)
 	GetByUsernameOrEmail(identity string) (*entity.User, error)
 	List(ctx context.Context, query collection.Query) (collection.Page[entity.User], error)
 }

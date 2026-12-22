@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -35,10 +36,9 @@ func (u *authInteractorImpl) HandleOAuthCallback(
 	code, state string,
 ) (*inputport.GoogleCallbackResult, error) {
 	key := "oauth:google:" + state
-	if _, err := u.oauthStateRepository.Get(key); err != nil {
+	if _, err := u.oauthStateRepository.Take(key); err != nil {
 		return nil, err
 	}
-	_ = u.oauthStateRepository.Del(key)
 
 	token, err := u.oauthExternal.GetConfig().Exchange(ctx, code)
 	if err != nil {
@@ -50,17 +50,30 @@ func (u *authInteractorImpl) HandleOAuthCallback(
 		return nil, fmt.Errorf("failed to fetch user info: %w", err)
 	}
 
-	userEntityMapped, err := toolkit.MapStruct[outputport.GoogleUserInfo, entity.User](*userInfo)
-	if err != nil {
-		return nil, err
+	if userInfo.Sub == "" {
+		return nil, errors.New("google user info has no subject")
 	}
-	usr, err := u.userUC.CreateNewAfterAuthCallback(*userEntityMapped)
+	if userInfo.Email == "" || !userInfo.EmailVerified {
+		return nil, entity.ErrOAuthEmailUnverified
+	}
+
+	usr, err := u.userUC.CreateNewAfterAuthCallback(entity.User{
+		Username:    entity.GoogleUsernamePrefix + userInfo.Sub,
+		Email:       userInfo.Email,
+		FullName:    userInfo.Name,
+		FirstName:   userInfo.GivenName,
+		LastName:    userInfo.FamilyName,
+		InitialFrom: entity.UserSourceGoogle,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create new user: %w", err)
 	}
 	authResult, err := u.newSessionAuthResult(ctx, usr, "")
 	if err != nil {
 		return nil, fmt.Errorf("failed to create auth session: %w", err)
+	}
+	if err := u.ensureRootOrganization(ctx, usr, authResult.JwtToken); err != nil {
+		return nil, fmt.Errorf("bootstrap organization account: %w", err)
 	}
 	exchangeCode, err := randomToken(24)
 	if err != nil {
@@ -96,11 +109,10 @@ func (u *authInteractorImpl) ExchangeOAuthLogin(
 		return nil, entity.ErrRefreshTokenInvalid
 	}
 	key := "oauth:google:exchange:" + exchangeCode
-	raw, err := u.oauthStateRepository.Get(key)
+	raw, err := u.oauthStateRepository.Take(key)
 	if err != nil {
 		return nil, err
 	}
-	_ = u.oauthStateRepository.Del(key)
 	var result inputport.AuthResult
 	if err := json.Unmarshal([]byte(raw), &result); err != nil {
 		return nil, fmt.Errorf("failed to decode oauth exchange payload: %w", err)

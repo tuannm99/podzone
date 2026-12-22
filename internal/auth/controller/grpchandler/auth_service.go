@@ -34,9 +34,32 @@ func (s *AuthServer) GoogleCallback(
 ) (*pbauthv1.GoogleCallbackResponse, error) {
 	callbackResp, err := s.authUC.HandleOAuthCallback(ctx, req.Code, req.State)
 	if err != nil {
-		return nil, err
+		return s.googleCallbackFailure(err)
 	}
 	return authmapper.ToPBGoogleCallbackResponse(callbackResp), nil
+}
+
+// googleCallbackFailure sends the browser back to the app with an error code:
+// the caller is a person following a redirect, not an API client.
+func (s *AuthServer) googleCallbackFailure(err error) (*pbauthv1.GoogleCallbackResponse, error) {
+	var code string
+	switch {
+	case errors.Is(err, entity.ErrOAuthSessionExpired):
+		code = "session_expired"
+	case errors.Is(err, entity.ErrOAuthEmailUnverified):
+		code = "email_unverified"
+	case errors.Is(err, entity.ErrOAuthAccountExists):
+		code = "account_exists"
+	default:
+		code = "google_failed"
+	}
+	s.logger.Warn("Google sign-in refused", "code", code, "err", err)
+	if s.appRedirectURL == "" {
+		return nil, authStatusError(err)
+	}
+	return &pbauthv1.GoogleCallbackResponse{
+		RedirectUrl: s.appRedirectURL + "?error=" + code,
+	}, nil
 }
 
 func (s *AuthServer) ExchangeGoogleLogin(

@@ -28,22 +28,54 @@ func TestUserUsecase_CreateNew_DelegatesToRepo(t *testing.T) {
 	repo.AssertExpectations(t)
 }
 
-func TestUserUsecase_CreateNewAfterAuthCallback_UsesRepoCreateByEmailIfNotExisted(t *testing.T) {
-	repo := &outputmocks.MockUserRepository{}
-	uc := NewUserUsecase(repo)
+func TestUserUsecase_CreateNewAfterAuthCallback(t *testing.T) {
+	in := entity.User{Username: "google_1", Email: "neo@mx.io", InitialFrom: entity.UserSourceGoogle}
+	stored := &entity.User{Id: 99, Username: "google_1", Email: "old@mx.io", InitialFrom: entity.UserSourceGoogle}
+	squatted := &entity.User{Id: 5, Username: "google_1", InitialFrom: entity.UserSourcePodzone}
 
-	in := entity.User{Email: "neo@mx.io"}
-	out := &entity.User{Id: 99, Email: "neo@mx.io"}
+	t.Run("returning user", func(t *testing.T) {
+		repo := outputmocks.NewMockUserRepository(t)
+		repo.EXPECT().GetByUsername("google_1").Return(stored, nil).Once()
+		got, err := NewUserUsecase(repo).CreateNewAfterAuthCallback(in)
+		require.NoError(t, err)
+		require.Equal(t, stored, got)
+	})
 
-	repo.
-		On("CreateByEmailIfNotExisted", "neo@mx.io").
-		Return(out, nil)
+	t.Run("new user", func(t *testing.T) {
+		repo := outputmocks.NewMockUserRepository(t)
+		repo.EXPECT().GetByUsername("google_1").Return(nil, entity.ErrUserNotFound).Once()
+		repo.EXPECT().Create(in).Return(stored, nil).Once()
+		got, err := NewUserUsecase(repo).CreateNewAfterAuthCallback(in)
+		require.NoError(t, err)
+		require.Equal(t, stored, got)
+	})
 
-	got, err := uc.CreateNewAfterAuthCallback(in)
-	require.NoError(t, err)
-	require.Equal(t, out, got)
+	t.Run("concurrent first sign-in", func(t *testing.T) {
+		repo := outputmocks.NewMockUserRepository(t)
+		repo.EXPECT().GetByUsername("google_1").Return(nil, entity.ErrUserNotFound).Once()
+		repo.EXPECT().Create(in).Return(nil, entity.ErrUserAlreadyExists).Once()
+		repo.EXPECT().GetByUsername("google_1").Return(stored, nil).Once()
+		got, err := NewUserUsecase(repo).CreateNewAfterAuthCallback(in)
+		require.NoError(t, err)
+		require.Equal(t, stored, got)
+	})
 
-	repo.AssertExpectations(t)
+	t.Run("email belongs to another account", func(t *testing.T) {
+		repo := outputmocks.NewMockUserRepository(t)
+		repo.EXPECT().GetByUsername("google_1").Return(nil, entity.ErrUserNotFound).Twice()
+		repo.EXPECT().Create(in).Return(nil, entity.ErrUserAlreadyExists).Once()
+		got, err := NewUserUsecase(repo).CreateNewAfterAuthCallback(in)
+		require.ErrorIs(t, err, entity.ErrOAuthAccountExists)
+		require.Nil(t, got)
+	})
+
+	t.Run("username taken by a password account", func(t *testing.T) {
+		repo := outputmocks.NewMockUserRepository(t)
+		repo.EXPECT().GetByUsername("google_1").Return(squatted, nil).Once()
+		got, err := NewUserUsecase(repo).CreateNewAfterAuthCallback(in)
+		require.ErrorIs(t, err, entity.ErrOAuthAccountExists)
+		require.Nil(t, got)
+	})
 }
 
 func TestUserUsecase_UpdateOne_DelegatesToRepo(t *testing.T) {

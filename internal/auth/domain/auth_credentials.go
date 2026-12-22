@@ -3,6 +3,7 @@ package domain
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/tuannm99/podzone/internal/auth/domain/entity"
@@ -31,6 +32,9 @@ func (u *authInteractorImpl) Login(ctx context.Context, username, password strin
 }
 
 func (u *authInteractorImpl) Register(ctx context.Context, req inputport.RegisterCmd) (*inputport.AuthResult, error) {
+	if strings.HasPrefix(req.Username, entity.GoogleUsernamePrefix) {
+		return nil, entity.ErrUsernameExisted
+	}
 	user, err := u.userRepository.Create(
 		entity.User{
 			Username: req.Username,
@@ -42,11 +46,11 @@ func (u *authInteractorImpl) Register(ctx context.Context, req inputport.Registe
 		return nil, err
 	}
 
-	err = u.userRepository.UpdateById(user.Id, entity.User{InitialFrom: "podzone"})
+	err = u.userRepository.UpdateById(user.Id, entity.User{InitialFrom: entity.UserSourcePodzone})
 	if err != nil {
 		return nil, err
 	}
-	user.InitialFrom = "podzone"
+	user.InitialFrom = entity.UserSourcePodzone
 
 	result, err := u.newSessionAuthResult(ctx, user, "")
 	if err != nil {
@@ -63,14 +67,24 @@ func (u *authInteractorImpl) ensureRootOrganization(
 	user *entity.User,
 	accessToken string,
 ) error {
-	if user == nil || user.InitialFrom != "podzone" {
+	if user == nil {
+		return nil
+	}
+	name := user.Username
+	switch user.InitialFrom {
+	case entity.UserSourcePodzone:
+	case entity.UserSourceGoogle:
+		if fullName := strings.TrimSpace(user.FullName); fullName != "" {
+			name = fullName
+		}
+	default:
 		return nil
 	}
 	return u.accountBootstrapper.EnsureRootOrganization(
 		ctx,
 		accessToken,
 		user.Id,
-		user.Username,
+		name,
 	)
 }
 

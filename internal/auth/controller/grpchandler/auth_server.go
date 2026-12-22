@@ -13,6 +13,7 @@ import (
 	"github.com/tuannm99/podzone/internal/auth/domain/entity"
 	"github.com/tuannm99/podzone/internal/auth/domain/inputport"
 	"github.com/tuannm99/podzone/internal/auth/domain/outputport"
+	"github.com/tuannm99/podzone/pkg/pdlog"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
@@ -29,6 +30,7 @@ type AuthServer struct {
 	jwtSecret      string
 	jwtKey         string
 	appRedirectURL string
+	logger         pdlog.Logger
 }
 
 func NewAuthServer(
@@ -37,6 +39,7 @@ func NewAuthServer(
 	auditRep outputport.AuditLogRepository,
 	userRepo outputport.UserRepository,
 	cfg config.AuthConfig,
+	logger pdlog.Logger,
 ) *AuthServer {
 	return &AuthServer{
 		authUC:         authUC,
@@ -46,6 +49,7 @@ func NewAuthServer(
 		jwtSecret:      cfg.JWTSecret,
 		jwtKey:         cfg.JWTKey,
 		appRedirectURL: cfg.AppRedirectURL,
+		logger:         logger,
 	}
 }
 
@@ -96,6 +100,7 @@ func authStatusError(err error) error {
 		return status.Error(codes.InvalidArgument, err.Error())
 	case errors.Is(err, entity.ErrSessionNotFound),
 		errors.Is(err, entity.ErrSessionRevoked),
+		errors.Is(err, entity.ErrOAuthSessionExpired),
 		errors.Is(err, entity.ErrRefreshTokenInvalid),
 		errors.Is(err, entity.ErrRefreshTokenExpired):
 		return status.Error(codes.Unauthenticated, err.Error())

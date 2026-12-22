@@ -109,15 +109,24 @@ func hashIfSet(plain string) (string, error) {
 
 // GetByUsernameOrEmail implements outputport.UserRepository.
 func (u *UserRepositoryImpl) GetByUsernameOrEmail(identity string) (*entity.User, error) {
+	return u.getOne(sq.Or{
+		sq.Eq{"email": identity},
+		sq.Eq{"username": identity},
+	})
+}
+
+// GetByUsername implements outputport.UserRepository.
+func (u *UserRepositoryImpl) GetByUsername(username string) (*entity.User, error) {
+	return u.getOne(sq.Eq{"username": username})
+}
+
+func (u *UserRepositoryImpl) getOne(where sq.Sqlizer) (*entity.User, error) {
 	ctx := context.Background()
 
 	qb := psql.
 		Select(userColumns...).
 		From("users").
-		Where(sq.Or{
-			sq.Eq{"email": identity},
-			sq.Eq{"username": identity},
-		}).
+		Where(where).
 		Limit(1)
 
 	query, args, err := qb.ToSql()

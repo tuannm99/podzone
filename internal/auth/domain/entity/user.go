@@ -25,6 +25,15 @@ type User struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
+const (
+	UserSourcePodzone = "podzone"
+	UserSourceGoogle  = "google"
+
+	// GoogleUsernamePrefix is reserved: a Google account is stored under this
+	// prefix followed by Google's stable subject id.
+	GoogleUsernamePrefix = "google_"
+)
+
 func CheckPassword(hashedPassword, plainPassword string) error {
 	err := bcrypt.CompareHashAndPassword([]byte(hashedPassword), []byte(plainPassword))
 	if err != nil {
@@ -49,4 +58,8 @@ var (
 	ErrUserNotFound      = errors.New("user not found")
 	ErrWrongPassword     = errors.New("wrong password")
 	ErrUserAlreadyExists = errors.New("user already exists")
+
+	ErrOAuthSessionExpired  = errors.New("oauth sign-in session is missing or expired")
+	ErrOAuthEmailUnverified = errors.New("oauth provider does not report a verified email")
+	ErrOAuthAccountExists   = errors.New("email already belongs to another account")
 )

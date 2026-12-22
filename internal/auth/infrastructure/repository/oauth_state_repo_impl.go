@@ -9,6 +9,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/fx"
 
+	"github.com/tuannm99/podzone/internal/auth/domain/entity"
 	"github.com/tuannm99/podzone/internal/auth/domain/outputport"
 	"github.com/tuannm99/podzone/pkg/pdlog"
 )
@@ -33,23 +34,14 @@ type OauthStateRepositoryImpl struct {
 	logger      pdlog.Logger
 }
 
-func (o *OauthStateRepositoryImpl) Del(key string) error {
-	_, err := o.redisClient.Del(context.Background(), key).Result()
+func (o *OauthStateRepositoryImpl) Take(key string) (string, error) {
+	data, err := o.redisClient.GetDel(context.Background(), key).Result()
+	if errors.Is(err, redis.Nil) {
+		return "", entity.ErrOAuthSessionExpired
+	}
 	if err != nil {
-		o.logger.Info("del state error", "err", err)
-		return err
+		return "", fmt.Errorf("failed to take state: %w", err)
 	}
-	return nil
-}
-
-func (o *OauthStateRepositoryImpl) Get(key string) (string, error) {
-	data, err := o.redisClient.Get(context.Background(), key).Result()
-	if err == redis.Nil {
-		return "", errors.New("invalid state: not found")
-	} else if err != nil {
-		return "", fmt.Errorf("failed to get state: %w", err)
-	}
-	o.logger.Debug("get state data success", "err", err)
 	return data, nil
 }
 

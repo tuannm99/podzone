@@ -14,6 +14,7 @@ import (
 	"github.com/tuannm99/podzone/internal/auth/domain/entity"
 	inputmocks "github.com/tuannm99/podzone/internal/auth/domain/inputport/mocks"
 	outputmocks "github.com/tuannm99/podzone/internal/auth/domain/outputport/mocks"
+	"github.com/tuannm99/podzone/pkg/pdlog"
 )
 
 var testAuthCfg = config.AuthConfig{
@@ -40,6 +41,7 @@ func newAuthServer(t *testing.T) (
 		auditRepo,
 		userRepo,
 		testAuthCfg,
+		pdlog.NopLogger{},
 	), authUC, sessionRepo, auditRepo, userRepo
 }
 

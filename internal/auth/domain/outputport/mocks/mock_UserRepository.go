@@ -225,6 +225,68 @@ func (_c *MockUserRepository_GetByID_Call) RunAndReturn(run func(id string) (*en
 	return _c
 }
 
+// GetByUsername provides a mock function for the type MockUserRepository
+func (_mock *MockUserRepository) GetByUsername(username string) (*entity.User, error) {
+	ret := _mock.Called(username)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetByUsername")
+	}
+
+	var r0 *entity.User
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string) (*entity.User, error)); ok {
+		return returnFunc(username)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string) *entity.User); ok {
+		r0 = returnFunc(username)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*entity.User)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(string) error); ok {
+		r1 = returnFunc(username)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUserRepository_GetByUsername_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetByUsername'
+type MockUserRepository_GetByUsername_Call struct {
+	*mock.Call
+}
+
+// GetByUsername is a helper method to define mock.On call
+//   - username string
+func (_e *MockUserRepository_Expecter) GetByUsername(username interface{}) *MockUserRepository_GetByUsername_Call {
+	return &MockUserRepository_GetByUsername_Call{Call: _e.mock.On("GetByUsername", username)}
+}
+
+func (_c *MockUserRepository_GetByUsername_Call) Run(run func(username string)) *MockUserRepository_GetByUsername_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserRepository_GetByUsername_Call) Return(user *entity.User, err error) *MockUserRepository_GetByUsername_Call {
+	_c.Call.Return(user, err)
+	return _c
+}
+
+func (_c *MockUserRepository_GetByUsername_Call) RunAndReturn(run func(username string) (*entity.User, error)) *MockUserRepository_GetByUsername_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetByUsernameOrEmail provides a mock function for the type MockUserRepository
 func (_mock *MockUserRepository) GetByUsernameOrEmail(identity string) (*entity.User, error) {
 	ret := _mock.Called(identity)

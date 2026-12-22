@@ -11,6 +11,7 @@ import (
 	_ "github.com/lib/pq"
 	"github.com/stretchr/testify/require"
 
+	"github.com/tuannm99/podzone/internal/auth/domain"
 	"github.com/tuannm99/podzone/internal/auth/domain/entity"
 	"github.com/tuannm99/podzone/internal/auth/migrations"
 	"github.com/tuannm99/podzone/pkg/collection"
@@ -104,6 +105,48 @@ func TestUserRepository_GetByUsernameOrEmail_NotFound(t *testing.T) {
 	u, err := repo.GetByUsernameOrEmail("missing")
 	require.ErrorIs(t, err, entity.ErrUserNotFound)
 	require.Nil(t, u)
+}
+
+func TestUserRepository_GetByUsername_IgnoresEmail(t *testing.T) {
+	repo, db := setupRepo(t)
+	insertUser(t, db, entity.User{Username: "someone", Email: "google_1"})
+
+	u, err := repo.GetByUsername("google_1")
+	require.ErrorIs(t, err, entity.ErrUserNotFound)
+	require.Nil(t, u)
+
+	id := insertUser(t, db, entity.User{Username: "google_1", Email: "a@b.com"})
+	u, err = repo.GetByUsername("google_1")
+	require.NoError(t, err)
+	require.Equal(t, id, u.Id)
+}
+
+func TestUserRepository_GoogleSignIn(t *testing.T) {
+	repo, db := setupRepo(t)
+	uc := domain.NewUserUsecase(repo)
+	google := func(sub, email string) entity.User {
+		return entity.User{
+			Username:    entity.GoogleUsernamePrefix + sub,
+			Email:       email,
+			FullName:    "Name " + sub,
+			InitialFrom: entity.UserSourceGoogle,
+		}
+	}
+
+	first, err := uc.CreateNewAfterAuthCallback(google("1", "one@x.io"))
+	require.NoError(t, err)
+	second, err := uc.CreateNewAfterAuthCallback(google("2", "two@x.io"))
+	require.NoError(t, err)
+	require.NotEqual(t, first.Id, second.Id)
+
+	again, err := uc.CreateNewAfterAuthCallback(google("1", "renamed@x.io"))
+	require.NoError(t, err)
+	require.Equal(t, first.Id, again.Id)
+	require.Equal(t, "Name 1", again.FullName)
+
+	insertUser(t, db, entity.User{Username: "owner", Email: "owner@x.io"})
+	_, err = uc.CreateNewAfterAuthCallback(google("3", "owner@x.io"))
+	require.ErrorIs(t, err, entity.ErrOAuthAccountExists)
 }
 
 func TestUserRepository_ListSearchesAndPaginates(t *testing.T) {
