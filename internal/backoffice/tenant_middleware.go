@@ -258,7 +258,7 @@ func permissionForField(objectName, fieldName string) (string, bool) {
 			return "store:activate", true
 		case "deactivateStore":
 			return "store:deactivate", true
-		case "createProduct", "updateProduct", "setProductStatus":
+		case "createProduct", "updateProduct", "setProductStatus", "approveProductDesign":
 			return "store_config:update", true
 		case "createOrder",
 			"forceRerouteBlockedOrder",

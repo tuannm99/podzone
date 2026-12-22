@@ -18,3 +18,18 @@ type ProductRepository interface {
 	// raises the version by one. It returns ErrProductStale otherwise.
 	Update(ctx context.Context, product Product) error
 }
+
+// DesignRevisions is the Mockup service.
+type DesignRevisions interface {
+	// CheckRevision returns why the revision cannot be approved, or nothing. It returns
+	// ErrDesignRevisionNotFound for a revision of another product or store too.
+	CheckRevision(ctx context.Context, check DesignRevisionCheck) (problems []string, err error)
+}
+
+type DesignRevisionCheck struct {
+	TenantID   string
+	StoreID    string
+	ProductID  string
+	RevisionID string
+	Colors     []string
+}

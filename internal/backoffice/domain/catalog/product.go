@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,9 +33,11 @@ type Product struct {
 	PreferredPartnerID string
 	Currency           string
 	Status             string
-	Variants           []Variant
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
+	// ApprovedDesignRevisionID is what new orders print. The Mockup service owns it.
+	ApprovedDesignRevisionID string
+	Variants                 []Variant
+	CreatedAt                time.Time
+	UpdatedAt                time.Time
 }
 
 type Variant struct {
@@ -146,6 +149,35 @@ func (p *Product) ChangeStatus(status string, now time.Time) error {
 	p.Status = status
 	p.UpdatedAt = now
 	return nil
+}
+
+// ActiveColors are the colors that the design of the product must show.
+func (p *Product) ActiveColors() ([]string, error) {
+	var colors []string
+	for _, variant := range p.Variants {
+		if variant.Status != VariantStatusActive {
+			continue
+		}
+		if variant.Color == "" {
+			return nil, &shared.PreconditionError{
+				Message: fmt.Sprintf("variant %s needs a color before a design can be approved", variant.SKU),
+			}
+		}
+		if !slices.Contains(colors, variant.Color) {
+			colors = append(colors, variant.Color)
+		}
+	}
+	if len(colors) == 0 {
+		return nil, &shared.PreconditionError{
+			Message: "the product needs an active variant before a design can be approved",
+		}
+	}
+	return colors, nil
+}
+
+func (p *Product) ApproveDesign(revisionID string, now time.Time) {
+	p.ApprovedDesignRevisionID = revisionID
+	p.UpdatedAt = now
 }
 
 // OrderableVariant returns the variant if it can be ordered now.

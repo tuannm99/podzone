@@ -89,6 +89,8 @@ type orderLineRow struct {
 	UnitPrice     *int64 `db:"unit_price_amount"`
 	UnitBaseCost  *int64 `db:"base_cost_amount"`
 	Discount      *int64 `db:"discount_amount"`
+
+	DesignRevisionID sql.NullString `db:"design_revision_id"`
 }
 
 func (l orderLineRow) toLine(currency string) orderctx.Line {
@@ -106,6 +108,8 @@ func (l orderLineRow) toLine(currency string) orderctx.Line {
 		UnitPrice:     shared.MoneyFromMinorUnits(currency, l.UnitPrice),
 		UnitBaseCost:  shared.MoneyFromMinorUnits(currency, l.UnitBaseCost),
 		Discount:      shared.MoneyFromMinorUnits(currency, l.Discount),
+
+		DesignRevisionID: l.DesignRevisionID.String,
 	}
 }
 
@@ -189,6 +193,7 @@ func insertLines(ctx context.Context, tx *sqlx.Tx, order orderctx.CustomerOrder)
 			line.ID, order.StoreID, order.ID, line.RoutedOrderID, position, line.ProductID, line.VariantID,
 			line.Quantity, line.Title, line.ProductType, line.SKU, line.Color, line.Size,
 			line.UnitPrice.MinorUnits(), line.UnitBaseCost.MinorUnits(), line.Discount.MinorUnits(),
+			sql.NullString{String: line.DesignRevisionID, Valid: line.DesignRevisionID != ""},
 		)
 	}
 	query, args, err := insert.ToSql()

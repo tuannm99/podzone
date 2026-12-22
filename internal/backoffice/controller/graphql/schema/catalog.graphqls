@@ -14,6 +14,8 @@ type Product {
   preferredPartnerId: ID
   currency: String!
   status: ProductStatus!
+  "What new orders print."
+  approvedDesignRevisionId: ID
   variants: [ProductVariant!]!
   createdAt: Time!
   updatedAt: Time!
@@ -67,4 +69,10 @@ extend type Mutation {
   "Fails with CONFLICT if the product has another version by now."
   updateProduct(id: ID!, version: Int!, input: ProductInput!): Product!
   setProductStatus(id: ID!, status: ProductStatus!): Product!
+  """
+  Makes new orders print the design revision of the Mockup service. Fails with
+  FAILED_PRECONDITION if an image is missing, a color of an active variant is not in
+  the template, or the resolution is too low.
+  """
+  approveProductDesign(productId: ID!, revisionId: ID!): Product!
 }

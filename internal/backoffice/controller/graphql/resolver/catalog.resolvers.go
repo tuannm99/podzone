@@ -57,6 +57,19 @@ func (r *mutationResolver) SetProductStatus(ctx context.Context, id string, stat
 	return toGraphQLProduct(*product), nil
 }
 
+// ApproveProductDesign is the resolver for the approveProductDesign field.
+func (r *mutationResolver) ApproveProductDesign(ctx context.Context, productID string, revisionID string) (*model.Product, error) {
+	storeID, err := requiredStoreID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	product, err := r.ProductUsecase.ApproveDesign(ctx, storeID, productID, revisionID)
+	if err != nil {
+		return nil, err
+	}
+	return toGraphQLProduct(*product), nil
+}
+
 // Products is the resolver for the products field.
 func (r *queryResolver) Products(ctx context.Context, collection *model.CollectionInput) (*model.ProductPage, error) {
 	storeID, err := requiredStoreID(ctx)

@@ -112,6 +112,7 @@ func TestBackofficeGraphQLRootFieldsRequirePermissionMapping(t *testing.T) {
 				"createProduct",
 				"updateProduct",
 				"setProductStatus",
+				"approveProductDesign",
 				"createOrder",
 				"forceRerouteBlockedOrder",
 				"advanceRoutedOrder",

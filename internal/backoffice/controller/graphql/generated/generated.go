@@ -55,6 +55,7 @@ type ComplexityRoot struct {
 	Mutation struct {
 		ActivateStore              func(childComplexity int, id string) int
 		AdvanceRoutedOrder         func(childComplexity int, id string) int
+		ApproveProductDesign       func(childComplexity int, productID string, revisionID string) int
 		BulkUpdateRoutedOrders     func(childComplexity int, input model.BulkUpdateRoutedOrdersInput) int
 		CreateOrder                func(childComplexity int, input model.CreateOrderInput) int
 		CreateProduct              func(childComplexity int, input model.ProductInput) int
@@ -94,6 +95,7 @@ type ComplexityRoot struct {
 
 	OrderLine struct {
 		Color              func(childComplexity int) int
+		DesignRevisionID   func(childComplexity int) int
 		Discount           func(childComplexity int) int
 		FulfillmentOrderID func(childComplexity int) int
 		ID                 func(childComplexity int) int
@@ -143,17 +145,18 @@ type ComplexityRoot struct {
 	}
 
 	Product struct {
-		CreatedAt          func(childComplexity int) int
-		Currency           func(childComplexity int) int
-		Description        func(childComplexity int) int
-		ID                 func(childComplexity int) int
-		PreferredPartnerID func(childComplexity int) int
-		ProductType        func(childComplexity int) int
-		Status             func(childComplexity int) int
-		Title              func(childComplexity int) int
-		UpdatedAt          func(childComplexity int) int
-		Variants           func(childComplexity int) int
-		Version            func(childComplexity int) int
+		ApprovedDesignRevisionID func(childComplexity int) int
+		CreatedAt                func(childComplexity int) int
+		Currency                 func(childComplexity int) int
+		Description              func(childComplexity int) int
+		ID                       func(childComplexity int) int
+		PreferredPartnerID       func(childComplexity int) int
+		ProductType              func(childComplexity int) int
+		Status                   func(childComplexity int) int
+		Title                    func(childComplexity int) int
+		UpdatedAt                func(childComplexity int) int
+		Variants                 func(childComplexity int) int
+		Version                  func(childComplexity int) int
 	}
 
 	ProductPage struct {
@@ -315,6 +318,7 @@ type MutationResolver interface {
 	CreateProduct(ctx context.Context, input model.ProductInput) (*model.Product, error)
 	UpdateProduct(ctx context.Context, id string, version int, input model.ProductInput) (*model.Product, error)
 	SetProductStatus(ctx context.Context, id string, status model.ProductStatus) (*model.Product, error)
+	ApproveProductDesign(ctx context.Context, productID string, revisionID string) (*model.Product, error)
 	CreateOrder(ctx context.Context, input model.CreateOrderInput) (*model.Order, error)
 	ForceRerouteBlockedOrder(ctx context.Context, input model.ForceRerouteBlockedOrderInput) (*model.RoutedOrder, error)
 	AdvanceRoutedOrder(ctx context.Context, id string) (*model.RoutedOrder, error)
@@ -395,6 +399,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Mutation.AdvanceRoutedOrder(childComplexity, args["id"].(string)), true
+	case "Mutation.approveProductDesign":
+		if e.complexity.Mutation.ApproveProductDesign == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_approveProductDesign_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Mutation.ApproveProductDesign(childComplexity, args["productId"].(string), args["revisionId"].(string)), true
 	case "Mutation.bulkUpdateRoutedOrders":
 		if e.complexity.Mutation.BulkUpdateRoutedOrders == nil {
 			break
@@ -665,6 +680,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.OrderLine.Color(childComplexity), true
+	case "OrderLine.designRevisionId":
+		if e.complexity.OrderLine.DesignRevisionID == nil {
+			break
+		}
+
+		return e.complexity.OrderLine.DesignRevisionID(childComplexity), true
 	case "OrderLine.discount":
 		if e.complexity.OrderLine.Discount == nil {
 			break
@@ -874,6 +895,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.PartnerShippingCostRule.Region(childComplexity), true
 
+	case "Product.approvedDesignRevisionId":
+		if e.complexity.Product.ApprovedDesignRevisionID == nil {
+			break
+		}
+
+		return e.complexity.Product.ApprovedDesignRevisionID(childComplexity), true
 	case "Product.createdAt":
 		if e.complexity.Product.CreatedAt == nil {
 			break
@@ -1794,6 +1821,8 @@ type Product {
   preferredPartnerId: ID
   currency: String!
   status: ProductStatus!
+  "What new orders print."
+  approvedDesignRevisionId: ID
   variants: [ProductVariant!]!
   createdAt: Time!
   updatedAt: Time!
@@ -1847,6 +1876,12 @@ extend type Mutation {
   "Fails with CONFLICT if the product has another version by now."
   updateProduct(id: ID!, version: Int!, input: ProductInput!): Product!
   setProductStatus(id: ID!, status: ProductStatus!): Product!
+  """
+  Makes new orders print the design revision of the Mockup service. Fails with
+  FAILED_PRECONDITION if an image is missing, a color of an active variant is not in
+  the template, or the resolution is too low.
+  """
+  approveProductDesign(productId: ID!, revisionId: ID!): Product!
 }
 `, BuiltIn: false},
 	{Name: "../schema/common.graphqls", Input: `scalar Time
@@ -1960,6 +1995,8 @@ type OrderLine {
   discount: Money
   "The price of the line after its share of the discount."
   total: Money
+  "The design approved when the order was placed. Its print files are in the Mockup service."
+  designRevisionId: ID
 }
 
 type OrderPage {
@@ -2287,6 +2324,22 @@ func (ec *executionContext) field_Mutation_advanceRoutedOrder_args(ctx context.C
 		return nil, err
 	}
 	args["id"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_approveProductDesign_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "productId", ec.unmarshalNID2string)
+	if err != nil {
+		return nil, err
+	}
+	args["productId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "revisionId", ec.unmarshalNID2string)
+	if err != nil {
+		return nil, err
+	}
+	args["revisionId"] = arg1
 	return args, nil
 }
 
@@ -2720,6 +2773,8 @@ func (ec *executionContext) fieldContext_Mutation_createProduct(ctx context.Cont
 				return ec.fieldContext_Product_currency(ctx, field)
 			case "status":
 				return ec.fieldContext_Product_status(ctx, field)
+			case "approvedDesignRevisionId":
+				return ec.fieldContext_Product_approvedDesignRevisionId(ctx, field)
 			case "variants":
 				return ec.fieldContext_Product_variants(ctx, field)
 			case "createdAt":
@@ -2785,6 +2840,8 @@ func (ec *executionContext) fieldContext_Mutation_updateProduct(ctx context.Cont
 				return ec.fieldContext_Product_currency(ctx, field)
 			case "status":
 				return ec.fieldContext_Product_status(ctx, field)
+			case "approvedDesignRevisionId":
+				return ec.fieldContext_Product_approvedDesignRevisionId(ctx, field)
 			case "variants":
 				return ec.fieldContext_Product_variants(ctx, field)
 			case "createdAt":
@@ -2850,6 +2907,8 @@ func (ec *executionContext) fieldContext_Mutation_setProductStatus(ctx context.C
 				return ec.fieldContext_Product_currency(ctx, field)
 			case "status":
 				return ec.fieldContext_Product_status(ctx, field)
+			case "approvedDesignRevisionId":
+				return ec.fieldContext_Product_approvedDesignRevisionId(ctx, field)
 			case "variants":
 				return ec.fieldContext_Product_variants(ctx, field)
 			case "createdAt":
@@ -2868,6 +2927,73 @@ func (ec *executionContext) fieldContext_Mutation_setProductStatus(ctx context.C
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_setProductStatus_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_approveProductDesign(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Mutation_approveProductDesign,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.resolvers.Mutation().ApproveProductDesign(ctx, fc.Args["productId"].(string), fc.Args["revisionId"].(string))
+		},
+		nil,
+		ec.marshalNProduct2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProduct,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Mutation_approveProductDesign(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_Product_id(ctx, field)
+			case "version":
+				return ec.fieldContext_Product_version(ctx, field)
+			case "title":
+				return ec.fieldContext_Product_title(ctx, field)
+			case "description":
+				return ec.fieldContext_Product_description(ctx, field)
+			case "productType":
+				return ec.fieldContext_Product_productType(ctx, field)
+			case "preferredPartnerId":
+				return ec.fieldContext_Product_preferredPartnerId(ctx, field)
+			case "currency":
+				return ec.fieldContext_Product_currency(ctx, field)
+			case "status":
+				return ec.fieldContext_Product_status(ctx, field)
+			case "approvedDesignRevisionId":
+				return ec.fieldContext_Product_approvedDesignRevisionId(ctx, field)
+			case "variants":
+				return ec.fieldContext_Product_variants(ctx, field)
+			case "createdAt":
+				return ec.fieldContext_Product_createdAt(ctx, field)
+			case "updatedAt":
+				return ec.fieldContext_Product_updatedAt(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Product", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_approveProductDesign_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -4720,6 +4846,8 @@ func (ec *executionContext) fieldContext_Order_lines(_ context.Context, field gr
 				return ec.fieldContext_OrderLine_discount(ctx, field)
 			case "total":
 				return ec.fieldContext_OrderLine_total(ctx, field)
+			case "designRevisionId":
+				return ec.fieldContext_OrderLine_designRevisionId(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type OrderLine", field.Name)
 		},
@@ -5286,6 +5414,35 @@ func (ec *executionContext) fieldContext_OrderLine_total(_ context.Context, fiel
 				return ec.fieldContext_Money_currency(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type Money", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OrderLine_designRevisionId(ctx context.Context, field graphql.CollectedField, obj *model.OrderLine) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_OrderLine_designRevisionId,
+		func(ctx context.Context) (any, error) {
+			return obj.DesignRevisionID, nil
+		},
+		nil,
+		ec.marshalOID2ᚖstring,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_OrderLine_designRevisionId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OrderLine",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
 		},
 	}
 	return fc, nil
@@ -6190,6 +6347,35 @@ func (ec *executionContext) fieldContext_Product_status(_ context.Context, field
 	return fc, nil
 }
 
+func (ec *executionContext) _Product_approvedDesignRevisionId(ctx context.Context, field graphql.CollectedField, obj *model.Product) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Product_approvedDesignRevisionId,
+		func(ctx context.Context) (any, error) {
+			return obj.ApprovedDesignRevisionID, nil
+		},
+		nil,
+		ec.marshalOID2ᚖstring,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_Product_approvedDesignRevisionId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Product",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Product_variants(ctx context.Context, field graphql.CollectedField, obj *model.Product) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -6333,6 +6519,8 @@ func (ec *executionContext) fieldContext_ProductPage_items(_ context.Context, fi
 				return ec.fieldContext_Product_currency(ctx, field)
 			case "status":
 				return ec.fieldContext_Product_status(ctx, field)
+			case "approvedDesignRevisionId":
+				return ec.fieldContext_Product_approvedDesignRevisionId(ctx, field)
 			case "variants":
 				return ec.fieldContext_Product_variants(ctx, field)
 			case "createdAt":
@@ -6692,6 +6880,8 @@ func (ec *executionContext) fieldContext_Query_product(ctx context.Context, fiel
 				return ec.fieldContext_Product_currency(ctx, field)
 			case "status":
 				return ec.fieldContext_Product_status(ctx, field)
+			case "approvedDesignRevisionId":
+				return ec.fieldContext_Product_approvedDesignRevisionId(ctx, field)
 			case "variants":
 				return ec.fieldContext_Product_variants(ctx, field)
 			case "createdAt":
@@ -7352,6 +7542,8 @@ func (ec *executionContext) fieldContext_RoutedOrder_lines(_ context.Context, fi
 				return ec.fieldContext_OrderLine_discount(ctx, field)
 			case "total":
 				return ec.fieldContext_OrderLine_total(ctx, field)
+			case "designRevisionId":
+				return ec.fieldContext_OrderLine_designRevisionId(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type OrderLine", field.Name)
 		},
@@ -12613,6 +12805,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "approveProductDesign":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_approveProductDesign(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "createOrder":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_createOrder(ctx, field)
@@ -12902,6 +13101,8 @@ func (ec *executionContext) _OrderLine(ctx context.Context, sel ast.SelectionSet
 			out.Values[i] = ec._OrderLine_discount(ctx, field, obj)
 		case "total":
 			out.Values[i] = ec._OrderLine_total(ctx, field, obj)
+		case "designRevisionId":
+			out.Values[i] = ec._OrderLine_designRevisionId(ctx, field, obj)
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -13214,6 +13415,8 @@ func (ec *executionContext) _Product(ctx context.Context, sel ast.SelectionSet, 
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "approvedDesignRevisionId":
+			out.Values[i] = ec._Product_approvedDesignRevisionId(ctx, field, obj)
 		case "variants":
 			out.Values[i] = ec._Product_variants(ctx, field, obj)
 			if out.Values[i] == graphql.Null {

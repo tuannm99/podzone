@@ -12,6 +12,7 @@ import (
 	catalogctx "github.com/tuannm99/podzone/internal/backoffice/domain/catalog"
 	routingctx "github.com/tuannm99/podzone/internal/backoffice/domain/routing"
 	storectx "github.com/tuannm99/podzone/internal/backoffice/domain/store"
+	"github.com/tuannm99/podzone/internal/backoffice/infrastructure/mockupplatform"
 	partnerdirectory "github.com/tuannm99/podzone/internal/backoffice/infrastructure/partnerdirectory"
 	catalogrepo "github.com/tuannm99/podzone/internal/backoffice/infrastructure/repository/catalog"
 	routingrepo "github.com/tuannm99/podzone/internal/backoffice/infrastructure/repository/routing"
@@ -53,6 +54,7 @@ var Module = fx.Options(
 		fx.Annotate(storeaccess.New, fx.As(new(storeaccess.Access))),
 		fx.Annotate(tenancy.New, fx.As(new(tenancy.Runtime))),
 		fx.Annotate(partnerdirectory.New, fx.As(new(routingctx.PartnerDirectory))),
+		fx.Annotate(mockupplatform.New, fx.As(new(catalogctx.DesignRevisions))),
 		fx.Annotate(dddinprocess.NewNoopEventDispatcher, fx.As(new(ddd.EventDispatcher))),
 		fx.Annotate(ddd.NewUUIDGenerator, fx.As(new(ddd.IDGenerator))),
 		fx.Annotate(ddd.NewSystemClock, fx.As(new(ddd.Clock))),

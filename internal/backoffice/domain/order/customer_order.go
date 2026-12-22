@@ -66,6 +66,9 @@ type Line struct {
 	UnitPrice     shared.Money
 	// UnitBaseCost is what the store expects to pay when the partner has no price.
 	UnitBaseCost shared.Money
+	// DesignRevisionID is the design that was approved when the order was placed. It is
+	// empty for a product without one.
+	DesignRevisionID string
 	// Discount is this line's share of the discount of the order.
 	Discount shared.Money
 }

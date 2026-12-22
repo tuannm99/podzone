@@ -51,9 +51,12 @@ func toGraphQLProduct(product catalogctx.Product) *model.Product {
 		PreferredPartnerID: nilIfEmpty(product.PreferredPartnerID),
 		Currency:           product.Currency,
 		Status:             model.ProductStatus(product.Status),
-		Variants:           variants,
-		CreatedAt:          product.CreatedAt,
-		UpdatedAt:          product.UpdatedAt,
+
+		ApprovedDesignRevisionID: nilIfEmpty(product.ApprovedDesignRevisionID),
+
+		Variants:  variants,
+		CreatedAt: product.CreatedAt,
+		UpdatedAt: product.UpdatedAt,
 	}
 }
 

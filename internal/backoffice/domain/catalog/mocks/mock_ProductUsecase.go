@@ -39,6 +39,86 @@ func (_m *MockProductUsecase) EXPECT() *MockProductUsecase_Expecter {
 	return &MockProductUsecase_Expecter{mock: &_m.Mock}
 }
 
+// ApproveDesign provides a mock function for the type MockProductUsecase
+func (_mock *MockProductUsecase) ApproveDesign(ctx context.Context, storeID string, id string, revisionID string) (*catalog.Product, error) {
+	ret := _mock.Called(ctx, storeID, id, revisionID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ApproveDesign")
+	}
+
+	var r0 *catalog.Product
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string) (*catalog.Product, error)); ok {
+		return returnFunc(ctx, storeID, id, revisionID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string) *catalog.Product); ok {
+		r0 = returnFunc(ctx, storeID, id, revisionID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*catalog.Product)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, string) error); ok {
+		r1 = returnFunc(ctx, storeID, id, revisionID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockProductUsecase_ApproveDesign_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ApproveDesign'
+type MockProductUsecase_ApproveDesign_Call struct {
+	*mock.Call
+}
+
+// ApproveDesign is a helper method to define mock.On call
+//   - ctx context.Context
+//   - storeID string
+//   - id string
+//   - revisionID string
+func (_e *MockProductUsecase_Expecter) ApproveDesign(ctx interface{}, storeID interface{}, id interface{}, revisionID interface{}) *MockProductUsecase_ApproveDesign_Call {
+	return &MockProductUsecase_ApproveDesign_Call{Call: _e.mock.On("ApproveDesign", ctx, storeID, id, revisionID)}
+}
+
+func (_c *MockProductUsecase_ApproveDesign_Call) Run(run func(ctx context.Context, storeID string, id string, revisionID string)) *MockProductUsecase_ApproveDesign_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockProductUsecase_ApproveDesign_Call) Return(product *catalog.Product, err error) *MockProductUsecase_ApproveDesign_Call {
+	_c.Call.Return(product, err)
+	return _c
+}
+
+func (_c *MockProductUsecase_ApproveDesign_Call) RunAndReturn(run func(ctx context.Context, storeID string, id string, revisionID string) (*catalog.Product, error)) *MockProductUsecase_ApproveDesign_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateProduct provides a mock function for the type MockProductUsecase
 func (_mock *MockProductUsecase) CreateProduct(ctx context.Context, storeID string, content catalog.ProductContent) (*catalog.Product, error) {
 	ret := _mock.Called(ctx, storeID, content)

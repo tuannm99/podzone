@@ -60,6 +60,8 @@ type OrderLine {
   discount: Money
   "The price of the line after its share of the discount."
   total: Money
+  "The design approved when the order was placed. Its print files are in the Mockup service."
+  designRevisionId: ID
 }
 
 type OrderPage {

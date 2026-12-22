@@ -14,6 +14,7 @@ import (
 	catalogapp "github.com/tuannm99/podzone/internal/backoffice/application/catalog"
 	"github.com/tuannm99/podzone/internal/backoffice/application/operations"
 	catalogctx "github.com/tuannm99/podzone/internal/backoffice/domain/catalog"
+	catalogmocks "github.com/tuannm99/podzone/internal/backoffice/domain/catalog/mocks"
 	orderctx "github.com/tuannm99/podzone/internal/backoffice/domain/order"
 	routingctx "github.com/tuannm99/podzone/internal/backoffice/domain/routing"
 	routingmocks "github.com/tuannm99/podzone/internal/backoffice/domain/routing/mocks"
@@ -69,6 +70,9 @@ func newOrderFixture(t *testing.T) orderFixture {
 	access := routingmocks.NewMockBuyerContactAccess(t)
 	access.EXPECT().CanSeeBuyerContact(mock.Anything, "store-1").Return(true, nil).Maybe()
 
+	designs := catalogmocks.NewMockDesignRevisions(t)
+	designs.EXPECT().CheckRevision(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+
 	repo := New(manager)
 	products := catalogrepo.New(manager)
 	fixture := orderFixture{
@@ -80,7 +84,7 @@ func newOrderFixture(t *testing.T) orderFixture {
 		orders: operations.NewOrderRoutingInteractor(
 			repo, repo, products, partners, access, nil, ddd.NewUUIDGenerator(), ddd.NewSystemClock(),
 		),
-		products: catalogapp.NewInteractor(products, partners, ddd.NewUUIDGenerator(), ddd.NewSystemClock()),
+		products: catalogapp.NewInteractor(products, partners, designs, ddd.NewUUIDGenerator(), ddd.NewSystemClock()),
 	}
 	fixture.tee = fixture.activeProduct(t, "Vintage Tee", "t-shirt", "TEE")
 	fixture.poster = fixture.activeProduct(t, "Moon poster", "poster", "MOON")
@@ -182,6 +186,37 @@ func TestProductEditsDoNotChangeAnOrder(t *testing.T) {
 	require.NoError(t, err)
 	err = f.repo.CreateOrder(f.ctx, late, map[string]int64{f.tee.ID: edited.Version + 1})
 	require.ErrorIs(t, err, routingctx.ErrProductsChanged)
+}
+
+// Acceptance criterion 6 of PZEP-0026.
+func TestOrderKeepsTheDesignItWasPlacedWith(t *testing.T) {
+	f := newOrderFixture(t)
+	placeOrder := func(requestID string) *routingctx.Order {
+		order, err := f.orders.CreateOrder(f.ctx, orderOf(requestID, f.tee))
+		require.NoError(t, err)
+		stored, err := f.orders.GetOrder(f.ctx, "", order.ID)
+		require.NoError(t, err)
+		require.Equal(t, stored.Lines, stored.FulfillmentOrders[0].Lines)
+		return stored
+	}
+	require.Empty(t, placeOrder("req-1").Lines[0].DesignRevisionID)
+
+	approved, err := f.products.ApproveDesign(f.ctx, "", f.tee.ID, "revision-1")
+	require.NoError(t, err)
+	require.Equal(t, f.tee.Version+1, approved.Version)
+	first := placeOrder("req-2")
+	require.Equal(t, "revision-1", first.Lines[0].DesignRevisionID)
+
+	_, err = f.products.ApproveDesign(f.ctx, "", f.tee.ID, "revision-2")
+	require.NoError(t, err)
+	require.Equal(t, "revision-2", placeOrder("req-3").Lines[0].DesignRevisionID)
+	stored, err := f.orders.GetOrder(f.ctx, "", first.ID)
+	require.NoError(t, err)
+	require.Equal(t, "revision-1", stored.Lines[0].DesignRevisionID)
+
+	product, err := f.products.GetProduct(f.ctx, "", f.tee.ID)
+	require.NoError(t, err)
+	require.Equal(t, "revision-2", product.ApprovedDesignRevisionID)
 }
 
 func TestSameRequestAtOnceCreatesOneOrder(t *testing.T) {

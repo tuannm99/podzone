@@ -20,4 +20,6 @@ type ProductUsecase interface {
 	CreateProduct(ctx context.Context, storeID string, content ProductContent) (*Product, error)
 	UpdateProduct(ctx context.Context, cmd UpdateProductCmd) (*Product, error)
 	SetProductStatus(ctx context.Context, storeID string, id string, status string) (*Product, error)
+	// ApproveDesign makes new orders print the revision.
+	ApproveDesign(ctx context.Context, storeID string, id string, revisionID string) (*Product, error)
 }

@@ -3,9 +3,11 @@ package catalog
 import (
 	"context"
 	"slices"
+	"strings"
 
 	catalogctx "github.com/tuannm99/podzone/internal/backoffice/domain/catalog"
 	routingctx "github.com/tuannm99/podzone/internal/backoffice/domain/routing"
+	"github.com/tuannm99/podzone/internal/backoffice/domain/shared"
 	"github.com/tuannm99/podzone/pkg/collection"
 	"github.com/tuannm99/podzone/pkg/ddd"
 	"github.com/tuannm99/podzone/pkg/toolkit"
@@ -14,6 +16,7 @@ import (
 type Interactor struct {
 	repo     catalogctx.ProductRepository
 	partners routingctx.PartnerDirectory
+	designs  catalogctx.DesignRevisions
 	ids      ddd.IDGenerator
 	clock    ddd.Clock
 }
@@ -23,10 +26,11 @@ var _ catalogctx.ProductUsecase = (*Interactor)(nil)
 func NewInteractor(
 	repo catalogctx.ProductRepository,
 	partners routingctx.PartnerDirectory,
+	designs catalogctx.DesignRevisions,
 	ids ddd.IDGenerator,
 	clock ddd.Clock,
 ) catalogctx.ProductUsecase {
-	return &Interactor{repo: repo, partners: partners, ids: ids, clock: clock}
+	return &Interactor{repo: repo, partners: partners, designs: designs, ids: ids, clock: clock}
 }
 
 func (i *Interactor) ListProducts(
@@ -120,6 +124,42 @@ func (i *Interactor) SetProductStatus(
 	if err := product.ChangeStatus(status, i.clock.Now()); err != nil {
 		return nil, err
 	}
+	return i.save(ctx, product)
+}
+
+func (i *Interactor) ApproveDesign(
+	ctx context.Context,
+	storeID string,
+	id string,
+	revisionID string,
+) (*catalogctx.Product, error) {
+	storeID, err := routingctx.RequiredStoreScope(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	tenantID, err := toolkit.GetTenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	product, err := i.repo.Get(ctx, storeID, id)
+	if err != nil {
+		return nil, err
+	}
+	colors, err := product.ActiveColors()
+	if err != nil {
+		return nil, err
+	}
+	problems, err := i.designs.CheckRevision(ctx, catalogctx.DesignRevisionCheck{
+		TenantID: tenantID, StoreID: storeID, ProductID: product.ID, RevisionID: revisionID, Colors: colors,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(problems) > 0 {
+		return nil, &shared.PreconditionError{Message: strings.Join(problems, "; ")}
+	}
+	product.ApproveDesign(revisionID, i.clock.Now())
+	// The version refuses this when the variants changed since they were checked.
 	return i.save(ctx, product)
 }
 

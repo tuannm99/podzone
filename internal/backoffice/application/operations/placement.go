@@ -326,6 +326,8 @@ func orderableLines(
 				Size:         variant.Size,
 				UnitPrice:    variant.RetailPrice,
 				UnitBaseCost: variant.BaseCost,
+
+				DesignRevisionID: product.ApprovedDesignRevisionID,
 			},
 			PreferredPartnerID: product.PreferredPartnerID,
 		})

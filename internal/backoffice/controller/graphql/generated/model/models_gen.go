@@ -115,6 +115,8 @@ type OrderLine struct {
 	Discount           *Money `json:"discount,omitempty"`
 	// The price of the line after its share of the discount.
 	Total *Money `json:"total,omitempty"`
+	// The design approved when the order was placed. Its print files are in the Mockup service.
+	DesignRevisionID *string `json:"designRevisionId,omitempty"`
 }
 
 type OrderLineInput struct {
@@ -158,16 +160,18 @@ type PartnerShippingCostRule struct {
 type Product struct {
 	ID string `json:"id"`
 	// Send it back with updateProduct.
-	Version            int               `json:"version"`
-	Title              string            `json:"title"`
-	Description        string            `json:"description"`
-	ProductType        string            `json:"productType"`
-	PreferredPartnerID *string           `json:"preferredPartnerId,omitempty"`
-	Currency           string            `json:"currency"`
-	Status             ProductStatus     `json:"status"`
-	Variants           []*ProductVariant `json:"variants"`
-	CreatedAt          time.Time         `json:"createdAt"`
-	UpdatedAt          time.Time         `json:"updatedAt"`
+	Version            int           `json:"version"`
+	Title              string        `json:"title"`
+	Description        string        `json:"description"`
+	ProductType        string        `json:"productType"`
+	PreferredPartnerID *string       `json:"preferredPartnerId,omitempty"`
+	Currency           string        `json:"currency"`
+	Status             ProductStatus `json:"status"`
+	// What new orders print.
+	ApprovedDesignRevisionID *string           `json:"approvedDesignRevisionId,omitempty"`
+	Variants                 []*ProductVariant `json:"variants"`
+	CreatedAt                time.Time         `json:"createdAt"`
+	UpdatedAt                time.Time         `json:"updatedAt"`
 }
 
 type ProductInput struct {

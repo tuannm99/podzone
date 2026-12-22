@@ -46,6 +46,7 @@ type productRow struct {
 	PreferredPartnerID sql.NullString `db:"preferred_partner_id"`
 	Currency           string         `db:"currency"`
 	Status             string         `db:"status"`
+	ApprovedDesign     sql.NullString `db:"approved_design_revision_id"`
 	CreatedAt          time.Time      `db:"created_at"`
 	UpdatedAt          time.Time      `db:"updated_at"`
 }
@@ -142,6 +143,7 @@ func (r *Repository) Create(ctx context.Context, product catalogctx.Product) err
 			Values(
 				product.ID, product.StoreID, product.Version, product.Title, product.Description,
 				product.ProductType, nullable(product.PreferredPartnerID), product.Currency, product.Status,
+				nullable(product.ApprovedDesignRevisionID),
 				product.CreatedAt, product.UpdatedAt,
 			)); err != nil {
 			return err
@@ -162,6 +164,7 @@ func (r *Repository) Update(ctx context.Context, product catalogctx.Product) err
 			Set("preferred_partner_id", nullable(product.PreferredPartnerID)).
 			Set("currency", product.Currency).
 			Set("status", product.Status).
+			Set("approved_design_revision_id", nullable(product.ApprovedDesignRevisionID)).
 			Set("updated_at", product.UpdatedAt).
 			Where(sq.Eq{"id": product.ID, "store_id": product.StoreID, "version": product.Version}).
 			ToSql()
@@ -304,9 +307,11 @@ func toProduct(row productRow, variants []variantRow) catalogctx.Product {
 		PreferredPartnerID: row.PreferredPartnerID.String,
 		Currency:           row.Currency,
 		Status:             row.Status,
-		Variants:           make([]catalogctx.Variant, 0, len(variants)),
-		CreatedAt:          row.CreatedAt,
-		UpdatedAt:          row.UpdatedAt,
+
+		ApprovedDesignRevisionID: row.ApprovedDesign.String,
+		Variants:                 make([]catalogctx.Variant, 0, len(variants)),
+		CreatedAt:                row.CreatedAt,
+		UpdatedAt:                row.UpdatedAt,
 	}
 	for _, variant := range variants {
 		product.Variants = append(product.Variants, catalogctx.Variant{

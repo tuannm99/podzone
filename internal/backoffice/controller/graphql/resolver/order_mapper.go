@@ -74,6 +74,7 @@ func toGraphQLOrderLines(lines []orderctx.Line) []*model.OrderLine {
 			UnitBaseCost:       toGraphQLMoney(line.UnitBaseCost),
 			Discount:           toGraphQLMoney(line.Discount),
 			Total:              toGraphQLMoney(line.Revenue()),
+			DesignRevisionID:   nilIfEmpty(line.DesignRevisionID),
 		})
 	}
 	return out

@@ -95,6 +95,7 @@ packages:
     interfaces:
       ProductUsecase:
       ProductRepository:
+      DesignRevisions:
 
   github.com/tuannm99/podzone/internal/backoffice/domain/routing:
     config:
