@@ -23,8 +23,6 @@ export class LoginPage {
   error = signal('');
   submitting = signal(false);
 
-  protected googleLoginUrl = this.auth.googleLoginUrl();
-
   async submit(event: SubmitEvent) {
     event.preventDefault();
     const username = this.username().trim();

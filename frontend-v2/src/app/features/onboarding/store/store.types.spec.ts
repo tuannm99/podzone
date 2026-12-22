@@ -1,4 +1,4 @@
-import { isReadyToOpen, readinessTone } from './store.types';
+import { isReadyToOpen, isRetryableStatus, readinessTone } from './store.types';
 
 describe('isReadyToOpen', () => {
   it('needs both a ready ui_state and a store id', () => {
@@ -22,5 +22,18 @@ describe('readinessTone', () => {
 
   it('falls back to the request status until readiness has loaded', () => {
     expect(readinessTone('failed', undefined)).toBe('danger');
+  });
+});
+
+describe('isRetryableStatus', () => {
+  it.each([
+    ['failed', true],
+    ['failed_retryable', true],
+    ['pending_platform_setup', true],
+    ['failed_non_retryable', false],
+    ['provisioning', false],
+    ['rejected', false],
+  ] as const)('%s -> %s', (status, expected) => {
+    expect(isRetryableStatus(status)).toBe(expected);
   });
 });
