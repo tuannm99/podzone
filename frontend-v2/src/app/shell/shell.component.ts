@@ -49,9 +49,9 @@ export class Shell {
   });
 
   protected readonly currentUser = this.auth.currentUser;
+  protected readonly displayName = this.auth.displayName;
   protected readonly userInitial = computed(() => {
-    const user = this.currentUser();
-    const label = user?.username || user?.email || '';
+    const label = this.displayName();
     return label ? label.charAt(0).toUpperCase() : '?';
   });
 

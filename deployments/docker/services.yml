@@ -41,7 +41,7 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       OAUTH_REDIRECT_URL: ${OAUTH_REDIRECT_URL:-}
       JWT_SECRET: ${JWT_SECRET:-dev-secret}
-      APP_REDIRECT_URL: ${APP_REDIRECT_URL:-http://localhost:3000/auth/google/callback}
+      APP_REDIRECT_URL: ${APP_REDIRECT_URL:-http://localhost:3004/auth/google/callback}
     depends_on:
       redis:
         condition: service_healthy

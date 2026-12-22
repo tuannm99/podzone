@@ -6,7 +6,12 @@ import { catchError, from, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { TokenStorageService, type StoredUser } from '../storage/token-storage.service';
 
-const REFRESH_EXEMPT_PATHS = ['/auth/v1/login', '/auth/v1/register', '/auth/v1/refresh'];
+const REFRESH_EXEMPT_PATHS = [
+  '/auth/v1/login',
+  '/auth/v1/register',
+  '/auth/v1/refresh',
+  '/auth/v1/google/exchange',
+];
 const RETRIED = new HttpContextToken<boolean>(() => false);
 
 type RefreshResponseData = {

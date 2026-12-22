@@ -16,7 +16,7 @@
       <div class="admin-shell__avatar">{{ userInitial() }}</div>
       <div class="admin-shell__footer-text">
         <div class="admin-shell__footer-name">
-          {{ currentUser()?.username || currentUser()?.email || 'Not signed in' }}
+          {{ displayName() || 'Not signed in' }}
         </div>
         <div class="admin-shell__footer-sub">{{ currentUser()?.email || '' }}</div>
       </div>

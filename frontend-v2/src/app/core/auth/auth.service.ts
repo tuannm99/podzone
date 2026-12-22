@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DOCUMENT, Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
@@ -7,6 +7,10 @@ import { environment } from '../../../environments/environment';
 import { httpErrorMessage } from '../http/http-error';
 import { TenantStorageService } from '../storage/tenant-storage.service';
 import { TokenStorageService, type StoredUser } from '../storage/token-storage.service';
+
+// Set in this tab when it starts a Google sign-in. A callback without it was not
+// started here, so its exchange code may belong to someone else.
+const GOOGLE_LOGIN_PENDING_KEY = 'google_login_pending';
 
 export type AuthResponseData = {
   jwtToken?: string;
@@ -26,10 +30,16 @@ export class AuthService {
   private readonly tokenStorage = inject(TokenStorageService);
   private readonly tenantStorage = inject(TenantStorageService);
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
 
   private readonly _currentUser = signal<StoredUser | null>(this.tokenStorage.getUser());
   readonly currentUser = this._currentUser.asReadonly();
   readonly isAuthenticated = computed(() => this._currentUser() !== null);
+  // Google accounts have a generated username, so the full name comes first.
+  readonly displayName = computed(() => {
+    const user = this._currentUser();
+    return user?.fullName || user?.username || user?.email || '';
+  });
 
   async login(payload: { username: string; password: string }): Promise<AuthResult> {
     try {
@@ -59,8 +69,30 @@ export class AuthService {
     }
   }
 
-  googleLoginUrl(): string {
-    return `${environment.apiBaseUrl}/auth/v1/google/login`;
+  startGoogleLogin(): void {
+    sessionStorage.setItem(GOOGLE_LOGIN_PENDING_KEY, '1');
+    this.document.location.assign(`${environment.apiBaseUrl}/auth/v1/google/login`);
+  }
+
+  /** True once per sign-in started in this tab. */
+  takePendingGoogleLogin(): boolean {
+    const pending = sessionStorage.getItem(GOOGLE_LOGIN_PENDING_KEY) !== null;
+    sessionStorage.removeItem(GOOGLE_LOGIN_PENDING_KEY);
+    return pending;
+  }
+
+  async exchangeGoogleLogin(exchangeCode: string): Promise<AuthResult> {
+    try {
+      const data = await firstValueFrom(
+        this.http.post<AuthResponseData>(`${environment.apiBaseUrl}/auth/v1/google/exchange`, {
+          exchangeCode,
+        }),
+      );
+      this.persistAuth(data);
+      return { success: true, data, message: '' };
+    } catch (error) {
+      return this.toFailure(error, 'Google sign-in failed');
+    }
   }
 
   async ensureActiveTenant(tenantId: string): Promise<AuthResult> {
