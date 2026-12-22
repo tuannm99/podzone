@@ -13,6 +13,10 @@ type UserRepository interface {
 	Update(e entity.User) error
 	UpdateById(id uint, e entity.User) error
 	CreateByEmailIfNotExisted(email string) (*entity.User, error)
+	// ClaimInvited gives the account that CreateByEmailIfNotExisted made for
+	// e.Email to its owner. It returns entity.ErrUserNotFound when there is no
+	// such account, or when it already has a password or an owner.
+	ClaimInvited(e entity.User) (*entity.User, error)
 	GetByUsername(username string) (*entity.User, error)
 	GetByUsernameOrEmail(identity string) (*entity.User, error)
 	List(ctx context.Context, query collection.Query) (collection.Page[entity.User], error)

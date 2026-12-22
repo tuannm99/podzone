@@ -25,11 +25,22 @@ func (uc *userUCImpl) CreateNew(user entity.User) (*entity.User, error) {
 }
 
 // CreateNewAfterAuthCallback returns the user of a Google account, creating it
-// on first sign-in. The account is identified by username only, never by email.
+// on first sign-in. The account is identified by username, never by email,
+// except for an invited account that nobody owns yet.
 func (uc *userUCImpl) CreateNewAfterAuthCallback(user entity.User) (*entity.User, error) {
 	existing, err := uc.findGoogleUser(user.Username)
 	if !errors.Is(err, entity.ErrUserNotFound) {
 		return existing, err
+	}
+
+	// Safe to match by email only here: nobody can have signed in to an invited
+	// account, and the caller has checked that Google verified the email.
+	claimed, err := uc.userRepo.ClaimInvited(user)
+	if err == nil {
+		return claimed, nil
+	}
+	if !errors.Is(err, entity.ErrUserNotFound) && !errors.Is(err, entity.ErrUserAlreadyExists) {
+		return nil, err
 	}
 
 	created, err := uc.userRepo.Create(user)

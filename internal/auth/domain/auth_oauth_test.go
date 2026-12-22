@@ -285,11 +285,12 @@ func TestExchangeOAuthLogin_UsedCode(t *testing.T) {
 }
 
 func TestRegister_RefusesReservedUsername(t *testing.T) {
-	uuc, tuc, ext, ur, sr := initMock()
-
-	_, err := newUC(t, uuc, tuc, ext, ur, sr).Register(
-		context.Background(),
-		inputport.RegisterCmd{Username: "google_108", Password: "pw", Email: "e@x.io"},
-	)
-	require.ErrorIs(t, err, entity.ErrUsernameExisted)
+	for _, username := range []string{"google_108", "invited_1"} {
+		uuc, tuc, ext, ur, sr := initMock()
+		_, err := newUC(t, uuc, tuc, ext, ur, sr).Register(
+			context.Background(),
+			inputport.RegisterCmd{Username: username, Password: "pw", Email: "e@x.io"},
+		)
+		require.ErrorIs(t, err, entity.ErrUsernameExisted)
+	}
 }

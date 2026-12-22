@@ -8,6 +8,7 @@ import (
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
+	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/tuannm99/podzone/internal/auth/domain/entity"
 	"github.com/tuannm99/podzone/internal/auth/domain/outputport"
@@ -299,8 +300,11 @@ func (u *UserRepositoryImpl) CreateByEmailIfNotExisted(email string) (*entity.Us
 
 	qb := psql.
 		Insert("users").
-		Columns("email", "initial_from", "created_at", "updated_at").
-		Values(email, "google", sq.Expr("NOW()"), sq.Expr("NOW()")).
+		Columns("username", "email", "initial_from", "created_at", "updated_at").
+		Values(
+			entity.InvitedUsernamePrefix+uuid.NewString(), email, entity.UserSourceGoogle,
+			sq.Expr("NOW()"), sq.Expr("NOW()"),
+		).
 		Suffix("ON CONFLICT (email) DO NOTHING RETURNING " + strings.Join(userColumns, ","))
 
 	query, args, err := qb.ToSql()
@@ -313,6 +317,49 @@ func (u *UserRepositoryImpl) CreateByEmailIfNotExisted(email string) (*entity.Us
 		return out.ToEntity()
 	}
 	return u.GetByUsernameOrEmail(email)
+}
+
+// ClaimInvited implements outputport.UserRepository. The conditions are part of
+// the UPDATE, so an account can be claimed only once.
+func (u *UserRepositoryImpl) ClaimInvited(e entity.User) (*entity.User, error) {
+	invited := sq.And{
+		sq.Expr("LOWER(email) = LOWER(?)", e.Email),
+		sq.Eq{"password": "", "initial_from": entity.UserSourceGoogle},
+		sq.Or{
+			sq.Expr("STARTS_WITH(username, ?)", entity.InvitedUsernamePrefix),
+			// Accounts created before invited usernames existed.
+			sq.Eq{"username": ""},
+		},
+	}
+	query, args, err := psql.
+		Update("users").
+		SetMap(sq.Eq{
+			"username":   e.Username,
+			"full_name":  e.FullName,
+			"first_name": e.FirstName,
+			"last_name":  e.LastName,
+			"updated_at": time.Now().UTC(),
+		}).
+		Where(invited).
+		// Emails are stored as typed, so two rows may differ only in case.
+		Where(sq.Expr("id = (?)", sq.Select("MIN(id)").From("users").Where(invited))).
+		Suffix("RETURNING " + strings.Join(userColumns, ",")).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	var out model.User
+	if err := u.db.QueryRowxContext(context.Background(), query, args...).StructScan(&out); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, entity.ErrUserNotFound
+		}
+		if isUniqueViolation(err) {
+			return nil, entity.ErrUserAlreadyExists
+		}
+		return nil, err
+	}
+	return out.ToEntity()
 }
 
 // Update implements outputport.UserRepository.

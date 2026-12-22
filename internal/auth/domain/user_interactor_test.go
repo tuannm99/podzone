@@ -44,7 +44,17 @@ func TestUserUsecase_CreateNewAfterAuthCallback(t *testing.T) {
 	t.Run("new user", func(t *testing.T) {
 		repo := outputmocks.NewMockUserRepository(t)
 		repo.EXPECT().GetByUsername("google_1").Return(nil, entity.ErrUserNotFound).Once()
+		repo.EXPECT().ClaimInvited(in).Return(nil, entity.ErrUserNotFound).Once()
 		repo.EXPECT().Create(in).Return(stored, nil).Once()
+		got, err := NewUserUsecase(repo).CreateNewAfterAuthCallback(in)
+		require.NoError(t, err)
+		require.Equal(t, stored, got)
+	})
+
+	t.Run("invited user", func(t *testing.T) {
+		repo := outputmocks.NewMockUserRepository(t)
+		repo.EXPECT().GetByUsername("google_1").Return(nil, entity.ErrUserNotFound).Once()
+		repo.EXPECT().ClaimInvited(in).Return(stored, nil).Once()
 		got, err := NewUserUsecase(repo).CreateNewAfterAuthCallback(in)
 		require.NoError(t, err)
 		require.Equal(t, stored, got)
@@ -53,6 +63,7 @@ func TestUserUsecase_CreateNewAfterAuthCallback(t *testing.T) {
 	t.Run("concurrent first sign-in", func(t *testing.T) {
 		repo := outputmocks.NewMockUserRepository(t)
 		repo.EXPECT().GetByUsername("google_1").Return(nil, entity.ErrUserNotFound).Once()
+		repo.EXPECT().ClaimInvited(in).Return(nil, entity.ErrUserNotFound).Once()
 		repo.EXPECT().Create(in).Return(nil, entity.ErrUserAlreadyExists).Once()
 		repo.EXPECT().GetByUsername("google_1").Return(stored, nil).Once()
 		got, err := NewUserUsecase(repo).CreateNewAfterAuthCallback(in)
@@ -63,6 +74,7 @@ func TestUserUsecase_CreateNewAfterAuthCallback(t *testing.T) {
 	t.Run("email belongs to another account", func(t *testing.T) {
 		repo := outputmocks.NewMockUserRepository(t)
 		repo.EXPECT().GetByUsername("google_1").Return(nil, entity.ErrUserNotFound).Twice()
+		repo.EXPECT().ClaimInvited(in).Return(nil, entity.ErrUserNotFound).Once()
 		repo.EXPECT().Create(in).Return(nil, entity.ErrUserAlreadyExists).Once()
 		got, err := NewUserUsecase(repo).CreateNewAfterAuthCallback(in)
 		require.ErrorIs(t, err, entity.ErrOAuthAccountExists)

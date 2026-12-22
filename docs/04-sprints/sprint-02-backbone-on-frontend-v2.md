@@ -77,7 +77,8 @@ kịch bản đó. Khi cả 6 pass, cập nhật `STATUS_CURRENT.md`,
    cấu hình lúc chạy.
 3. **RS6:** đã code theo
    [PZEP-0022](../09-pzep/PZEP-0022-google-sign-in-on-frontend-v2.md), còn thử với
-   Google OAuth client thật. RS13 (người được thêm bằng email) chờ quyết định.
+   Google OAuth client thật. RS13 (người được thêm bằng email) đã sửa cho
+   Google; đặt mật khẩu qua email chưa làm.
 4. Đưa kịch bản 1 thành test Playwright tự động. Là dependency mới nên cần
    quyết định riêng.
 

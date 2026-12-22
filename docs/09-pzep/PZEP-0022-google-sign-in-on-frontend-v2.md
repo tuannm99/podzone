@@ -43,11 +43,16 @@ workspace, for any number of users.
 ## Proposed Solution
 
 **Identity.** A Google account is identified by Google's stable `sub`, stored as
-username `google_<sub>`. Email is never used to pick the account.
+username `google_<sub>`. Email is never used to pick an account that has
+an owner.
 
 - Known `google_<sub>`: sign in.
 - Unknown, email free: create the user. Registration refuses usernames starting
   with `google_`.
+- Unknown, email belongs to an invited account (created by
+  `EnsureUserByEmail`, no password, never claimed): the user takes over that
+  account and its memberships. Nobody could sign in to it before, so this is not
+  account linking.
 - Unknown, email already used: refuse with `account_exists` and ask the user to
   sign in with their password. No automatic linking.
 - Google does not report the email as verified: refuse.
@@ -170,6 +175,7 @@ Cons:
 | AC-4: an email that is already used is refused, not linked | TASK-0001 | Go |
 | AC-5: a callback in another browser is refused | TASK-0002 | Go |
 | AC-6: every failure ends on `/login` with a message | TASK-0002, TASK-0003 | Go + Angular |
+| AC-7: a person added to a workspace by email signs in with Google and gets that account | RS13 | Go |
 
 ## Implementation Notes
 - The workspace header shows the full name first, because `google_<sub>` is not
@@ -181,5 +187,6 @@ Cons:
 ## Open Questions
 - Is refusing an email that already has a password account acceptable for the
   first version? Yes, approved with this PZEP.
-- RS13: people added to a workspace by email have an account without a password,
-  so this rule refuses them too. Needs an owner decision.
+- RS13: how do people added to a workspace by email get their account? By Google
+  sign-in, approved on 2026-12-22. People without a Google account still need a
+  set-password flow by email.

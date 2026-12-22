@@ -39,6 +39,68 @@ func (_m *MockUserRepository) EXPECT() *MockUserRepository_Expecter {
 	return &MockUserRepository_Expecter{mock: &_m.Mock}
 }
 
+// ClaimInvited provides a mock function for the type MockUserRepository
+func (_mock *MockUserRepository) ClaimInvited(e entity.User) (*entity.User, error) {
+	ret := _mock.Called(e)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ClaimInvited")
+	}
+
+	var r0 *entity.User
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(entity.User) (*entity.User, error)); ok {
+		return returnFunc(e)
+	}
+	if returnFunc, ok := ret.Get(0).(func(entity.User) *entity.User); ok {
+		r0 = returnFunc(e)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*entity.User)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(entity.User) error); ok {
+		r1 = returnFunc(e)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUserRepository_ClaimInvited_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ClaimInvited'
+type MockUserRepository_ClaimInvited_Call struct {
+	*mock.Call
+}
+
+// ClaimInvited is a helper method to define mock.On call
+//   - e entity.User
+func (_e *MockUserRepository_Expecter) ClaimInvited(e interface{}) *MockUserRepository_ClaimInvited_Call {
+	return &MockUserRepository_ClaimInvited_Call{Call: _e.mock.On("ClaimInvited", e)}
+}
+
+func (_c *MockUserRepository_ClaimInvited_Call) Run(run func(e entity.User)) *MockUserRepository_ClaimInvited_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 entity.User
+		if args[0] != nil {
+			arg0 = args[0].(entity.User)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserRepository_ClaimInvited_Call) Return(user *entity.User, err error) *MockUserRepository_ClaimInvited_Call {
+	_c.Call.Return(user, err)
+	return _c
+}
+
+func (_c *MockUserRepository_ClaimInvited_Call) RunAndReturn(run func(e entity.User) (*entity.User, error)) *MockUserRepository_ClaimInvited_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Create provides a mock function for the type MockUserRepository
 func (_mock *MockUserRepository) Create(e entity.User) (*entity.User, error) {
 	ret := _mock.Called(e)

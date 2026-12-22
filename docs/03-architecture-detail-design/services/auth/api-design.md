@@ -59,7 +59,7 @@ below). 19 RPCs.
 | RPC | HTTP | Request | Response | Errors |
 |---|---|---|---|---|
 | `Login` | `POST /auth/v1/login` | `username, password` | `jwt_token, user_info, refresh_token` | `Unauthenticated` (wrong password/not found) |
-| `Register` | `POST /auth/v1/register` | `username, password, email` | same as `Login` | `InvalidArgument` (duplicate username/email). Usernames starting with `google_` are reserved |
+| `Register` | `POST /auth/v1/register` | `username, password, email` | same as `Login` | `InvalidArgument` (duplicate username/email). Usernames starting with `google_` or `invited_` are reserved |
 | `GoogleLogin` | `GET /auth/v1/google/login` | `redirect_after_login` | `redirect_url` | — |
 | `GoogleCallback` | `GET /auth/v1/google/callback` | `state, code` | `exchange_code, redirect_url, user_info` | None in normal operation: a failure redirects to `APP_REDIRECT_URL?error=<code>`, see below |
 | `ExchangeGoogleLogin` | `POST /auth/v1/google/exchange` | `exchange_code` | same as `Login` | `Unauthenticated`/`Internal` |
@@ -230,7 +230,7 @@ A refused `GoogleCallback` redirects to `APP_REDIRECT_URL?error=<code>`:
 
 | Code | Meaning |
 |---|---|
-| `account_exists` | The email belongs to another account; accounts are not linked |
+| `account_exists` | The email belongs to an account that already has an owner; accounts are not linked |
 | `email_unverified` | Google does not report a verified email |
 | `session_expired` | State missing, expired, used, or not matching the browser's cookie |
 | `google_failed` | Anything else; the cause is in the auth service log |

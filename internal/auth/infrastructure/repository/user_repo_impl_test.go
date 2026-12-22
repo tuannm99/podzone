@@ -149,6 +149,65 @@ func TestUserRepository_GoogleSignIn(t *testing.T) {
 	require.ErrorIs(t, err, entity.ErrOAuthAccountExists)
 }
 
+func TestUserRepository_InvitedUserClaimsAccountWithGoogle(t *testing.T) {
+	repo, db := setupRepo(t)
+	uc := domain.NewUserUsecase(repo)
+	google := func(sub, email string) entity.User {
+		return entity.User{
+			Username:    entity.GoogleUsernamePrefix + sub,
+			Email:       email,
+			FullName:    "Name " + sub,
+			InitialFrom: entity.UserSourceGoogle,
+		}
+	}
+
+	// More than one person can be invited.
+	bob, err := repo.CreateByEmailIfNotExisted("Bob@x.io")
+	require.NoError(t, err)
+	eve, err := repo.CreateByEmailIfNotExisted("eve@x.io")
+	require.NoError(t, err)
+	require.NotEqual(t, bob.Id, eve.Id)
+
+	claimed, err := uc.CreateNewAfterAuthCallback(google("1", "bob@x.io"))
+	require.NoError(t, err)
+	require.Equal(t, bob.Id, claimed.Id)
+	require.Equal(t, "google_1", claimed.Username)
+	require.Equal(t, "Name 1", claimed.FullName)
+
+	// Claimed once: another Google account with the same email is refused.
+	_, err = uc.CreateNewAfterAuthCallback(google("2", "Bob@x.io"))
+	require.ErrorIs(t, err, entity.ErrOAuthAccountExists)
+
+	// A row created before invited usernames existed.
+	var old uint
+	require.NoError(t, db.Get(
+		&old, `INSERT INTO users (email, initial_from) VALUES ('old@x.io', 'google') RETURNING id`,
+	))
+	claimed, err = uc.CreateNewAfterAuthCallback(google("3", "old@x.io"))
+	require.NoError(t, err)
+	require.Equal(t, old, claimed.Id)
+}
+
+func TestUserRepository_ClaimInvited_RefusesAccountsWithAnOwner(t *testing.T) {
+	repo, db := setupRepo(t)
+	rows := []struct{ username, email, password, source string }{
+		{"owner", "password@x.io", "hash", "podzone"},
+		// Registered with an empty password: its owner still holds a session.
+		{"", "empty-password@x.io", "", "podzone"},
+		{"invited_1", "invited-with-password@x.io", "hash", "google"},
+		{"google_1", "google@x.io", "", "google"},
+	}
+	for _, r := range rows {
+		_, err := db.Exec(
+			`INSERT INTO users (username, email, password, initial_from) VALUES ($1, $2, $3, $4)`,
+			r.username, r.email, r.password, r.source,
+		)
+		require.NoError(t, err)
+		_, err = repo.ClaimInvited(entity.User{Username: "google_9", Email: r.email})
+		require.ErrorIs(t, err, entity.ErrUserNotFound, r.email)
+	}
+}
+
 func TestUserRepository_ListSearchesAndPaginates(t *testing.T) {
 	repo, db := setupRepo(t)
 

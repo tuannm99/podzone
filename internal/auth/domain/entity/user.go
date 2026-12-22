@@ -3,6 +3,7 @@ package entity
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -32,7 +33,17 @@ const (
 	// GoogleUsernamePrefix is reserved: a Google account is stored under this
 	// prefix followed by Google's stable subject id.
 	GoogleUsernamePrefix = "google_"
+
+	// InvitedUsernamePrefix is reserved: it marks an account created for an
+	// email that somebody else added, which nobody has signed in to yet.
+	InvitedUsernamePrefix = "invited_"
 )
+
+// IsReservedUsername reports whether registration must refuse the username.
+func IsReservedUsername(username string) bool {
+	return strings.HasPrefix(username, GoogleUsernamePrefix) ||
+		strings.HasPrefix(username, InvitedUsernamePrefix)
+}
 
 func CheckPassword(hashedPassword, plainPassword string) error {
 	err := bcrypt.CompareHashAndPassword([]byte(hashedPassword), []byte(plainPassword))

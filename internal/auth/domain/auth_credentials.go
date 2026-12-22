@@ -32,7 +32,7 @@ func (u *authInteractorImpl) Login(ctx context.Context, username, password strin
 }
 
 func (u *authInteractorImpl) Register(ctx context.Context, req inputport.RegisterCmd) (*inputport.AuthResult, error) {
-	if strings.HasPrefix(req.Username, entity.GoogleUsernamePrefix) {
+	if entity.IsReservedUsername(req.Username) {
 		return nil, entity.ErrUsernameExisted
 	}
 	user, err := u.userRepository.Create(
