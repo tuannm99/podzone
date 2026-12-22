@@ -87,6 +87,7 @@ packages:
     interfaces:
       StoreUsecase:
       StoreRepository:
+      StoreAccess:
 
   github.com/tuannm99/podzone/internal/backoffice/domain/catalog:
     config:

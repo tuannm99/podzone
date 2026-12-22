@@ -72,9 +72,9 @@ func TestPermissionForField(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, "store:deactivate", permission)
 
-	permission, ok = permissionForField("Query", "stores")
-	require.True(t, ok)
-	assert.Equal(t, "store:read", permission)
+	_, ok = permissionForField("Query", "stores")
+	assert.False(t, ok)
+	assert.True(t, checkedByUsecase("Query", "stores"))
 
 	permission, ok = permissionForField("Query", "routedOrderActivities")
 	require.True(t, ok)
@@ -93,7 +93,6 @@ func TestBackofficeGraphQLRootFieldsRequirePermissionMapping(t *testing.T) {
 		{
 			object: "Query",
 			fields: []string{
-				"stores",
 				"store",
 				"productSetupSnapshot",
 				"routedOrders",

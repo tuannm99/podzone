@@ -12,6 +12,7 @@ import (
 
 	storectx "github.com/tuannm99/podzone/internal/backoffice/domain/store"
 	"github.com/tuannm99/podzone/internal/backoffice/migrations"
+	"github.com/tuannm99/podzone/pkg/collection"
 	"github.com/tuannm99/podzone/pkg/pdtenantdb"
 	pdtenantdbmocks "github.com/tuannm99/podzone/pkg/pdtenantdb/mocks"
 	"github.com/tuannm99/podzone/pkg/testkit"
@@ -109,4 +110,46 @@ func TestStoreRepository_FindByIDAndUpdateStatus_IgnoreOwnerID(t *testing.T) {
 	updated, err := repo.FindByID(memberCtx, "store-1")
 	require.NoError(t, err)
 	require.Equal(t, storectx.StoreStatusInactive, updated.Status)
+}
+
+// A store created by a colleague is listed, and the total counts only what the
+// caller may read.
+func TestStoreRepository_FindPage_ReturnsOnlyTheGivenStores(t *testing.T) {
+	skipIfDockerUnavailable(t)
+	info := testkit.PostgresInfo(t)
+	tenantID := "tenant-store-list"
+	manager := newRepositoryTestManager(t, info, map[string]pdtenantdb.Placement{
+		tenantID: {
+			TenantID:    tenantID,
+			ClusterName: "pg-01",
+			Mode:        pdtenantdb.ModeSchema,
+			DBName:      info.DBName,
+			SchemaName:  fmt.Sprintf("t_store_list_%d", time.Now().UnixNano()),
+		},
+	})
+	t.Cleanup(func() { _ = manager.CloseAll() })
+	repo := New(manager)
+	ctx := toolkit.WithUserID(toolkit.WithTenantID(context.Background(), tenantID), "reader")
+	for _, id := range []string{"store-1", "store-2", "store-3"} {
+		require.NoError(t, repo.Create(ctx, storectx.Store{
+			ID: id, Name: id, OwnerID: "creator", Status: storectx.StoreStatusActive,
+			CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+		}))
+	}
+
+	ids, err := repo.ListIDs(ctx)
+	require.NoError(t, err)
+	require.Equal(t, []string{"store-1", "store-2", "store-3"}, ids)
+
+	query := collection.Query{PageSize: 1, SortBy: "name", SortDirection: collection.SortAscending}.Normalize()
+	page, err := repo.FindPage(ctx, []string{"store-1", "store-3"}, query)
+	require.NoError(t, err)
+	require.Equal(t, int64(2), page.Total)
+	require.Len(t, page.Items, 1)
+	require.Equal(t, "store-1", page.Items[0].ID)
+
+	page, err = repo.FindPage(ctx, nil, query)
+	require.NoError(t, err)
+	require.Zero(t, page.Total)
+	require.Empty(t, page.Items)
 }

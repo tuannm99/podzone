@@ -222,8 +222,8 @@ func (_c *MockStoreRepository_FindByID_Call) RunAndReturn(run func(ctx context.C
 }
 
 // FindPage provides a mock function for the type MockStoreRepository
-func (_mock *MockStoreRepository) FindPage(ctx context.Context, query collection.Query) (collection.Page[store.Store], error) {
-	ret := _mock.Called(ctx, query)
+func (_mock *MockStoreRepository) FindPage(ctx context.Context, storeIDs []string, query collection.Query) (collection.Page[store.Store], error) {
+	ret := _mock.Called(ctx, storeIDs, query)
 
 	if len(ret) == 0 {
 		panic("no return value specified for FindPage")
@@ -231,16 +231,16 @@ func (_mock *MockStoreRepository) FindPage(ctx context.Context, query collection
 
 	var r0 collection.Page[store.Store]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, collection.Query) (collection.Page[store.Store], error)); ok {
-		return returnFunc(ctx, query)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, collection.Query) (collection.Page[store.Store], error)); ok {
+		return returnFunc(ctx, storeIDs, query)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, collection.Query) collection.Page[store.Store]); ok {
-		r0 = returnFunc(ctx, query)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, collection.Query) collection.Page[store.Store]); ok {
+		r0 = returnFunc(ctx, storeIDs, query)
 	} else {
 		r0 = ret.Get(0).(collection.Page[store.Store])
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, collection.Query) error); ok {
-		r1 = returnFunc(ctx, query)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []string, collection.Query) error); ok {
+		r1 = returnFunc(ctx, storeIDs, query)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -254,24 +254,30 @@ type MockStoreRepository_FindPage_Call struct {
 
 // FindPage is a helper method to define mock.On call
 //   - ctx context.Context
+//   - storeIDs []string
 //   - query collection.Query
-func (_e *MockStoreRepository_Expecter) FindPage(ctx interface{}, query interface{}) *MockStoreRepository_FindPage_Call {
-	return &MockStoreRepository_FindPage_Call{Call: _e.mock.On("FindPage", ctx, query)}
+func (_e *MockStoreRepository_Expecter) FindPage(ctx interface{}, storeIDs interface{}, query interface{}) *MockStoreRepository_FindPage_Call {
+	return &MockStoreRepository_FindPage_Call{Call: _e.mock.On("FindPage", ctx, storeIDs, query)}
 }
 
-func (_c *MockStoreRepository_FindPage_Call) Run(run func(ctx context.Context, query collection.Query)) *MockStoreRepository_FindPage_Call {
+func (_c *MockStoreRepository_FindPage_Call) Run(run func(ctx context.Context, storeIDs []string, query collection.Query)) *MockStoreRepository_FindPage_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 collection.Query
+		var arg1 []string
 		if args[1] != nil {
-			arg1 = args[1].(collection.Query)
+			arg1 = args[1].([]string)
+		}
+		var arg2 collection.Query
+		if args[2] != nil {
+			arg2 = args[2].(collection.Query)
 		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -282,7 +288,69 @@ func (_c *MockStoreRepository_FindPage_Call) Return(page collection.Page[store.S
 	return _c
 }
 
-func (_c *MockStoreRepository_FindPage_Call) RunAndReturn(run func(ctx context.Context, query collection.Query) (collection.Page[store.Store], error)) *MockStoreRepository_FindPage_Call {
+func (_c *MockStoreRepository_FindPage_Call) RunAndReturn(run func(ctx context.Context, storeIDs []string, query collection.Query) (collection.Page[store.Store], error)) *MockStoreRepository_FindPage_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListIDs provides a mock function for the type MockStoreRepository
+func (_mock *MockStoreRepository) ListIDs(ctx context.Context) ([]string, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListIDs")
+	}
+
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]string, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []string); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStoreRepository_ListIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListIDs'
+type MockStoreRepository_ListIDs_Call struct {
+	*mock.Call
+}
+
+// ListIDs is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockStoreRepository_Expecter) ListIDs(ctx interface{}) *MockStoreRepository_ListIDs_Call {
+	return &MockStoreRepository_ListIDs_Call{Call: _e.mock.On("ListIDs", ctx)}
+}
+
+func (_c *MockStoreRepository_ListIDs_Call) Run(run func(ctx context.Context)) *MockStoreRepository_ListIDs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStoreRepository_ListIDs_Call) Return(strings []string, err error) *MockStoreRepository_ListIDs_Call {
+	_c.Call.Return(strings, err)
+	return _c
+}
+
+func (_c *MockStoreRepository_ListIDs_Call) RunAndReturn(run func(ctx context.Context) ([]string, error)) *MockStoreRepository_ListIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }

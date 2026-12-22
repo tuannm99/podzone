@@ -43,7 +43,7 @@ var Module = fx.Options(
 	fx.Provide(
 		newTenantDBConfig,
 		boconfig.NewConfigFromKoanf,
-		fx.Annotate(NewTenantAuthorizer, fx.As(new(TenantAuthorizer))),
+		fx.Annotate(NewTenantAuthorizer, fx.As(new(TenantAuthorizer)), fx.As(new(storectx.StoreAccess))),
 
 		fx.Annotate(NewTenantBootstrapper, fx.As(new(TenantBootstrapper)), fx.As(new(tenancy.Readiness))),
 		fx.Annotate(storeaccess.New, fx.As(new(storeaccess.Access))),

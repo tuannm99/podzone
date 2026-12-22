@@ -12,26 +12,36 @@ import (
 )
 
 type Interactor struct {
-	repo  storectx.StoreRepository
-	ids   ddd.IDGenerator
-	clock ddd.Clock
+	repo   storectx.StoreRepository
+	access storectx.StoreAccess
+	ids    ddd.IDGenerator
+	clock  ddd.Clock
 }
 
 var _ storectx.StoreUsecase = (*Interactor)(nil)
 
 func NewInteractor(
 	repo storectx.StoreRepository,
+	access storectx.StoreAccess,
 	ids ddd.IDGenerator,
 	clock ddd.Clock,
 ) storectx.StoreUsecase {
-	return &Interactor{repo: repo, ids: ids, clock: clock}
+	return &Interactor{repo: repo, access: access, ids: ids, clock: clock}
 }
 
 func (i *Interactor) ListStores(
 	ctx context.Context,
 	query storectx.ListStoresQuery,
 ) (collection.Page[storectx.Store], error) {
-	return i.repo.FindPage(ctx, query.Collection.Normalize())
+	storeIDs, err := i.repo.ListIDs(ctx)
+	if err != nil {
+		return collection.Page[storectx.Store]{}, err
+	}
+	readable, err := i.access.ReadableStoreIDs(ctx, storeIDs)
+	if err != nil {
+		return collection.Page[storectx.Store]{}, err
+	}
+	return i.repo.FindPage(ctx, readable, query.Collection.Normalize())
 }
 
 func (i *Interactor) GetStore(ctx context.Context, query storectx.GetStoreQuery) (*storectx.Store, error) {

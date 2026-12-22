@@ -40,19 +40,28 @@ func New(mgr pdtenantdb.Manager) storectx.StoreRepository {
 	return &Repository{mgr: mgr}
 }
 
+func (r *Repository) ListIDs(ctx context.Context) ([]string, error) {
+	query, args, err := psql.Select("id").From(storesTable).OrderBy("id").ToSql()
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	err = r.withTenantTx(ctx, func(tx *sqlx.Tx) error {
+		return tx.SelectContext(ctx, &ids, query, args...)
+	})
+	return ids, err
+}
+
 func (r *Repository) FindPage(
 	ctx context.Context,
+	storeIDs []string,
 	collectionQuery collection.Query,
 ) (collection.Page[storectx.Store], error) {
-	ownerID, err := toolkit.GetUserID(ctx)
-	if err != nil {
-		return collection.Page[storectx.Store]{}, err
-	}
 	normalized, predicates, orderBy, err := buildStoreCollectionQuery(collectionQuery)
 	if err != nil {
 		return collection.Page[storectx.Store]{}, err
 	}
-	predicates = append([]sq.Sqlizer{sq.Eq{"owner_id": ownerID}}, predicates...)
+	predicates = append([]sq.Sqlizer{sq.Eq{"id": storeIDs}}, predicates...)
 	var stores []storeRow
 	var total int64
 	if err := r.withTenantTx(ctx, func(tx *sqlx.Tx) error {

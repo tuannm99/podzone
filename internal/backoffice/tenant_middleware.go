@@ -140,6 +140,10 @@ func (m *TenantMiddleware) InterceptField(ctx context.Context, next graphql.Reso
 		return next(ctx)
 	}
 
+	if checkedByUsecase(fc.Object, fc.Field.Name) {
+		return next(ctx)
+	}
+
 	permission, ok := permissionForField(fc.Object, fc.Field.Name)
 	if !ok {
 		if requiresPermissionMapping(fc.Object) {
@@ -169,6 +173,12 @@ func (m *TenantMiddleware) InterceptField(ctx context.Context, next graphql.Reso
 		return nil, err
 	}
 	return next(ctx)
+}
+
+// checkedByUsecase lists fields whose usecase asks IAM about each item instead of
+// one permission up front.
+func checkedByUsecase(objectName, fieldName string) bool {
+	return objectName == "Query" && fieldName == "stores"
 }
 
 func requiresPermissionMapping(objectName string) bool {
@@ -233,7 +243,7 @@ func permissionForField(objectName, fieldName string) (string, bool) {
 	switch objectName {
 	case "Query":
 		switch fieldName {
-		case "stores", "store":
+		case "store":
 			return "store:read", true
 		case "productSetupSnapshot":
 			return "store_config:read", true
@@ -271,5 +281,5 @@ func resourceForPermission(ctx context.Context, tenantID string) string {
 	if storeID == "" {
 		return "*"
 	}
-	return "podzone:tenant/" + strings.TrimSpace(tenantID) + "/store/" + storeID
+	return storeResource(tenantID, storeID)
 }
