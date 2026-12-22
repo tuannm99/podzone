@@ -9,7 +9,7 @@ with IAM being the single source of truth for authorization decisions
 across all tenants, not a per-tenant resource.
 
 Schema built by reading all 23 schema-affecting migrations in
-`internal/iam/migrations/sql/` (0001–0029; some numbers are data-only and
+`internal/iam/migrations/sql/` (0001–0031; some numbers are data-only and
 add no new table/column — noted inline where relevant).
 
 ## Entity-Relationship Diagrams
@@ -477,3 +477,9 @@ statements, not inferred. The one soft (non-FK) relationship —
 `tenants.org_id` → `iam_organizations.id` — is called out explicitly
 because it looks like it should be a foreign key but isn't one in the
 actual migration.
+
+Added after that reading: 0030 (`store:read_all`) and 0031, both data-only. 0031
+adds `store:approve` and `store:read_all` to the managed platform policies.
+Platform and tenant access is decided from `iam_policy_statements`, so a new
+permission needs a row there as well as in `iam_role_permissions`;
+`internal/iam/migrations/migrations_test.go` checks this.
