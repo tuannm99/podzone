@@ -13,9 +13,11 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	orderentity "github.com/tuannm99/podzone/internal/backoffice/domain/order"
+	orderctx "github.com/tuannm99/podzone/internal/backoffice/domain/order"
 	routingentity "github.com/tuannm99/podzone/internal/backoffice/domain/routing"
+	"github.com/tuannm99/podzone/internal/backoffice/domain/shared"
 	"github.com/tuannm99/podzone/internal/backoffice/migrations"
+	"github.com/tuannm99/podzone/pkg/collection"
 	"github.com/tuannm99/podzone/pkg/ddd"
 	"github.com/tuannm99/podzone/pkg/pdtenantdb"
 	pdtenantdbmocks "github.com/tuannm99/podzone/pkg/pdtenantdb/mocks"
@@ -60,16 +62,17 @@ func TestOrderRoutingRepositoryPersistsTenantScopedOrders(t *testing.T) {
 	updatedAt := createdAt.Add(2 * time.Hour)
 
 	order := routingentity.RoutedOrder{
-		ID:           "ord-repo-1",
-		StoreID:      "store-repo-1",
-		CandidateID:  "cand-1",
-		ProductTitle: "Vintage Tee",
-		Partner:      "Print Partner A",
-		Quantity:     2,
-		Total:        "$40.00",
-		CustomerName: "Alex POD",
-		Status:       routingentity.RoutedOrderStatusShipped,
-		Timeline:     []string{"created", "shipment delivered"},
+		ID:              "ord-repo-1",
+		CustomerOrderID: "order-1",
+		Currency:        "USD",
+		StoreID:         "store-repo-1",
+		ProductTitle:    "Vintage Tee",
+		Partner:         "Print Partner A",
+		Quantity:        2,
+		Total:           usd(t, "$40.00"),
+		CustomerName:    "Alex POD",
+		Status:          routingentity.RoutedOrderStatusShipped,
+		Timeline:        []string{"created", "shipment delivered"},
 		ActivityLog: []routingentity.RoutedOrderActivity{
 			{
 				Type:    routingentity.RoutedOrderActivityTypeSystem,
@@ -102,13 +105,13 @@ func TestOrderRoutingRepositoryPersistsTenantScopedOrders(t *testing.T) {
 		IssueSlaDueAt:          &issueSLA,
 		RoutingBlockCode:       "",
 		RoutingBlockReason:     "",
-		BaseCostSnapshot:       "$16.00",
-		FulfillmentCost:        "$18.00",
-		ShippingCost:           "$5.50",
-		IssueCost:              "$2.00",
+		BaseCostSnapshot:       usd(t, "$16.00"),
+		FulfillmentCost:        usd(t, "$18.00"),
+		ShippingCost:           usd(t, "$5.50"),
+		IssueCost:              usd(t, "$2.00"),
 		IssueResolution:        routingentity.RoutedOrderIssueResolutionReprint,
 		IssueNotes:             "Reprint shipped",
-		RealizedMargin:         "$14.50",
+		RealizedMargin:         usd(t, "$14.50"),
 		SettlementStatus:       routingentity.RoutedOrderSettlementStatusPaid,
 		SettlementNotes:        "Settled",
 		ShippedAt:              &shippedAt,
@@ -118,20 +121,33 @@ func TestOrderRoutingRepositoryPersistsTenantScopedOrders(t *testing.T) {
 	}
 
 	ctxA := toolkit.WithTenantID(context.Background(), "tenant-orders-a")
-	saved, err := repo.Create(ctxA, order)
-	require.NoError(t, err)
-	require.Equal(t, "ord-repo-1", saved.ID)
-	require.Equal(t, ddd.Version(0), saved.AggregateVersion)
+	require.NoError(t, repo.CreateOrder(ctxA, routingentity.Order{
+		CustomerOrder: orderctx.CustomerOrder{
+			ID:              "order-1",
+			StoreID:         order.StoreID,
+			Buyer:           orderctx.Buyer{Name: order.CustomerName},
+			Address:         orderctx.Address{Line1: "1 Main St", City: "Austin", Country: "US"},
+			Currency:        "USD",
+			ShippingCharged: usd(t, "0"),
+			Discount:        usd(t, "0"),
+			Tax:             usd(t, "0"),
+			Lines: []orderctx.Line{{
+				ID: "line-1", RoutedOrderID: order.ID, ProductID: "p1", VariantID: "v1", Quantity: 2,
+				Title: "Vintage Tee", UnitPrice: usd(t, "20"), Discount: usd(t, "0"),
+			}},
+			CreatedAt: createdAt,
+			UpdatedAt: createdAt,
+		},
+		FulfillmentOrders: []routingentity.RoutedOrder{order},
+	}, nil))
 
-	customerOrder, err := repo.GetCustomerOrder(ctxA, order.StoreID, order.ID)
+	got, err := repo.GetByID(ctxA, order.StoreID, order.ID)
 	require.NoError(t, err)
-	require.Equal(t, order.ID, customerOrder.AggregateID().String())
-	require.Equal(t, ddd.Version(0), customerOrder.AggregateVersion())
-	require.Equal(t, orderentity.StatusShipped, customerOrder.Snapshot().Status)
-
-	got, err := repo.GetByID(ctxA, "ord-repo-1")
-	require.NoError(t, err)
-	require.Equal(t, order.CandidateID, got.CandidateID)
+	require.Equal(t, "US", got.Country)
+	require.Equal(t, "p1", got.Lines[0].ProductID)
+	require.Equal(t, "$14.50", got.RealizedMargin.Format())
+	_, err = repo.GetByID(ctxA, "another-store", order.ID)
+	require.ErrorIs(t, err, routingentity.ErrRoutedOrderNotFound)
 	require.Equal(t, order.StoreID, got.StoreID)
 	require.Equal(t, order.OperatorAssignee, got.OperatorAssignee)
 	require.NotNil(t, got.ShipmentSlaDueAt)
@@ -162,19 +178,14 @@ func TestOrderRoutingRepositoryPersistsTenantScopedOrders(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, ddd.Version(1), updated.AggregateVersion)
 
-	customerOrder, err = repo.GetCustomerOrder(ctxA, order.StoreID, order.ID)
-	require.NoError(t, err)
-	require.Equal(t, ddd.Version(1), customerOrder.AggregateVersion())
-	require.Equal(t, "ops.next", customerOrder.Snapshot().OperatorAssignee)
-
 	staleOrder.OperatorAssignee = "ops.stale"
 	_, err = repo.Update(ctxA, staleOrder)
 	require.ErrorIs(t, err, ddd.ErrVersionConflict)
 
-	list, err := repo.List(ctxA)
+	page, err := repo.ListPageByStore(ctxA, order.StoreID, collection.Query{})
 	require.NoError(t, err)
-	require.Len(t, list, 1)
-	require.Equal(t, "ord-repo-1", list[0].ID)
+	require.Len(t, page.Items, 1)
+	require.Equal(t, "ops.next", page.Items[0].OperatorAssignee)
 
 	feedPage, err := repo.ListActivityFeed(ctxA, routingentity.RoutedOrderActivityFeedQuery{
 		ActivityType:  "all",
@@ -201,7 +212,7 @@ func TestOrderRoutingRepositoryPersistsTenantScopedOrders(t *testing.T) {
 	require.Equal(t, routingentity.RoutedOrderActivityTypeShipmentNote, filteredFeed.Entries[0].Activity.Type)
 
 	ctxB := toolkit.WithTenantID(context.Background(), "tenant-orders-b")
-	_, err = repo.GetByID(ctxB, "ord-repo-1")
+	_, err = repo.GetByID(ctxB, order.StoreID, order.ID)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "routed order not found")
 
@@ -402,7 +413,16 @@ func TestOrderRoutingRepositoryBackfillsLegacyActivityLogOnLegacyMigration(t *te
 	})
 	require.NoError(t, err)
 
-	repo := NewOrderRoutingRepository(manager)
+	repo := New(manager)
+	// The schema above has no product setup tables, and 0019 still turns the order into
+	// one with a line.
+	order, err := repo.GetOrder(ctx, "store-legacy-1", "ord-legacy-1")
+	require.NoError(t, err)
+	require.Equal(t, "$24.00", order.Total().Format())
+	require.Equal(t, "$14.00", order.Margin().Format())
+	require.Empty(t, order.Address.Country)
+	require.Equal(t, "Legacy Tee", order.FulfillmentOrders[0].Lines[0].Title)
+
 	feedPage, err := repo.ListActivityFeed(ctx, routingentity.RoutedOrderActivityFeedQuery{
 		ActivityType:  "all",
 		Limit:         10,
@@ -502,4 +522,11 @@ func newRepositoryTestManagerWithBootstrap(
 		SharedDB:          info.DBName,
 		OnSchemaBootstrap: onSchemaBootstrap,
 	}, resolver, registry)
+}
+
+func usd(t *testing.T, raw string) shared.Money {
+	t.Helper()
+	money, err := shared.ParseMoney(raw, shared.CurrencyUSD)
+	require.NoError(t, err)
+	return money
 }

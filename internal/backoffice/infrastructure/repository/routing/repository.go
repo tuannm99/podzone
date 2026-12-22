@@ -5,8 +5,6 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -16,6 +14,8 @@ import (
 
 	orderctx "github.com/tuannm99/podzone/internal/backoffice/domain/order"
 	routingctx "github.com/tuannm99/podzone/internal/backoffice/domain/routing"
+	"github.com/tuannm99/podzone/internal/backoffice/domain/shared"
+	"github.com/tuannm99/podzone/internal/backoffice/infrastructure/repository/sqlrow"
 	"github.com/tuannm99/podzone/pkg/collection"
 	"github.com/tuannm99/podzone/pkg/ddd"
 	"github.com/tuannm99/podzone/pkg/pdtenantdb"
@@ -24,63 +24,58 @@ import (
 
 var psql = sq.StatementBuilder.PlaceholderFormat(sq.Dollar)
 
-const aggregateVersionColumn = "COALESCE((SELECT aggregate_version FROM customer_orders " +
-	"WHERE customer_orders.id = routed_orders.id), 0) AS aggregate_version"
-
 type OrderRoutingRepositoryImpl struct {
 	mgr pdtenantdb.Manager
 }
 
 var (
-	_ routingctx.OrderRoutingRepository     = (*OrderRoutingRepositoryImpl)(nil)
-	_ orderctx.CustomerOrderQueryRepository = (*OrderRoutingRepositoryImpl)(nil)
+	_ routingctx.OrderRoutingRepository  = (*OrderRoutingRepositoryImpl)(nil)
+	_ routingctx.CustomerOrderRepository = (*OrderRoutingRepositoryImpl)(nil)
 )
 
 func New(mgr pdtenantdb.Manager) *OrderRoutingRepositoryImpl {
 	return &OrderRoutingRepositoryImpl{mgr: mgr}
 }
 
-func NewOrderRoutingRepository(mgr pdtenantdb.Manager) routingctx.OrderRoutingRepository {
-	return New(mgr)
-}
-
 type routedOrderRow struct {
-	ID                     string       `db:"id"`
-	AggregateVersion       ddd.Version  `db:"aggregate_version"`
-	StoreID                string       `db:"store_id"`
-	CandidateID            string       `db:"candidate_id"`
-	ProductTitle           string       `db:"product_title"`
-	Partner                string       `db:"partner"`
-	Quantity               int          `db:"quantity"`
-	Total                  string       `db:"total"`
-	CustomerName           string       `db:"customer_name"`
-	Status                 string       `db:"status"`
-	TimelineJSON           string       `db:"timeline_json"`
-	ExceptionType          string       `db:"exception_type"`
-	ExceptionStatus        string       `db:"exception_status"`
-	ShipmentStatus         string       `db:"shipment_status"`
-	ShipmentCarrier        string       `db:"shipment_carrier"`
-	ShipmentTrackingNumber string       `db:"shipment_tracking_number"`
-	ShipmentTrackingURL    string       `db:"shipment_tracking_url"`
-	ShipmentNotes          string       `db:"shipment_notes"`
-	OperatorAssignee       string       `db:"operator_assignee"`
-	ShipmentSlaDueAt       sql.NullTime `db:"shipment_sla_due_at"`
-	IssueSlaDueAt          sql.NullTime `db:"issue_sla_due_at"`
-	RoutingBlockCode       string       `db:"routing_block_code"`
-	RoutingBlockReason     string       `db:"routing_block_reason"`
-	BaseCostSnapshot       string       `db:"base_cost_snapshot"`
-	FulfillmentCost        string       `db:"fulfillment_cost"`
-	ShippingCost           string       `db:"shipping_cost"`
-	IssueCost              string       `db:"issue_cost"`
-	IssueResolution        string       `db:"issue_resolution"`
-	IssueNotes             string       `db:"issue_notes"`
-	RealizedMargin         string       `db:"realized_margin"`
-	SettlementStatus       string       `db:"settlement_status"`
-	SettlementNotes        string       `db:"settlement_notes"`
-	ShippedAt              sql.NullTime `db:"shipped_at"`
-	DeliveredAt            sql.NullTime `db:"delivered_at"`
-	CreatedAt              time.Time    `db:"created_at"`
-	UpdatedAt              time.Time    `db:"updated_at"`
+	ID                     string         `db:"id"`
+	AggregateVersion       ddd.Version    `db:"aggregate_version"`
+	StoreID                string         `db:"store_id"`
+	CustomerOrderID        sql.NullString `db:"customer_order_id"`
+	Currency               string         `db:"currency"`
+	PartnerID              sql.NullString `db:"partner_id"`
+	ProductTitle           string         `db:"product_title"`
+	Partner                string         `db:"partner"`
+	Quantity               int            `db:"quantity"`
+	Total                  *int64         `db:"total_amount"`
+	CustomerName           string         `db:"customer_name"`
+	Status                 string         `db:"status"`
+	TimelineJSON           string         `db:"timeline_json"`
+	ExceptionType          string         `db:"exception_type"`
+	ExceptionStatus        string         `db:"exception_status"`
+	ShipmentStatus         string         `db:"shipment_status"`
+	ShipmentCarrier        string         `db:"shipment_carrier"`
+	ShipmentTrackingNumber string         `db:"shipment_tracking_number"`
+	ShipmentTrackingURL    string         `db:"shipment_tracking_url"`
+	ShipmentNotes          string         `db:"shipment_notes"`
+	OperatorAssignee       string         `db:"operator_assignee"`
+	ShipmentSlaDueAt       sql.NullTime   `db:"shipment_sla_due_at"`
+	IssueSlaDueAt          sql.NullTime   `db:"issue_sla_due_at"`
+	RoutingBlockCode       string         `db:"routing_block_code"`
+	RoutingBlockReason     string         `db:"routing_block_reason"`
+	BaseCostSnapshot       *int64         `db:"base_cost_amount"`
+	FulfillmentCost        *int64         `db:"fulfillment_cost_amount"`
+	ShippingCost           *int64         `db:"shipping_cost_amount"`
+	IssueCost              *int64         `db:"issue_cost_amount"`
+	IssueResolution        string         `db:"issue_resolution"`
+	IssueNotes             string         `db:"issue_notes"`
+	RealizedMargin         *int64         `db:"realized_margin_amount"`
+	SettlementStatus       string         `db:"settlement_status"`
+	SettlementNotes        string         `db:"settlement_notes"`
+	ShippedAt              sql.NullTime   `db:"shipped_at"`
+	DeliveredAt            sql.NullTime   `db:"delivered_at"`
+	CreatedAt              time.Time      `db:"created_at"`
+	UpdatedAt              time.Time      `db:"updated_at"`
 }
 
 type routedOrderActivityRow struct {
@@ -97,114 +92,6 @@ type routedOrderActivityRow struct {
 	CreatedAt        time.Time `db:"created_at"`
 }
 
-type customerOrderRow struct {
-	ID                 string       `db:"id"`
-	AggregateVersion   ddd.Version  `db:"aggregate_version"`
-	StoreID            string       `db:"store_id"`
-	CandidateID        string       `db:"candidate_id"`
-	ProductTitle       string       `db:"product_title"`
-	Quantity           int          `db:"quantity"`
-	Total              string       `db:"total"`
-	CustomerName       string       `db:"customer_name"`
-	Status             string       `db:"status"`
-	Partner            string       `db:"partner"`
-	OperatorAssignee   string       `db:"operator_assignee"`
-	ShipmentSlaDueAt   sql.NullTime `db:"shipment_sla_due_at"`
-	IssueSlaDueAt      sql.NullTime `db:"issue_sla_due_at"`
-	ExceptionStatus    string       `db:"exception_status"`
-	RoutingBlockCode   string       `db:"routing_block_code"`
-	RoutingBlockReason string       `db:"routing_block_reason"`
-	SettlementStatus   string       `db:"settlement_status"`
-	UpdatedAt          time.Time    `db:"updated_at"`
-}
-
-func (r *OrderRoutingRepositoryImpl) GetCustomerOrder(
-	ctx context.Context,
-	storeID string,
-	orderID string,
-) (*orderctx.CustomerOrder, error) {
-	query, args, err := psql.
-		Select(
-			"id",
-			"aggregate_version",
-			"store_id",
-			"candidate_id",
-			"product_title",
-			"quantity",
-			"total",
-			"customer_name",
-			"status",
-			"partner",
-			"operator_assignee",
-			"shipment_sla_due_at",
-			"issue_sla_due_at",
-			"exception_status",
-			"routing_block_code",
-			"routing_block_reason",
-			"settlement_status",
-			"updated_at",
-		).
-		From("customer_orders").
-		Where(sq.Eq{"id": strings.TrimSpace(orderID), "store_id": strings.TrimSpace(storeID)}).
-		ToSql()
-	if err != nil {
-		return nil, err
-	}
-
-	var row customerOrderRow
-	if err := r.withTenantTx(ctx, func(tx *sqlx.Tx) error {
-		if err := tx.GetContext(ctx, &row, query, args...); err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				return ddd.ErrNotFound
-			}
-			return err
-		}
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-
-	var shipmentSlaDueAt *time.Time
-	if row.ShipmentSlaDueAt.Valid {
-		shipmentSlaDueAt = &row.ShipmentSlaDueAt.Time
-	}
-	var issueSlaDueAt *time.Time
-	if row.IssueSlaDueAt.Valid {
-		issueSlaDueAt = &row.IssueSlaDueAt.Time
-	}
-	return orderctx.RehydrateCustomerOrder(orderctx.CustomerOrderSnapshot{
-		ID:                 row.ID,
-		Version:            row.AggregateVersion,
-		StoreID:            row.StoreID,
-		CandidateID:        row.CandidateID,
-		ProductTitle:       row.ProductTitle,
-		Quantity:           row.Quantity,
-		Total:              row.Total,
-		CustomerName:       row.CustomerName,
-		Status:             row.Status,
-		Partner:            row.Partner,
-		OperatorAssignee:   row.OperatorAssignee,
-		ShipmentSlaDueAt:   shipmentSlaDueAt,
-		IssueSlaDueAt:      issueSlaDueAt,
-		ExceptionStatus:    row.ExceptionStatus,
-		RoutingBlockCode:   row.RoutingBlockCode,
-		RoutingBlockReason: row.RoutingBlockReason,
-		SettlementStatus:   row.SettlementStatus,
-		UpdatedAt:          row.UpdatedAt,
-	})
-}
-
-func (r *OrderRoutingRepositoryImpl) List(ctx context.Context) ([]routingctx.RoutedOrder, error) {
-	return r.list(ctx, "")
-}
-
-func (r *OrderRoutingRepositoryImpl) ListByStore(
-	ctx context.Context,
-	storeID string,
-) ([]routingctx.RoutedOrder, error) {
-	return r.list(ctx, strings.TrimSpace(storeID))
-}
-
 func (r *OrderRoutingRepositoryImpl) ListPageByStore(
 	ctx context.Context,
 	storeID string,
@@ -218,17 +105,7 @@ func (r *OrderRoutingRepositoryImpl) ListPageByStore(
 		return collection.Page[routingctx.RoutedOrder]{}, err
 	}
 	countBuilder := psql.Select("COUNT(*)").From("routed_orders")
-	rowsBuilder := psql.Select(
-		"id", aggregateVersionColumn, "store_id", "candidate_id", "product_title",
-		"partner", "quantity", "total", "customer_name", "status", "timeline_json",
-		"exception_type", "exception_status", "shipment_status", "shipment_carrier",
-		"shipment_tracking_number", "shipment_tracking_url", "shipment_notes",
-		"operator_assignee", "shipment_sla_due_at", "issue_sla_due_at",
-		"routing_block_code", "routing_block_reason", "base_cost_snapshot",
-		"fulfillment_cost", "shipping_cost", "issue_cost", "issue_resolution",
-		"issue_notes", "realized_margin", "settlement_status", "settlement_notes",
-		"shipped_at", "delivered_at", "created_at", "updated_at",
-	).From("routed_orders")
+	rowsBuilder := selectRoutedOrders()
 	for _, predicate := range where {
 		countBuilder = countBuilder.Where(predicate)
 		rowsBuilder = rowsBuilder.Where(predicate)
@@ -238,7 +115,7 @@ func (r *OrderRoutingRepositoryImpl) ListPageByStore(
 		return collection.Page[routingctx.RoutedOrder]{}, err
 	}
 	rowsSQL, rowsArgs, err := rowsBuilder.
-		OrderBy(orderBy).
+		OrderBy(orderBy, "id").
 		Limit(uint64(normalized.PageSize)).
 		Offset(uint64(normalized.Offset())).
 		ToSql()
@@ -247,179 +124,98 @@ func (r *OrderRoutingRepositoryImpl) ListPageByStore(
 	}
 
 	var total int64
-	var rows []routedOrderRow
-	var activitiesByOrderID map[string][]routingctx.RoutedOrderActivity
+	var items []routingctx.RoutedOrder
 	if err := r.withTenantTx(ctx, func(tx *sqlx.Tx) error {
 		if err := tx.GetContext(ctx, &total, countSQL, countArgs...); err != nil {
 			return err
 		}
-		if err := tx.SelectContext(ctx, &rows, rowsSQL, rowsArgs...); err != nil {
-			return err
-		}
-		activitiesByOrderID, err = loadOrderActivitiesByOrderIDs(ctx, tx, collectOrderIDs(rows))
+		items, err = loadRoutedOrders(ctx, tx, rowsSQL, rowsArgs, true)
 		return err
 	}); err != nil {
 		return collection.Page[routingctx.RoutedOrder]{}, err
 	}
-	items := make([]routingctx.RoutedOrder, 0, len(rows))
-	for _, row := range rows {
-		order, err := mapRoutedOrderRow(row, activitiesByOrderID[row.ID])
-		if err != nil {
-			return collection.Page[routingctx.RoutedOrder]{}, err
-		}
-		items = append(items, order)
-	}
 	return collection.NewPage(items, total, normalized), nil
 }
 
-func (r *OrderRoutingRepositoryImpl) list(ctx context.Context, storeID string) ([]routingctx.RoutedOrder, error) {
-	builder := psql.
-		Select(
-			"id",
-			aggregateVersionColumn,
-			"store_id",
-			"candidate_id",
-			"product_title",
-			"partner",
-			"quantity",
-			"total",
-			"customer_name",
-			"status",
-			"timeline_json",
-			"exception_type",
-			"exception_status",
-			"shipment_status",
-			"shipment_carrier",
-			"shipment_tracking_number",
-			"shipment_tracking_url",
-			"shipment_notes",
-			"operator_assignee",
-			"shipment_sla_due_at",
-			"issue_sla_due_at",
-			"routing_block_code",
-			"routing_block_reason",
-			"base_cost_snapshot",
-			"fulfillment_cost",
-			"shipping_cost",
-			"issue_cost",
-			"issue_resolution",
-			"issue_notes",
-			"realized_margin",
-			"settlement_status",
-			"settlement_notes",
-			"shipped_at",
-			"delivered_at",
-			"created_at",
-			"updated_at",
-		).
-		From("routed_orders")
-	if storeID != "" {
-		builder = builder.Where(sq.Eq{"store_id": storeID})
-	}
-	query, args, err := psql.
-		Select("*").
-		FromSelect(builder, "routed_orders_scoped").
-		OrderBy("created_at DESC").
-		ToSql()
+func (r *OrderRoutingRepositoryImpl) GetByID(
+	ctx context.Context,
+	storeID string,
+	id string,
+) (*routingctx.RoutedOrder, error) {
+	query, args, err := selectRoutedOrders().Where(sq.Eq{"id": id, "store_id": storeID}).ToSql()
 	if err != nil {
 		return nil, err
 	}
-
-	var rows []routedOrderRow
-	var activitiesByOrderID map[string][]routingctx.RoutedOrderActivity
+	var orders []routingctx.RoutedOrder
 	if err := r.withTenantTx(ctx, func(tx *sqlx.Tx) error {
-		if err := tx.SelectContext(ctx, &rows, query, args...); err != nil {
-			return err
-		}
-		var loadErr error
-		activitiesByOrderID, loadErr = loadOrderActivitiesByOrderIDs(ctx, tx, collectOrderIDs(rows))
-		return loadErr
+		orders, err = loadRoutedOrders(ctx, tx, query, args, true)
+		return err
 	}); err != nil {
 		return nil, err
 	}
+	if len(orders) == 0 {
+		return nil, routingctx.ErrRoutedOrderNotFound
+	}
+	return &orders[0], nil
+}
 
-	out := make([]routingctx.RoutedOrder, 0, len(rows))
+func selectRoutedOrders() sq.SelectBuilder {
+	return sqlrow.SelectFrom[routedOrderRow](psql, "routed_orders").Column(
+		"COALESCE((SELECT co.country FROM customer_orders co " +
+			"WHERE co.id = routed_orders.customer_order_id), '') AS ship_country",
+	)
+}
+
+// loadRoutedOrders runs a query made with selectRoutedOrders and adds the lines and,
+// if asked, the activity logs.
+func loadRoutedOrders(
+	ctx context.Context,
+	tx *sqlx.Tx,
+	query string,
+	args []any,
+	withActivities bool,
+) ([]routingctx.RoutedOrder, error) {
+	var rows []struct {
+		routedOrderRow
+		Country string `db:"ship_country"`
+	}
+	if err := tx.SelectContext(ctx, &rows, query, args...); err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(rows))
+	currencies := make(map[string]string, len(rows))
 	for _, row := range rows {
-		order, err := mapRoutedOrderRow(row, activitiesByOrderID[row.ID])
+		ids = append(ids, row.ID)
+		currencies[row.ID] = row.Currency
+	}
+	lines, err := loadLines(ctx, tx, "routed_order_id", ids)
+	if err != nil {
+		return nil, err
+	}
+	linesByOrder := make(map[string][]orderctx.Line, len(rows))
+	for _, line := range lines {
+		linesByOrder[line.RoutedOrderID] = append(
+			linesByOrder[line.RoutedOrderID],
+			line.toLine(currencies[line.RoutedOrderID]),
+		)
+	}
+	activities := map[string][]routingctx.RoutedOrderActivity{}
+	if withActivities {
+		if activities, err = loadOrderActivitiesByOrderIDs(ctx, tx, ids); err != nil {
+			return nil, err
+		}
+	}
+	orders := make([]routingctx.RoutedOrder, 0, len(rows))
+	for _, row := range rows {
+		order, err := mapRoutedOrderRow(row.routedOrderRow, activities[row.ID])
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, order)
+		order.Country = row.Country
+		order.Lines = linesByOrder[row.ID]
+		orders = append(orders, order)
 	}
-	return out, nil
-}
-
-func (r *OrderRoutingRepositoryImpl) GetByID(ctx context.Context, id string) (*routingctx.RoutedOrder, error) {
-	query, args, err := psql.
-		Select(
-			"id",
-			aggregateVersionColumn,
-			"store_id",
-			"candidate_id",
-			"product_title",
-			"partner",
-			"quantity",
-			"total",
-			"customer_name",
-			"status",
-			"timeline_json",
-			"exception_type",
-			"exception_status",
-			"shipment_status",
-			"shipment_carrier",
-			"shipment_tracking_number",
-			"shipment_tracking_url",
-			"shipment_notes",
-			"operator_assignee",
-			"shipment_sla_due_at",
-			"issue_sla_due_at",
-			"routing_block_code",
-			"routing_block_reason",
-			"base_cost_snapshot",
-			"fulfillment_cost",
-			"shipping_cost",
-			"issue_cost",
-			"issue_resolution",
-			"issue_notes",
-			"realized_margin",
-			"settlement_status",
-			"settlement_notes",
-			"shipped_at",
-			"delivered_at",
-			"created_at",
-			"updated_at",
-		).
-		From("routed_orders").
-		Where(sq.Eq{"id": id}).
-		ToSql()
-	if err != nil {
-		return nil, err
-	}
-
-	var row routedOrderRow
-	var activitiesByOrderID map[string][]routingctx.RoutedOrderActivity
-	if err := r.withTenantTx(ctx, func(tx *sqlx.Tx) error {
-		if err := tx.GetContext(ctx, &row, query, args...); err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				return fmt.Errorf("routed order not found")
-			}
-			return err
-		}
-		var loadErr error
-		activitiesByOrderID, loadErr = loadOrderActivitiesByOrderIDs(ctx, tx, []string{id})
-		if loadErr != nil {
-			return loadErr
-		}
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-
-	order, err := mapRoutedOrderRow(row, activitiesByOrderID[id])
-	if err != nil {
-		return nil, err
-	}
-	return &order, nil
+	return orders, nil
 }
 
 func (r *OrderRoutingRepositoryImpl) ListActivityFeed(
@@ -533,108 +329,52 @@ func (r *OrderRoutingRepositoryImpl) ListActivityFeed(
 	}, nil
 }
 
-func (r *OrderRoutingRepositoryImpl) Create(
-	ctx context.Context,
-	order routingctx.RoutedOrder,
-) (*routingctx.RoutedOrder, error) {
+func insertRoutedOrder(ctx context.Context, tx *sqlx.Tx, order routingctx.RoutedOrder) error {
 	timelineJSON, err := json.Marshal(order.Timeline)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	query, args, err := psql.
 		Insert("routed_orders").
 		Columns(
-			"id", "store_id", "candidate_id", "product_title", "partner", "quantity", "total", "customer_name", "status",
+			"id", "aggregate_version", "store_id", "customer_order_id", "partner_id", "currency",
+			"product_title", "partner", "quantity", "total_amount", "customer_name", "status",
 			"timeline_json", "exception_type", "exception_status", "shipment_status", "shipment_carrier",
 			"shipment_tracking_number", "shipment_tracking_url", "shipment_notes", "operator_assignee",
 			"shipment_sla_due_at", "issue_sla_due_at", "routing_block_code", "routing_block_reason",
-			"base_cost_snapshot", "fulfillment_cost", "shipping_cost", "issue_cost", "issue_resolution", "issue_notes",
-			"realized_margin", "settlement_status", "settlement_notes", "shipped_at", "delivered_at", "created_at",
-			"updated_at",
+			"base_cost_amount", "fulfillment_cost_amount", "shipping_cost_amount", "issue_cost_amount",
+			"issue_resolution", "issue_notes", "realized_margin_amount", "settlement_status", "settlement_notes",
+			"shipped_at", "delivered_at", "created_at", "updated_at",
 		).
 		Values(
-			order.ID, order.StoreID, order.CandidateID, order.ProductTitle, order.Partner, order.Quantity, order.Total,
-			order.CustomerName, order.Status, string(timelineJSON), order.ExceptionType, order.ExceptionStatus,
-			order.ShipmentStatus, order.ShipmentCarrier, order.ShipmentTrackingNumber, order.ShipmentTrackingURL,
-			order.ShipmentNotes, order.OperatorAssignee, order.ShipmentSlaDueAt, order.IssueSlaDueAt,
-			order.RoutingBlockCode, order.RoutingBlockReason, order.BaseCostSnapshot, order.FulfillmentCost,
-			order.ShippingCost, order.IssueCost, order.IssueResolution, order.IssueNotes, order.RealizedMargin,
-			order.SettlementStatus, order.SettlementNotes, order.ShippedAt, order.DeliveredAt, order.CreatedAt,
-			order.UpdatedAt,
+			order.ID, order.AggregateVersion, order.StoreID, nullable(order.CustomerOrderID),
+			nullable(order.PartnerID), order.Currency, order.ProductTitle, order.Partner, order.Quantity,
+			order.Total.MinorUnits(), order.CustomerName, order.Status, string(timelineJSON),
+			order.ExceptionType, order.ExceptionStatus, order.ShipmentStatus, order.ShipmentCarrier,
+			order.ShipmentTrackingNumber, order.ShipmentTrackingURL, order.ShipmentNotes,
+			order.OperatorAssignee, order.ShipmentSlaDueAt, order.IssueSlaDueAt, order.RoutingBlockCode,
+			order.RoutingBlockReason, order.BaseCostSnapshot.MinorUnits(), order.FulfillmentCost.MinorUnits(),
+			order.ShippingCost.MinorUnits(), order.IssueCost.MinorUnits(), order.IssueResolution,
+			order.IssueNotes, order.RealizedMargin.MinorUnits(), order.SettlementStatus, order.SettlementNotes,
+			order.ShippedAt, order.DeliveredAt, order.CreatedAt, order.UpdatedAt,
 		).
 		ToSql()
 	if err != nil {
-		return nil, err
+		return err
 	}
-	aggregateQuery, aggregateArgs, err := psql.
-		Insert("customer_orders").
-		Columns(
-			"id",
-			"aggregate_version",
-			"store_id",
-			"candidate_id",
-			"product_title",
-			"quantity",
-			"total",
-			"customer_name",
-			"status",
-			"partner",
-			"operator_assignee",
-			"shipment_sla_due_at",
-			"issue_sla_due_at",
-			"exception_status",
-			"routing_block_code",
-			"routing_block_reason",
-			"settlement_status",
-			"created_at",
-			"updated_at",
-		).
-		Values(
-			order.ID,
-			order.AggregateVersion,
-			order.StoreID,
-			order.CandidateID,
-			order.ProductTitle,
-			order.Quantity,
-			order.Total,
-			order.CustomerName,
-			order.Status,
-			order.Partner,
-			order.OperatorAssignee,
-			order.ShipmentSlaDueAt,
-			order.IssueSlaDueAt,
-			order.ExceptionStatus,
-			order.RoutingBlockCode,
-			order.RoutingBlockReason,
-			order.SettlementStatus,
-			order.CreatedAt,
-			order.UpdatedAt,
-		).
-		ToSql()
-	if err != nil {
-		return nil, err
+	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+		return err
 	}
-	if err := r.withTenantTx(ctx, func(tx *sqlx.Tx) error {
-		if _, err = tx.ExecContext(ctx, aggregateQuery, aggregateArgs...); err != nil {
-			return err
-		}
-		if _, err = tx.ExecContext(ctx, query, args...); err != nil {
-			return err
-		}
-		return insertOrderActivities(
-			ctx,
-			tx,
-			order.StoreID,
-			order.ID,
-			order.ProductTitle,
-			order.Partner,
-			order.OperatorAssignee,
-			order.ActivityLog,
-		)
-	}); err != nil {
-		return nil, err
-	}
-	return &order, nil
+	return insertOrderActivities(
+		ctx,
+		tx,
+		order.StoreID,
+		order.ID,
+		order.ProductTitle,
+		order.Partner,
+		order.OperatorAssignee,
+		order.ActivityLog,
+	)
 }
 
 func (r *OrderRoutingRepositoryImpl) Update(
@@ -647,13 +387,9 @@ func (r *OrderRoutingRepositoryImpl) Update(
 	}
 	query, args, err := psql.
 		Update("routed_orders").
-		Set("store_id", order.StoreID).
-		Set("candidate_id", order.CandidateID).
-		Set("product_title", order.ProductTitle).
+		Set("aggregate_version", order.AggregateVersion+1).
+		Set("partner_id", nullable(order.PartnerID)).
 		Set("partner", order.Partner).
-		Set("quantity", order.Quantity).
-		Set("total", order.Total).
-		Set("customer_name", order.CustomerName).
 		Set("status", order.Status).
 		Set("timeline_json", string(timelineJSON)).
 		Set("exception_type", order.ExceptionType).
@@ -668,43 +404,22 @@ func (r *OrderRoutingRepositoryImpl) Update(
 		Set("issue_sla_due_at", order.IssueSlaDueAt).
 		Set("routing_block_code", order.RoutingBlockCode).
 		Set("routing_block_reason", order.RoutingBlockReason).
-		Set("base_cost_snapshot", order.BaseCostSnapshot).
-		Set("fulfillment_cost", order.FulfillmentCost).
-		Set("shipping_cost", order.ShippingCost).
-		Set("issue_cost", order.IssueCost).
+		Set("fulfillment_cost_amount", order.FulfillmentCost.MinorUnits()).
+		Set("shipping_cost_amount", order.ShippingCost.MinorUnits()).
+		Set("issue_cost_amount", order.IssueCost.MinorUnits()).
 		Set("issue_resolution", order.IssueResolution).
 		Set("issue_notes", order.IssueNotes).
-		Set("realized_margin", order.RealizedMargin).
+		Set("realized_margin_amount", order.RealizedMargin.MinorUnits()).
 		Set("settlement_status", order.SettlementStatus).
 		Set("settlement_notes", order.SettlementNotes).
 		Set("shipped_at", order.ShippedAt).
 		Set("delivered_at", order.DeliveredAt).
 		Set("updated_at", order.UpdatedAt).
-		Where(sq.Eq{"id": order.ID}).
-		ToSql()
-	if err != nil {
-		return nil, err
-	}
-	aggregateQuery, aggregateArgs, err := psql.
-		Update("customer_orders").
-		Set("aggregate_version", order.AggregateVersion+1).
-		Set("store_id", order.StoreID).
-		Set("candidate_id", order.CandidateID).
-		Set("product_title", order.ProductTitle).
-		Set("quantity", order.Quantity).
-		Set("total", order.Total).
-		Set("customer_name", order.CustomerName).
-		Set("status", order.Status).
-		Set("partner", order.Partner).
-		Set("operator_assignee", order.OperatorAssignee).
-		Set("shipment_sla_due_at", order.ShipmentSlaDueAt).
-		Set("issue_sla_due_at", order.IssueSlaDueAt).
-		Set("exception_status", order.ExceptionStatus).
-		Set("routing_block_code", order.RoutingBlockCode).
-		Set("routing_block_reason", order.RoutingBlockReason).
-		Set("settlement_status", order.SettlementStatus).
-		Set("updated_at", order.UpdatedAt).
-		Where(sq.Eq{"id": order.ID, "aggregate_version": order.AggregateVersion}).
+		Where(sq.Eq{
+			"id":                order.ID,
+			"store_id":          order.StoreID,
+			"aggregate_version": order.AggregateVersion,
+		}).
 		ToSql()
 	if err != nil {
 		return nil, err
@@ -717,12 +432,9 @@ func (r *OrderRoutingRepositoryImpl) Update(
 			`SELECT COUNT(*) FROM routed_order_activities WHERE order_id = $1`,
 			order.ID,
 		); err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				return fmt.Errorf("routed order not found")
-			}
 			return err
 		}
-		res, err := tx.ExecContext(ctx, aggregateQuery, aggregateArgs...)
+		res, err := tx.ExecContext(ctx, query, args...)
 		if err != nil {
 			return err
 		}
@@ -732,18 +444,16 @@ func (r *OrderRoutingRepositoryImpl) Update(
 			if checkErr := tx.GetContext(
 				ctx,
 				&exists,
-				`SELECT EXISTS (SELECT 1 FROM routed_orders WHERE id = $1)`,
+				`SELECT EXISTS (SELECT 1 FROM routed_orders WHERE id = $1 AND store_id = $2)`,
 				order.ID,
+				order.StoreID,
 			); checkErr != nil {
 				return checkErr
 			}
 			if exists {
 				return ddd.ErrVersionConflict
 			}
-			return ddd.ErrNotFound
-		}
-		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-			return err
+			return routingctx.ErrRoutedOrderNotFound
 		}
 		if len(order.ActivityLog) > existingActivityCount {
 			return insertOrderActivities(
@@ -797,15 +507,17 @@ func mapRoutedOrderRow(
 	if row.IssueSlaDueAt.Valid {
 		issueSlaDueAt = &row.IssueSlaDueAt.Time
 	}
-	order, err := routingctx.RehydrateRoutedOrder(routingctx.RoutedOrderSnapshot{
+	return routingctx.RoutedOrder{
 		ID:                     row.ID,
 		AggregateVersion:       row.AggregateVersion,
 		StoreID:                row.StoreID,
-		CandidateID:            row.CandidateID,
+		CustomerOrderID:        row.CustomerOrderID.String,
+		Currency:               row.Currency,
+		PartnerID:              row.PartnerID.String,
 		ProductTitle:           row.ProductTitle,
 		Partner:                row.Partner,
 		Quantity:               row.Quantity,
-		Total:                  row.Total,
+		Total:                  shared.MoneyFromMinorUnits(row.Currency, row.Total),
 		CustomerName:           row.CustomerName,
 		Status:                 row.Status,
 		Timeline:               timeline,
@@ -822,24 +534,20 @@ func mapRoutedOrderRow(
 		IssueSlaDueAt:          issueSlaDueAt,
 		RoutingBlockCode:       row.RoutingBlockCode,
 		RoutingBlockReason:     row.RoutingBlockReason,
-		BaseCostSnapshot:       row.BaseCostSnapshot,
-		FulfillmentCost:        row.FulfillmentCost,
-		ShippingCost:           row.ShippingCost,
-		IssueCost:              row.IssueCost,
+		BaseCostSnapshot:       shared.MoneyFromMinorUnits(row.Currency, row.BaseCostSnapshot),
+		FulfillmentCost:        shared.MoneyFromMinorUnits(row.Currency, row.FulfillmentCost),
+		ShippingCost:           shared.MoneyFromMinorUnits(row.Currency, row.ShippingCost),
+		IssueCost:              shared.MoneyFromMinorUnits(row.Currency, row.IssueCost),
 		IssueResolution:        row.IssueResolution,
 		IssueNotes:             row.IssueNotes,
-		RealizedMargin:         row.RealizedMargin,
+		RealizedMargin:         shared.MoneyFromMinorUnits(row.Currency, row.RealizedMargin),
 		SettlementStatus:       row.SettlementStatus,
 		SettlementNotes:        row.SettlementNotes,
 		ShippedAt:              shippedAt,
 		DeliveredAt:            deliveredAt,
 		CreatedAt:              row.CreatedAt,
 		UpdatedAt:              row.UpdatedAt,
-	})
-	if err != nil {
-		return routingctx.RoutedOrder{}, err
-	}
-	return *order, nil
+	}, nil
 }
 
 func mapRoutedOrderActivityRow(row routedOrderActivityRow) (routingctx.RoutedOrderActivityFeedEntry, error) {
@@ -898,14 +606,6 @@ func insertOrderActivities(
 		}
 	}
 	return nil
-}
-
-func collectOrderIDs(rows []routedOrderRow) []string {
-	ids := make([]string, 0, len(rows))
-	for _, row := range rows {
-		ids = append(ids, row.ID)
-	}
-	return ids
 }
 
 func loadOrderActivitiesByOrderIDs(

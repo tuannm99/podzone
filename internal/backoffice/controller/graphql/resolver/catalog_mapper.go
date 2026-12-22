@@ -2,82 +2,71 @@ package resolver
 
 import (
 	"github.com/tuannm99/podzone/internal/backoffice/controller/graphql/generated/model"
-	catalogentity "github.com/tuannm99/podzone/internal/backoffice/domain/catalog"
+	catalogctx "github.com/tuannm99/podzone/internal/backoffice/domain/catalog"
+	"github.com/tuannm99/podzone/internal/backoffice/domain/shared"
 )
 
-func toEntityArtworkChecklistInput(
-	input *model.ProductSetupArtworkChecklistInput,
-) catalogentity.ProductSetupArtworkChecklist {
-	if input == nil {
-		return catalogentity.ProductSetupArtworkChecklist{}
+func toProductContent(input model.ProductInput) catalogctx.ProductContent {
+	content := catalogctx.ProductContent{
+		Title:              input.Title,
+		Description:        input.Description,
+		ProductType:        input.ProductType,
+		PreferredPartnerID: stringOrEmpty(input.PreferredPartnerID),
+		Currency:           input.Currency,
+		Variants:           make([]catalogctx.VariantContent, 0, len(input.Variants)),
 	}
-	return catalogentity.ProductSetupArtworkChecklist{
-		FrontArtwork:     input.FrontArtwork,
-		BackArtwork:      input.BackArtwork,
-		MockupReady:      input.MockupReady,
-		PrintSpecChecked: input.PrintSpecChecked,
-	}
-}
-
-func toGraphQLProductSetupSnapshot(snapshot catalogentity.ProductSetupSnapshot) *model.ProductSetupSnapshot {
-	drafts := make([]*model.ProductSetupDraft, 0, len(snapshot.Drafts))
-	for _, draft := range snapshot.Drafts {
-		drafts = append(drafts, toGraphQLProductSetupDraft(draft))
-	}
-	candidates := make([]*model.ProductSetupCandidate, 0, len(snapshot.Candidates))
-	for _, candidate := range snapshot.Candidates {
-		candidates = append(candidates, toGraphQLProductSetupCandidate(candidate))
-	}
-	return &model.ProductSetupSnapshot{
-		Drafts:     drafts,
-		Candidates: candidates,
-	}
-}
-
-func toGraphQLProductSetupDraft(draft catalogentity.ProductSetupDraft) *model.ProductSetupDraft {
-	return &model.ProductSetupDraft{
-		ID:          draft.ID,
-		Name:        draft.Name,
-		Partner:     draft.Partner,
-		BaseCost:    draft.BaseCost,
-		RetailPrice: draft.RetailPrice,
-		Status:      draft.Status,
-		Notes:       draft.Notes,
-		CreatedAt:   draft.CreatedAt,
-		UpdatedAt:   draft.UpdatedAt,
-	}
-}
-
-func toGraphQLProductSetupCandidate(candidate catalogentity.ProductSetupCandidate) *model.ProductSetupCandidate {
-	variants := make([]*model.ProductSetupVariant, 0, len(candidate.Variants))
-	for _, variant := range candidate.Variants {
-		variants = append(variants, &model.ProductSetupVariant{
-			ID:     variant.ID,
-			Label:  variant.Label,
-			Color:  variant.Color,
-			Size:   variant.Size,
-			Status: variant.Status,
+	for _, variant := range input.Variants {
+		content.Variants = append(content.Variants, catalogctx.VariantContent{
+			ID:          stringOrEmpty(variant.ID),
+			SKU:         variant.Sku,
+			Color:       variant.Color,
+			Size:        variant.Size,
+			BaseCost:    stringOrEmpty(variant.BaseCost),
+			RetailPrice: stringOrEmpty(variant.RetailPrice),
+			Archived:    variant.Archived,
 		})
 	}
-	return &model.ProductSetupCandidate{
-		ID:              candidate.ID,
-		DraftID:         candidate.DraftID,
-		Title:           candidate.Title,
-		Sku:             candidate.SKU,
-		Partner:         candidate.Partner,
-		BaseCost:        candidate.BaseCost,
-		RetailPrice:     candidate.RetailPrice,
-		EstimatedMargin: candidate.EstimatedMargin,
-		Status:          candidate.Status,
-		Channel:         candidate.Channel,
-		UpdatedAt:       candidate.UpdatedAt,
-		Variants:        variants,
-		ArtworkChecklist: &model.ProductSetupArtworkChecklist{
-			FrontArtwork:     candidate.ArtworkChecklist.FrontArtwork,
-			BackArtwork:      candidate.ArtworkChecklist.BackArtwork,
-			MockupReady:      candidate.ArtworkChecklist.MockupReady,
-			PrintSpecChecked: candidate.ArtworkChecklist.PrintSpecChecked,
-		},
-		MerchandisingNotes: candidate.MerchandisingNotes,
+	return content
+}
+
+func toGraphQLProduct(product catalogctx.Product) *model.Product {
+	variants := make([]*model.ProductVariant, 0, len(product.Variants))
+	for _, variant := range product.Variants {
+		variants = append(variants, &model.ProductVariant{
+			ID:          variant.ID,
+			Sku:         variant.SKU,
+			Color:       variant.Color,
+			Size:        variant.Size,
+			BaseCost:    toGraphQLMoney(variant.BaseCost),
+			RetailPrice: toGraphQLMoney(variant.RetailPrice),
+			Archived:    variant.Status == catalogctx.VariantStatusArchived,
+		})
 	}
+	return &model.Product{
+		ID:                 product.ID,
+		Version:            int(product.Version),
+		Title:              product.Title,
+		Description:        product.Description,
+		ProductType:        product.ProductType,
+		PreferredPartnerID: nilIfEmpty(product.PreferredPartnerID),
+		Currency:           product.Currency,
+		Status:             model.ProductStatus(product.Status),
+		Variants:           variants,
+		CreatedAt:          product.CreatedAt,
+		UpdatedAt:          product.UpdatedAt,
+	}
+}
+
+func toGraphQLMoney(money shared.Money) *model.Money {
+	if !money.IsKnown() {
+		return nil
+	}
+	return &model.Money{Amount: money.Amount(), Currency: money.Currency()}
+}
+
+func nilIfEmpty(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
 }

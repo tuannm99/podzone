@@ -4,17 +4,7 @@ import (
 	"time"
 )
 
-type CreateCustomerOrderCmd struct {
-	StoreID          string
-	CandidateID      string
-	CustomerName     string
-	Quantity         int
-	ProductType      string
-	ShipRegion       string
-	PreferredPartner string
-}
-
-type AdvanceCustomerOrderCmd struct {
+type AdvanceFulfillmentOrderCmd struct {
 	StoreID string
 	OrderID string
 }

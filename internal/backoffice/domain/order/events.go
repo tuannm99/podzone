@@ -8,42 +8,41 @@ import (
 
 type DomainEvent = ddd.DomainEvent
 
-type CustomerOrderReceived struct {
-	OrderID     string
-	StoreID     string
-	CandidateID string
-	Quantity    int
-	OccurredAt  time.Time
+type FulfillmentOrderReceived struct {
+	OrderID    string
+	StoreID    string
+	Quantity   int
+	OccurredAt time.Time
 }
 
-var _ DomainEvent = CustomerOrderReceived{}
+var _ DomainEvent = FulfillmentOrderReceived{}
 
-func (e CustomerOrderReceived) EventType() string {
-	return "CustomerOrderReceived"
+func (e FulfillmentOrderReceived) EventType() string {
+	return "FulfillmentOrderReceived"
 }
 
-func (e CustomerOrderReceived) OccurredAtTime() time.Time {
+func (e FulfillmentOrderReceived) OccurredAtTime() time.Time {
 	return e.OccurredAt
 }
 
-type CustomerOrderQueued struct {
+type FulfillmentOrderQueued struct {
 	OrderID    string
 	StoreID    string
 	Partner    string
 	OccurredAt time.Time
 }
 
-var _ DomainEvent = CustomerOrderQueued{}
+var _ DomainEvent = FulfillmentOrderQueued{}
 
-func (e CustomerOrderQueued) EventType() string {
-	return "CustomerOrderQueued"
+func (e FulfillmentOrderQueued) EventType() string {
+	return "FulfillmentOrderQueued"
 }
 
-func (e CustomerOrderQueued) OccurredAtTime() time.Time {
+func (e FulfillmentOrderQueued) OccurredAtTime() time.Time {
 	return e.OccurredAt
 }
 
-type CustomerOrderRoutingBlocked struct {
+type FulfillmentOrderRoutingBlocked struct {
 	OrderID    string
 	StoreID    string
 	ReasonCode string
@@ -51,34 +50,34 @@ type CustomerOrderRoutingBlocked struct {
 	OccurredAt time.Time
 }
 
-var _ DomainEvent = CustomerOrderRoutingBlocked{}
+var _ DomainEvent = FulfillmentOrderRoutingBlocked{}
 
-func (e CustomerOrderRoutingBlocked) EventType() string {
-	return "CustomerOrderRoutingBlocked"
+func (e FulfillmentOrderRoutingBlocked) EventType() string {
+	return "FulfillmentOrderRoutingBlocked"
 }
 
-func (e CustomerOrderRoutingBlocked) OccurredAtTime() time.Time {
+func (e FulfillmentOrderRoutingBlocked) OccurredAtTime() time.Time {
 	return e.OccurredAt
 }
 
-type CustomerOrderShipped struct {
+type FulfillmentOrderShipped struct {
 	OrderID    string
 	StoreID    string
 	Partner    string
 	OccurredAt time.Time
 }
 
-var _ DomainEvent = CustomerOrderShipped{}
+var _ DomainEvent = FulfillmentOrderShipped{}
 
-func (e CustomerOrderShipped) EventType() string {
-	return "CustomerOrderShipped"
+func (e FulfillmentOrderShipped) EventType() string {
+	return "FulfillmentOrderShipped"
 }
 
-func (e CustomerOrderShipped) OccurredAtTime() time.Time {
+func (e FulfillmentOrderShipped) OccurredAtTime() time.Time {
 	return e.OccurredAt
 }
 
-type CustomerOrderAdvanced struct {
+type FulfillmentOrderAdvanced struct {
 	OrderID    string
 	StoreID    string
 	Status     string
@@ -86,34 +85,34 @@ type CustomerOrderAdvanced struct {
 	OccurredAt time.Time
 }
 
-var _ DomainEvent = CustomerOrderAdvanced{}
+var _ DomainEvent = FulfillmentOrderAdvanced{}
 
-func (e CustomerOrderAdvanced) EventType() string {
-	return "CustomerOrderAdvanced"
+func (e FulfillmentOrderAdvanced) EventType() string {
+	return "FulfillmentOrderAdvanced"
 }
 
-func (e CustomerOrderAdvanced) OccurredAtTime() time.Time {
+func (e FulfillmentOrderAdvanced) OccurredAtTime() time.Time {
 	return e.OccurredAt
 }
 
-type CustomerOrderQueueControlUpdated struct {
+type FulfillmentOrderQueueControlUpdated struct {
 	OrderID          string
 	StoreID          string
 	OperatorAssignee string
 	OccurredAt       time.Time
 }
 
-var _ DomainEvent = CustomerOrderQueueControlUpdated{}
+var _ DomainEvent = FulfillmentOrderQueueControlUpdated{}
 
-func (e CustomerOrderQueueControlUpdated) EventType() string {
-	return "CustomerOrderQueueControlUpdated"
+func (e FulfillmentOrderQueueControlUpdated) EventType() string {
+	return "FulfillmentOrderQueueControlUpdated"
 }
 
-func (e CustomerOrderQueueControlUpdated) OccurredAtTime() time.Time {
+func (e FulfillmentOrderQueueControlUpdated) OccurredAtTime() time.Time {
 	return e.OccurredAt
 }
 
-type CustomerOrderRoutingResolved struct {
+type FulfillmentOrderRoutingResolved struct {
 	OrderID                  string
 	StoreID                  string
 	Partner                  string
@@ -122,12 +121,12 @@ type CustomerOrderRoutingResolved struct {
 	OccurredAt               time.Time
 }
 
-var _ DomainEvent = CustomerOrderRoutingResolved{}
+var _ DomainEvent = FulfillmentOrderRoutingResolved{}
 
-func (e CustomerOrderRoutingResolved) EventType() string {
-	return "CustomerOrderRoutingResolved"
+func (e FulfillmentOrderRoutingResolved) EventType() string {
+	return "FulfillmentOrderRoutingResolved"
 }
 
-func (e CustomerOrderRoutingResolved) OccurredAtTime() time.Time {
+func (e FulfillmentOrderRoutingResolved) OccurredAtTime() time.Time {
 	return e.OccurredAt
 }

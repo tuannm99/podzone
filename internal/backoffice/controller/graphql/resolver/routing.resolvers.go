@@ -13,31 +13,6 @@ import (
 	routingctx "github.com/tuannm99/podzone/internal/backoffice/domain/routing"
 )
 
-// CreateRoutedOrder is the resolver for the createRoutedOrder field.
-func (r *mutationResolver) CreateRoutedOrder(ctx context.Context, input model.CreateRoutedOrderInput) (*model.RoutedOrder, error) {
-	storeID, err := requiredStoreID(ctx)
-	if err != nil {
-		return nil, err
-	}
-	preferredPartner := ""
-	if input.PreferredPartner != nil {
-		preferredPartner = *input.PreferredPartner
-	}
-	order, err := r.OrderRoutingUsecase.CreateRoutedOrder(ctx, backofficeoperations.CreateRoutedOrderCmd{
-		StoreID:          storeID,
-		CandidateID:      input.CandidateID,
-		CustomerName:     input.CustomerName,
-		Quantity:         input.Quantity,
-		ProductType:      input.ProductType,
-		ShipRegion:       input.ShipRegion,
-		PreferredPartner: preferredPartner,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return toGraphQLRoutedOrder(*order), nil
-}
-
 // ForceRerouteBlockedOrder is the resolver for the forceRerouteBlockedOrder field.
 func (r *mutationResolver) ForceRerouteBlockedOrder(ctx context.Context, input model.ForceRerouteBlockedOrderInput) (*model.RoutedOrder, error) {
 	storeID, err := requiredStoreID(ctx)
@@ -205,10 +180,7 @@ func (r *mutationResolver) BulkUpdateRoutedOrders(ctx context.Context, input mod
 }
 
 // RoutedOrders is the resolver for the routedOrders field.
-func (r *queryResolver) RoutedOrders(
-	ctx context.Context,
-	collection *model.CollectionInput,
-) (*model.RoutedOrderPage, error) {
+func (r *queryResolver) RoutedOrders(ctx context.Context, collection *model.CollectionInput) (*model.RoutedOrderPage, error) {
 	storeID, err := requiredStoreID(ctx)
 	if err != nil {
 		return nil, err
@@ -269,22 +241,17 @@ func (r *queryResolver) RoutedOrderRecommendation(ctx context.Context, input mod
 	if err != nil {
 		return nil, err
 	}
-	preferredPartner := ""
-	if input.PreferredPartner != nil {
-		preferredPartner = *input.PreferredPartner
-	}
+	lines := toOrderedVariants(input.Lines)
 	recommendation, err := r.OrderRoutingUsecase.RecommendRoutedOrderPartner(
 		ctx,
 		routingctx.RecommendRoutedOrderPartnerQuery{
-			StoreID:          storeID,
-			CandidateID:      input.CandidateID,
-			ProductType:      input.ProductType,
-			ShipRegion:       input.ShipRegion,
-			PreferredPartner: preferredPartner,
+			StoreID: storeID,
+			Lines:   lines,
+			Country: input.Country,
 		},
 	)
 	if err != nil {
 		return nil, err
 	}
-	return toGraphQLRoutedOrderRecommendation(*recommendation), nil
+	return toGraphQLRoutedOrderRecommendation(*recommendation, lines), nil
 }

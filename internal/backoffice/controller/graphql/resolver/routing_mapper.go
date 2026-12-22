@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/tuannm99/podzone/internal/backoffice/controller/graphql/generated/model"
+	orderctx "github.com/tuannm99/podzone/internal/backoffice/domain/order"
 	routingentity "github.com/tuannm99/podzone/internal/backoffice/domain/routing"
 	"github.com/tuannm99/podzone/internal/backoffice/runtime/scope"
 )
@@ -30,11 +31,13 @@ func toGraphQLRoutedOrder(order routingentity.RoutedOrder) *model.RoutedOrder {
 	}
 	return &model.RoutedOrder{
 		ID:                     order.ID,
-		CandidateID:            order.CandidateID,
+		CustomerOrderID:        order.CustomerOrderID,
+		CandidateID:            firstProductID(order.Lines),
+		Lines:                  toGraphQLOrderLines(order.Lines),
 		ProductTitle:           order.ProductTitle,
 		Partner:                order.Partner,
 		Quantity:               order.Quantity,
-		Total:                  order.Total,
+		Total:                  order.Total.Format(),
 		CustomerName:           order.CustomerName,
 		Status:                 order.Status,
 		Timeline:               order.Timeline,
@@ -51,13 +54,13 @@ func toGraphQLRoutedOrder(order routingentity.RoutedOrder) *model.RoutedOrder {
 		IssueSLADueAt:          order.IssueSlaDueAt,
 		RoutingBlockCode:       order.RoutingBlockCode,
 		RoutingBlockReason:     order.RoutingBlockReason,
-		BaseCostSnapshot:       order.BaseCostSnapshot,
-		FulfillmentCost:        order.FulfillmentCost,
-		ShippingCost:           order.ShippingCost,
-		IssueCost:              order.IssueCost,
+		BaseCostSnapshot:       order.BaseCostSnapshot.Format(),
+		FulfillmentCost:        order.FulfillmentCost.Format(),
+		ShippingCost:           order.ShippingCost.Format(),
+		IssueCost:              order.IssueCost.Format(),
 		IssueResolution:        order.IssueResolution,
 		IssueNotes:             order.IssueNotes,
-		RealizedMargin:         order.RealizedMargin,
+		RealizedMargin:         order.RealizedMargin.Format(),
 		SettlementStatus:       order.SettlementStatus,
 		SettlementNotes:        order.SettlementNotes,
 		ShippedAt:              order.ShippedAt,
@@ -138,23 +141,41 @@ func toGraphQLRoutingPartnerOption(option routingentity.RoutingPartnerOption) *m
 		Partner:                  toGraphQLPartnerRoutingProfile(option.Partner),
 		Eligible:                 option.Eligible,
 		Reason:                   option.Reason,
-		EstimatedFulfillmentCost: option.EstimatedFulfillmentCost,
-		EstimatedShippingCost:    option.EstimatedShippingCost,
-		EstimatedUnitMargin:      option.EstimatedUnitMargin,
+		EstimatedFulfillmentCost: option.FulfillmentCost.Format(),
+		EstimatedShippingCost:    option.ShippingCost.Format(),
+		EstimatedMargin:          option.Margin.Format(),
 	}
 }
 
 func toGraphQLRoutedOrderRecommendation(
 	recommendation routingentity.RoutedOrderRecommendation,
+	ordered []orderctx.OrderedVariant,
 ) *model.RoutedOrderRecommendation {
 	options := make([]*model.RoutingPartnerOption, 0, len(recommendation.Options))
 	for _, option := range recommendation.Options {
 		options = append(options, toGraphQLRoutingPartnerOption(option))
 	}
+	parts := make([]*model.RoutingPart, 0, len(recommendation.Parts))
+	for _, part := range recommendation.Parts {
+		variantIDs := make([]string, 0, len(part.Lines))
+		for _, line := range part.Lines {
+			variantIDs = append(variantIDs, ordered[line].VariantID)
+		}
+		partner := ""
+		if part.Partner != nil {
+			partner = part.Partner.Name
+		}
+		parts = append(parts, &model.RoutingPart{
+			Partner:           partner,
+			VariantIds:        variantIDs,
+			Margin:            toGraphQLMoney(part.Margin),
+			BlockedReasonCode: part.BlockCode,
+			BlockedReason:     part.BlockReason,
+			Summary:           part.Summary,
+		})
+	}
 	return &model.RoutedOrderRecommendation{
-		CandidateID:       recommendation.CandidateID,
 		ProductTitle:      recommendation.ProductTitle,
-		CandidatePartner:  recommendation.CandidatePartner,
 		ProductType:       recommendation.ProductType,
 		ShipRegion:        recommendation.ShipRegion,
 		SelectedPartner:   recommendation.SelectedPartner,
@@ -162,7 +183,15 @@ func toGraphQLRoutedOrderRecommendation(
 		BlockedReason:     recommendation.BlockedReason,
 		Summary:           recommendation.Summary,
 		Options:           options,
+		Parts:             parts,
 	}
+}
+
+func firstProductID(lines []orderctx.Line) string {
+	if len(lines) == 0 {
+		return ""
+	}
+	return lines[0].ProductID
 }
 
 func stringOrEmpty(value *string) string {

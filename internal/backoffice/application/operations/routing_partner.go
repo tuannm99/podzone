@@ -2,23 +2,22 @@ package operations
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	catalogctx "github.com/tuannm99/podzone/internal/backoffice/domain/catalog"
 	orderctx "github.com/tuannm99/podzone/internal/backoffice/domain/order"
 	routingctx "github.com/tuannm99/podzone/internal/backoffice/domain/routing"
+	"github.com/tuannm99/podzone/internal/backoffice/domain/shared"
 	"github.com/tuannm99/podzone/pkg/ddd"
 	"github.com/tuannm99/podzone/pkg/toolkit"
 )
 
 type RoutingInteractor struct {
-	orders         routingctx.OrderRoutingRepository
-	customerOrders orderctx.CustomerOrderQueryRepository
-	products       catalogctx.ProductSetupRepository
-	partners       routingctx.PartnerDirectory
-	events         ddd.EventDispatcher
-	clock          ddd.Clock
+	orders   routingctx.OrderRoutingRepository
+	products catalogctx.ProductRepository
+	partners routingctx.PartnerDirectory
+	events   ddd.EventDispatcher
+	clock    ddd.Clock
 }
 
 var (
@@ -28,19 +27,17 @@ var (
 
 func NewRoutingInteractor(
 	orders routingctx.OrderRoutingRepository,
-	customerOrders orderctx.CustomerOrderQueryRepository,
-	products catalogctx.ProductSetupRepository,
+	products catalogctx.ProductRepository,
 	partners routingctx.PartnerDirectory,
 	dispatcher ddd.EventDispatcher,
 	clock ddd.Clock,
 ) *RoutingInteractor {
 	return &RoutingInteractor{
-		orders:         orders,
-		customerOrders: customerOrders,
-		products:       products,
-		partners:       partners,
-		events:         dispatcher,
-		clock:          clock,
+		orders:   orders,
+		products: products,
+		partners: partners,
+		events:   dispatcher,
+		clock:    clock,
 	}
 }
 
@@ -52,33 +49,22 @@ func (i *RoutingInteractor) RecommendRoutedOrderPartner(
 	if err != nil {
 		return nil, err
 	}
-	candidateID := strings.TrimSpace(query.CandidateID)
-	if candidateID == "" {
-		return nil, fmt.Errorf("candidate id is required")
-	}
-	candidate, err := i.products.GetCandidateByID(ctx, storeID, candidateID)
+	lines, _, err := orderableLines(ctx, i.products, storeID, query.Lines)
 	if err != nil {
 		return nil, err
 	}
-	if candidate == nil {
-		return nil, fmt.Errorf("product candidate not found")
+	if len(lines) == 0 {
+		return nil, shared.NewFieldError("lines", "at least one line is required")
 	}
-	tenantID, err := toolkit.GetTenantID(ctx)
+	country := strings.ToUpper(strings.TrimSpace(query.Country))
+	if !orderctx.IsCountryCode(country) {
+		return nil, shared.NewFieldError("country", "country must be a two-letter code such as US")
+	}
+	partners, err := activePartners(ctx, i.partners)
 	if err != nil {
 		return nil, err
 	}
-	partners, err := i.partners.ListActivePartners(ctx, tenantID)
-	if err != nil {
-		return nil, err
-	}
-	return routingctx.BuildRoutingRecommendation(
-		candidate,
-		partners,
-		routingctx.NormalizeRoutingLabel(query.ProductType),
-		routingctx.NormalizeRoutingLabel(query.ShipRegion),
-		strings.TrimSpace(query.PreferredPartner),
-		i.clock.Now(),
-	), nil
+	return routingctx.Recommend(lines, routingctx.DestinationForCountry(country), partners), nil
 }
 
 func (i *RoutingInteractor) ForceRerouteBlockedOrder(
@@ -89,67 +75,39 @@ func (i *RoutingInteractor) ForceRerouteBlockedOrder(
 	if err != nil {
 		return nil, err
 	}
-	order, err := i.orders.GetByID(ctx, strings.TrimSpace(cmd.OrderID))
-	if err != nil {
-		return nil, err
-	}
-	if err := routingctx.EnsureOrderStore(order, storeID); err != nil {
-		return nil, err
-	}
-	customerOrder, err := i.customerOrders.GetCustomerOrder(ctx, storeID, order.ID)
+	order, err := i.orders.GetByID(ctx, storeID, strings.TrimSpace(cmd.OrderID))
 	if err != nil {
 		return nil, err
 	}
 	if order.Status != routingctx.RoutedOrderStatusRoutingBlocked {
-		return nil, fmt.Errorf("routed order is not in routing_blocked status")
+		return nil, &shared.PreconditionError{Message: "routed order is not in routing_blocked status"}
 	}
 	preferredPartner := strings.TrimSpace(cmd.PreferredPartner)
 	if preferredPartner == "" {
-		return nil, fmt.Errorf("preferred partner is required")
+		return nil, shared.NewFieldError("preferredPartner", "preferred partner is required")
 	}
-
-	candidate, err := i.products.GetCandidateByID(ctx, storeID, strings.TrimSpace(order.CandidateID))
+	partners, err := activePartners(ctx, i.partners)
 	if err != nil {
 		return nil, err
 	}
-	if candidate == nil {
-		return nil, fmt.Errorf("product candidate not found")
+	lines := make([]routingctx.RoutingLine, 0, len(order.Lines))
+	for _, line := range order.Lines {
+		lines = append(lines, routingctx.RoutingLine{Line: line})
 	}
-	tenantID, err := toolkit.GetTenantID(ctx)
-	if err != nil {
-		return nil, err
-	}
-	partners, err := i.partners.ListActivePartners(ctx, tenantID)
-	if err != nil {
-		return nil, err
-	}
-	recommendation := routingctx.BuildRoutingRecommendation(
-		candidate,
-		partners,
-		routingctx.NormalizeRoutingLabel(routingctx.OrderRoutingLabel(order, candidate)),
-		routingctx.NormalizeRoutingLabel(routingctx.ShipRegionFromOrder(order)),
+	option, err := routingctx.EvaluatePreferredPartner(
 		preferredPartner,
-		i.clock.Now(),
+		lines,
+		routingctx.DestinationOf(order),
+		partners,
 	)
-	if recommendation.SelectedPartner == "" {
-		return nil, fmt.Errorf("preferred partner %s is not eligible for reroute", preferredPartner)
+	if err != nil {
+		return nil, err
 	}
-	selectedOption := routingctx.FindSelectedRoutingOption(recommendation)
-	if selectedOption == nil {
-		return nil, fmt.Errorf("selected routing option not found")
-	}
-
-	now := i.clock.Now()
 	domainEvents, err := applyManualReroute(
 		order,
-		customerOrder,
-		recommendation.SelectedPartner,
-		selectedOption.EstimatedFulfillmentCost,
-		selectedOption.EstimatedShippingCost,
-		selectedOption.EstimatedUnitMargin,
-		recommendation.Summary,
+		*option,
 		routingctx.ActivityActorFromContext(ctx),
-		now,
+		i.clock.Now(),
 	)
 	if err != nil {
 		return nil, err
@@ -162,4 +120,15 @@ func (i *RoutingInteractor) ForceRerouteBlockedOrder(
 		return nil, err
 	}
 	return saved, nil
+}
+
+func activePartners(
+	ctx context.Context,
+	directory routingctx.PartnerDirectory,
+) ([]routingctx.PartnerRoutingProfile, error) {
+	tenantID, err := toolkit.GetTenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return directory.ListActivePartners(ctx, tenantID)
 }

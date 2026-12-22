@@ -12,77 +12,15 @@ import (
 	backofficeoperations "github.com/tuannm99/podzone/internal/backoffice/application/operations"
 	operationsmocks "github.com/tuannm99/podzone/internal/backoffice/application/operations/mocks"
 	"github.com/tuannm99/podzone/internal/backoffice/controller/graphql/generated/model"
-	catalogentity "github.com/tuannm99/podzone/internal/backoffice/domain/catalog"
+	catalogctx "github.com/tuannm99/podzone/internal/backoffice/domain/catalog"
 	cataloginputmocks "github.com/tuannm99/podzone/internal/backoffice/domain/catalog/mocks"
+	orderctx "github.com/tuannm99/podzone/internal/backoffice/domain/order"
 	routingctx "github.com/tuannm99/podzone/internal/backoffice/domain/routing"
+	"github.com/tuannm99/podzone/internal/backoffice/domain/shared"
 	"github.com/tuannm99/podzone/internal/backoffice/runtime/scope"
 )
 
 const testStoreID = "store-ops"
-
-func TestCreateRoutedOrderMapsInputAndOutput(t *testing.T) {
-	t.Parallel()
-
-	orderUC := operationsmocks.NewMockOrderRoutingUsecase(t)
-	productUC := cataloginputmocks.NewMockProductSetupUsecase(t)
-	orderUC.EXPECT().
-		CreateRoutedOrder(mock.Anything, mock.Anything).
-		RunAndReturn(func(_ context.Context, cmd backofficeoperations.CreateRoutedOrderCmd) (*routingctx.RoutedOrder, error) {
-			require.Equal(t, backofficeoperations.CreateRoutedOrderCmd{
-				StoreID:          testStoreID,
-				CandidateID:      "cand-1",
-				CustomerName:     "Alex POD",
-				Quantity:         3,
-				ProductType:      "tshirt",
-				ShipRegion:       "us",
-				PreferredPartner: "Print Partner A",
-			}, cmd)
-			now := time.Date(2026, 5, 15, 10, 0, 0, 0, time.UTC)
-			return &routingctx.RoutedOrder{
-				ID:               "ord-1",
-				CandidateID:      cmd.CandidateID,
-				ProductTitle:     "Vintage Tee",
-				Partner:          "Print Partner A",
-				Quantity:         cmd.Quantity,
-				Total:            "$60.00",
-				CustomerName:     cmd.CustomerName,
-				Status:           routingctx.RoutedOrderStatusQueued,
-				Timeline:         []string{"created"},
-				ShipmentStatus:   routingctx.RoutedOrderShipmentStatusAwaitingLabel,
-				OperatorAssignee: "unassigned",
-				BaseCostSnapshot: "$24.00",
-				FulfillmentCost:  "$24.00",
-				ShippingCost:     "$0.00",
-				IssueCost:        "$0.00",
-				IssueResolution:  routingctx.RoutedOrderIssueResolutionMonitor,
-				RealizedMargin:   "$36.00",
-				SettlementStatus: routingctx.RoutedOrderSettlementStatusPending,
-				CreatedAt:        now,
-				UpdatedAt:        now,
-			}, nil
-		}).
-		Once()
-
-	resolver := &mutationResolver{&Resolver{
-		ProductSetupUsecase: productUC,
-		OrderRoutingUsecase: orderUC,
-	}}
-
-	got, err := resolver.CreateRoutedOrder(storeScopedContext(), model.CreateRoutedOrderInput{
-		CandidateID:      "cand-1",
-		CustomerName:     "Alex POD",
-		Quantity:         3,
-		ProductType:      "tshirt",
-		ShipRegion:       "us",
-		PreferredPartner: ptrString("Print Partner A"),
-	})
-	require.NoError(t, err)
-	require.Equal(t, "ord-1", got.ID)
-	require.Equal(t, "cand-1", got.CandidateID)
-	require.Equal(t, "Vintage Tee", got.ProductTitle)
-	require.Equal(t, "$36.00", got.RealizedMargin)
-	require.Equal(t, routingctx.RoutedOrderSettlementStatusPending, got.SettlementStatus)
-}
 
 func TestBulkUpdateRoutedOrdersMapsPointersAndList(t *testing.T) {
 	t.Parallel()
@@ -91,7 +29,7 @@ func TestBulkUpdateRoutedOrdersMapsPointersAndList(t *testing.T) {
 	owner := "ops.lead"
 	status := routingctx.RoutedOrderSettlementStatusPaid
 	orderUC := operationsmocks.NewMockOrderRoutingUsecase(t)
-	productUC := cataloginputmocks.NewMockProductSetupUsecase(t)
+	productUC := cataloginputmocks.NewMockProductUsecase(t)
 	orderUC.EXPECT().
 		BulkUpdateRoutedOrders(mock.Anything, mock.Anything).
 		RunAndReturn(func(
@@ -113,7 +51,7 @@ func TestBulkUpdateRoutedOrdersMapsPointersAndList(t *testing.T) {
 		Once()
 
 	resolver := &mutationResolver{&Resolver{
-		ProductSetupUsecase: productUC,
+		ProductUsecase:      productUC,
 		OrderRoutingUsecase: orderUC,
 	}}
 
@@ -136,7 +74,7 @@ func TestForceRerouteBlockedOrderMapsInputAndOutput(t *testing.T) {
 	t.Parallel()
 
 	orderUC := operationsmocks.NewMockOrderRoutingUsecase(t)
-	productUC := cataloginputmocks.NewMockProductSetupUsecase(t)
+	productUC := cataloginputmocks.NewMockProductUsecase(t)
 	orderUC.EXPECT().
 		ForceRerouteBlockedOrder(mock.Anything, mock.Anything).
 		RunAndReturn(func(_ context.Context, cmd routingctx.ForceRerouteBlockedOrderCmd) (*routingctx.RoutedOrder, error) {
@@ -148,20 +86,19 @@ func TestForceRerouteBlockedOrderMapsInputAndOutput(t *testing.T) {
 			now := time.Date(2026, 5, 15, 10, 0, 0, 0, time.UTC)
 			return &routingctx.RoutedOrder{
 				ID:                 "ord-1",
-				CandidateID:        "cand-1",
 				ProductTitle:       "Poster",
 				Partner:            "Fulfill Fast",
 				Quantity:           1,
-				Total:              "$8.00",
+				Total:              usd(t, "$8.00"),
 				CustomerName:       "Blocked Customer",
 				Status:             routingctx.RoutedOrderStatusQueued,
 				ShipmentStatus:     routingctx.RoutedOrderShipmentStatusAwaitingLabel,
 				OperatorAssignee:   "unassigned",
 				RoutingBlockCode:   "",
 				RoutingBlockReason: "",
-				FulfillmentCost:    "$7.00",
-				ShippingCost:       "$2.00",
-				RealizedMargin:     "$-1.00",
+				FulfillmentCost:    usd(t, "$7.00"),
+				ShippingCost:       usd(t, "$2.00"),
+				RealizedMargin:     usd(t, "$-1.00"),
 				SettlementStatus:   routingctx.RoutedOrderSettlementStatusPending,
 				CreatedAt:          now,
 				UpdatedAt:          now,
@@ -170,7 +107,7 @@ func TestForceRerouteBlockedOrderMapsInputAndOutput(t *testing.T) {
 		Once()
 
 	resolver := &mutationResolver{&Resolver{
-		ProductSetupUsecase: productUC,
+		ProductUsecase:      productUC,
 		OrderRoutingUsecase: orderUC,
 	}}
 
@@ -184,77 +121,12 @@ func TestForceRerouteBlockedOrderMapsInputAndOutput(t *testing.T) {
 	require.Equal(t, routingctx.RoutedOrderStatusQueued, got.Status)
 }
 
-func TestProductSetupSnapshotMapsNestedGraphQLFields(t *testing.T) {
-	t.Parallel()
-
-	now := time.Date(2026, 5, 15, 9, 0, 0, 0, time.UTC)
-	productUC := cataloginputmocks.NewMockProductSetupUsecase(t)
-	orderUC := operationsmocks.NewMockOrderRoutingUsecase(t)
-	productUC.EXPECT().GetSnapshot(mock.Anything, testStoreID).Return(&catalogentity.ProductSetupSnapshot{
-		Drafts: []catalogentity.ProductSetupDraft{
-			{
-				ID:          "draft-1",
-				StoreID:     testStoreID,
-				Name:        "Vintage Tee Draft",
-				Partner:     "Print Partner A",
-				BaseCost:    "$8.00",
-				RetailPrice: "$20.00",
-				Status:      catalogentity.ProductSetupDraftStatusReadyForReview,
-				Notes:       "ready",
-				CreatedAt:   now,
-				UpdatedAt:   now,
-			},
-		},
-		Candidates: []catalogentity.ProductSetupCandidate{
-			{
-				ID:              "cand-1",
-				StoreID:         testStoreID,
-				DraftID:         "draft-1",
-				Title:           "Vintage Tee",
-				SKU:             "TEE-001",
-				Partner:         "Print Partner A",
-				BaseCost:        "$8.00",
-				RetailPrice:     "$20.00",
-				EstimatedMargin: "$12.00",
-				Status:          catalogentity.ProductSetupCandidateStatusPublishedMock,
-				Channel:         "shopify",
-				UpdatedAt:       now,
-				Variants: []catalogentity.ProductSetupVariant{
-					{ID: "v1", Label: "Black / M", Color: "Black", Size: "M", Status: "ready"},
-				},
-				ArtworkChecklist: catalogentity.ProductSetupArtworkChecklist{
-					FrontArtwork:     true,
-					BackArtwork:      false,
-					MockupReady:      true,
-					PrintSpecChecked: true,
-				},
-				MerchandisingNotes: "launch ready",
-			},
-		},
-	}, nil).Once()
-
-	resolver := &queryResolver{&Resolver{
-		ProductSetupUsecase: productUC,
-		OrderRoutingUsecase: orderUC,
-	}}
-
-	got, err := resolver.ProductSetupSnapshot(storeScopedContext())
-	require.NoError(t, err)
-	require.Len(t, got.Drafts, 1)
-	require.Len(t, got.Candidates, 1)
-	require.Equal(t, "draft-1", got.Drafts[0].ID)
-	require.Equal(t, "TEE-001", got.Candidates[0].Sku)
-	require.NotNil(t, got.Candidates[0].ArtworkChecklist)
-	require.True(t, got.Candidates[0].ArtworkChecklist.FrontArtwork)
-	require.Equal(t, "Black", got.Candidates[0].Variants[0].Color)
-}
-
 func TestUpdateOrderShipmentPropagatesUsecaseErrors(t *testing.T) {
 	t.Parallel()
 
 	wantErr := errors.New("invalid shipment status")
 	orderUC := operationsmocks.NewMockOrderRoutingUsecase(t)
-	productUC := cataloginputmocks.NewMockProductSetupUsecase(t)
+	productUC := cataloginputmocks.NewMockProductUsecase(t)
 	orderUC.EXPECT().
 		UpdateOrderShipment(mock.Anything, mock.Anything).
 		RunAndReturn(func(
@@ -268,7 +140,7 @@ func TestUpdateOrderShipmentPropagatesUsecaseErrors(t *testing.T) {
 		Once()
 
 	resolver := &mutationResolver{&Resolver{
-		ProductSetupUsecase: productUC,
+		ProductUsecase:      productUC,
 		OrderRoutingUsecase: orderUC,
 	}}
 
@@ -289,7 +161,7 @@ func TestRoutedOrderActivitiesMapsQueryAndResponse(t *testing.T) {
 
 	since := time.Date(2026, 5, 15, 0, 0, 0, 0, time.UTC)
 	orderUC := operationsmocks.NewMockOrderRoutingUsecase(t)
-	productUC := cataloginputmocks.NewMockProductSetupUsecase(t)
+	productUC := cataloginputmocks.NewMockProductUsecase(t)
 	orderUC.EXPECT().
 		ListRoutedOrderActivities(mock.Anything, mock.Anything).
 		RunAndReturn(func(
@@ -331,7 +203,7 @@ func TestRoutedOrderActivitiesMapsQueryAndResponse(t *testing.T) {
 		Once()
 
 	resolver := &queryResolver{&Resolver{
-		ProductSetupUsecase: productUC,
+		ProductUsecase:      productUC,
 		OrderRoutingUsecase: orderUC,
 	}}
 
@@ -360,7 +232,7 @@ func TestRoutedOrderRecommendationMapsQueryAndResponse(t *testing.T) {
 	t.Parallel()
 
 	orderUC := operationsmocks.NewMockOrderRoutingUsecase(t)
-	productUC := cataloginputmocks.NewMockProductSetupUsecase(t)
+	productUC := cataloginputmocks.NewMockProductUsecase(t)
 	orderUC.EXPECT().
 		RecommendRoutedOrderPartner(mock.Anything, mock.Anything).
 		RunAndReturn(func(
@@ -368,22 +240,19 @@ func TestRoutedOrderRecommendationMapsQueryAndResponse(t *testing.T) {
 			query routingctx.RecommendRoutedOrderPartnerQuery,
 		) (*routingctx.RoutedOrderRecommendation, error) {
 			require.Equal(t, routingctx.RecommendRoutedOrderPartnerQuery{
-				StoreID:          testStoreID,
-				CandidateID:      "cand-1",
-				ProductType:      "tshirt",
-				ShipRegion:       "us",
-				PreferredPartner: "Fulfill Fast",
+				StoreID: testStoreID,
+				Lines:   []orderctx.OrderedVariant{{VariantID: "var-1", Quantity: 1}, {VariantID: "var-2", Quantity: 2}},
+				Country: "US",
 			}, query)
 			return &routingctx.RoutedOrderRecommendation{
-				CandidateID:       "cand-1",
 				ProductTitle:      "Vintage Tee",
-				CandidatePartner:  "Print Partner A",
 				ProductType:       "tshirt",
 				ShipRegion:        "us",
 				SelectedPartner:   "Fulfill Fast",
 				BlockedReasonCode: "",
 				BlockedReason:     "",
 				Summary:           "Preferred partner selected.",
+				Parts:             []routingctx.RoutingPart{{Lines: []int{1}, BlockCode: "unsupported_product"}},
 				Options: []routingctx.RoutingPartnerOption{
 					{
 						Partner: routingctx.PartnerRoutingProfile{
@@ -406,23 +275,103 @@ func TestRoutedOrderRecommendationMapsQueryAndResponse(t *testing.T) {
 		Once()
 
 	resolver := &queryResolver{&Resolver{
-		ProductSetupUsecase: productUC,
+		ProductUsecase:      productUC,
 		OrderRoutingUsecase: orderUC,
 	}}
 
 	got, err := resolver.RoutedOrderRecommendation(storeScopedContext(), model.RoutedOrderRecommendationInput{
-		CandidateID:      "cand-1",
-		ProductType:      "tshirt",
-		ShipRegion:       "us",
-		PreferredPartner: ptrString("Fulfill Fast"),
+		Lines:   []*model.OrderLineInput{{VariantID: "var-1", Quantity: 1}, {VariantID: "var-2", Quantity: 2}},
+		Country: "US",
 	})
 	require.NoError(t, err)
 	require.Equal(t, "Fulfill Fast", got.SelectedPartner)
-	require.Equal(t, "Print Partner A", got.CandidatePartner)
+	require.Equal(t, []string{"var-2"}, got.Parts[0].VariantIds)
+	require.Empty(t, got.Parts[0].Partner)
+	require.Nil(t, got.Parts[0].Margin)
 	require.Empty(t, got.BlockedReasonCode)
 	require.Len(t, got.Options, 1)
 	require.Equal(t, "Fulfill Fast", got.Options[0].Partner.Name)
 	require.Equal(t, 90, got.Options[0].Partner.RoutingPriority)
+}
+
+func TestCreateProductMapsUnknownAmountsAndStatus(t *testing.T) {
+	t.Parallel()
+
+	productUC := cataloginputmocks.NewMockProductUsecase(t)
+	productUC.EXPECT().
+		CreateProduct(mock.Anything, testStoreID, catalogctx.ProductContent{
+			Title:       "Mug",
+			ProductType: "mug",
+			Currency:    "USD",
+			Variants:    []catalogctx.VariantContent{{SKU: "MUG", RetailPrice: "12.5"}},
+		}).
+		Return(&catalogctx.Product{
+			ID:       "product-1",
+			Version:  1,
+			Status:   catalogctx.ProductStatusDraft,
+			Variants: []catalogctx.Variant{{ID: "var-1", RetailPrice: usd(t, "12.50")}},
+		}, nil).
+		Once()
+
+	got, err := (&mutationResolver{&Resolver{ProductUsecase: productUC}}).CreateProduct(
+		storeScopedContext(),
+		model.ProductInput{
+			Title:       "Mug",
+			ProductType: "mug",
+			Currency:    "USD",
+			Variants:    []*model.ProductVariantInput{{Sku: "MUG", RetailPrice: ptrString("12.5")}},
+		},
+	)
+	require.NoError(t, err)
+	require.Equal(t, model.ProductStatusDraft, got.Status)
+	require.Nil(t, got.PreferredPartnerID)
+	require.Nil(t, got.Variants[0].BaseCost)
+	require.Equal(t, &model.Money{Amount: "12.50", Currency: "USD"}, got.Variants[0].RetailPrice)
+}
+
+func TestOrderMapsHiddenContactAndUnknownMargin(t *testing.T) {
+	t.Parallel()
+
+	order := routingctx.Order{
+		CustomerOrder: orderctx.CustomerOrder{
+			ID:              "order-1",
+			Buyer:           orderctx.Buyer{Name: "Alex", Email: "alex@example.com"},
+			Address:         orderctx.Address{Line1: "1 Main St", City: "Austin", Country: "US"},
+			Currency:        "USD",
+			ShippingCharged: usd(t, "5"),
+			Discount:        usd(t, "0"),
+			Tax:             usd(t, "0"),
+			Lines:           []orderctx.Line{{ID: "l1", Quantity: 2, UnitPrice: usd(t, "20"), Discount: usd(t, "0")}},
+		},
+		FulfillmentOrders: []routingctx.RoutedOrder{{Status: routingctx.RoutedOrderStatusQueued}},
+	}
+	orderUC := operationsmocks.NewMockOrderRoutingUsecase(t)
+	hidden := order.WithoutContact()
+	orderUC.EXPECT().GetOrder(mock.Anything, testStoreID, "order-1").Return(&hidden, nil).Once()
+	orderUC.EXPECT().GetOrder(mock.Anything, testStoreID, "order-1").Return(&order, nil).Once()
+	query := &queryResolver{&Resolver{OrderRoutingUsecase: orderUC}}
+
+	got, err := query.Order(storeScopedContext(), "order-1")
+	require.NoError(t, err)
+	require.False(t, got.ContactVisible)
+	require.Nil(t, got.Email)
+	require.Nil(t, got.ShippingAddress)
+	require.Equal(t, "Alex", got.CustomerName)
+	require.Equal(t, "US", got.Country)
+	require.Equal(t, "45.00", got.Total.Amount)
+	require.Nil(t, got.Margin)
+
+	got, err = query.Order(storeScopedContext(), "order-1")
+	require.NoError(t, err)
+	require.True(t, got.ContactVisible)
+	require.Equal(t, "Austin", got.ShippingAddress.City)
+}
+
+func usd(t *testing.T, raw string) shared.Money {
+	t.Helper()
+	money, err := shared.ParseMoney(raw, shared.CurrencyUSD)
+	require.NoError(t, err)
+	return money
 }
 
 func ptrString(value string) *string { return &value }

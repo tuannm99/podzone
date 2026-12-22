@@ -1,21 +1,12 @@
 package catalog
 
-import "github.com/tuannm99/podzone/pkg/ddd"
+import "github.com/tuannm99/podzone/internal/backoffice/domain/shared"
 
 var (
-	ErrDraftIDRequired     = ddd.NewDomainError("PRODUCT_DRAFT_ID_REQUIRED", "product setup draft id is required")
-	ErrCandidateIDRequired = ddd.NewDomainError(
-		"PRODUCT_CANDIDATE_ID_REQUIRED",
-		"product setup candidate id is required",
-	)
-	ErrVariantIDRequired = ddd.NewDomainError(
-		"PRODUCT_VARIANT_ID_REQUIRED",
-		"product setup variant id is required",
-	)
-	ErrStoreIDRequired     = ddd.NewDomainError("STORE_ID_REQUIRED", "product setup store id is required")
-	ErrProductNameRequired = ddd.NewDomainError("PRODUCT_NAME_REQUIRED", "product setup name is required")
-	ErrDraftStatusInvalid  = ddd.NewDomainError(
-		"PRODUCT_DRAFT_STATUS_INVALID",
-		"invalid product setup draft status",
-	)
+	ErrProductNotFound = &shared.NotFoundError{Message: "product not found"}
+	ErrProductStale    = &shared.ConflictError{Message: "the product was changed by someone else; reload it and try again"}
+	ErrSKUUsed         = &shared.ConflictError{Message: "the SKU is already used in this store"}
+	ErrOptionsUsed     = &shared.ConflictError{Message: "two variants have the same color and size"}
+	ErrVariantOrdered  = &shared.PreconditionError{Message: "a variant that was ordered can be archived, not deleted"}
+	ErrPartnerNotFound = shared.NewFieldError("preferredPartnerId", "the preferred partner is not an active partner")
 )

@@ -1,0 +1,106 @@
+enum OrderStatus {
+  needs_attention
+  queued
+  in_production
+  partially_shipped
+  shipped
+}
+
+"What one buyer ordered."
+type Order {
+  id: ID!
+  "Computed from the fulfillment orders."
+  status: OrderStatus!
+  customerName: String!
+  "Empty on orders made before orders had an address."
+  country: String!
+  "False if this user may not see the email, phone and address, which are null then."
+  contactVisible: Boolean!
+  email: String
+  phone: String
+  shippingAddress: ShippingAddress
+  currency: String!
+  "The lines before the discount."
+  subtotal: Money
+  shippingCharged: Money!
+  discount: Money!
+  tax: Money!
+  total: Money
+  "Null while a cost is unknown."
+  margin: Money
+  lines: [OrderLine!]!
+  "One for each partner. Their activity logs are empty in `orders`."
+  fulfillmentOrders: [RoutedOrder!]!
+  createdAt: Time!
+}
+
+type ShippingAddress {
+  line1: String!
+  line2: String!
+  city: String!
+  region: String!
+  postalCode: String!
+  country: String!
+}
+
+"A copy of the variant as it was ordered."
+type OrderLine {
+  id: ID!
+  productId: ID!
+  variantId: ID!
+  fulfillmentOrderId: ID!
+  quantity: Int!
+  title: String!
+  productType: String!
+  sku: String!
+  color: String!
+  size: String!
+  unitPrice: Money
+  unitBaseCost: Money
+  discount: Money
+  "The price of the line after its share of the discount."
+  total: Money
+}
+
+type OrderPage {
+  items: [Order!]!
+  pageInfo: PageInfo!
+}
+
+input OrderLineInput {
+  variantId: ID!
+  quantity: Int!
+}
+
+input ShippingAddressInput {
+  line1: String!
+  line2: String! = ""
+  city: String!
+  region: String! = ""
+  postalCode: String! = ""
+  "ISO 3166-1 alpha-2, such as US."
+  country: String!
+}
+
+input CreateOrderInput {
+  "Made by the client. A retry with the same id returns the first order."
+  requestId: String!
+  customerName: String!
+  email: String! = ""
+  phone: String! = ""
+  shippingAddress: ShippingAddressInput!
+  lines: [OrderLineInput!]!
+  "Numbers in the currency of the products, such as 12.50. Zero if left out."
+  shippingCharged: String
+  discount: String
+  tax: String
+}
+
+extend type Query {
+  orders(collection: CollectionInput): OrderPage!
+  order(id: ID!): Order!
+}
+
+extend type Mutation {
+  createOrder(input: CreateOrderInput!): Order!
+}

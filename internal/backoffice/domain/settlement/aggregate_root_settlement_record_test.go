@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/tuannm99/podzone/internal/backoffice/domain/shared"
 )
 
 func TestUpdateSettlementRecalculatesMarginAndEmitsEvent(t *testing.T) {
@@ -12,10 +14,11 @@ func TestUpdateSettlementRecalculatesMarginAndEmitsEvent(t *testing.T) {
 
 	record, err := RehydrateSettlementRecord(SettlementRecordSnapshot{
 		OrderID:         "ord-1",
-		Total:           "$40.00",
-		FulfillmentCost: "$10.00",
-		ShippingCost:    "$4.00",
-		IssueCost:       "$3.00",
+		Currency:        "USD",
+		Total:           usd(t, "40.00"),
+		FulfillmentCost: usd(t, "10.00"),
+		ShippingCost:    usd(t, "4.00"),
+		IssueCost:       usd(t, "3.00"),
 		Status:          StatusPending,
 	})
 	require.NoError(t, err)
@@ -33,7 +36,7 @@ func TestUpdateSettlementRecalculatesMarginAndEmitsEvent(t *testing.T) {
 	require.NotNil(t, noteChange)
 
 	snapshot := record.Snapshot()
-	require.Equal(t, "$19.50", snapshot.RealizedMargin)
+	require.Equal(t, "$19.50", snapshot.RealizedMargin.Format())
 	require.Equal(t, StatusReconciled, snapshot.Status)
 
 	events := record.PullEvents()
@@ -47,10 +50,11 @@ func TestUpdateIssueHandlingRequiresActiveIssue(t *testing.T) {
 
 	record, err := RehydrateSettlementRecord(SettlementRecordSnapshot{
 		OrderID:         "ord-1",
-		Total:           "$40.00",
-		FulfillmentCost: "$10.00",
-		ShippingCost:    "$5.00",
-		IssueCost:       "$0.00",
+		Currency:        "USD",
+		Total:           usd(t, "40.00"),
+		FulfillmentCost: usd(t, "10.00"),
+		ShippingCost:    usd(t, "5.00"),
+		IssueCost:       usd(t, "0.00"),
 		Status:          StatusPending,
 	})
 	require.NoError(t, err)
@@ -71,10 +75,11 @@ func TestUpdateIssueHandlingRecalculatesMarginAndEmitsEvent(t *testing.T) {
 
 	record, err := RehydrateSettlementRecord(SettlementRecordSnapshot{
 		OrderID:         "ord-1",
-		Total:           "$40.00",
-		FulfillmentCost: "$10.00",
-		ShippingCost:    "$5.00",
-		IssueCost:       "$0.00",
+		Currency:        "USD",
+		Total:           usd(t, "40.00"),
+		FulfillmentCost: usd(t, "10.00"),
+		ShippingCost:    usd(t, "5.00"),
+		IssueCost:       usd(t, "0.00"),
 		Status:          StatusPending,
 		ExceptionType:   "reprint_request",
 	})
@@ -92,7 +97,7 @@ func TestUpdateIssueHandlingRecalculatesMarginAndEmitsEvent(t *testing.T) {
 	require.NotNil(t, noteChange)
 
 	snapshot := record.Snapshot()
-	require.Equal(t, "$19.00", snapshot.RealizedMargin)
+	require.Equal(t, "$19.00", snapshot.RealizedMargin.Format())
 	require.Equal(t, IssueResolutionReprint, snapshot.IssueResolution)
 
 	events := record.PullEvents()
@@ -104,10 +109,35 @@ func TestRehydrateSettlementRecordDoesNotEmitEvents(t *testing.T) {
 	t.Parallel()
 
 	record, err := RehydrateSettlementRecord(SettlementRecordSnapshot{
-		OrderID: "ord-1",
-		Status:  StatusPending,
+		OrderID:  "ord-1",
+		Currency: "USD",
+		Status:   StatusPending,
 	})
 
 	require.NoError(t, err)
 	require.Empty(t, record.PullEvents())
+}
+
+func TestUpdateSettlementKeepsMarginUnknownWithAnUnknownCost(t *testing.T) {
+	t.Parallel()
+
+	record, err := RehydrateSettlementRecord(SettlementRecordSnapshot{
+		OrderID:  "ord-1",
+		Currency: "USD",
+		Total:    usd(t, "40.00"),
+		Status:   StatusPending,
+	})
+	require.NoError(t, err)
+
+	_, _, err = record.UpdateSettlement("$12.00", "$5.50", StatusReconciled, "", time.Now())
+
+	require.NoError(t, err)
+	require.False(t, record.Snapshot().RealizedMargin.IsKnown(), "the issue cost is unknown")
+}
+
+func usd(t *testing.T, raw string) shared.Money {
+	t.Helper()
+	money, err := shared.ParseAmount(raw, shared.CurrencyUSD)
+	require.NoError(t, err)
+	return money
 }

@@ -9,7 +9,6 @@ import (
 
 	mock "github.com/stretchr/testify/mock"
 	"github.com/tuannm99/podzone/internal/backoffice/application/operations"
-	"github.com/tuannm99/podzone/internal/backoffice/domain/order"
 	"github.com/tuannm99/podzone/internal/backoffice/domain/routing"
 	"github.com/tuannm99/podzone/pkg/collection"
 )
@@ -39,74 +38,6 @@ type MockOrderRoutingUsecase_Expecter struct {
 
 func (_m *MockOrderRoutingUsecase) EXPECT() *MockOrderRoutingUsecase_Expecter {
 	return &MockOrderRoutingUsecase_Expecter{mock: &_m.Mock}
-}
-
-// AdvanceCustomerOrder provides a mock function for the type MockOrderRoutingUsecase
-func (_mock *MockOrderRoutingUsecase) AdvanceCustomerOrder(ctx context.Context, cmd order.AdvanceCustomerOrderCmd) (*routing.RoutedOrder, error) {
-	ret := _mock.Called(ctx, cmd)
-
-	if len(ret) == 0 {
-		panic("no return value specified for AdvanceCustomerOrder")
-	}
-
-	var r0 *routing.RoutedOrder
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, order.AdvanceCustomerOrderCmd) (*routing.RoutedOrder, error)); ok {
-		return returnFunc(ctx, cmd)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, order.AdvanceCustomerOrderCmd) *routing.RoutedOrder); ok {
-		r0 = returnFunc(ctx, cmd)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*routing.RoutedOrder)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, order.AdvanceCustomerOrderCmd) error); ok {
-		r1 = returnFunc(ctx, cmd)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockOrderRoutingUsecase_AdvanceCustomerOrder_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AdvanceCustomerOrder'
-type MockOrderRoutingUsecase_AdvanceCustomerOrder_Call struct {
-	*mock.Call
-}
-
-// AdvanceCustomerOrder is a helper method to define mock.On call
-//   - ctx context.Context
-//   - cmd order.AdvanceCustomerOrderCmd
-func (_e *MockOrderRoutingUsecase_Expecter) AdvanceCustomerOrder(ctx interface{}, cmd interface{}) *MockOrderRoutingUsecase_AdvanceCustomerOrder_Call {
-	return &MockOrderRoutingUsecase_AdvanceCustomerOrder_Call{Call: _e.mock.On("AdvanceCustomerOrder", ctx, cmd)}
-}
-
-func (_c *MockOrderRoutingUsecase_AdvanceCustomerOrder_Call) Run(run func(ctx context.Context, cmd order.AdvanceCustomerOrderCmd)) *MockOrderRoutingUsecase_AdvanceCustomerOrder_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 order.AdvanceCustomerOrderCmd
-		if args[1] != nil {
-			arg1 = args[1].(order.AdvanceCustomerOrderCmd)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *MockOrderRoutingUsecase_AdvanceCustomerOrder_Call) Return(routedOrder *routing.RoutedOrder, err error) *MockOrderRoutingUsecase_AdvanceCustomerOrder_Call {
-	_c.Call.Return(routedOrder, err)
-	return _c
-}
-
-func (_c *MockOrderRoutingUsecase_AdvanceCustomerOrder_Call) RunAndReturn(run func(ctx context.Context, cmd order.AdvanceCustomerOrderCmd) (*routing.RoutedOrder, error)) *MockOrderRoutingUsecase_AdvanceCustomerOrder_Call {
-	_c.Call.Return(run)
-	return _c
 }
 
 // AdvanceRoutedOrder provides a mock function for the type MockOrderRoutingUsecase
@@ -183,74 +114,6 @@ func (_c *MockOrderRoutingUsecase_AdvanceRoutedOrder_Call) RunAndReturn(run func
 	return _c
 }
 
-// BulkUpdateOrders provides a mock function for the type MockOrderRoutingUsecase
-func (_mock *MockOrderRoutingUsecase) BulkUpdateOrders(ctx context.Context, cmd order.BulkUpdateOrdersCmd) ([]routing.RoutedOrder, error) {
-	ret := _mock.Called(ctx, cmd)
-
-	if len(ret) == 0 {
-		panic("no return value specified for BulkUpdateOrders")
-	}
-
-	var r0 []routing.RoutedOrder
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, order.BulkUpdateOrdersCmd) ([]routing.RoutedOrder, error)); ok {
-		return returnFunc(ctx, cmd)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, order.BulkUpdateOrdersCmd) []routing.RoutedOrder); ok {
-		r0 = returnFunc(ctx, cmd)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]routing.RoutedOrder)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, order.BulkUpdateOrdersCmd) error); ok {
-		r1 = returnFunc(ctx, cmd)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockOrderRoutingUsecase_BulkUpdateOrders_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'BulkUpdateOrders'
-type MockOrderRoutingUsecase_BulkUpdateOrders_Call struct {
-	*mock.Call
-}
-
-// BulkUpdateOrders is a helper method to define mock.On call
-//   - ctx context.Context
-//   - cmd order.BulkUpdateOrdersCmd
-func (_e *MockOrderRoutingUsecase_Expecter) BulkUpdateOrders(ctx interface{}, cmd interface{}) *MockOrderRoutingUsecase_BulkUpdateOrders_Call {
-	return &MockOrderRoutingUsecase_BulkUpdateOrders_Call{Call: _e.mock.On("BulkUpdateOrders", ctx, cmd)}
-}
-
-func (_c *MockOrderRoutingUsecase_BulkUpdateOrders_Call) Run(run func(ctx context.Context, cmd order.BulkUpdateOrdersCmd)) *MockOrderRoutingUsecase_BulkUpdateOrders_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 order.BulkUpdateOrdersCmd
-		if args[1] != nil {
-			arg1 = args[1].(order.BulkUpdateOrdersCmd)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *MockOrderRoutingUsecase_BulkUpdateOrders_Call) Return(routedOrders []routing.RoutedOrder, err error) *MockOrderRoutingUsecase_BulkUpdateOrders_Call {
-	_c.Call.Return(routedOrders, err)
-	return _c
-}
-
-func (_c *MockOrderRoutingUsecase_BulkUpdateOrders_Call) RunAndReturn(run func(ctx context.Context, cmd order.BulkUpdateOrdersCmd) ([]routing.RoutedOrder, error)) *MockOrderRoutingUsecase_BulkUpdateOrders_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // BulkUpdateRoutedOrders provides a mock function for the type MockOrderRoutingUsecase
 func (_mock *MockOrderRoutingUsecase) BulkUpdateRoutedOrders(ctx context.Context, cmd operations.BulkUpdateRoutedOrdersCmd) ([]routing.RoutedOrder, error) {
 	ret := _mock.Called(ctx, cmd)
@@ -319,27 +182,27 @@ func (_c *MockOrderRoutingUsecase_BulkUpdateRoutedOrders_Call) RunAndReturn(run 
 	return _c
 }
 
-// CreateCustomerOrder provides a mock function for the type MockOrderRoutingUsecase
-func (_mock *MockOrderRoutingUsecase) CreateCustomerOrder(ctx context.Context, cmd order.CreateCustomerOrderCmd) (*routing.RoutedOrder, error) {
+// CreateOrder provides a mock function for the type MockOrderRoutingUsecase
+func (_mock *MockOrderRoutingUsecase) CreateOrder(ctx context.Context, cmd operations.CreateOrderCmd) (*routing.Order, error) {
 	ret := _mock.Called(ctx, cmd)
 
 	if len(ret) == 0 {
-		panic("no return value specified for CreateCustomerOrder")
+		panic("no return value specified for CreateOrder")
 	}
 
-	var r0 *routing.RoutedOrder
+	var r0 *routing.Order
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, order.CreateCustomerOrderCmd) (*routing.RoutedOrder, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, operations.CreateOrderCmd) (*routing.Order, error)); ok {
 		return returnFunc(ctx, cmd)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, order.CreateCustomerOrderCmd) *routing.RoutedOrder); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, operations.CreateOrderCmd) *routing.Order); ok {
 		r0 = returnFunc(ctx, cmd)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*routing.RoutedOrder)
+			r0 = ret.Get(0).(*routing.Order)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, order.CreateCustomerOrderCmd) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, operations.CreateOrderCmd) error); ok {
 		r1 = returnFunc(ctx, cmd)
 	} else {
 		r1 = ret.Error(1)
@@ -347,27 +210,27 @@ func (_mock *MockOrderRoutingUsecase) CreateCustomerOrder(ctx context.Context, c
 	return r0, r1
 }
 
-// MockOrderRoutingUsecase_CreateCustomerOrder_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateCustomerOrder'
-type MockOrderRoutingUsecase_CreateCustomerOrder_Call struct {
+// MockOrderRoutingUsecase_CreateOrder_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateOrder'
+type MockOrderRoutingUsecase_CreateOrder_Call struct {
 	*mock.Call
 }
 
-// CreateCustomerOrder is a helper method to define mock.On call
+// CreateOrder is a helper method to define mock.On call
 //   - ctx context.Context
-//   - cmd order.CreateCustomerOrderCmd
-func (_e *MockOrderRoutingUsecase_Expecter) CreateCustomerOrder(ctx interface{}, cmd interface{}) *MockOrderRoutingUsecase_CreateCustomerOrder_Call {
-	return &MockOrderRoutingUsecase_CreateCustomerOrder_Call{Call: _e.mock.On("CreateCustomerOrder", ctx, cmd)}
+//   - cmd operations.CreateOrderCmd
+func (_e *MockOrderRoutingUsecase_Expecter) CreateOrder(ctx interface{}, cmd interface{}) *MockOrderRoutingUsecase_CreateOrder_Call {
+	return &MockOrderRoutingUsecase_CreateOrder_Call{Call: _e.mock.On("CreateOrder", ctx, cmd)}
 }
 
-func (_c *MockOrderRoutingUsecase_CreateCustomerOrder_Call) Run(run func(ctx context.Context, cmd order.CreateCustomerOrderCmd)) *MockOrderRoutingUsecase_CreateCustomerOrder_Call {
+func (_c *MockOrderRoutingUsecase_CreateOrder_Call) Run(run func(ctx context.Context, cmd operations.CreateOrderCmd)) *MockOrderRoutingUsecase_CreateOrder_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 order.CreateCustomerOrderCmd
+		var arg1 operations.CreateOrderCmd
 		if args[1] != nil {
-			arg1 = args[1].(order.CreateCustomerOrderCmd)
+			arg1 = args[1].(operations.CreateOrderCmd)
 		}
 		run(
 			arg0,
@@ -377,80 +240,12 @@ func (_c *MockOrderRoutingUsecase_CreateCustomerOrder_Call) Run(run func(ctx con
 	return _c
 }
 
-func (_c *MockOrderRoutingUsecase_CreateCustomerOrder_Call) Return(routedOrder *routing.RoutedOrder, err error) *MockOrderRoutingUsecase_CreateCustomerOrder_Call {
-	_c.Call.Return(routedOrder, err)
+func (_c *MockOrderRoutingUsecase_CreateOrder_Call) Return(order *routing.Order, err error) *MockOrderRoutingUsecase_CreateOrder_Call {
+	_c.Call.Return(order, err)
 	return _c
 }
 
-func (_c *MockOrderRoutingUsecase_CreateCustomerOrder_Call) RunAndReturn(run func(ctx context.Context, cmd order.CreateCustomerOrderCmd) (*routing.RoutedOrder, error)) *MockOrderRoutingUsecase_CreateCustomerOrder_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// CreateRoutedOrder provides a mock function for the type MockOrderRoutingUsecase
-func (_mock *MockOrderRoutingUsecase) CreateRoutedOrder(ctx context.Context, cmd operations.CreateRoutedOrderCmd) (*routing.RoutedOrder, error) {
-	ret := _mock.Called(ctx, cmd)
-
-	if len(ret) == 0 {
-		panic("no return value specified for CreateRoutedOrder")
-	}
-
-	var r0 *routing.RoutedOrder
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, operations.CreateRoutedOrderCmd) (*routing.RoutedOrder, error)); ok {
-		return returnFunc(ctx, cmd)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, operations.CreateRoutedOrderCmd) *routing.RoutedOrder); ok {
-		r0 = returnFunc(ctx, cmd)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*routing.RoutedOrder)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, operations.CreateRoutedOrderCmd) error); ok {
-		r1 = returnFunc(ctx, cmd)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockOrderRoutingUsecase_CreateRoutedOrder_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateRoutedOrder'
-type MockOrderRoutingUsecase_CreateRoutedOrder_Call struct {
-	*mock.Call
-}
-
-// CreateRoutedOrder is a helper method to define mock.On call
-//   - ctx context.Context
-//   - cmd operations.CreateRoutedOrderCmd
-func (_e *MockOrderRoutingUsecase_Expecter) CreateRoutedOrder(ctx interface{}, cmd interface{}) *MockOrderRoutingUsecase_CreateRoutedOrder_Call {
-	return &MockOrderRoutingUsecase_CreateRoutedOrder_Call{Call: _e.mock.On("CreateRoutedOrder", ctx, cmd)}
-}
-
-func (_c *MockOrderRoutingUsecase_CreateRoutedOrder_Call) Run(run func(ctx context.Context, cmd operations.CreateRoutedOrderCmd)) *MockOrderRoutingUsecase_CreateRoutedOrder_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 operations.CreateRoutedOrderCmd
-		if args[1] != nil {
-			arg1 = args[1].(operations.CreateRoutedOrderCmd)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *MockOrderRoutingUsecase_CreateRoutedOrder_Call) Return(routedOrder *routing.RoutedOrder, err error) *MockOrderRoutingUsecase_CreateRoutedOrder_Call {
-	_c.Call.Return(routedOrder, err)
-	return _c
-}
-
-func (_c *MockOrderRoutingUsecase_CreateRoutedOrder_Call) RunAndReturn(run func(ctx context.Context, cmd operations.CreateRoutedOrderCmd) (*routing.RoutedOrder, error)) *MockOrderRoutingUsecase_CreateRoutedOrder_Call {
+func (_c *MockOrderRoutingUsecase_CreateOrder_Call) RunAndReturn(run func(ctx context.Context, cmd operations.CreateOrderCmd) (*routing.Order, error)) *MockOrderRoutingUsecase_CreateOrder_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -523,27 +318,99 @@ func (_c *MockOrderRoutingUsecase_ForceRerouteBlockedOrder_Call) RunAndReturn(ru
 	return _c
 }
 
-// ListCustomerOrders provides a mock function for the type MockOrderRoutingUsecase
-func (_mock *MockOrderRoutingUsecase) ListCustomerOrders(ctx context.Context, query order.ListCustomerOrdersQuery) ([]routing.RoutedOrder, error) {
+// GetOrder provides a mock function for the type MockOrderRoutingUsecase
+func (_mock *MockOrderRoutingUsecase) GetOrder(ctx context.Context, storeID string, orderID string) (*routing.Order, error) {
+	ret := _mock.Called(ctx, storeID, orderID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetOrder")
+	}
+
+	var r0 *routing.Order
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*routing.Order, error)); ok {
+		return returnFunc(ctx, storeID, orderID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *routing.Order); ok {
+		r0 = returnFunc(ctx, storeID, orderID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*routing.Order)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
+		r1 = returnFunc(ctx, storeID, orderID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOrderRoutingUsecase_GetOrder_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetOrder'
+type MockOrderRoutingUsecase_GetOrder_Call struct {
+	*mock.Call
+}
+
+// GetOrder is a helper method to define mock.On call
+//   - ctx context.Context
+//   - storeID string
+//   - orderID string
+func (_e *MockOrderRoutingUsecase_Expecter) GetOrder(ctx interface{}, storeID interface{}, orderID interface{}) *MockOrderRoutingUsecase_GetOrder_Call {
+	return &MockOrderRoutingUsecase_GetOrder_Call{Call: _e.mock.On("GetOrder", ctx, storeID, orderID)}
+}
+
+func (_c *MockOrderRoutingUsecase_GetOrder_Call) Run(run func(ctx context.Context, storeID string, orderID string)) *MockOrderRoutingUsecase_GetOrder_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOrderRoutingUsecase_GetOrder_Call) Return(order *routing.Order, err error) *MockOrderRoutingUsecase_GetOrder_Call {
+	_c.Call.Return(order, err)
+	return _c
+}
+
+func (_c *MockOrderRoutingUsecase_GetOrder_Call) RunAndReturn(run func(ctx context.Context, storeID string, orderID string) (*routing.Order, error)) *MockOrderRoutingUsecase_GetOrder_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListOrderPage provides a mock function for the type MockOrderRoutingUsecase
+func (_mock *MockOrderRoutingUsecase) ListOrderPage(ctx context.Context, query operations.ListOrderPageQuery) (collection.Page[routing.Order], error) {
 	ret := _mock.Called(ctx, query)
 
 	if len(ret) == 0 {
-		panic("no return value specified for ListCustomerOrders")
+		panic("no return value specified for ListOrderPage")
 	}
 
-	var r0 []routing.RoutedOrder
+	var r0 collection.Page[routing.Order]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, order.ListCustomerOrdersQuery) ([]routing.RoutedOrder, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, operations.ListOrderPageQuery) (collection.Page[routing.Order], error)); ok {
 		return returnFunc(ctx, query)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, order.ListCustomerOrdersQuery) []routing.RoutedOrder); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, operations.ListOrderPageQuery) collection.Page[routing.Order]); ok {
 		r0 = returnFunc(ctx, query)
 	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]routing.RoutedOrder)
-		}
+		r0 = ret.Get(0).(collection.Page[routing.Order])
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, order.ListCustomerOrdersQuery) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, operations.ListOrderPageQuery) error); ok {
 		r1 = returnFunc(ctx, query)
 	} else {
 		r1 = ret.Error(1)
@@ -551,27 +418,27 @@ func (_mock *MockOrderRoutingUsecase) ListCustomerOrders(ctx context.Context, qu
 	return r0, r1
 }
 
-// MockOrderRoutingUsecase_ListCustomerOrders_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListCustomerOrders'
-type MockOrderRoutingUsecase_ListCustomerOrders_Call struct {
+// MockOrderRoutingUsecase_ListOrderPage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListOrderPage'
+type MockOrderRoutingUsecase_ListOrderPage_Call struct {
 	*mock.Call
 }
 
-// ListCustomerOrders is a helper method to define mock.On call
+// ListOrderPage is a helper method to define mock.On call
 //   - ctx context.Context
-//   - query order.ListCustomerOrdersQuery
-func (_e *MockOrderRoutingUsecase_Expecter) ListCustomerOrders(ctx interface{}, query interface{}) *MockOrderRoutingUsecase_ListCustomerOrders_Call {
-	return &MockOrderRoutingUsecase_ListCustomerOrders_Call{Call: _e.mock.On("ListCustomerOrders", ctx, query)}
+//   - query operations.ListOrderPageQuery
+func (_e *MockOrderRoutingUsecase_Expecter) ListOrderPage(ctx interface{}, query interface{}) *MockOrderRoutingUsecase_ListOrderPage_Call {
+	return &MockOrderRoutingUsecase_ListOrderPage_Call{Call: _e.mock.On("ListOrderPage", ctx, query)}
 }
 
-func (_c *MockOrderRoutingUsecase_ListCustomerOrders_Call) Run(run func(ctx context.Context, query order.ListCustomerOrdersQuery)) *MockOrderRoutingUsecase_ListCustomerOrders_Call {
+func (_c *MockOrderRoutingUsecase_ListOrderPage_Call) Run(run func(ctx context.Context, query operations.ListOrderPageQuery)) *MockOrderRoutingUsecase_ListOrderPage_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 order.ListCustomerOrdersQuery
+		var arg1 operations.ListOrderPageQuery
 		if args[1] != nil {
-			arg1 = args[1].(order.ListCustomerOrdersQuery)
+			arg1 = args[1].(operations.ListOrderPageQuery)
 		}
 		run(
 			arg0,
@@ -581,12 +448,12 @@ func (_c *MockOrderRoutingUsecase_ListCustomerOrders_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *MockOrderRoutingUsecase_ListCustomerOrders_Call) Return(routedOrders []routing.RoutedOrder, err error) *MockOrderRoutingUsecase_ListCustomerOrders_Call {
-	_c.Call.Return(routedOrders, err)
+func (_c *MockOrderRoutingUsecase_ListOrderPage_Call) Return(page collection.Page[routing.Order], err error) *MockOrderRoutingUsecase_ListOrderPage_Call {
+	_c.Call.Return(page, err)
 	return _c
 }
 
-func (_c *MockOrderRoutingUsecase_ListCustomerOrders_Call) RunAndReturn(run func(ctx context.Context, query order.ListCustomerOrdersQuery) ([]routing.RoutedOrder, error)) *MockOrderRoutingUsecase_ListCustomerOrders_Call {
+func (_c *MockOrderRoutingUsecase_ListOrderPage_Call) RunAndReturn(run func(ctx context.Context, query operations.ListOrderPageQuery) (collection.Page[routing.Order], error)) *MockOrderRoutingUsecase_ListOrderPage_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -721,74 +588,6 @@ func (_c *MockOrderRoutingUsecase_ListRoutedOrderPage_Call) Return(page collecti
 }
 
 func (_c *MockOrderRoutingUsecase_ListRoutedOrderPage_Call) RunAndReturn(run func(ctx context.Context, query operations.ListRoutedOrderPageQuery) (collection.Page[routing.RoutedOrder], error)) *MockOrderRoutingUsecase_ListRoutedOrderPage_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// ListRoutedOrders provides a mock function for the type MockOrderRoutingUsecase
-func (_mock *MockOrderRoutingUsecase) ListRoutedOrders(ctx context.Context, query operations.ListRoutedOrdersQuery) ([]routing.RoutedOrder, error) {
-	ret := _mock.Called(ctx, query)
-
-	if len(ret) == 0 {
-		panic("no return value specified for ListRoutedOrders")
-	}
-
-	var r0 []routing.RoutedOrder
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, operations.ListRoutedOrdersQuery) ([]routing.RoutedOrder, error)); ok {
-		return returnFunc(ctx, query)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, operations.ListRoutedOrdersQuery) []routing.RoutedOrder); ok {
-		r0 = returnFunc(ctx, query)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]routing.RoutedOrder)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, operations.ListRoutedOrdersQuery) error); ok {
-		r1 = returnFunc(ctx, query)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockOrderRoutingUsecase_ListRoutedOrders_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListRoutedOrders'
-type MockOrderRoutingUsecase_ListRoutedOrders_Call struct {
-	*mock.Call
-}
-
-// ListRoutedOrders is a helper method to define mock.On call
-//   - ctx context.Context
-//   - query operations.ListRoutedOrdersQuery
-func (_e *MockOrderRoutingUsecase_Expecter) ListRoutedOrders(ctx interface{}, query interface{}) *MockOrderRoutingUsecase_ListRoutedOrders_Call {
-	return &MockOrderRoutingUsecase_ListRoutedOrders_Call{Call: _e.mock.On("ListRoutedOrders", ctx, query)}
-}
-
-func (_c *MockOrderRoutingUsecase_ListRoutedOrders_Call) Run(run func(ctx context.Context, query operations.ListRoutedOrdersQuery)) *MockOrderRoutingUsecase_ListRoutedOrders_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 operations.ListRoutedOrdersQuery
-		if args[1] != nil {
-			arg1 = args[1].(operations.ListRoutedOrdersQuery)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *MockOrderRoutingUsecase_ListRoutedOrders_Call) Return(routedOrders []routing.RoutedOrder, err error) *MockOrderRoutingUsecase_ListRoutedOrders_Call {
-	_c.Call.Return(routedOrders, err)
-	return _c
-}
-
-func (_c *MockOrderRoutingUsecase_ListRoutedOrders_Call) RunAndReturn(run func(ctx context.Context, query operations.ListRoutedOrdersQuery) ([]routing.RoutedOrder, error)) *MockOrderRoutingUsecase_ListRoutedOrders_Call {
 	_c.Call.Return(run)
 	return _c
 }

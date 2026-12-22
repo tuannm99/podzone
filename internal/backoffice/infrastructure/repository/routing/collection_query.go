@@ -2,9 +2,13 @@ package routing
 
 import (
 	"fmt"
+	"math"
+	"strconv"
+	"strings"
 
 	sq "github.com/Masterminds/squirrel"
 
+	"github.com/tuannm99/podzone/internal/backoffice/domain/shared"
 	"github.com/tuannm99/podzone/pkg/collection"
 	"github.com/tuannm99/podzone/pkg/collection/sqlspec"
 )
@@ -41,16 +45,17 @@ var routedOrderSpec = sqlspec.Spec{
 		"shipmentStatus":   {Column: "shipment_status", Kind: sqlspec.KindText},
 		"operatorAssignee": {Column: "operator_assignee", Kind: sqlspec.KindText},
 		"settlementStatus": {Column: "settlement_status", Kind: sqlspec.KindText},
-		"realizedMargin":   {Column: "realized_margin", Kind: sqlspec.KindText},
 		"createdAt":        {Column: "created_at"},
 		"updatedAt":        {Column: "updated_at"},
 		"shipmentSlaDueAt": {Column: "shipment_sla_due_at"},
 		"issueSlaDueAt":    {Column: "issue_sla_due_at"},
 	},
 	CustomFilters: map[string]func(filter collection.Filter) (sq.Sqlizer, error){
-		"queueView": routedOrderQueueViewClause,
+		"queueView":      routedOrderQueueViewClause,
+		"realizedMargin": realizedMarginClause,
 	},
 	CustomSorts: map[string]string{
+		"realizedMargin": realizedMarginExpr,
 		"priority": `CASE
 			WHEN exception_status = 'escalated' THEN 0
 			WHEN exception_status = 'open' THEN 1
@@ -59,6 +64,39 @@ var routedOrderSpec = sqlspec.Spec{
 			ELSE 4
 		END`,
 	},
+}
+
+// realizedMarginExpr is the margin in whole units of the currency, so that orders in
+// different currencies are at least compared by the number people read.
+var realizedMarginExpr = "realized_margin_amount / CASE WHEN currency IN ('" +
+	strings.Join(shared.ZeroDecimalCurrencies(), "', '") + "') THEN 1.0 ELSE 100.0 END"
+
+func realizedMarginClause(filter collection.Filter) (sq.Sqlizer, error) {
+	if len(filter.Values) != 1 {
+		return nil, fmt.Errorf("%w: realizedMargin requires one value", collection.ErrInvalidQuery)
+	}
+	value, err := strconv.ParseFloat(filter.Values[0], 64)
+	if err != nil || math.IsNaN(value) || math.IsInf(value, 0) {
+		return nil, fmt.Errorf("%w: realizedMargin requires a number", collection.ErrInvalidQuery)
+	}
+	switch filter.Operator {
+	case collection.FilterEqual:
+		return sq.Eq{realizedMarginExpr: value}, nil
+	case collection.FilterGreaterThan:
+		return sq.Gt{realizedMarginExpr: value}, nil
+	case collection.FilterGreaterThanOrEqual:
+		return sq.GtOrEq{realizedMarginExpr: value}, nil
+	case collection.FilterLessThan:
+		return sq.Lt{realizedMarginExpr: value}, nil
+	case collection.FilterLessThanOrEqual:
+		return sq.LtOrEq{realizedMarginExpr: value}, nil
+	default:
+		return nil, fmt.Errorf(
+			"%w: unsupported operator %q for realizedMargin",
+			collection.ErrInvalidQuery,
+			filter.Operator,
+		)
+	}
 }
 
 func buildRoutedOrderCollectionQuery(
@@ -96,8 +134,8 @@ func routedOrderQueueViewClause(filter collection.Filter) (sq.Sqlizer, error) {
 	case "finance_review":
 		return sq.Or{
 			sq.Eq{"settlement_status": []string{"pending", "disputed"}},
-			sq.Expr("realized_margin LIKE '%-%'"),
-			sq.NotEq{"issue_cost": []string{"", "$0.00", "0", "TBD"}},
+			sq.Lt{"realized_margin_amount": 0},
+			sq.Gt{"issue_cost_amount": 0},
 		}, nil
 	default:
 		return nil, fmt.Errorf(

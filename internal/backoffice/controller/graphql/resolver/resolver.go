@@ -2,7 +2,7 @@ package resolver
 
 import (
 	backofficeoperations "github.com/tuannm99/podzone/internal/backoffice/application/operations"
-	cataloginputport "github.com/tuannm99/podzone/internal/backoffice/domain/catalog"
+	catalogctx "github.com/tuannm99/podzone/internal/backoffice/domain/catalog"
 	storectx "github.com/tuannm99/podzone/internal/backoffice/domain/store"
 )
 
@@ -12,18 +12,18 @@ import (
 
 type Resolver struct {
 	StoreUsecase        storectx.StoreUsecase
-	ProductSetupUsecase cataloginputport.ProductSetupUsecase
+	ProductUsecase      catalogctx.ProductUsecase
 	OrderRoutingUsecase backofficeoperations.OrderRoutingUsecase
 }
 
 func NewResolver(
 	storeUC storectx.StoreUsecase,
-	productSetupUC cataloginputport.ProductSetupUsecase,
+	productUC catalogctx.ProductUsecase,
 	orderRoutingUC backofficeoperations.OrderRoutingUsecase,
 ) *Resolver {
 	return &Resolver{
 		StoreUsecase:        storeUC,
-		ProductSetupUsecase: productSetupUC,
+		ProductUsecase:      productUC,
 		OrderRoutingUsecase: orderRoutingUC,
 	}
 }

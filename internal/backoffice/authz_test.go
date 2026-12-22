@@ -87,3 +87,32 @@ func TestReadableStoreIDs(t *testing.T) {
 	_, err = (&authTenantAuthorizer{iamClient: client}).ReadableStoreIDs(ctx, ids[:1])
 	require.Error(t, err)
 }
+
+type contactIAMClient struct {
+	pbiamv1.IAMQueryServiceClient
+	allowed bool
+	err     error
+}
+
+func (c contactIAMClient) CheckPermission(
+	_ context.Context, req *pbiamv1.CheckPermissionRequest, _ ...grpc.CallOption,
+) (*pbiamv1.CheckPermissionResponse, error) {
+	allowed := c.allowed && req.Permission == "store:update" && req.Resource == "podzone:tenant/t1/store/s1"
+	return &pbiamv1.CheckPermissionResponse{Allowed: allowed}, c.err
+}
+
+func TestCanSeeBuyerContact(t *testing.T) {
+	ctx := toolkit.WithUserID(toolkit.WithTenantID(context.Background(), "t1"), "7")
+
+	visible, err := (&authTenantAuthorizer{iamClient: contactIAMClient{allowed: true}}).CanSeeBuyerContact(ctx, "s1")
+	require.NoError(t, err)
+	require.True(t, visible)
+
+	visible, err = (&authTenantAuthorizer{iamClient: contactIAMClient{}}).CanSeeBuyerContact(ctx, "s1")
+	require.NoError(t, err)
+	require.False(t, visible)
+
+	down := contactIAMClient{err: status.Error(codes.Unavailable, "down")}
+	_, err = (&authTenantAuthorizer{iamClient: down}).CanSeeBuyerContact(ctx, "s1")
+	require.Error(t, err)
+}

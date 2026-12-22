@@ -14,17 +14,20 @@ import (
 
 func advanceRoutedOrder(
 	o *routingctx.RoutedOrder,
-	customerOrder *orderentity.CustomerOrder,
 	actor string,
 	now time.Time,
 ) ([]ddd.DomainEvent, error) {
-	change, err := customerOrder.Advance(now)
+	fulfillmentOrder, err := orderAggregate(o)
 	if err != nil {
 		return nil, err
 	}
-	applyCustomerOrderSnapshot(o, customerOrder.Snapshot())
+	change, err := fulfillmentOrder.Advance(now)
+	if err != nil {
+		return nil, err
+	}
+	applyOrderSnapshot(o, fulfillmentOrder.Snapshot())
 	recordOrderChange(o, actor, change, now)
-	return collectDomainEvents(customerOrder.PullEvents()), nil
+	return collectDomainEvents(fulfillmentOrder.PullEvents()), nil
 }
 
 func openOrderException(
@@ -69,7 +72,6 @@ func updateOrderExceptionStatus(
 
 func updateOrderShipment(
 	o *routingctx.RoutedOrder,
-	customerOrder *orderentity.CustomerOrder,
 	shipmentStatus string,
 	carrier string,
 	trackingNumber string,
@@ -78,11 +80,11 @@ func updateOrderShipment(
 	actor string,
 	now time.Time,
 ) ([]ddd.DomainEvent, error) {
-	fulfillmentOrder, err := fulfillmentOrderAggregate(o)
+	shipment, err := fulfillmentOrderAggregate(o)
 	if err != nil {
 		return nil, err
 	}
-	systemChange, noteChange, shouldMarkOrderShipped, err := fulfillmentOrder.UpdateShipment(
+	systemChange, noteChange, shouldMarkOrderShipped, err := shipment.UpdateShipment(
 		fulfillmententity.ShipmentUpdate{
 			Status:         shipmentStatus,
 			Carrier:        carrier,
@@ -95,11 +97,15 @@ func updateOrderShipment(
 	if err != nil {
 		return nil, err
 	}
-	domainEvents := collectDomainEvents(fulfillmentOrder.PullEvents())
+	domainEvents := collectDomainEvents(shipment.PullEvents())
 	if shouldMarkOrderShipped {
-		domainEvents = append(domainEvents, markOrderShipped(o, customerOrder, actor, now)...)
+		shippedEvents, err := markOrderShipped(o, actor, now)
+		if err != nil {
+			return nil, err
+		}
+		domainEvents = append(domainEvents, shippedEvents...)
 	}
-	applyFulfillmentSnapshot(o, fulfillmentOrder.Snapshot())
+	applyFulfillmentSnapshot(o, shipment.Snapshot())
 	recordFulfillmentChange(o, actor, systemChange, now)
 	if noteChange != nil {
 		recordActivity(
@@ -117,35 +123,41 @@ func updateOrderShipment(
 
 func updateOrderQueueControl(
 	o *routingctx.RoutedOrder,
-	customerOrder *orderentity.CustomerOrder,
 	assignee string,
 	shipmentSlaDueAt *time.Time,
 	issueSlaDueAt *time.Time,
 	actor string,
 	now time.Time,
-) []ddd.DomainEvent {
-	change := customerOrder.UpdateQueueControl(assignee, shipmentSlaDueAt, issueSlaDueAt, now)
-	applyCustomerOrderSnapshot(o, customerOrder.Snapshot())
+) ([]ddd.DomainEvent, error) {
+	fulfillmentOrder, err := orderAggregate(o)
+	if err != nil {
+		return nil, err
+	}
+	change := fulfillmentOrder.UpdateQueueControl(assignee, shipmentSlaDueAt, issueSlaDueAt, now)
+	applyOrderSnapshot(o, fulfillmentOrder.Snapshot())
 	recordOrderChange(o, actor, change, now)
-	return collectDomainEvents(customerOrder.PullEvents())
+	return collectDomainEvents(fulfillmentOrder.PullEvents()), nil
 }
 
 func applyBulkQueueControl(
 	o *routingctx.RoutedOrder,
-	customerOrder *orderentity.CustomerOrder,
 	assignee *string,
 	shipmentSlaDueAt *time.Time,
 	settlementStatus *string,
 	actor string,
 	now time.Time,
 ) ([]ddd.DomainEvent, error) {
-	change, err := customerOrder.ApplyBulkQueueControl(assignee, shipmentSlaDueAt, settlementStatus, now)
+	fulfillmentOrder, err := orderAggregate(o)
 	if err != nil {
 		return nil, err
 	}
-	applyCustomerOrderSnapshot(o, customerOrder.Snapshot())
+	change, err := fulfillmentOrder.ApplyBulkQueueControl(assignee, shipmentSlaDueAt, settlementStatus, now)
+	if err != nil {
+		return nil, err
+	}
+	applyOrderSnapshot(o, fulfillmentOrder.Snapshot())
 	recordOrderChange(o, actor, change, now)
-	return collectDomainEvents(customerOrder.PullEvents()), nil
+	return collectDomainEvents(fulfillmentOrder.PullEvents()), nil
 }
 
 func updateOrderSettlement(
@@ -223,49 +235,51 @@ func updateOrderIssueHandling(
 
 func applyManualReroute(
 	o *routingctx.RoutedOrder,
-	customerOrder *orderentity.CustomerOrder,
-	partner string,
-	fulfillmentCost string,
-	shippingCost string,
-	estimatedUnitMargin string,
-	routingSummary string,
+	option routingctx.RoutingPartnerOption,
 	actor string,
 	now time.Time,
 ) ([]ddd.DomainEvent, error) {
-	partner = strings.TrimSpace(partner)
-	change, err := customerOrder.RouteManually(partner, now)
+	fulfillmentOrder, err := orderAggregate(o)
 	if err != nil {
 		return nil, err
 	}
-	domainEvents := collectDomainEvents(customerOrder.PullEvents())
-	applyCustomerOrderSnapshot(o, customerOrder.Snapshot())
-	o.FulfillmentCost = routingctx.MultiplyMoney(fulfillmentCost, o.Quantity)
-	o.ShippingCost = shippingCost
-	o.RealizedMargin = routingctx.CalculateMargin(o.Total, o.FulfillmentCost, o.ShippingCost, o.IssueCost)
-	details := orderDetails(change.Details)
-	details = append(
-		details,
-		routingctx.RoutedOrderActivityDetail{Key: "routing_summary", Value: routingSummary},
-		routingctx.RoutedOrderActivityDetail{Key: "estimated_unit_margin", Value: estimatedUnitMargin},
+	change, err := fulfillmentOrder.RouteManually(option.Partner.Name, now)
+	if err != nil {
+		return nil, err
+	}
+	domainEvents := collectDomainEvents(fulfillmentOrder.PullEvents())
+	applyOrderSnapshot(o, fulfillmentOrder.Snapshot())
+	o.PartnerID = option.Partner.ID
+	o.FulfillmentCost = option.FulfillmentCost.In(o.Currency)
+	o.ShippingCost = option.ShippingCost.In(o.Currency)
+	o.RealizedMargin = o.Total.Sub(o.FulfillmentCost).Sub(o.ShippingCost).Sub(o.IssueCost)
+	details := append(
+		orderDetails(change.Details),
+		routingctx.ActivityDetails(
+			"routing_summary", option.Reason,
+			"expected_margin", o.RealizedMargin.Format(),
+		)...,
 	)
 	recordSystemTimelineActivity(o, actor, change.Message, now, details)
-	o.UpdatedAt = now
 	return domainEvents, nil
 }
 
 func markOrderShipped(
 	o *routingctx.RoutedOrder,
-	customerOrder *orderentity.CustomerOrder,
 	actor string,
 	now time.Time,
-) []ddd.DomainEvent {
-	change, changed := customerOrder.MarkShipped(now)
-	if !changed {
-		return nil
+) ([]ddd.DomainEvent, error) {
+	fulfillmentOrder, err := orderAggregate(o)
+	if err != nil {
+		return nil, err
 	}
-	applyCustomerOrderSnapshot(o, customerOrder.Snapshot())
+	change, changed := fulfillmentOrder.MarkShipped(now)
+	if !changed {
+		return nil, nil
+	}
+	applyOrderSnapshot(o, fulfillmentOrder.Snapshot())
 	recordOrderChange(o, actor, change, now)
-	return collectDomainEvents(customerOrder.PullEvents())
+	return collectDomainEvents(fulfillmentOrder.PullEvents()), nil
 }
 
 func recordActivity(
@@ -286,13 +300,28 @@ func recordActivity(
 	})
 }
 
-func applyCustomerOrderSnapshot(o *routingctx.RoutedOrder, snapshot orderentity.CustomerOrderSnapshot) {
-	o.AggregateVersion = snapshot.Version
-	o.CandidateID = snapshot.CandidateID
-	o.ProductTitle = snapshot.ProductTitle
-	o.Quantity = snapshot.Quantity
-	o.Total = snapshot.Total
-	o.CustomerName = snapshot.CustomerName
+func orderAggregate(o *routingctx.RoutedOrder) (*orderentity.FulfillmentOrder, error) {
+	return orderentity.RehydrateFulfillmentOrder(orderentity.FulfillmentOrderSnapshot{
+		ID:                 o.ID,
+		Version:            o.AggregateVersion,
+		StoreID:            o.StoreID,
+		ProductTitle:       o.ProductTitle,
+		Quantity:           o.Quantity,
+		CustomerName:       o.CustomerName,
+		Status:             o.Status,
+		Partner:            o.Partner,
+		OperatorAssignee:   o.OperatorAssignee,
+		ShipmentSlaDueAt:   o.ShipmentSlaDueAt,
+		IssueSlaDueAt:      o.IssueSlaDueAt,
+		ExceptionStatus:    o.ExceptionStatus,
+		RoutingBlockCode:   o.RoutingBlockCode,
+		RoutingBlockReason: o.RoutingBlockReason,
+		SettlementStatus:   o.SettlementStatus,
+		UpdatedAt:          o.UpdatedAt,
+	})
+}
+
+func applyOrderSnapshot(o *routingctx.RoutedOrder, snapshot orderentity.FulfillmentOrderSnapshot) {
 	o.Status = snapshot.Status
 	o.Partner = snapshot.Partner
 	o.OperatorAssignee = snapshot.OperatorAssignee
@@ -344,6 +373,7 @@ func applyFulfillmentSnapshot(o *routingctx.RoutedOrder, snapshot fulfillmentent
 func settlementRecordAggregate(o *routingctx.RoutedOrder) (*settlemententity.SettlementRecord, error) {
 	return settlemententity.RehydrateSettlementRecord(settlemententity.SettlementRecordSnapshot{
 		OrderID:         o.ID,
+		Currency:        o.Currency,
 		Total:           o.Total,
 		FulfillmentCost: o.FulfillmentCost,
 		ShippingCost:    o.ShippingCost,

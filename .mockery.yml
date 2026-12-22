@@ -93,21 +93,17 @@ packages:
     config:
       dir: internal/backoffice/domain/catalog/mocks
     interfaces:
-      ProductSetupUsecase:
-      ProductSetupRepository:
-
-  github.com/tuannm99/podzone/internal/backoffice/domain/order:
-    config:
-      dir: internal/backoffice/domain/order/mocks
-    interfaces:
-      CustomerOrderQueryRepository:
+      ProductUsecase:
+      ProductRepository:
 
   github.com/tuannm99/podzone/internal/backoffice/domain/routing:
     config:
       dir: internal/backoffice/domain/routing/mocks
     interfaces:
       OrderRoutingRepository:
+      CustomerOrderRepository:
       PartnerDirectory:
+      BuyerContactAccess:
 
   github.com/tuannm99/podzone/internal/backoffice/application/operations:
     config:

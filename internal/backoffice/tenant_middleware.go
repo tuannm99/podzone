@@ -245,9 +245,9 @@ func permissionForField(objectName, fieldName string) (string, bool) {
 		switch fieldName {
 		case "store":
 			return "store:read", true
-		case "productSetupSnapshot":
+		case "products", "product":
 			return "store_config:read", true
-		case "routedOrders", "routedOrderActivities", "routedOrderRecommendation":
+		case "orders", "order", "routedOrders", "routedOrderActivities", "routedOrderRecommendation":
 			return "store:read", true
 		}
 	case "Mutation":
@@ -258,9 +258,9 @@ func permissionForField(objectName, fieldName string) (string, bool) {
 			return "store:activate", true
 		case "deactivateStore":
 			return "store:deactivate", true
-		case "createProductSetupDraft", "promoteProductSetupCandidate", "updateProductSetupCandidateStatus":
+		case "createProduct", "updateProduct", "setProductStatus":
 			return "store_config:update", true
-		case "createRoutedOrder",
+		case "createOrder",
 			"forceRerouteBlockedOrder",
 			"advanceRoutedOrder",
 			"openOrderException",

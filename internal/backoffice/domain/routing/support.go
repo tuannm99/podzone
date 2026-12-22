@@ -3,8 +3,8 @@ package routing
 import (
 	"context"
 	"strings"
+	"time"
 
-	catalogentity "github.com/tuannm99/podzone/internal/backoffice/domain/catalog"
 	"github.com/tuannm99/podzone/internal/backoffice/runtime/scope"
 	"github.com/tuannm99/podzone/pkg/toolkit"
 )
@@ -30,16 +30,6 @@ func RequiredStoreScope(ctx context.Context, explicitStoreID string) (string, er
 	return explicit, nil
 }
 
-func EnsureOrderStore(order *RoutedOrder, storeID string) error {
-	if order == nil {
-		return ErrRoutedOrderNotFound
-	}
-	if strings.TrimSpace(order.StoreID) == "" || strings.TrimSpace(order.StoreID) != strings.TrimSpace(storeID) {
-		return ErrRoutedOrderNotFound
-	}
-	return nil
-}
-
 func ActivityActorFromContext(ctx context.Context) string {
 	userID, err := toolkit.GetUserID(ctx)
 	if err != nil {
@@ -52,43 +42,47 @@ func ActivityActorFromContext(ctx context.Context) string {
 	return "user:" + userID
 }
 
-func OrderRoutingLabel(order *RoutedOrder, candidate *catalogentity.ProductSetupCandidate) string {
-	for _, activity := range order.ActivityLog {
-		for _, detail := range activity.Details {
-			if detail.Key == "product_type" && strings.TrimSpace(detail.Value) != "" {
-				return detail.Value
-			}
-		}
+// DestinationOf is where the order goes. Orders made before orders had an address
+// kept the region in their activity log.
+func DestinationOf(order *RoutedOrder) Destination {
+	if order.Country != "" {
+		return DestinationForCountry(order.Country)
 	}
-	if candidate != nil {
-		return InferProductType(candidate.Title)
-	}
-	return ""
-}
-
-func ShipRegionFromOrder(order *RoutedOrder) string {
 	for _, activity := range order.ActivityLog {
 		for _, detail := range activity.Details {
 			if detail.Key == "ship_region" && strings.TrimSpace(detail.Value) != "" {
-				return detail.Value
+				return destinationForRegion(detail.Value)
 			}
 		}
 	}
-	return ""
+	return Destination{}
 }
 
-func InferProductType(title string) string {
-	normalized := strings.ToLower(strings.TrimSpace(title))
-	switch {
-	case strings.Contains(normalized, "hoodie"):
-		return "hoodie"
-	case strings.Contains(normalized, "poster"):
-		return "poster"
-	case strings.Contains(normalized, "tote"):
-		return "tote"
-	case strings.Contains(normalized, "tee"), strings.Contains(normalized, "shirt"):
-		return "tshirt"
-	default:
-		return ""
+func NewActivity(
+	activityType string,
+	actor string,
+	message string,
+	createdAt time.Time,
+	details []RoutedOrderActivityDetail,
+) RoutedOrderActivity {
+	return RoutedOrderActivity{
+		Type:      strings.TrimSpace(activityType),
+		Actor:     strings.TrimSpace(actor),
+		Message:   strings.TrimSpace(message),
+		Details:   details,
+		CreatedAt: createdAt,
 	}
+}
+
+func ActivityDetails(pairs ...string) []RoutedOrderActivityDetail {
+	details := make([]RoutedOrderActivityDetail, 0, len(pairs)/2)
+	for i := 0; i+1 < len(pairs); i += 2 {
+		key := strings.TrimSpace(pairs[i])
+		value := strings.TrimSpace(pairs[i+1])
+		if key == "" || value == "" {
+			continue
+		}
+		details = append(details, RoutedOrderActivityDetail{Key: key, Value: value})
+	}
+	return details
 }

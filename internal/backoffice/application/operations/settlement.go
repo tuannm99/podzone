@@ -31,11 +31,8 @@ func (i *SettlementInteractor) UpdateOrderSettlement(
 	if err != nil {
 		return nil, err
 	}
-	order, err := i.orders.GetByID(ctx, strings.TrimSpace(cmd.OrderID))
+	order, err := i.orders.GetByID(ctx, storeID, strings.TrimSpace(cmd.OrderID))
 	if err != nil {
-		return nil, err
-	}
-	if err := routingctx.EnsureOrderStore(order, storeID); err != nil {
 		return nil, err
 	}
 
@@ -69,11 +66,8 @@ func (i *SettlementInteractor) UpdateOrderIssueHandling(
 	if err != nil {
 		return nil, err
 	}
-	order, err := i.orders.GetByID(ctx, strings.TrimSpace(cmd.OrderID))
+	order, err := i.orders.GetByID(ctx, storeID, strings.TrimSpace(cmd.OrderID))
 	if err != nil {
-		return nil, err
-	}
-	if err := routingctx.EnsureOrderStore(order, storeID); err != nil {
 		return nil, err
 	}
 

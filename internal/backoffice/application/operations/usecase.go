@@ -12,7 +12,7 @@ import (
 )
 
 type (
-	CreateRoutedOrderCmd          = orderctx.CreateCustomerOrderCmd
+	CreateOrderCmd                = orderctx.CreateOrderCmd
 	OpenOrderExceptionCmd         = exceptionctx.OpenOrderExceptionCmd
 	UpdateOrderExceptionStatusCmd = exceptionctx.UpdateOrderExceptionStatusCmd
 	UpdateOrderShipmentCmd        = fulfillmentctx.UpdateOrderShipmentCmd
@@ -20,19 +20,18 @@ type (
 	UpdateOrderIssueHandlingCmd   = settlementctx.UpdateOrderIssueHandlingCmd
 	UpdateOrderQueueControlCmd    = orderctx.UpdateOrderQueueControlCmd
 	BulkUpdateRoutedOrdersCmd     = orderctx.BulkUpdateOrdersCmd
-	ListRoutedOrdersQuery         = orderctx.ListCustomerOrdersQuery
-	ListRoutedOrderPageQuery      = orderctx.ListCustomerOrderPageQuery
+	ListRoutedOrderPageQuery      = orderctx.ListOrderPageQuery
+	ListOrderPageQuery            = orderctx.ListOrderPageQuery
 )
 
 type OrderRoutingUsecase interface {
 	routingctx.RoutingCommandUsecase
 	routingctx.RoutingQueryUsecase
 
-	ListCustomerOrders(
-		ctx context.Context,
-		query orderctx.ListCustomerOrdersQuery,
-	) ([]routingctx.RoutedOrder, error)
-	ListRoutedOrders(ctx context.Context, query ListRoutedOrdersQuery) ([]routingctx.RoutedOrder, error)
+	// CreateOrder places an order once for each request id.
+	CreateOrder(ctx context.Context, cmd CreateOrderCmd) (*routingctx.Order, error)
+	GetOrder(ctx context.Context, storeID, orderID string) (*routingctx.Order, error)
+	ListOrderPage(ctx context.Context, query ListOrderPageQuery) (collection.Page[routingctx.Order], error)
 	ListRoutedOrderPage(
 		ctx context.Context,
 		query ListRoutedOrderPageQuery,
@@ -41,15 +40,6 @@ type OrderRoutingUsecase interface {
 		ctx context.Context,
 		query routingctx.RoutedOrderActivityFeedQuery,
 	) (*routingctx.RoutedOrderActivityFeedPage, error)
-	CreateCustomerOrder(
-		ctx context.Context,
-		cmd orderctx.CreateCustomerOrderCmd,
-	) (*routingctx.RoutedOrder, error)
-	CreateRoutedOrder(ctx context.Context, cmd CreateRoutedOrderCmd) (*routingctx.RoutedOrder, error)
-	AdvanceCustomerOrder(
-		ctx context.Context,
-		cmd orderctx.AdvanceCustomerOrderCmd,
-	) (*routingctx.RoutedOrder, error)
 	AdvanceRoutedOrder(ctx context.Context, storeID, orderID string) (*routingctx.RoutedOrder, error)
 	OpenOrderException(ctx context.Context, cmd OpenOrderExceptionCmd) (*routingctx.RoutedOrder, error)
 	UpdateOrderExceptionStatus(
@@ -60,6 +50,5 @@ type OrderRoutingUsecase interface {
 	UpdateOrderSettlement(ctx context.Context, cmd UpdateOrderSettlementCmd) (*routingctx.RoutedOrder, error)
 	UpdateOrderIssueHandling(ctx context.Context, cmd UpdateOrderIssueHandlingCmd) (*routingctx.RoutedOrder, error)
 	UpdateOrderQueueControl(ctx context.Context, cmd UpdateOrderQueueControlCmd) (*routingctx.RoutedOrder, error)
-	BulkUpdateOrders(ctx context.Context, cmd orderctx.BulkUpdateOrdersCmd) ([]routingctx.RoutedOrder, error)
 	BulkUpdateRoutedOrders(ctx context.Context, cmd BulkUpdateRoutedOrdersCmd) ([]routingctx.RoutedOrder, error)
 }

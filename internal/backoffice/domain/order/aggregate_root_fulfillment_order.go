@@ -30,14 +30,12 @@ type Change struct {
 	Details []ActivityDetail
 }
 
-type CustomerOrderSnapshot struct {
+type FulfillmentOrderSnapshot struct {
 	ID                 string
 	Version            ddd.Version
 	StoreID            string
-	CandidateID        string
 	ProductTitle       string
 	Quantity           int
-	Total              string
 	CustomerName       string
 	Status             string
 	Partner            string
@@ -51,14 +49,14 @@ type CustomerOrderSnapshot struct {
 	UpdatedAt          time.Time
 }
 
-type CustomerOrder struct {
+// FulfillmentOrder is the work of one partner for a customer order. Its shipment,
+// issue and settlement have aggregates of their own.
+type FulfillmentOrder struct {
 	aggregate          ddd.AggregateBase
 	id                 string
 	storeID            string
-	candidateID        string
 	productTitle       string
 	quantity           int
-	total              string
 	customerName       string
 	status             string
 	partner            string
@@ -72,9 +70,9 @@ type CustomerOrder struct {
 	updatedAt          time.Time
 }
 
-var _ ddd.AggregateRoot = (*CustomerOrder)(nil)
+var _ ddd.AggregateRoot = (*FulfillmentOrder)(nil)
 
-func RehydrateCustomerOrder(snapshot CustomerOrderSnapshot) (*CustomerOrder, error) {
+func RehydrateFulfillmentOrder(snapshot FulfillmentOrderSnapshot) (*FulfillmentOrder, error) {
 	if strings.TrimSpace(snapshot.ID) == "" {
 		return nil, ErrOrderIDRequired
 	}
@@ -91,14 +89,12 @@ func RehydrateCustomerOrder(snapshot CustomerOrderSnapshot) (*CustomerOrder, err
 	if err != nil {
 		return nil, err
 	}
-	return &CustomerOrder{
+	return &FulfillmentOrder{
 		aggregate:          aggregate,
 		id:                 snapshot.ID,
 		storeID:            snapshot.StoreID,
-		candidateID:        snapshot.CandidateID,
 		productTitle:       snapshot.ProductTitle,
 		quantity:           snapshot.Quantity,
-		total:              snapshot.Total,
 		customerName:       snapshot.CustomerName,
 		status:             snapshot.Status,
 		partner:            snapshot.Partner,
@@ -113,13 +109,11 @@ func RehydrateCustomerOrder(snapshot CustomerOrderSnapshot) (*CustomerOrder, err
 	}, nil
 }
 
-type ReceiveCustomerOrderInput struct {
+type ReceiveFulfillmentOrderInput struct {
 	ID                 string
 	StoreID            string
-	CandidateID        string
 	ProductTitle       string
 	Quantity           int
-	Total              string
 	CustomerName       string
 	Partner            string
 	RoutingBlockCode   string
@@ -127,7 +121,7 @@ type ReceiveCustomerOrderInput struct {
 	Now                time.Time
 }
 
-func ReceiveCustomerOrder(input ReceiveCustomerOrderInput) (*CustomerOrder, []Change, error) {
+func ReceiveFulfillmentOrder(input ReceiveFulfillmentOrderInput) (*FulfillmentOrder, []Change, error) {
 	id := strings.TrimSpace(input.ID)
 	if id == "" {
 		return nil, nil, ErrOrderIDRequired
@@ -136,25 +130,16 @@ func ReceiveCustomerOrder(input ReceiveCustomerOrderInput) (*CustomerOrder, []Ch
 	if storeID == "" {
 		return nil, nil, ErrStoreIDRequired
 	}
-	candidateID := strings.TrimSpace(input.CandidateID)
-	if candidateID == "" {
-		return nil, nil, ErrCandidateIDRequired
-	}
 	productTitle := strings.TrimSpace(input.ProductTitle)
 	if productTitle == "" {
 		return nil, nil, ErrProductTitleRequired
 	}
-	quantity := input.Quantity
-	if quantity < 1 {
-		quantity = 1
-	}
-	customerName := strings.TrimSpace(input.CustomerName)
-	if customerName == "" {
-		customerName = "Sample customer"
+	if input.Quantity < 1 {
+		return nil, nil, ErrQuantityInvalid
 	}
 	now := input.Now.UTC()
 	if now.IsZero() {
-		return nil, nil, ddd.NewDomainError("ORDER_TIME_REQUIRED", "customer order time is required")
+		return nil, nil, ddd.NewDomainError("ORDER_TIME_REQUIRED", "fulfillment order time is required")
 	}
 
 	partner := strings.TrimSpace(input.Partner)
@@ -172,15 +157,13 @@ func ReceiveCustomerOrder(input ReceiveCustomerOrderInput) (*CustomerOrder, []Ch
 	if err != nil {
 		return nil, nil, err
 	}
-	order := &CustomerOrder{
+	order := &FulfillmentOrder{
 		aggregate:          aggregate,
 		id:                 id,
 		storeID:            storeID,
-		candidateID:        candidateID,
 		productTitle:       productTitle,
-		quantity:           quantity,
-		total:              strings.TrimSpace(input.Total),
-		customerName:       customerName,
+		quantity:           input.Quantity,
+		customerName:       strings.TrimSpace(input.CustomerName),
 		status:             status,
 		partner:            partner,
 		operatorAssignee:   "unassigned",
@@ -189,24 +172,22 @@ func ReceiveCustomerOrder(input ReceiveCustomerOrderInput) (*CustomerOrder, []Ch
 		settlementStatus:   SettlementStatusPending,
 		updatedAt:          now,
 	}
-	order.record(CustomerOrderReceived{
-		OrderID:     order.id,
-		StoreID:     order.storeID,
-		CandidateID: order.candidateID,
-		Quantity:    order.quantity,
-		OccurredAt:  now,
+	order.record(FulfillmentOrderReceived{
+		OrderID:    order.id,
+		StoreID:    order.storeID,
+		Quantity:   order.quantity,
+		OccurredAt: now,
 	})
 
 	changes := []Change{{
 		Message: fmt.Sprintf("Order created for %s", order.productTitle),
 		Details: details(
-			"candidate_id", order.candidateID,
 			"quantity", fmt.Sprintf("%d", order.quantity),
 			"status", order.status,
 		),
 	}}
 	if status == StatusRoutingBlocked {
-		order.record(CustomerOrderRoutingBlocked{
+		order.record(FulfillmentOrderRoutingBlocked{
 			OrderID:    order.id,
 			StoreID:    order.storeID,
 			ReasonCode: order.routingBlockCode,
@@ -224,7 +205,7 @@ func ReceiveCustomerOrder(input ReceiveCustomerOrderInput) (*CustomerOrder, []Ch
 		return order, changes, nil
 	}
 
-	order.record(CustomerOrderQueued{
+	order.record(FulfillmentOrderQueued{
 		OrderID:    order.id,
 		StoreID:    order.storeID,
 		Partner:    order.partner,
@@ -237,29 +218,27 @@ func ReceiveCustomerOrder(input ReceiveCustomerOrderInput) (*CustomerOrder, []Ch
 	return order, changes, nil
 }
 
-func (o *CustomerOrder) AggregateID() ddd.ID {
+func (o *FulfillmentOrder) AggregateID() ddd.ID {
 	if o == nil {
 		return ""
 	}
 	return o.aggregate.AggregateID()
 }
 
-func (o *CustomerOrder) AggregateVersion() ddd.Version {
+func (o *FulfillmentOrder) AggregateVersion() ddd.Version {
 	if o == nil {
 		return 0
 	}
 	return o.aggregate.AggregateVersion()
 }
 
-func (o *CustomerOrder) Snapshot() CustomerOrderSnapshot {
-	return CustomerOrderSnapshot{
+func (o *FulfillmentOrder) Snapshot() FulfillmentOrderSnapshot {
+	return FulfillmentOrderSnapshot{
 		ID:                 o.id,
 		Version:            o.aggregate.AggregateVersion(),
 		StoreID:            o.storeID,
-		CandidateID:        o.candidateID,
 		ProductTitle:       o.productTitle,
 		Quantity:           o.quantity,
-		Total:              o.total,
 		CustomerName:       o.customerName,
 		Status:             o.status,
 		Partner:            o.partner,
@@ -274,14 +253,14 @@ func (o *CustomerOrder) Snapshot() CustomerOrderSnapshot {
 	}
 }
 
-func (o *CustomerOrder) PullEvents() []DomainEvent {
+func (o *FulfillmentOrder) PullEvents() []DomainEvent {
 	if o == nil {
 		return nil
 	}
 	return o.aggregate.PullEvents()
 }
 
-func (o *CustomerOrder) Advance(now time.Time) (Change, error) {
+func (o *FulfillmentOrder) Advance(now time.Time) (Change, error) {
 	if o.exceptionStatus == ExceptionStatusOpen || o.exceptionStatus == ExceptionStatusEscalated {
 		return Change{}, ErrActiveException
 	}
@@ -302,7 +281,7 @@ func (o *CustomerOrder) Advance(now time.Time) (Change, error) {
 
 	o.status = nextStatus
 	o.updatedAt = now
-	o.record(CustomerOrderAdvanced{
+	o.record(FulfillmentOrderAdvanced{
 		OrderID:    o.id,
 		StoreID:    o.storeID,
 		Status:     o.status,
@@ -315,13 +294,13 @@ func (o *CustomerOrder) Advance(now time.Time) (Change, error) {
 	}, nil
 }
 
-func (o *CustomerOrder) MarkShipped(now time.Time) (Change, bool) {
+func (o *FulfillmentOrder) MarkShipped(now time.Time) (Change, bool) {
 	if o.status == StatusShipped {
 		return Change{}, false
 	}
 	o.status = StatusShipped
 	o.updatedAt = now
-	o.record(CustomerOrderShipped{
+	o.record(FulfillmentOrderShipped{
 		OrderID:    o.id,
 		StoreID:    o.storeID,
 		Partner:    o.partner,
@@ -333,7 +312,7 @@ func (o *CustomerOrder) MarkShipped(now time.Time) (Change, bool) {
 	}, true
 }
 
-func (o *CustomerOrder) record(event DomainEvent) {
+func (o *FulfillmentOrder) record(event DomainEvent) {
 	o.aggregate.RecordEvent(event)
 }
 
@@ -354,7 +333,7 @@ func validateStatus(status string) error {
 	}
 }
 
-func (o *CustomerOrder) UpdateQueueControl(
+func (o *FulfillmentOrder) UpdateQueueControl(
 	assignee string,
 	shipmentSlaDueAt *time.Time,
 	issueSlaDueAt *time.Time,
@@ -368,7 +347,7 @@ func (o *CustomerOrder) UpdateQueueControl(
 	o.shipmentSlaDueAt = shipmentSlaDueAt
 	o.issueSlaDueAt = issueSlaDueAt
 	o.updatedAt = now
-	o.record(CustomerOrderQueueControlUpdated{
+	o.record(FulfillmentOrderQueueControlUpdated{
 		OrderID:          o.id,
 		StoreID:          o.storeID,
 		OperatorAssignee: o.operatorAssignee,
@@ -385,7 +364,7 @@ func (o *CustomerOrder) UpdateQueueControl(
 	}
 }
 
-func (o *CustomerOrder) ApplyBulkQueueControl(
+func (o *FulfillmentOrder) ApplyBulkQueueControl(
 	assignee *string,
 	shipmentSlaDueAt *time.Time,
 	settlementStatus *string,
@@ -409,7 +388,7 @@ func (o *CustomerOrder) ApplyBulkQueueControl(
 		o.settlementStatus = normalizedSettlementStatus
 	}
 	o.updatedAt = now
-	o.record(CustomerOrderQueueControlUpdated{
+	o.record(FulfillmentOrderQueueControlUpdated{
 		OrderID:          o.id,
 		StoreID:          o.storeID,
 		OperatorAssignee: o.operatorAssignee,
@@ -426,7 +405,7 @@ func (o *CustomerOrder) ApplyBulkQueueControl(
 	}, nil
 }
 
-func (o *CustomerOrder) RouteManually(partner string, now time.Time) (Change, error) {
+func (o *FulfillmentOrder) RouteManually(partner string, now time.Time) (Change, error) {
 	partner = strings.TrimSpace(partner)
 	if o.status != StatusRoutingBlocked {
 		return Change{}, ErrNotRoutingBlocked
@@ -443,7 +422,7 @@ func (o *CustomerOrder) RouteManually(partner string, now time.Time) (Change, er
 	o.routingBlockCode = ""
 	o.routingBlockReason = ""
 	o.updatedAt = now
-	o.record(CustomerOrderRoutingResolved{
+	o.record(FulfillmentOrderRoutingResolved{
 		OrderID:                  o.id,
 		StoreID:                  o.storeID,
 		Partner:                  o.partner,
@@ -476,7 +455,7 @@ func routingTimelineEntry(status, partner string) string {
 	}
 }
 
-func queueControlTimelineEntry(order *CustomerOrder) string {
+func queueControlTimelineEntry(order *FulfillmentOrder) string {
 	shipmentDue := "none"
 	if order.shipmentSlaDueAt != nil {
 		shipmentDue = order.shipmentSlaDueAt.UTC().Format(time.RFC3339)
@@ -494,7 +473,7 @@ func queueControlTimelineEntry(order *CustomerOrder) string {
 }
 
 func bulkUpdateTimelineEntry(
-	order *CustomerOrder,
+	order *FulfillmentOrder,
 	assignee *string,
 	shipmentSlaDueAt *time.Time,
 	settlementStatus *string,

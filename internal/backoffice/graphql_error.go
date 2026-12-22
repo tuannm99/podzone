@@ -7,6 +7,10 @@ import (
 
 	"github.com/99designs/gqlgen/graphql"
 	"github.com/vektah/gqlparser/v2/gqlerror"
+
+	"github.com/tuannm99/podzone/internal/backoffice/domain/shared"
+	"github.com/tuannm99/podzone/pkg/collection"
+	"github.com/tuannm99/podzone/pkg/ddd"
 )
 
 const (
@@ -15,6 +19,8 @@ const (
 	graphQLErrorCodeNotFound        = "NOT_FOUND"
 	graphQLErrorCodeTenantMismatch  = "TENANT_MISMATCH"
 	graphQLErrorCodeFailed          = "FAILED_PRECONDITION"
+	graphQLErrorCodeBadUserInput    = "BAD_USER_INPUT"
+	graphQLErrorCodeConflict        = "CONFLICT"
 	graphQLErrorCodeInternal        = "INTERNAL"
 )
 
@@ -40,6 +46,10 @@ func graphQLError(ctx context.Context, err error) *gqlerror.Error {
 	var permissionErr *PermissionDeniedError
 	var permissionMappingErr *PermissionMappingError
 	var tenantMismatchErr *TenantMismatchError
+	var fieldErr *shared.FieldError
+	var conflictErr *shared.ConflictError
+	var preconditionErr *shared.PreconditionError
+	var notFoundErr *shared.NotFoundError
 	switch {
 	case errors.As(err, &permissionErr):
 		gqlErr.Message = permissionErr.Error()
@@ -53,6 +63,22 @@ func graphQLError(ctx context.Context, err error) *gqlerror.Error {
 	case errors.As(err, &tenantMismatchErr):
 		gqlErr.Message = tenantMismatchErr.Error()
 		gqlErr.Extensions["code"] = graphQLErrorCodeTenantMismatch
+	// Typed errors go before the checks below, which look for words: a product may be
+	// called "Session hoodie".
+	case errors.As(err, &fieldErr):
+		gqlErr.Extensions["code"] = graphQLErrorCodeBadUserInput
+		gqlErr.Extensions["field"] = fieldErr.Field
+	case errors.Is(err, collection.ErrInvalidQuery):
+		gqlErr.Extensions["code"] = graphQLErrorCodeBadUserInput
+	case errors.As(err, &conflictErr):
+		gqlErr.Extensions["code"] = graphQLErrorCodeConflict
+	case errors.Is(err, ddd.ErrVersionConflict):
+		gqlErr.Message = "it was changed by someone else; reload it and try again"
+		gqlErr.Extensions["code"] = graphQLErrorCodeConflict
+	case errors.As(err, &preconditionErr):
+		gqlErr.Extensions["code"] = graphQLErrorCodeFailed
+	case errors.As(err, &notFoundErr):
+		gqlErr.Extensions["code"] = graphQLErrorCodeNotFound
 	case isUnauthenticatedError(err):
 		gqlErr.Extensions["code"] = graphQLErrorCodeUnauthenticated
 	case isNotFoundError(err):

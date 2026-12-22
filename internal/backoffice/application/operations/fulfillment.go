@@ -5,29 +5,25 @@ import (
 	"strings"
 
 	fulfillmentctx "github.com/tuannm99/podzone/internal/backoffice/domain/fulfillment"
-	orderctx "github.com/tuannm99/podzone/internal/backoffice/domain/order"
 	routingctx "github.com/tuannm99/podzone/internal/backoffice/domain/routing"
 	"github.com/tuannm99/podzone/pkg/ddd"
 )
 
 type FulfillmentInteractor struct {
-	orders         routingctx.OrderRoutingRepository
-	customerOrders orderctx.CustomerOrderQueryRepository
-	events         ddd.EventDispatcher
-	clock          ddd.Clock
+	orders routingctx.OrderRoutingRepository
+	events ddd.EventDispatcher
+	clock  ddd.Clock
 }
 
 func NewFulfillmentInteractor(
 	orders routingctx.OrderRoutingRepository,
-	customerOrders orderctx.CustomerOrderQueryRepository,
 	dispatcher ddd.EventDispatcher,
 	clock ddd.Clock,
 ) *FulfillmentInteractor {
 	return &FulfillmentInteractor{
-		orders:         orders,
-		customerOrders: customerOrders,
-		events:         dispatcher,
-		clock:          clock,
+		orders: orders,
+		events: dispatcher,
+		clock:  clock,
 	}
 }
 
@@ -39,21 +35,13 @@ func (i *FulfillmentInteractor) UpdateOrderShipment(
 	if err != nil {
 		return nil, err
 	}
-	order, err := i.orders.GetByID(ctx, strings.TrimSpace(cmd.OrderID))
-	if err != nil {
-		return nil, err
-	}
-	if err := routingctx.EnsureOrderStore(order, storeID); err != nil {
-		return nil, err
-	}
-	customerOrder, err := i.customerOrders.GetCustomerOrder(ctx, storeID, order.ID)
+	order, err := i.orders.GetByID(ctx, storeID, strings.TrimSpace(cmd.OrderID))
 	if err != nil {
 		return nil, err
 	}
 	now := i.clock.Now()
 	domainEvents, err := updateOrderShipment(
 		order,
-		customerOrder,
 		cmd.ShipmentStatus,
 		cmd.Carrier,
 		cmd.TrackingNumber,

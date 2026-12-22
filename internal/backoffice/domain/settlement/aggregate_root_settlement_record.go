@@ -36,13 +36,14 @@ type Change struct {
 
 type SettlementRecordSnapshot struct {
 	OrderID         string
-	Total           string
-	FulfillmentCost string
-	ShippingCost    string
-	IssueCost       string
+	Currency        string
+	Total           shared.Money
+	FulfillmentCost shared.Money
+	ShippingCost    shared.Money
+	IssueCost       shared.Money
 	IssueResolution string
 	IssueNotes      string
-	RealizedMargin  string
+	RealizedMargin  shared.Money
 	Status          string
 	Notes           string
 	ExceptionType   string
@@ -52,6 +53,7 @@ type SettlementRecordSnapshot struct {
 type SettlementRecord struct {
 	aggregate       ddd.AggregateBase
 	orderID         string
+	currency        string
 	total           shared.Money
 	fulfillmentCost shared.Money
 	shippingCost    shared.Money
@@ -71,11 +73,6 @@ func RehydrateSettlementRecord(snapshot SettlementRecordSnapshot) (*SettlementRe
 	if strings.TrimSpace(snapshot.OrderID) == "" {
 		return nil, ErrOrderIDRequired
 	}
-	total := parseMoneyOrZero(snapshot.Total)
-	fulfillmentCost := parseMoneyOrZero(snapshot.FulfillmentCost)
-	shippingCost := parseMoneyOrZero(snapshot.ShippingCost)
-	issueCost := parseMoneyOrZero(snapshot.IssueCost)
-	realizedMargin := parseMoneyOrZero(snapshot.RealizedMargin)
 	status := normalizeStatus(snapshot.Status)
 	if strings.TrimSpace(snapshot.Status) != "" && status == "" {
 		return nil, ErrStatusInvalid
@@ -87,13 +84,14 @@ func RehydrateSettlementRecord(snapshot SettlementRecordSnapshot) (*SettlementRe
 	return &SettlementRecord{
 		aggregate:       aggregate,
 		orderID:         snapshot.OrderID,
-		total:           total,
-		fulfillmentCost: fulfillmentCost,
-		shippingCost:    shippingCost,
-		issueCost:       issueCost,
+		currency:        snapshot.Currency,
+		total:           snapshot.Total,
+		fulfillmentCost: snapshot.FulfillmentCost,
+		shippingCost:    snapshot.ShippingCost,
+		issueCost:       snapshot.IssueCost,
 		issueResolution: snapshot.IssueResolution,
 		issueNotes:      snapshot.IssueNotes,
-		realizedMargin:  realizedMargin,
+		realizedMargin:  snapshot.RealizedMargin,
 		status:          status,
 		notes:           snapshot.Notes,
 		exceptionType:   snapshot.ExceptionType,
@@ -118,13 +116,14 @@ func (r *SettlementRecord) AggregateVersion() ddd.Version {
 func (r *SettlementRecord) Snapshot() SettlementRecordSnapshot {
 	return SettlementRecordSnapshot{
 		OrderID:         r.orderID,
-		Total:           r.total.Format(),
-		FulfillmentCost: r.fulfillmentCost.Format(),
-		ShippingCost:    r.shippingCost.Format(),
-		IssueCost:       r.issueCost.Format(),
+		Currency:        r.currency,
+		Total:           r.total,
+		FulfillmentCost: r.fulfillmentCost,
+		ShippingCost:    r.shippingCost,
+		IssueCost:       r.issueCost,
 		IssueResolution: r.issueResolution,
 		IssueNotes:      r.issueNotes,
-		RealizedMargin:  r.realizedMargin.Format(),
+		RealizedMargin:  r.realizedMargin,
 		Status:          r.status,
 		Notes:           r.notes,
 		ExceptionType:   r.exceptionType,
@@ -146,11 +145,11 @@ func (r *SettlementRecord) UpdateSettlement(
 	notes string,
 	now time.Time,
 ) (Change, *Change, error) {
-	normalizedFulfillmentCost, err := shared.ParseMoney(fulfillmentCost)
+	normalizedFulfillmentCost, err := shared.ParseMoney(fulfillmentCost, r.currency)
 	if err != nil {
 		return Change{}, nil, ErrFulfillmentCostInvalid
 	}
-	normalizedShippingCost, err := shared.ParseMoney(shippingCost)
+	normalizedShippingCost, err := shared.ParseMoney(shippingCost, r.currency)
 	if err != nil {
 		return Change{}, nil, ErrShippingCostInvalid
 	}
@@ -161,7 +160,7 @@ func (r *SettlementRecord) UpdateSettlement(
 
 	r.fulfillmentCost = normalizedFulfillmentCost
 	r.shippingCost = normalizedShippingCost
-	r.realizedMargin = calculateMargin(r.total, normalizedFulfillmentCost, normalizedShippingCost, r.issueCost)
+	r.realizedMargin = r.margin()
 	r.status = normalizedStatus
 	r.notes = strings.TrimSpace(notes)
 	r.record(SettlementUpdated{
@@ -203,7 +202,7 @@ func (r *SettlementRecord) UpdateIssueHandling(
 		return Change{}, nil, ErrIssueContextRequired
 	}
 
-	normalizedIssueCost, err := shared.ParseMoney(issueCost)
+	normalizedIssueCost, err := shared.ParseMoney(issueCost, r.currency)
 	if err != nil {
 		return Change{}, nil, ErrIssueCostInvalid
 	}
@@ -215,7 +214,7 @@ func (r *SettlementRecord) UpdateIssueHandling(
 	r.issueCost = normalizedIssueCost
 	r.issueResolution = issueResolution
 	r.issueNotes = strings.TrimSpace(notes)
-	r.realizedMargin = calculateMargin(r.total, r.fulfillmentCost, r.shippingCost, r.issueCost)
+	r.realizedMargin = r.margin()
 	r.record(IssueHandlingUpdated{
 		OrderID:         r.orderID,
 		IssueResolution: r.issueResolution,
@@ -242,6 +241,11 @@ func (r *SettlementRecord) UpdateIssueHandling(
 	return systemChange, noteChange, nil
 }
 
+// margin is unknown while one of the costs is.
+func (r *SettlementRecord) margin() shared.Money {
+	return r.total.Sub(r.fulfillmentCost).Sub(r.shippingCost).Sub(r.issueCost)
+}
+
 func (r *SettlementRecord) record(event DomainEvent) {
 	r.aggregate.RecordEvent(event)
 }
@@ -252,42 +256,6 @@ func newAggregate(rawID string) (ddd.AggregateBase, error) {
 		return ddd.AggregateBase{}, err
 	}
 	return ddd.NewAggregateBase(id, 0)
-}
-
-func MultiplyMoney(raw string, qty int) string {
-	value, err := shared.ParseMoney(raw)
-	if err != nil {
-		return "TBD"
-	}
-	return value.MulInt(qty).Format()
-}
-
-func CalculateMargin(total, fulfillmentCost, shippingCost, issueCost string) string {
-	totalValue, err := shared.ParseMoney(total)
-	if err != nil {
-		return "TBD"
-	}
-	fulfillmentValue, err := shared.ParseMoney(fulfillmentCost)
-	if err != nil {
-		return "TBD"
-	}
-	shippingValue, err := shared.ParseMoney(shippingCost)
-	if err != nil {
-		return "TBD"
-	}
-	issueValue, err := shared.ParseMoney(issueCost)
-	if err != nil {
-		return "TBD"
-	}
-	return calculateMargin(totalValue, fulfillmentValue, shippingValue, issueValue).Format()
-}
-
-func NormalizeMoney(raw string) (string, error) {
-	value, err := shared.ParseMoney(raw)
-	if err != nil {
-		return "", err
-	}
-	return value.Format(), nil
 }
 
 func normalizeStatus(raw string) string {
@@ -331,36 +299,6 @@ func issueHandlingTimelineEntry(record *SettlementRecord) string {
 		strings.ReplaceAll(record.issueResolution, "_", " "),
 		record.issueCost.Format(),
 	)
-}
-
-func calculateMargin(
-	total shared.Money,
-	fulfillmentCost shared.Money,
-	shippingCost shared.Money,
-	issueCost shared.Money,
-) shared.Money {
-	margin, err := total.Sub(fulfillmentCost)
-	if err != nil {
-		return parseMoneyOrZero("")
-	}
-	margin, err = margin.Sub(shippingCost)
-	if err != nil {
-		return parseMoneyOrZero("")
-	}
-	margin, err = margin.Sub(issueCost)
-	if err != nil {
-		return parseMoneyOrZero("")
-	}
-	return margin
-}
-
-func parseMoneyOrZero(raw string) shared.Money {
-	value, err := shared.ParseMoney(raw)
-	if err == nil {
-		return value
-	}
-	zero, _ := shared.NewMoney("USD", 0)
-	return zero
 }
 
 func details(pairs ...string) []ActivityDetail {

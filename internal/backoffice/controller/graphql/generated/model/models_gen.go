@@ -32,22 +32,18 @@ type CollectionInput struct {
 	SortDirection *CollectionSortDirection `json:"sortDirection,omitempty"`
 }
 
-type CreateProductSetupDraftInput struct {
-	Name        string `json:"name"`
-	Partner     string `json:"partner"`
-	BaseCost    string `json:"baseCost"`
-	RetailPrice string `json:"retailPrice"`
-	Status      string `json:"status"`
-	Notes       string `json:"notes"`
-}
-
-type CreateRoutedOrderInput struct {
-	CandidateID      string  `json:"candidateId"`
-	CustomerName     string  `json:"customerName"`
-	Quantity         int     `json:"quantity"`
-	ProductType      string  `json:"productType"`
-	ShipRegion       string  `json:"shipRegion"`
-	PreferredPartner *string `json:"preferredPartner,omitempty"`
+type CreateOrderInput struct {
+	// Made by the client. A retry with the same id returns the first order.
+	RequestID       string                `json:"requestId"`
+	CustomerName    string                `json:"customerName"`
+	Email           string                `json:"email"`
+	Phone           string                `json:"phone"`
+	ShippingAddress *ShippingAddressInput `json:"shippingAddress"`
+	Lines           []*OrderLineInput     `json:"lines"`
+	// Numbers in the currency of the products, such as 12.50. Zero if left out.
+	ShippingCharged *string `json:"shippingCharged,omitempty"`
+	Discount        *string `json:"discount,omitempty"`
+	Tax             *string `json:"tax,omitempty"`
 }
 
 type CreateStoreInput struct {
@@ -60,11 +56,75 @@ type ForceRerouteBlockedOrderInput struct {
 	PreferredPartner string `json:"preferredPartner"`
 }
 
-type Mutation struct{}
+// An exact amount, such as `12.50` and `USD`. A field without a value is unknown.
+type Money struct {
+	Amount   string `json:"amount"`
+	Currency string `json:"currency"`
+}
+
+type Mutation struct {
+}
 
 type OpenOrderExceptionInput struct {
 	OrderID       string `json:"orderId"`
 	ExceptionType string `json:"exceptionType"`
+}
+
+// What one buyer ordered.
+type Order struct {
+	ID string `json:"id"`
+	// Computed from the fulfillment orders.
+	Status       OrderStatus `json:"status"`
+	CustomerName string      `json:"customerName"`
+	// Empty on orders made before orders had an address.
+	Country string `json:"country"`
+	// False if this user may not see the email, phone and address, which are null then.
+	ContactVisible  bool             `json:"contactVisible"`
+	Email           *string          `json:"email,omitempty"`
+	Phone           *string          `json:"phone,omitempty"`
+	ShippingAddress *ShippingAddress `json:"shippingAddress,omitempty"`
+	Currency        string           `json:"currency"`
+	// The lines before the discount.
+	Subtotal        *Money `json:"subtotal,omitempty"`
+	ShippingCharged *Money `json:"shippingCharged"`
+	Discount        *Money `json:"discount"`
+	Tax             *Money `json:"tax"`
+	Total           *Money `json:"total,omitempty"`
+	// Null while a cost is unknown.
+	Margin *Money       `json:"margin,omitempty"`
+	Lines  []*OrderLine `json:"lines"`
+	// One for each partner. Their activity logs are empty in `orders`.
+	FulfillmentOrders []*RoutedOrder `json:"fulfillmentOrders"`
+	CreatedAt         time.Time      `json:"createdAt"`
+}
+
+// A copy of the variant as it was ordered.
+type OrderLine struct {
+	ID                 string `json:"id"`
+	ProductID          string `json:"productId"`
+	VariantID          string `json:"variantId"`
+	FulfillmentOrderID string `json:"fulfillmentOrderId"`
+	Quantity           int    `json:"quantity"`
+	Title              string `json:"title"`
+	ProductType        string `json:"productType"`
+	Sku                string `json:"sku"`
+	Color              string `json:"color"`
+	Size               string `json:"size"`
+	UnitPrice          *Money `json:"unitPrice,omitempty"`
+	UnitBaseCost       *Money `json:"unitBaseCost,omitempty"`
+	Discount           *Money `json:"discount,omitempty"`
+	// The price of the line after its share of the discount.
+	Total *Money `json:"total,omitempty"`
+}
+
+type OrderLineInput struct {
+	VariantID string `json:"variantId"`
+	Quantity  int    `json:"quantity"`
+}
+
+type OrderPage struct {
+	Items    []*Order  `json:"items"`
+	PageInfo *PageInfo `json:"pageInfo"`
 }
 
 type PageInfo struct {
@@ -95,76 +155,68 @@ type PartnerShippingCostRule struct {
 	Cost   string `json:"cost"`
 }
 
-type ProductSetupArtworkChecklist struct {
-	FrontArtwork     bool `json:"frontArtwork"`
-	BackArtwork      bool `json:"backArtwork"`
-	MockupReady      bool `json:"mockupReady"`
-	PrintSpecChecked bool `json:"printSpecChecked"`
+type Product struct {
+	ID string `json:"id"`
+	// Send it back with updateProduct.
+	Version            int               `json:"version"`
+	Title              string            `json:"title"`
+	Description        string            `json:"description"`
+	ProductType        string            `json:"productType"`
+	PreferredPartnerID *string           `json:"preferredPartnerId,omitempty"`
+	Currency           string            `json:"currency"`
+	Status             ProductStatus     `json:"status"`
+	Variants           []*ProductVariant `json:"variants"`
+	CreatedAt          time.Time         `json:"createdAt"`
+	UpdatedAt          time.Time         `json:"updatedAt"`
 }
 
-type ProductSetupArtworkChecklistInput struct {
-	FrontArtwork     bool `json:"frontArtwork"`
-	BackArtwork      bool `json:"backArtwork"`
-	MockupReady      bool `json:"mockupReady"`
-	PrintSpecChecked bool `json:"printSpecChecked"`
+type ProductInput struct {
+	Title              string  `json:"title"`
+	Description        string  `json:"description"`
+	ProductType        string  `json:"productType"`
+	PreferredPartnerID *string `json:"preferredPartnerId,omitempty"`
+	Currency           string  `json:"currency"`
+	// All variants of the product. One that is left out is deleted.
+	Variants []*ProductVariantInput `json:"variants"`
 }
 
-type ProductSetupCandidate struct {
-	ID                 string                        `json:"id"`
-	DraftID            string                        `json:"draftId"`
-	Title              string                        `json:"title"`
-	Sku                string                        `json:"sku"`
-	Partner            string                        `json:"partner"`
-	BaseCost           string                        `json:"baseCost"`
-	RetailPrice        string                        `json:"retailPrice"`
-	EstimatedMargin    string                        `json:"estimatedMargin"`
-	Status             string                        `json:"status"`
-	Channel            string                        `json:"channel"`
-	UpdatedAt          time.Time                     `json:"updatedAt"`
-	Variants           []*ProductSetupVariant        `json:"variants"`
-	ArtworkChecklist   *ProductSetupArtworkChecklist `json:"artworkChecklist"`
-	MerchandisingNotes string                        `json:"merchandisingNotes"`
+type ProductPage struct {
+	Items    []*Product `json:"items"`
+	PageInfo *PageInfo  `json:"pageInfo"`
 }
 
-type ProductSetupDraft struct {
-	ID          string    `json:"id"`
-	Name        string    `json:"name"`
-	Partner     string    `json:"partner"`
-	BaseCost    string    `json:"baseCost"`
-	RetailPrice string    `json:"retailPrice"`
-	Status      string    `json:"status"`
-	Notes       string    `json:"notes"`
-	CreatedAt   time.Time `json:"createdAt"`
-	UpdatedAt   time.Time `json:"updatedAt"`
+type ProductVariant struct {
+	ID          string `json:"id"`
+	Sku         string `json:"sku"`
+	Color       string `json:"color"`
+	Size        string `json:"size"`
+	BaseCost    *Money `json:"baseCost,omitempty"`
+	RetailPrice *Money `json:"retailPrice,omitempty"`
+	Archived    bool   `json:"archived"`
 }
 
-type ProductSetupSnapshot struct {
-	Drafts     []*ProductSetupDraft     `json:"drafts"`
-	Candidates []*ProductSetupCandidate `json:"candidates"`
+type ProductVariantInput struct {
+	// Leave it out for a new variant.
+	ID    *string `json:"id,omitempty"`
+	Sku   string  `json:"sku"`
+	Color string  `json:"color"`
+	Size  string  `json:"size"`
+	// A number in the currency of the product, such as 12.50. Leave it out if unknown.
+	BaseCost    *string `json:"baseCost,omitempty"`
+	RetailPrice *string `json:"retailPrice,omitempty"`
+	Archived    bool    `json:"archived"`
 }
 
-type ProductSetupVariant struct {
-	ID     string `json:"id"`
-	Label  string `json:"label"`
-	Color  string `json:"color"`
-	Size   string `json:"size"`
-	Status string `json:"status"`
+type Query struct {
 }
 
-type PromoteProductSetupCandidateInput struct {
-	DraftID            string                             `json:"draftId"`
-	Channel            string                             `json:"channel"`
-	VariantColor       string                             `json:"variantColor"`
-	VariantSize        string                             `json:"variantSize"`
-	ArtworkChecklist   *ProductSetupArtworkChecklistInput `json:"artworkChecklist"`
-	MerchandisingNotes string                             `json:"merchandisingNotes"`
-}
-
-type Query struct{}
-
+// The work of one partner for a customer order. Amounts are text for people, and
+// "TBD" when unknown.
 type RoutedOrder struct {
 	ID                     string                 `json:"id"`
+	CustomerOrderID        string                 `json:"customerOrderId"`
 	CandidateID            string                 `json:"candidateId"`
+	Lines                  []*OrderLine           `json:"lines"`
 	ProductTitle           string                 `json:"productTitle"`
 	Partner                string                 `json:"partner"`
 	Quantity               int                    `json:"quantity"`
@@ -245,23 +297,34 @@ type RoutedOrderPage struct {
 }
 
 type RoutedOrderRecommendation struct {
-	CandidateID       string                  `json:"candidateId"`
-	ProductTitle      string                  `json:"productTitle"`
-	CandidatePartner  string                  `json:"candidatePartner"`
-	ProductType       string                  `json:"productType"`
-	ShipRegion        string                  `json:"shipRegion"`
-	SelectedPartner   string                  `json:"selectedPartner"`
-	BlockedReasonCode string                  `json:"blockedReasonCode"`
-	BlockedReason     string                  `json:"blockedReason"`
-	Summary           string                  `json:"summary"`
-	Options           []*RoutingPartnerOption `json:"options"`
+	ProductTitle string `json:"productTitle"`
+	ProductType  string `json:"productType"`
+	// The country code of the request.
+	ShipRegion string `json:"shipRegion"`
+	// Empty when no partner can take the whole order. `parts` then shows the split.
+	SelectedPartner   string `json:"selectedPartner"`
+	BlockedReasonCode string `json:"blockedReasonCode"`
+	BlockedReason     string `json:"blockedReason"`
+	Summary           string `json:"summary"`
+	// Every active partner with its cost for all lines together, the best first.
+	Options []*RoutingPartnerOption `json:"options"`
+	Parts   []*RoutingPart          `json:"parts"`
 }
 
 type RoutedOrderRecommendationInput struct {
-	CandidateID      string  `json:"candidateId"`
-	ProductType      string  `json:"productType"`
-	ShipRegion       string  `json:"shipRegion"`
-	PreferredPartner *string `json:"preferredPartner,omitempty"`
+	Lines   []*OrderLineInput `json:"lines"`
+	Country string            `json:"country"`
+}
+
+// Lines that would become one fulfillment order.
+type RoutingPart struct {
+	// Empty for lines that nobody can make.
+	Partner           string   `json:"partner"`
+	VariantIds        []string `json:"variantIds"`
+	Margin            *Money   `json:"margin,omitempty"`
+	BlockedReasonCode string   `json:"blockedReasonCode"`
+	BlockedReason     string   `json:"blockedReason"`
+	Summary           string   `json:"summary"`
 }
 
 type RoutingPartnerOption struct {
@@ -270,7 +333,26 @@ type RoutingPartnerOption struct {
 	Reason                   string                 `json:"reason"`
 	EstimatedFulfillmentCost string                 `json:"estimatedFulfillmentCost"`
 	EstimatedShippingCost    string                 `json:"estimatedShippingCost"`
-	EstimatedUnitMargin      string                 `json:"estimatedUnitMargin"`
+	EstimatedMargin          string                 `json:"estimatedMargin"`
+}
+
+type ShippingAddress struct {
+	Line1      string `json:"line1"`
+	Line2      string `json:"line2"`
+	City       string `json:"city"`
+	Region     string `json:"region"`
+	PostalCode string `json:"postalCode"`
+	Country    string `json:"country"`
+}
+
+type ShippingAddressInput struct {
+	Line1      string `json:"line1"`
+	Line2      string `json:"line2"`
+	City       string `json:"city"`
+	Region     string `json:"region"`
+	PostalCode string `json:"postalCode"`
+	// ISO 3166-1 alpha-2, such as US.
+	Country string `json:"country"`
 }
 
 type Store struct {
@@ -444,6 +526,124 @@ func (e *CollectionSortDirection) UnmarshalJSON(b []byte) error {
 }
 
 func (e CollectionSortDirection) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type OrderStatus string
+
+const (
+	OrderStatusNeedsAttention   OrderStatus = "needs_attention"
+	OrderStatusQueued           OrderStatus = "queued"
+	OrderStatusInProduction     OrderStatus = "in_production"
+	OrderStatusPartiallyShipped OrderStatus = "partially_shipped"
+	OrderStatusShipped          OrderStatus = "shipped"
+)
+
+var AllOrderStatus = []OrderStatus{
+	OrderStatusNeedsAttention,
+	OrderStatusQueued,
+	OrderStatusInProduction,
+	OrderStatusPartiallyShipped,
+	OrderStatusShipped,
+}
+
+func (e OrderStatus) IsValid() bool {
+	switch e {
+	case OrderStatusNeedsAttention, OrderStatusQueued, OrderStatusInProduction, OrderStatusPartiallyShipped, OrderStatusShipped:
+		return true
+	}
+	return false
+}
+
+func (e OrderStatus) String() string {
+	return string(e)
+}
+
+func (e *OrderStatus) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = OrderStatus(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid OrderStatus", str)
+	}
+	return nil
+}
+
+func (e OrderStatus) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *OrderStatus) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e OrderStatus) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type ProductStatus string
+
+const (
+	ProductStatusDraft    ProductStatus = "draft"
+	ProductStatusActive   ProductStatus = "active"
+	ProductStatusArchived ProductStatus = "archived"
+)
+
+var AllProductStatus = []ProductStatus{
+	ProductStatusDraft,
+	ProductStatusActive,
+	ProductStatusArchived,
+}
+
+func (e ProductStatus) IsValid() bool {
+	switch e {
+	case ProductStatusDraft, ProductStatusActive, ProductStatusArchived:
+		return true
+	}
+	return false
+}
+
+func (e ProductStatus) String() string {
+	return string(e)
+}
+
+func (e *ProductStatus) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = ProductStatus(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid ProductStatus", str)
+	}
+	return nil
+}
+
+func (e ProductStatus) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *ProductStatus) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e ProductStatus) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

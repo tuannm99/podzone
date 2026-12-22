@@ -1,358 +1,412 @@
 package routing
 
 import (
+	"cmp"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
-	"time"
 
-	catalogentity "github.com/tuannm99/podzone/internal/backoffice/domain/catalog"
+	orderctx "github.com/tuannm99/podzone/internal/backoffice/domain/order"
+	"github.com/tuannm99/podzone/internal/backoffice/domain/shared"
 )
 
-func NewActivity(
-	activityType string,
-	actor string,
-	message string,
-	createdAt time.Time,
-	details []RoutedOrderActivityDetail,
-) RoutedOrderActivity {
-	return RoutedOrderActivity{
-		Type:      strings.TrimSpace(activityType),
-		Actor:     strings.TrimSpace(actor),
-		Message:   strings.TrimSpace(message),
-		Details:   details,
-		CreatedAt: createdAt,
-	}
+const (
+	BlockCodeNegativeMargin     = "negative_margin"
+	BlockCodeNoPartner          = "no_partner_profile"
+	BlockCodeUnsupportedProduct = "unsupported_product"
+	BlockCodeUnsupportedRegion  = "unsupported_region"
+	BlockCodeInactivePartner    = "inactive_partner"
+	BlockCodeNoEligiblePartner  = "no_eligible_partner"
+)
+
+// RoutingLine is an order line as routing sees it.
+type RoutingLine struct {
+	orderctx.Line
+	PreferredPartnerID string
 }
 
-func ActivityDetails(pairs ...string) []RoutedOrderActivityDetail {
-	details := make([]RoutedOrderActivityDetail, 0, len(pairs)/2)
-	for i := 0; i+1 < len(pairs); i += 2 {
-		key := strings.TrimSpace(pairs[i])
-		value := strings.TrimSpace(pairs[i+1])
-		if key == "" || value == "" {
+// RoutingPart is a set of lines that go together. Partner is nil when nobody can
+// make them, and the block says why.
+type RoutingPart struct {
+	Partner         *PartnerRoutingProfile
+	Lines           []int
+	FulfillmentCost shared.Money
+	ShippingCost    shared.Money
+	Margin          shared.Money
+	BlockCode       string
+	BlockReason     string
+	Summary         string
+}
+
+// PlanRouting divides the lines between partners. One partner takes the whole
+// order if it can without a loss. Otherwise each line is routed alone, lines with
+// the same partner go together, and lines that nobody can make form one blocked
+// part.
+func PlanRouting(lines []RoutingLine, destination Destination, partners []PartnerRoutingProfile) []RoutingPart {
+	whole := recommend(lines, destination, partners)
+	if whole.SelectedPartner != "" || len(lines) == 1 {
+		return []RoutingPart{newRoutingPart(whole, allIndexes(lines))}
+	}
+
+	parts := make([]RoutingPart, 0, len(lines))
+	var blocked RoutingPart
+	for index := range lines {
+		alone := recommend(lines[index:index+1], destination, partners)
+		option := alone.selected()
+		if option == nil {
+			blocked.Lines = append(blocked.Lines, index)
+			if blocked.BlockCode == "" {
+				blocked.BlockCode = alone.BlockedReasonCode
+			}
+			if !strings.Contains(blocked.BlockReason, alone.BlockedReason) {
+				blocked.BlockReason = joinNonEmpty("; ", blocked.BlockReason, alone.BlockedReason)
+			}
 			continue
 		}
-		details = append(details, RoutedOrderActivityDetail{Key: key, Value: value})
+		part := slices.IndexFunc(parts, func(part RoutingPart) bool { return part.Partner.ID == option.Partner.ID })
+		if part < 0 {
+			part = len(parts)
+			parts = append(parts, RoutingPart{Partner: &option.Partner})
+		}
+		parts[part].Lines = append(parts[part].Lines, index)
 	}
-	return details
+	for index := range parts {
+		part := &parts[index]
+		selected := make([]RoutingLine, 0, len(part.Lines))
+		for _, line := range part.Lines {
+			selected = append(selected, lines[line])
+		}
+		option := evaluatePartner(*part.Partner, selected, destination)
+		part.FulfillmentCost = option.FulfillmentCost
+		part.ShippingCost = option.ShippingCost
+		part.Margin = option.Margin
+		part.Summary = fmt.Sprintf(
+			"No single partner can make the whole order. %s makes %d of %d lines with expected margin %s.",
+			part.Partner.Name, len(part.Lines), len(lines), option.Margin.Format(),
+		)
+	}
+	if len(blocked.Lines) > 0 {
+		blocked.Summary = "No active partner can make these lines."
+		parts = append(parts, blocked)
+	}
+	return parts
 }
 
-func RoutingTimelineEntry(status string, partner string) string {
-	switch status {
-	case RoutedOrderStatusInProduction:
-		return fmt.Sprintf("Sent to %s for POD production", partner)
-	case RoutedOrderStatusShipped:
-		return fmt.Sprintf("Marked as shipped from %s", partner)
-	default:
-		return fmt.Sprintf("Queued for %s", partner)
-	}
-}
-
-func BuildRoutingRecommendation(
-	candidate *catalogentity.ProductSetupCandidate,
+// Recommend compares the partners for all lines together and adds the parts the
+// order would be split into.
+func Recommend(
+	lines []RoutingLine,
+	destination Destination,
 	partners []PartnerRoutingProfile,
-	productType string,
-	shipRegion string,
-	preferredPartner string,
-	now time.Time,
+) *RoutedOrderRecommendation {
+	recommendation := recommend(lines, destination, partners)
+	recommendation.Parts = PlanRouting(lines, destination, partners)
+	return recommendation
+}
+
+// EvaluatePreferredPartner is for an operator who routes a blocked order by hand.
+// It allows a loss, but not a partner that cannot do the work.
+func EvaluatePreferredPartner(
+	preferred string,
+	lines []RoutingLine,
+	destination Destination,
+	partners []PartnerRoutingProfile,
+) (*RoutingPartnerOption, error) {
+	for _, partner := range partners {
+		if partner.ID != preferred && !strings.EqualFold(partner.Name, preferred) &&
+			!strings.EqualFold(partner.Code, preferred) {
+			continue
+		}
+		option := evaluatePartner(partner, lines, destination)
+		if !option.Eligible {
+			return nil, &shared.PreconditionError{
+				Message: fmt.Sprintf("preferred partner %s is not eligible: %s", partner.Name, option.Reason),
+			}
+		}
+		return &option, nil
+	}
+	return nil, shared.NewFieldError("preferredPartner", "the preferred partner is not an active partner")
+}
+
+func recommend(
+	lines []RoutingLine,
+	destination Destination,
+	partners []PartnerRoutingProfile,
 ) *RoutedOrderRecommendation {
 	options := make([]RoutingPartnerOption, 0, len(partners))
-
 	for _, partner := range partners {
-		eligible, reason := evaluatePartnerEligibility(partner, productType, shipRegion)
-		estimatedFulfillmentCost := estimateFulfillmentCost(candidate.BaseCost, partner.BaseFulfillmentCost)
-		estimatedShippingCost := estimateShippingCost(partner.ShippingCostRules, shipRegion)
-		estimatedUnitMargin := estimateUnitMargin(
-			candidate.RetailPrice,
-			candidate.BaseCost,
-			partner,
-			shipRegion,
-		)
-		options = append(options, RoutingPartnerOption{
-			Partner:                  partner,
-			Eligible:                 eligible,
-			Reason:                   describeRoutingOption(reason, estimatedUnitMargin),
-			EstimatedFulfillmentCost: estimatedFulfillmentCost,
-			EstimatedShippingCost:    estimatedShippingCost,
-			EstimatedUnitMargin:      estimatedUnitMargin,
-		})
+		options = append(options, evaluatePartner(partner, lines, destination))
 	}
-
-	sort.SliceStable(options, func(i, j int) bool {
-		left := options[i]
-		right := options[j]
-		if left.Eligible != right.Eligible {
-			return left.Eligible
-		}
-		leftRank := routingOptionRank(left)
-		rightRank := routingOptionRank(right)
-		if leftRank != rightRank {
-			return leftRank < rightRank
-		}
-		leftMargin, leftMarginOK := parseMoney(left.EstimatedUnitMargin)
-		rightMargin, rightMarginOK := parseMoney(right.EstimatedUnitMargin)
-		if leftMarginOK && rightMarginOK && leftMargin != rightMargin {
-			return leftMargin > rightMargin
-		}
-		if left.Partner.SLADays != right.Partner.SLADays {
-			return left.Partner.SLADays < right.Partner.SLADays
-		}
-		if left.Partner.RoutingPriority != right.Partner.RoutingPriority {
-			return left.Partner.RoutingPriority > right.Partner.RoutingPriority
-		}
-		return strings.ToLower(left.Partner.Name) < strings.ToLower(right.Partner.Name)
+	preferredID := sharedPreferredPartner(lines)
+	slices.SortStableFunc(options, func(left, right RoutingPartnerOption) int {
+		return compareOptions(left, right, preferredID)
 	})
 
-	decision, err := NewRoutingDecision(
-		candidate.ID,
-		candidate.Title,
-		candidate.Partner,
-		productType,
-		shipRegion,
-		options,
+	copied := make([]orderctx.Line, 0, len(lines))
+	for _, line := range lines {
+		copied = append(copied, line.Line)
+	}
+	recommendation := &RoutedOrderRecommendation{
+		ProductTitle: SummarizeTitle(copied),
+		ProductType:  strings.Join(productTypes(lines), ", "),
+		ShipRegion:   destination.label,
+		Options:      options,
+	}
+	if len(options) > 0 && options[0].rank() <= rankUnknownMargin {
+		best := options[0]
+		recommendation.SelectedPartner = best.Partner.Name
+		recommendation.Summary = summarizeSelection(best, preferredID)
+		return recommendation
+	}
+	recommendation.BlockedReasonCode, recommendation.BlockedReason = blockReason(options)
+	recommendation.Summary = fmt.Sprintf(
+		"No partner selected for %s to %s: %s.",
+		orFallback(recommendation.ProductType, "the products"),
+		orFallback(destination.label, "the address"),
+		recommendation.BlockedReason,
 	)
-	if err != nil {
-		return &RoutedOrderRecommendation{
-			CandidateID:       strings.TrimSpace(candidate.ID),
-			ProductTitle:      strings.TrimSpace(candidate.Title),
-			CandidatePartner:  strings.TrimSpace(candidate.Partner),
-			ProductType:       NormalizeRoutingLabel(productType),
-			ShipRegion:        NormalizeRoutingLabel(shipRegion),
-			BlockedReasonCode: "invalid_candidate",
-			BlockedReason:     err.Error(),
-			Summary:           err.Error(),
-			Options:           options,
-		}
-	}
-	now = now.UTC()
-	preferredPartner = strings.TrimSpace(preferredPartner)
-	if preferredPartner != "" {
-		if decision.SelectPreferred(preferredPartner, now) {
-			return recommendationFromDecision(decision)
-		}
-	}
-
-	if decision.SelectBestAvailable(now) {
-		return recommendationFromDecision(decision)
-	}
-
-	if hasEligibleOptions(options) {
-		decision.Block(
-			"negative_margin",
-			"all eligible partners have negative expected margin",
-			fmt.Sprintf(
-				"No auto-route partner selected for %s in %s because all eligible options have negative expected margin.",
-				fallbackRoutingLabel(productType, "the requested product"),
-				fallbackRoutingLabel(shipRegion, "the requested region"),
-			),
-			now,
-		)
-		return recommendationFromDecision(decision)
-	}
-
-	reasonCode, reason := deriveRoutingBlockReason(options)
-	decision.Block(
-		reasonCode,
-		reason,
-		fmt.Sprintf(
-			"No active partner matches %s in %s.",
-			fallbackRoutingLabel(productType, "the requested product"),
-			fallbackRoutingLabel(shipRegion, "the requested region"),
-		),
-		now,
-	)
-	return recommendationFromDecision(decision)
+	return recommendation
 }
 
-func FindSelectedRoutingOption(
-	recommendation *RoutedOrderRecommendation,
-) *RoutingPartnerOption {
-	if recommendation == nil || strings.TrimSpace(recommendation.SelectedPartner) == "" {
-		return nil
+func newRoutingPart(recommendation *RoutedOrderRecommendation, indexes []int) RoutingPart {
+	part := RoutingPart{
+		Lines:       indexes,
+		BlockCode:   recommendation.BlockedReasonCode,
+		BlockReason: recommendation.BlockedReason,
+		Summary:     recommendation.Summary,
 	}
-	for idx := range recommendation.Options {
-		option := &recommendation.Options[idx]
-		if strings.EqualFold(option.Partner.Name, recommendation.SelectedPartner) ||
-			strings.EqualFold(option.Partner.Code, recommendation.SelectedPartner) {
-			return option
-		}
+	if option := recommendation.selected(); option != nil {
+		part.Partner = &option.Partner
+		part.FulfillmentCost = option.FulfillmentCost
+		part.ShippingCost = option.ShippingCost
+		part.Margin = option.Margin
 	}
-	return nil
+	return part
 }
 
-func NormalizeRoutingLabel(raw string) string {
-	return strings.TrimSpace(strings.ToLower(raw))
-}
-
-func evaluatePartnerEligibility(
+// evaluatePartner prices all lines at one partner. Shipping counts once.
+func evaluatePartner(
 	partner PartnerRoutingProfile,
-	productType string,
-	shipRegion string,
+	lines []RoutingLine,
+	destination Destination,
+) RoutingPartnerOption {
+	option := RoutingPartnerOption{Partner: partner}
+	option.Eligible, option.Reason = partnerEligibility(partner, lines, destination)
+	option.ShippingCost = shippingCost(partner, destination)
+	if len(lines) == 0 {
+		return option
+	}
+
+	currency := lines[0].UnitPrice.Currency()
+	revenue := shared.ZeroMoney(currency)
+	for index, line := range lines {
+		cost := partnerCost(partner.BaseFulfillmentCost)
+		if strings.TrimSpace(partner.BaseFulfillmentCost) == "" {
+			cost = line.UnitBaseCost
+		}
+		cost = cost.MulInt(line.Quantity)
+		if index == 0 {
+			option.FulfillmentCost = cost
+		} else {
+			option.FulfillmentCost = option.FulfillmentCost.Add(cost)
+		}
+		revenue = revenue.Add(line.Revenue())
+	}
+	option.Margin = revenue.Sub(option.FulfillmentCost).Sub(option.ShippingCost)
+	switch {
+	case !option.Margin.IsKnown():
+		option.Reason += "; expected margin unavailable"
+	case option.Margin.IsNegative():
+		option.Reason += "; negative expected margin " + option.Margin.Format()
+	default:
+		option.Reason += "; expected margin " + option.Margin.Format()
+	}
+	return option
+}
+
+const (
+	reasonInactive      = "partner is inactive"
+	reasonNoProduct     = "does not support "
+	reasonNoDestination = "does not ship to "
+)
+
+func partnerEligibility(
+	partner PartnerRoutingProfile,
+	lines []RoutingLine,
+	destination Destination,
 ) (bool, string) {
 	if partner.Status != "active" {
-		return false, "partner is inactive"
+		return false, reasonInactive
 	}
-	if len(partner.SupportedProductTypes) > 0 && productType != "" &&
-		!containsNormalized(partner.SupportedProductTypes, productType) {
-		return false, fmt.Sprintf("does not support %s", productType)
+	if len(partner.SupportedProductTypes) > 0 {
+		for _, productType := range productTypes(lines) {
+			if !slices.ContainsFunc(partner.SupportedProductTypes, func(supported string) bool {
+				return sameProductType(supported, productType)
+			}) {
+				return false, reasonNoProduct + productType
+			}
+		}
 	}
-	if len(partner.SupportedRegions) > 0 && shipRegion != "" &&
-		!containsNormalized(partner.SupportedRegions, shipRegion) {
-		return false, fmt.Sprintf("does not ship to %s", shipRegion)
+	if !destination.coveredBy(partner.SupportedRegions) {
+		return false, reasonNoDestination + destination.label
 	}
 	return true, fmt.Sprintf("eligible with priority %d and %d-day SLA", partner.RoutingPriority, partner.SLADays)
 }
 
 const (
-	routingOptionRankProfitable = iota
-	routingOptionRankUnknownMargin
-	routingOptionRankNegativeMargin
-	routingOptionRankIneligible
+	rankProfitable = iota
+	rankUnknownMargin
+	rankNegativeMargin
+	rankIneligible
 )
 
-func routingOptionRank(option RoutingPartnerOption) int {
-	if !option.Eligible {
-		return routingOptionRankIneligible
-	}
-	margin, ok := parseMoney(option.EstimatedUnitMargin)
-	if !ok {
-		return routingOptionRankUnknownMargin
-	}
-	if margin < 0 {
-		return routingOptionRankNegativeMargin
-	}
-	return routingOptionRankProfitable
-}
-
-func hasEligibleOptions(options []RoutingPartnerOption) bool {
-	for _, option := range options {
-		if option.Eligible {
-			return true
-		}
-	}
-	return false
-}
-
-func summarizeMarginAwareSelection(candidatePartner string, option RoutingPartnerOption) string {
+func (o RoutingPartnerOption) rank() int {
 	switch {
-	case candidatePartner != "" && strings.EqualFold(option.Partner.Name, candidatePartner):
-		return fmt.Sprintf(
-			"Candidate default partner %s remains best with expected unit margin %s, %d-day SLA, and routing priority %d.",
-			option.Partner.Name,
-			option.EstimatedUnitMargin,
-			option.Partner.SLADays,
-			option.Partner.RoutingPriority,
-		)
-	case candidatePartner != "":
-		return fmt.Sprintf(
-			"Recommended %s over candidate default %s based on expected unit margin %s, %d-day SLA, and routing priority %d.",
-			option.Partner.Name,
-			candidatePartner,
-			option.EstimatedUnitMargin,
-			option.Partner.SLADays,
-			option.Partner.RoutingPriority,
-		)
-	case parseableMargin(option.EstimatedUnitMargin):
-		return fmt.Sprintf(
-			"Recommended %s based on expected unit margin %s, %d-day SLA, and routing priority %d.",
-			option.Partner.Name,
-			option.EstimatedUnitMargin,
-			option.Partner.SLADays,
-			option.Partner.RoutingPriority,
-		)
+	case !o.Eligible:
+		return rankIneligible
+	case !o.Margin.IsKnown():
+		return rankUnknownMargin
+	case o.Margin.IsNegative():
+		return rankNegativeMargin
 	default:
-		return fmt.Sprintf(
-			"Recommended %s based on capability match, %d-day SLA, and routing priority %d; expected margin is unavailable.",
-			option.Partner.Name,
-			option.Partner.SLADays,
-			option.Partner.RoutingPriority,
-		)
+		return rankProfitable
 	}
 }
 
-func describeRoutingOption(baseReason string, estimatedUnitMargin string) string {
-	if !parseableMargin(estimatedUnitMargin) {
-		return fmt.Sprintf("%s; expected unit margin unavailable", baseReason)
+// compareOptions puts the better partner first. The preferred partner of the
+// products wins over one with the same, or an unknown, margin.
+func compareOptions(left, right RoutingPartnerOption, preferredID string) int {
+	if result := cmp.Compare(left.rank(), right.rank()); result != 0 {
+		return result
 	}
-	margin, _ := parseMoney(estimatedUnitMargin)
-	if margin < 0 {
-		return fmt.Sprintf("%s; negative expected unit margin %s", baseReason, estimatedUnitMargin)
+	if result, ok := right.Margin.Compare(left.Margin); ok && result != 0 {
+		return result
 	}
-	return fmt.Sprintf("%s; expected unit margin %s", baseReason, estimatedUnitMargin)
+	if preferredID != "" && left.Partner.ID != right.Partner.ID {
+		switch preferredID {
+		case left.Partner.ID:
+			return -1
+		case right.Partner.ID:
+			return 1
+		}
+	}
+	return cmp.Or(
+		cmp.Compare(left.Partner.SLADays, right.Partner.SLADays),
+		cmp.Compare(right.Partner.RoutingPriority, left.Partner.RoutingPriority),
+		cmp.Compare(strings.ToLower(left.Partner.Name), strings.ToLower(right.Partner.Name)),
+	)
 }
 
-func parseableMargin(raw string) bool {
-	_, ok := parseMoney(raw)
-	return ok
-}
-
-func deriveRoutingBlockReason(options []RoutingPartnerOption) (string, string) {
+func blockReason(options []RoutingPartnerOption) (string, string) {
 	if len(options) == 0 {
-		return "no_partner_profile", "no active partner profile is available for routing"
+		return BlockCodeNoPartner, "no active partner profile is available for routing"
 	}
-	for _, option := range options {
-		if strings.Contains(option.Reason, "does not support") {
-			return "unsupported_product", "no partner supports the requested product type"
+	if options[0].Eligible {
+		return BlockCodeNegativeMargin, "all eligible partners have negative expected margin"
+	}
+	for _, cause := range []struct{ prefix, code, reason string }{
+		{reasonNoProduct, BlockCodeUnsupportedProduct, "no partner supports the requested product type"},
+		{reasonNoDestination, BlockCodeUnsupportedRegion, "no partner serves the requested shipping region"},
+		{reasonInactive, BlockCodeInactivePartner, "matching partners are inactive"},
+	} {
+		for _, option := range options {
+			if strings.HasPrefix(option.Reason, cause.prefix) {
+				return cause.code, cause.reason
+			}
 		}
 	}
-	for _, option := range options {
-		if strings.Contains(option.Reason, "does not ship to") {
-			return "unsupported_region", "no partner serves the requested shipping region"
+	return BlockCodeNoEligiblePartner, "no eligible partner matched the routing request"
+}
+
+func summarizeSelection(option RoutingPartnerOption, preferredID string) string {
+	subject := "Recommended " + option.Partner.Name
+	switch {
+	case preferredID == option.Partner.ID && preferredID != "":
+		subject = "Preferred partner " + option.Partner.Name + " selected"
+	case preferredID != "":
+		subject += " over the preferred partner"
+	}
+	margin := "expected margin " + option.Margin.Format()
+	if !option.Margin.IsKnown() {
+		margin = "capability match (expected margin is unavailable)"
+	}
+	return fmt.Sprintf(
+		"%s based on %s, %d-day SLA and routing priority %d.",
+		subject, margin, option.Partner.SLADays, option.Partner.RoutingPriority,
+	)
+}
+
+// shippingCost is unknown when the partner has no price for the destination. It is
+// not free.
+func shippingCost(partner PartnerRoutingProfile, destination Destination) shared.Money {
+	for _, region := range destination.regions {
+		for _, rule := range partner.ShippingCostRules {
+			if normalizeLabel(rule.Region) == region {
+				return partnerCost(rule.Cost)
+			}
 		}
 	}
-	for _, option := range options {
-		if strings.Contains(option.Reason, "inactive") {
-			return "inactive_partner", "matching partners are inactive"
+	return shared.Money{}
+}
+
+func partnerCost(raw string) shared.Money {
+	cost, err := shared.ParseMoney(raw, shared.CurrencyUSD)
+	if err != nil {
+		return shared.Money{}
+	}
+	return cost
+}
+
+// sharedPreferredPartner is the preferred partner if all lines have the same one.
+func sharedPreferredPartner(lines []RoutingLine) string {
+	preferred := ""
+	for index, line := range lines {
+		if index > 0 && line.PreferredPartnerID != preferred {
+			return ""
+		}
+		preferred = line.PreferredPartnerID
+	}
+	return preferred
+}
+
+func productTypes(lines []RoutingLine) []string {
+	types := make([]string, 0, len(lines))
+	for _, line := range lines {
+		if line.ProductType != "" && !slices.Contains(types, line.ProductType) {
+			types = append(types, line.ProductType)
 		}
 	}
-	return "no_eligible_partner", "no eligible partner matched the routing request"
+	return types
 }
 
-func estimateFulfillmentCost(candidateBaseCost string, partnerBaseCost string) string {
-	if strings.TrimSpace(partnerBaseCost) != "" {
-		return partnerBaseCost
+// SummarizeTitle names a set of lines in lists: the first title and the number of
+// the others.
+func SummarizeTitle(lines []orderctx.Line) string {
+	switch len(lines) {
+	case 0:
+		return ""
+	case 1:
+		return lines[0].Title
+	default:
+		return fmt.Sprintf("%s + %d more", lines[0].Title, len(lines)-1)
 	}
-	if strings.TrimSpace(candidateBaseCost) != "" {
-		return candidateBaseCost
+}
+
+func allIndexes(lines []RoutingLine) []int {
+	indexes := make([]int, len(lines))
+	for index := range lines {
+		indexes[index] = index
 	}
-	return "TBD"
+	return indexes
 }
 
-func estimateShippingCost(rules []PartnerShippingCostRule, shipRegion string) string {
-	normalizedRegion := NormalizeRoutingLabel(shipRegion)
-	for _, rule := range rules {
-		if NormalizeRoutingLabel(rule.Region) == normalizedRegion && strings.TrimSpace(rule.Cost) != "" {
-			return rule.Cost
-		}
-	}
-	return "$0.00"
-}
-
-func estimateUnitMargin(
-	retailPrice string,
-	candidateBaseCost string,
-	partner PartnerRoutingProfile,
-	shipRegion string,
-) string {
-	fulfillmentCost := estimateFulfillmentCost(candidateBaseCost, partner.BaseFulfillmentCost)
-	shippingCost := estimateShippingCost(partner.ShippingCostRules, shipRegion)
-	return CalculateMargin(retailPrice, fulfillmentCost, shippingCost, "$0.00")
-}
-
-func containsNormalized(items []string, expected string) bool {
-	normalizedExpected := NormalizeRoutingLabel(expected)
-	for _, item := range items {
-		if NormalizeRoutingLabel(item) == normalizedExpected {
-			return true
-		}
-	}
-	return false
-}
-
-func fallbackRoutingLabel(value string, fallback string) string {
-	if strings.TrimSpace(value) == "" {
+func orFallback(value string, fallback string) string {
+	if value == "" {
 		return fallback
 	}
 	return value
+}
+
+func joinNonEmpty(separator string, values ...string) string {
+	return strings.Join(slices.DeleteFunc(values, func(value string) bool { return value == "" }), separator)
 }

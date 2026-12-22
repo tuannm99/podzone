@@ -2,18 +2,19 @@ package catalog
 
 import (
 	"context"
+
+	"github.com/tuannm99/podzone/pkg/collection"
 )
 
-type ProductSetupRepository interface {
-	ListDrafts(ctx context.Context, storeID string) ([]ProductSetupDraft, error)
-	GetDraftByID(ctx context.Context, storeID, id string) (*ProductSetupDraft, error)
-	CreateDraft(ctx context.Context, draft ProductSetupDraft) (*ProductSetupDraft, error)
-	ListCandidates(ctx context.Context, storeID string) ([]ProductSetupCandidate, error)
-	GetCandidateByID(ctx context.Context, storeID, id string) (*ProductSetupCandidate, error)
-	GetCandidateByDraftID(ctx context.Context, storeID, draftID string) (*ProductSetupCandidate, error)
-	CreateCandidate(
-		ctx context.Context,
-		candidate ProductSetupCandidate,
-	) (*ProductSetupCandidate, error)
-	UpdateCandidateStatus(ctx context.Context, storeID, id, status string) (*ProductSetupCandidate, error)
+type ProductRepository interface {
+	ListPage(ctx context.Context, storeID string, query collection.Query) (collection.Page[Product], error)
+	// Get returns ErrProductNotFound for a product of another store too.
+	Get(ctx context.Context, storeID string, id string) (*Product, error)
+	// ListByVariantIDs returns each product that has one of the variants, with all
+	// of its variants.
+	ListByVariantIDs(ctx context.Context, storeID string, variantIDs []string) ([]Product, error)
+	Create(ctx context.Context, product Product) error
+	// Update replaces the product if the stored version is still product.Version, and
+	// raises the version by one. It returns ErrProductStale otherwise.
+	Update(ctx context.Context, product Product) error
 }

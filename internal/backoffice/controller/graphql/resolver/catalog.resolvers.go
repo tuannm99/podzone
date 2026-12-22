@@ -9,79 +9,82 @@ import (
 
 	"github.com/tuannm99/podzone/internal/backoffice/controller/graphql/generated"
 	"github.com/tuannm99/podzone/internal/backoffice/controller/graphql/generated/model"
-	cataloginputport "github.com/tuannm99/podzone/internal/backoffice/domain/catalog"
+	backofficemapper "github.com/tuannm99/podzone/internal/backoffice/controller/mapper"
+	catalogctx "github.com/tuannm99/podzone/internal/backoffice/domain/catalog"
 )
 
-// CreateProductSetupDraft is the resolver for the createProductSetupDraft field.
-func (r *mutationResolver) CreateProductSetupDraft(ctx context.Context, input model.CreateProductSetupDraftInput) (*model.ProductSetupDraft, error) {
+// CreateProduct is the resolver for the createProduct field.
+func (r *mutationResolver) CreateProduct(ctx context.Context, input model.ProductInput) (*model.Product, error) {
 	storeID, err := requiredStoreID(ctx)
 	if err != nil {
 		return nil, err
 	}
+	product, err := r.ProductUsecase.CreateProduct(ctx, storeID, toProductContent(input))
+	if err != nil {
+		return nil, err
+	}
+	return toGraphQLProduct(*product), nil
+}
 
-	draft, err := r.ProductSetupUsecase.CreateDraft(ctx, cataloginputport.CreateProductSetupDraftCmd{
-		StoreID:     storeID,
-		Name:        input.Name,
-		Partner:     input.Partner,
-		BaseCost:    input.BaseCost,
-		RetailPrice: input.RetailPrice,
-		Status:      input.Status,
-		Notes:       input.Notes,
+// UpdateProduct is the resolver for the updateProduct field.
+func (r *mutationResolver) UpdateProduct(ctx context.Context, id string, version int, input model.ProductInput) (*model.Product, error) {
+	storeID, err := requiredStoreID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	product, err := r.ProductUsecase.UpdateProduct(ctx, catalogctx.UpdateProductCmd{
+		StoreID: storeID,
+		ID:      id,
+		Version: int64(version),
+		Content: toProductContent(input),
 	})
 	if err != nil {
 		return nil, err
 	}
-	return toGraphQLProductSetupDraft(*draft), nil
+	return toGraphQLProduct(*product), nil
 }
 
-// PromoteProductSetupCandidate is the resolver for the promoteProductSetupCandidate field.
-func (r *mutationResolver) PromoteProductSetupCandidate(ctx context.Context, input model.PromoteProductSetupCandidateInput) (*model.ProductSetupCandidate, error) {
+// SetProductStatus is the resolver for the setProductStatus field.
+func (r *mutationResolver) SetProductStatus(ctx context.Context, id string, status model.ProductStatus) (*model.Product, error) {
 	storeID, err := requiredStoreID(ctx)
 	if err != nil {
 		return nil, err
 	}
-
-	candidate, err := r.ProductSetupUsecase.PromoteCandidate(ctx, cataloginputport.PromoteProductSetupCandidateCmd{
-		StoreID:            storeID,
-		DraftID:            input.DraftID,
-		Channel:            input.Channel,
-		VariantColor:       input.VariantColor,
-		VariantSize:        input.VariantSize,
-		ArtworkChecklist:   toEntityArtworkChecklistInput(input.ArtworkChecklist),
-		MerchandisingNotes: input.MerchandisingNotes,
-	})
+	product, err := r.ProductUsecase.SetProductStatus(ctx, storeID, id, string(status))
 	if err != nil {
 		return nil, err
 	}
-	return toGraphQLProductSetupCandidate(*candidate), nil
+	return toGraphQLProduct(*product), nil
 }
 
-// UpdateProductSetupCandidateStatus is the resolver for the updateProductSetupCandidateStatus field.
-func (r *mutationResolver) UpdateProductSetupCandidateStatus(ctx context.Context, id string, status string) (*model.ProductSetupCandidate, error) {
+// Products is the resolver for the products field.
+func (r *queryResolver) Products(ctx context.Context, collection *model.CollectionInput) (*model.ProductPage, error) {
 	storeID, err := requiredStoreID(ctx)
 	if err != nil {
 		return nil, err
 	}
-
-	candidate, err := r.ProductSetupUsecase.UpdateCandidateStatus(ctx, storeID, id, status)
+	page, err := r.ProductUsecase.ListProducts(ctx, storeID, backofficemapper.ToCollectionQuery(collection))
 	if err != nil {
 		return nil, err
 	}
-	return toGraphQLProductSetupCandidate(*candidate), nil
+	items := make([]*model.Product, 0, len(page.Items))
+	for _, product := range page.Items {
+		items = append(items, toGraphQLProduct(product))
+	}
+	return &model.ProductPage{Items: items, PageInfo: backofficemapper.ToPageInfo(page)}, nil
 }
 
-// ProductSetupSnapshot is the resolver for the productSetupSnapshot field.
-func (r *queryResolver) ProductSetupSnapshot(ctx context.Context) (*model.ProductSetupSnapshot, error) {
+// Product is the resolver for the product field.
+func (r *queryResolver) Product(ctx context.Context, id string) (*model.Product, error) {
 	storeID, err := requiredStoreID(ctx)
 	if err != nil {
 		return nil, err
 	}
-
-	snapshot, err := r.ProductSetupUsecase.GetSnapshot(ctx, storeID)
+	product, err := r.ProductUsecase.GetProduct(ctx, storeID, id)
 	if err != nil {
 		return nil, err
 	}
-	return toGraphQLProductSetupSnapshot(*snapshot), nil
+	return toGraphQLProduct(*product), nil
 }
 
 // Mutation returns generated.MutationResolver implementation.
@@ -90,7 +93,5 @@ func (r *Resolver) Mutation() generated.MutationResolver { return &mutationResol
 // Query returns generated.QueryResolver implementation.
 func (r *Resolver) Query() generated.QueryResolver { return &queryResolver{r} }
 
-type (
-	mutationResolver struct{ *Resolver }
-	queryResolver    struct{ *Resolver }
-)
+type mutationResolver struct{ *Resolver }
+type queryResolver struct{ *Resolver }

@@ -7,17 +7,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestReceiveCustomerOrderQueuesWhenPartnerSelected(t *testing.T) {
+func TestReceiveFulfillmentOrderQueuesWhenPartnerSelected(t *testing.T) {
 	t.Parallel()
 
 	now := time.Date(2026, 6, 4, 10, 30, 0, 0, time.UTC)
-	order, changes, err := ReceiveCustomerOrder(ReceiveCustomerOrderInput{
+	order, changes, err := ReceiveFulfillmentOrder(ReceiveFulfillmentOrderInput{
 		ID:           "ord-1",
 		StoreID:      "store-1",
-		CandidateID:  "cand-1",
 		ProductTitle: "Vintage Tee",
 		Quantity:     2,
-		Total:        "$40.00",
 		CustomerName: "Alex POD",
 		Partner:      "Fulfill Fast",
 		Now:          now,
@@ -34,25 +32,22 @@ func TestReceiveCustomerOrderQueuesWhenPartnerSelected(t *testing.T) {
 	require.Equal(t, "unassigned", snapshot.OperatorAssignee)
 	require.Equal(t, SettlementStatusPending, snapshot.SettlementStatus)
 	require.Equal(t, 2, snapshot.Quantity)
-	require.Equal(t, "$40.00", snapshot.Total)
 
 	events := order.PullEvents()
 	require.Len(t, events, 2)
-	require.Equal(t, "CustomerOrderReceived", events[0].EventType())
-	require.Equal(t, "CustomerOrderQueued", events[1].EventType())
+	require.Equal(t, "FulfillmentOrderReceived", events[0].EventType())
+	require.Equal(t, "FulfillmentOrderQueued", events[1].EventType())
 	require.Empty(t, order.PullEvents())
 }
 
-func TestReceiveCustomerOrderBlocksWhenPartnerMissing(t *testing.T) {
+func TestReceiveFulfillmentOrderBlocksWhenPartnerMissing(t *testing.T) {
 	t.Parallel()
 
-	order, changes, err := ReceiveCustomerOrder(ReceiveCustomerOrderInput{
+	order, changes, err := ReceiveFulfillmentOrder(ReceiveFulfillmentOrderInput{
 		ID:                 "ord-1",
 		StoreID:            "store-1",
-		CandidateID:        "cand-1",
 		ProductTitle:       "Poster",
-		Quantity:           0,
-		Total:              "$8.00",
+		Quantity:           1,
 		RoutingBlockCode:   "negative_margin",
 		RoutingBlockReason: "all eligible partners have negative expected margin",
 		Now:                time.Date(2026, 6, 4, 10, 30, 0, 0, time.UTC),
@@ -66,19 +61,18 @@ func TestReceiveCustomerOrderBlocksWhenPartnerMissing(t *testing.T) {
 	require.Equal(t, StatusRoutingBlocked, snapshot.Status)
 	require.Empty(t, snapshot.Partner)
 	require.Equal(t, 1, snapshot.Quantity)
-	require.Equal(t, "Sample customer", snapshot.CustomerName)
 	require.Equal(t, "negative_margin", snapshot.RoutingBlockCode)
 
 	events := order.PullEvents()
 	require.Len(t, events, 2)
-	require.Equal(t, "CustomerOrderReceived", events[0].EventType())
-	require.Equal(t, "CustomerOrderRoutingBlocked", events[1].EventType())
+	require.Equal(t, "FulfillmentOrderReceived", events[0].EventType())
+	require.Equal(t, "FulfillmentOrderRoutingBlocked", events[1].EventType())
 }
 
-func TestRehydrateCustomerOrderDoesNotEmitEvents(t *testing.T) {
+func TestRehydrateFulfillmentOrderDoesNotEmitEvents(t *testing.T) {
 	t.Parallel()
 
-	order, err := RehydrateCustomerOrder(CustomerOrderSnapshot{
+	order, err := RehydrateFulfillmentOrder(FulfillmentOrderSnapshot{
 		ID:       "ord-1",
 		StoreID:  "store-1",
 		Status:   StatusQueued,
@@ -92,10 +86,9 @@ func TestRehydrateCustomerOrderDoesNotEmitEvents(t *testing.T) {
 func TestRouteManuallyClearsRoutingBlock(t *testing.T) {
 	t.Parallel()
 
-	order, _, err := ReceiveCustomerOrder(ReceiveCustomerOrderInput{
+	order, _, err := ReceiveFulfillmentOrder(ReceiveFulfillmentOrderInput{
 		ID:                 "ord-1",
 		StoreID:            "store-1",
-		CandidateID:        "cand-1",
 		ProductTitle:       "Poster",
 		Quantity:           1,
 		RoutingBlockCode:   "negative_margin",
@@ -117,16 +110,15 @@ func TestRouteManuallyClearsRoutingBlock(t *testing.T) {
 
 	events := order.PullEvents()
 	require.Len(t, events, 1)
-	require.Equal(t, "CustomerOrderRoutingResolved", events[0].EventType())
+	require.Equal(t, "FulfillmentOrderRoutingResolved", events[0].EventType())
 }
 
 func TestRouteManuallyRequiresBlockedOrder(t *testing.T) {
 	t.Parallel()
 
-	order, _, err := ReceiveCustomerOrder(ReceiveCustomerOrderInput{
+	order, _, err := ReceiveFulfillmentOrder(ReceiveFulfillmentOrderInput{
 		ID:           "ord-1",
 		StoreID:      "store-1",
-		CandidateID:  "cand-1",
 		ProductTitle: "Vintage Tee",
 		Quantity:     1,
 		Partner:      "Fulfill Fast",

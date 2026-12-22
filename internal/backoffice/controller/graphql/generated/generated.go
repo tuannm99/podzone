@@ -43,26 +43,75 @@ type ResolverRoot interface {
 	Query() QueryResolver
 }
 
-type DirectiveRoot struct{}
+type DirectiveRoot struct {
+}
 
 type ComplexityRoot struct {
+	Money struct {
+		Amount   func(childComplexity int) int
+		Currency func(childComplexity int) int
+	}
+
 	Mutation struct {
-		ActivateStore                     func(childComplexity int, id string) int
-		AdvanceRoutedOrder                func(childComplexity int, id string) int
-		BulkUpdateRoutedOrders            func(childComplexity int, input model.BulkUpdateRoutedOrdersInput) int
-		CreateProductSetupDraft           func(childComplexity int, input model.CreateProductSetupDraftInput) int
-		CreateRoutedOrder                 func(childComplexity int, input model.CreateRoutedOrderInput) int
-		CreateStore                       func(childComplexity int, input model.CreateStoreInput) int
-		DeactivateStore                   func(childComplexity int, id string) int
-		ForceRerouteBlockedOrder          func(childComplexity int, input model.ForceRerouteBlockedOrderInput) int
-		OpenOrderException                func(childComplexity int, input model.OpenOrderExceptionInput) int
-		PromoteProductSetupCandidate      func(childComplexity int, input model.PromoteProductSetupCandidateInput) int
-		UpdateOrderExceptionStatus        func(childComplexity int, input model.UpdateOrderExceptionStatusInput) int
-		UpdateOrderIssueHandling          func(childComplexity int, input model.UpdateOrderIssueHandlingInput) int
-		UpdateOrderQueueControl           func(childComplexity int, input model.UpdateOrderQueueControlInput) int
-		UpdateOrderSettlement             func(childComplexity int, input model.UpdateOrderSettlementInput) int
-		UpdateOrderShipment               func(childComplexity int, input model.UpdateOrderShipmentInput) int
-		UpdateProductSetupCandidateStatus func(childComplexity int, id string, status string) int
+		ActivateStore              func(childComplexity int, id string) int
+		AdvanceRoutedOrder         func(childComplexity int, id string) int
+		BulkUpdateRoutedOrders     func(childComplexity int, input model.BulkUpdateRoutedOrdersInput) int
+		CreateOrder                func(childComplexity int, input model.CreateOrderInput) int
+		CreateProduct              func(childComplexity int, input model.ProductInput) int
+		CreateStore                func(childComplexity int, input model.CreateStoreInput) int
+		DeactivateStore            func(childComplexity int, id string) int
+		ForceRerouteBlockedOrder   func(childComplexity int, input model.ForceRerouteBlockedOrderInput) int
+		OpenOrderException         func(childComplexity int, input model.OpenOrderExceptionInput) int
+		SetProductStatus           func(childComplexity int, id string, status model.ProductStatus) int
+		UpdateOrderExceptionStatus func(childComplexity int, input model.UpdateOrderExceptionStatusInput) int
+		UpdateOrderIssueHandling   func(childComplexity int, input model.UpdateOrderIssueHandlingInput) int
+		UpdateOrderQueueControl    func(childComplexity int, input model.UpdateOrderQueueControlInput) int
+		UpdateOrderSettlement      func(childComplexity int, input model.UpdateOrderSettlementInput) int
+		UpdateOrderShipment        func(childComplexity int, input model.UpdateOrderShipmentInput) int
+		UpdateProduct              func(childComplexity int, id string, version int, input model.ProductInput) int
+	}
+
+	Order struct {
+		ContactVisible    func(childComplexity int) int
+		Country           func(childComplexity int) int
+		CreatedAt         func(childComplexity int) int
+		Currency          func(childComplexity int) int
+		CustomerName      func(childComplexity int) int
+		Discount          func(childComplexity int) int
+		Email             func(childComplexity int) int
+		FulfillmentOrders func(childComplexity int) int
+		ID                func(childComplexity int) int
+		Lines             func(childComplexity int) int
+		Margin            func(childComplexity int) int
+		Phone             func(childComplexity int) int
+		ShippingAddress   func(childComplexity int) int
+		ShippingCharged   func(childComplexity int) int
+		Status            func(childComplexity int) int
+		Subtotal          func(childComplexity int) int
+		Tax               func(childComplexity int) int
+		Total             func(childComplexity int) int
+	}
+
+	OrderLine struct {
+		Color              func(childComplexity int) int
+		Discount           func(childComplexity int) int
+		FulfillmentOrderID func(childComplexity int) int
+		ID                 func(childComplexity int) int
+		ProductID          func(childComplexity int) int
+		ProductType        func(childComplexity int) int
+		Quantity           func(childComplexity int) int
+		Size               func(childComplexity int) int
+		Sku                func(childComplexity int) int
+		Title              func(childComplexity int) int
+		Total              func(childComplexity int) int
+		UnitBaseCost       func(childComplexity int) int
+		UnitPrice          func(childComplexity int) int
+		VariantID          func(childComplexity int) int
+	}
+
+	OrderPage struct {
+		Items    func(childComplexity int) int
+		PageInfo func(childComplexity int) int
 	}
 
 	PageInfo struct {
@@ -93,57 +142,40 @@ type ComplexityRoot struct {
 		Region func(childComplexity int) int
 	}
 
-	ProductSetupArtworkChecklist struct {
-		BackArtwork      func(childComplexity int) int
-		FrontArtwork     func(childComplexity int) int
-		MockupReady      func(childComplexity int) int
-		PrintSpecChecked func(childComplexity int) int
-	}
-
-	ProductSetupCandidate struct {
-		ArtworkChecklist   func(childComplexity int) int
-		BaseCost           func(childComplexity int) int
-		Channel            func(childComplexity int) int
-		DraftID            func(childComplexity int) int
-		EstimatedMargin    func(childComplexity int) int
+	Product struct {
+		CreatedAt          func(childComplexity int) int
+		Currency           func(childComplexity int) int
+		Description        func(childComplexity int) int
 		ID                 func(childComplexity int) int
-		MerchandisingNotes func(childComplexity int) int
-		Partner            func(childComplexity int) int
-		RetailPrice        func(childComplexity int) int
-		Sku                func(childComplexity int) int
+		PreferredPartnerID func(childComplexity int) int
+		ProductType        func(childComplexity int) int
 		Status             func(childComplexity int) int
 		Title              func(childComplexity int) int
 		UpdatedAt          func(childComplexity int) int
 		Variants           func(childComplexity int) int
+		Version            func(childComplexity int) int
 	}
 
-	ProductSetupDraft struct {
+	ProductPage struct {
+		Items    func(childComplexity int) int
+		PageInfo func(childComplexity int) int
+	}
+
+	ProductVariant struct {
+		Archived    func(childComplexity int) int
 		BaseCost    func(childComplexity int) int
-		CreatedAt   func(childComplexity int) int
+		Color       func(childComplexity int) int
 		ID          func(childComplexity int) int
-		Name        func(childComplexity int) int
-		Notes       func(childComplexity int) int
-		Partner     func(childComplexity int) int
 		RetailPrice func(childComplexity int) int
-		Status      func(childComplexity int) int
-		UpdatedAt   func(childComplexity int) int
-	}
-
-	ProductSetupSnapshot struct {
-		Candidates func(childComplexity int) int
-		Drafts     func(childComplexity int) int
-	}
-
-	ProductSetupVariant struct {
-		Color  func(childComplexity int) int
-		ID     func(childComplexity int) int
-		Label  func(childComplexity int) int
-		Size   func(childComplexity int) int
-		Status func(childComplexity int) int
+		Size        func(childComplexity int) int
+		Sku         func(childComplexity int) int
 	}
 
 	Query struct {
-		ProductSetupSnapshot      func(childComplexity int) int
+		Order                     func(childComplexity int, id string) int
+		Orders                    func(childComplexity int, collection *model.CollectionInput) int
+		Product                   func(childComplexity int, id string) int
+		Products                  func(childComplexity int, collection *model.CollectionInput) int
 		RoutedOrderActivities     func(childComplexity int, input *model.RoutedOrderActivityFeedInput) int
 		RoutedOrderRecommendation func(childComplexity int, input model.RoutedOrderRecommendationInput) int
 		RoutedOrders              func(childComplexity int, collection *model.CollectionInput) int
@@ -157,6 +189,7 @@ type ComplexityRoot struct {
 		CandidateID            func(childComplexity int) int
 		CreatedAt              func(childComplexity int) int
 		CustomerName           func(childComplexity int) int
+		CustomerOrderID        func(childComplexity int) int
 		DeliveredAt            func(childComplexity int) int
 		ExceptionStatus        func(childComplexity int) int
 		ExceptionType          func(childComplexity int) int
@@ -166,6 +199,7 @@ type ComplexityRoot struct {
 		IssueNotes             func(childComplexity int) int
 		IssueResolution        func(childComplexity int) int
 		IssueSLADueAt          func(childComplexity int) int
+		Lines                  func(childComplexity int) int
 		OperatorAssignee       func(childComplexity int) int
 		Partner                func(childComplexity int) int
 		ProductTitle           func(childComplexity int) int
@@ -224,9 +258,8 @@ type ComplexityRoot struct {
 	RoutedOrderRecommendation struct {
 		BlockedReason     func(childComplexity int) int
 		BlockedReasonCode func(childComplexity int) int
-		CandidateID       func(childComplexity int) int
-		CandidatePartner  func(childComplexity int) int
 		Options           func(childComplexity int) int
+		Parts             func(childComplexity int) int
 		ProductTitle      func(childComplexity int) int
 		ProductType       func(childComplexity int) int
 		SelectedPartner   func(childComplexity int) int
@@ -234,13 +267,31 @@ type ComplexityRoot struct {
 		Summary           func(childComplexity int) int
 	}
 
+	RoutingPart struct {
+		BlockedReason     func(childComplexity int) int
+		BlockedReasonCode func(childComplexity int) int
+		Margin            func(childComplexity int) int
+		Partner           func(childComplexity int) int
+		Summary           func(childComplexity int) int
+		VariantIds        func(childComplexity int) int
+	}
+
 	RoutingPartnerOption struct {
 		Eligible                 func(childComplexity int) int
 		EstimatedFulfillmentCost func(childComplexity int) int
+		EstimatedMargin          func(childComplexity int) int
 		EstimatedShippingCost    func(childComplexity int) int
-		EstimatedUnitMargin      func(childComplexity int) int
 		Partner                  func(childComplexity int) int
 		Reason                   func(childComplexity int) int
+	}
+
+	ShippingAddress struct {
+		City       func(childComplexity int) int
+		Country    func(childComplexity int) int
+		Line1      func(childComplexity int) int
+		Line2      func(childComplexity int) int
+		PostalCode func(childComplexity int) int
+		Region     func(childComplexity int) int
 	}
 
 	Store struct {
@@ -261,10 +312,10 @@ type ComplexityRoot struct {
 }
 
 type MutationResolver interface {
-	CreateProductSetupDraft(ctx context.Context, input model.CreateProductSetupDraftInput) (*model.ProductSetupDraft, error)
-	PromoteProductSetupCandidate(ctx context.Context, input model.PromoteProductSetupCandidateInput) (*model.ProductSetupCandidate, error)
-	UpdateProductSetupCandidateStatus(ctx context.Context, id string, status string) (*model.ProductSetupCandidate, error)
-	CreateRoutedOrder(ctx context.Context, input model.CreateRoutedOrderInput) (*model.RoutedOrder, error)
+	CreateProduct(ctx context.Context, input model.ProductInput) (*model.Product, error)
+	UpdateProduct(ctx context.Context, id string, version int, input model.ProductInput) (*model.Product, error)
+	SetProductStatus(ctx context.Context, id string, status model.ProductStatus) (*model.Product, error)
+	CreateOrder(ctx context.Context, input model.CreateOrderInput) (*model.Order, error)
 	ForceRerouteBlockedOrder(ctx context.Context, input model.ForceRerouteBlockedOrderInput) (*model.RoutedOrder, error)
 	AdvanceRoutedOrder(ctx context.Context, id string) (*model.RoutedOrder, error)
 	OpenOrderException(ctx context.Context, input model.OpenOrderExceptionInput) (*model.RoutedOrder, error)
@@ -279,7 +330,10 @@ type MutationResolver interface {
 	DeactivateStore(ctx context.Context, id string) (*model.Store, error)
 }
 type QueryResolver interface {
-	ProductSetupSnapshot(ctx context.Context) (*model.ProductSetupSnapshot, error)
+	Products(ctx context.Context, collection *model.CollectionInput) (*model.ProductPage, error)
+	Product(ctx context.Context, id string) (*model.Product, error)
+	Orders(ctx context.Context, collection *model.CollectionInput) (*model.OrderPage, error)
+	Order(ctx context.Context, id string) (*model.Order, error)
 	RoutedOrders(ctx context.Context, collection *model.CollectionInput) (*model.RoutedOrderPage, error)
 	RoutedOrderActivities(ctx context.Context, input *model.RoutedOrderActivityFeedInput) (*model.RoutedOrderActivityFeedPage, error)
 	RoutedOrderRecommendation(ctx context.Context, input model.RoutedOrderRecommendationInput) (*model.RoutedOrderRecommendation, error)
@@ -305,6 +359,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 	ec := executionContext{nil, e, 0, 0, nil}
 	_ = ec
 	switch typeName + "." + field {
+
+	case "Money.amount":
+		if e.complexity.Money.Amount == nil {
+			break
+		}
+
+		return e.complexity.Money.Amount(childComplexity), true
+	case "Money.currency":
+		if e.complexity.Money.Currency == nil {
+			break
+		}
+
+		return e.complexity.Money.Currency(childComplexity), true
 
 	case "Mutation.activateStore":
 		if e.complexity.Mutation.ActivateStore == nil {
@@ -339,28 +406,28 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Mutation.BulkUpdateRoutedOrders(childComplexity, args["input"].(model.BulkUpdateRoutedOrdersInput)), true
-	case "Mutation.createProductSetupDraft":
-		if e.complexity.Mutation.CreateProductSetupDraft == nil {
+	case "Mutation.createOrder":
+		if e.complexity.Mutation.CreateOrder == nil {
 			break
 		}
 
-		args, err := ec.field_Mutation_createProductSetupDraft_args(ctx, rawArgs)
+		args, err := ec.field_Mutation_createOrder_args(ctx, rawArgs)
 		if err != nil {
 			return 0, false
 		}
 
-		return e.complexity.Mutation.CreateProductSetupDraft(childComplexity, args["input"].(model.CreateProductSetupDraftInput)), true
-	case "Mutation.createRoutedOrder":
-		if e.complexity.Mutation.CreateRoutedOrder == nil {
+		return e.complexity.Mutation.CreateOrder(childComplexity, args["input"].(model.CreateOrderInput)), true
+	case "Mutation.createProduct":
+		if e.complexity.Mutation.CreateProduct == nil {
 			break
 		}
 
-		args, err := ec.field_Mutation_createRoutedOrder_args(ctx, rawArgs)
+		args, err := ec.field_Mutation_createProduct_args(ctx, rawArgs)
 		if err != nil {
 			return 0, false
 		}
 
-		return e.complexity.Mutation.CreateRoutedOrder(childComplexity, args["input"].(model.CreateRoutedOrderInput)), true
+		return e.complexity.Mutation.CreateProduct(childComplexity, args["input"].(model.ProductInput)), true
 	case "Mutation.createStore":
 		if e.complexity.Mutation.CreateStore == nil {
 			break
@@ -405,17 +472,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Mutation.OpenOrderException(childComplexity, args["input"].(model.OpenOrderExceptionInput)), true
-	case "Mutation.promoteProductSetupCandidate":
-		if e.complexity.Mutation.PromoteProductSetupCandidate == nil {
+	case "Mutation.setProductStatus":
+		if e.complexity.Mutation.SetProductStatus == nil {
 			break
 		}
 
-		args, err := ec.field_Mutation_promoteProductSetupCandidate_args(ctx, rawArgs)
+		args, err := ec.field_Mutation_setProductStatus_args(ctx, rawArgs)
 		if err != nil {
 			return 0, false
 		}
 
-		return e.complexity.Mutation.PromoteProductSetupCandidate(childComplexity, args["input"].(model.PromoteProductSetupCandidateInput)), true
+		return e.complexity.Mutation.SetProductStatus(childComplexity, args["id"].(string), args["status"].(model.ProductStatus)), true
 	case "Mutation.updateOrderExceptionStatus":
 		if e.complexity.Mutation.UpdateOrderExceptionStatus == nil {
 			break
@@ -471,17 +538,224 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Mutation.UpdateOrderShipment(childComplexity, args["input"].(model.UpdateOrderShipmentInput)), true
-	case "Mutation.updateProductSetupCandidateStatus":
-		if e.complexity.Mutation.UpdateProductSetupCandidateStatus == nil {
+	case "Mutation.updateProduct":
+		if e.complexity.Mutation.UpdateProduct == nil {
 			break
 		}
 
-		args, err := ec.field_Mutation_updateProductSetupCandidateStatus_args(ctx, rawArgs)
+		args, err := ec.field_Mutation_updateProduct_args(ctx, rawArgs)
 		if err != nil {
 			return 0, false
 		}
 
-		return e.complexity.Mutation.UpdateProductSetupCandidateStatus(childComplexity, args["id"].(string), args["status"].(string)), true
+		return e.complexity.Mutation.UpdateProduct(childComplexity, args["id"].(string), args["version"].(int), args["input"].(model.ProductInput)), true
+
+	case "Order.contactVisible":
+		if e.complexity.Order.ContactVisible == nil {
+			break
+		}
+
+		return e.complexity.Order.ContactVisible(childComplexity), true
+	case "Order.country":
+		if e.complexity.Order.Country == nil {
+			break
+		}
+
+		return e.complexity.Order.Country(childComplexity), true
+	case "Order.createdAt":
+		if e.complexity.Order.CreatedAt == nil {
+			break
+		}
+
+		return e.complexity.Order.CreatedAt(childComplexity), true
+	case "Order.currency":
+		if e.complexity.Order.Currency == nil {
+			break
+		}
+
+		return e.complexity.Order.Currency(childComplexity), true
+	case "Order.customerName":
+		if e.complexity.Order.CustomerName == nil {
+			break
+		}
+
+		return e.complexity.Order.CustomerName(childComplexity), true
+	case "Order.discount":
+		if e.complexity.Order.Discount == nil {
+			break
+		}
+
+		return e.complexity.Order.Discount(childComplexity), true
+	case "Order.email":
+		if e.complexity.Order.Email == nil {
+			break
+		}
+
+		return e.complexity.Order.Email(childComplexity), true
+	case "Order.fulfillmentOrders":
+		if e.complexity.Order.FulfillmentOrders == nil {
+			break
+		}
+
+		return e.complexity.Order.FulfillmentOrders(childComplexity), true
+	case "Order.id":
+		if e.complexity.Order.ID == nil {
+			break
+		}
+
+		return e.complexity.Order.ID(childComplexity), true
+	case "Order.lines":
+		if e.complexity.Order.Lines == nil {
+			break
+		}
+
+		return e.complexity.Order.Lines(childComplexity), true
+	case "Order.margin":
+		if e.complexity.Order.Margin == nil {
+			break
+		}
+
+		return e.complexity.Order.Margin(childComplexity), true
+	case "Order.phone":
+		if e.complexity.Order.Phone == nil {
+			break
+		}
+
+		return e.complexity.Order.Phone(childComplexity), true
+	case "Order.shippingAddress":
+		if e.complexity.Order.ShippingAddress == nil {
+			break
+		}
+
+		return e.complexity.Order.ShippingAddress(childComplexity), true
+	case "Order.shippingCharged":
+		if e.complexity.Order.ShippingCharged == nil {
+			break
+		}
+
+		return e.complexity.Order.ShippingCharged(childComplexity), true
+	case "Order.status":
+		if e.complexity.Order.Status == nil {
+			break
+		}
+
+		return e.complexity.Order.Status(childComplexity), true
+	case "Order.subtotal":
+		if e.complexity.Order.Subtotal == nil {
+			break
+		}
+
+		return e.complexity.Order.Subtotal(childComplexity), true
+	case "Order.tax":
+		if e.complexity.Order.Tax == nil {
+			break
+		}
+
+		return e.complexity.Order.Tax(childComplexity), true
+	case "Order.total":
+		if e.complexity.Order.Total == nil {
+			break
+		}
+
+		return e.complexity.Order.Total(childComplexity), true
+
+	case "OrderLine.color":
+		if e.complexity.OrderLine.Color == nil {
+			break
+		}
+
+		return e.complexity.OrderLine.Color(childComplexity), true
+	case "OrderLine.discount":
+		if e.complexity.OrderLine.Discount == nil {
+			break
+		}
+
+		return e.complexity.OrderLine.Discount(childComplexity), true
+	case "OrderLine.fulfillmentOrderId":
+		if e.complexity.OrderLine.FulfillmentOrderID == nil {
+			break
+		}
+
+		return e.complexity.OrderLine.FulfillmentOrderID(childComplexity), true
+	case "OrderLine.id":
+		if e.complexity.OrderLine.ID == nil {
+			break
+		}
+
+		return e.complexity.OrderLine.ID(childComplexity), true
+	case "OrderLine.productId":
+		if e.complexity.OrderLine.ProductID == nil {
+			break
+		}
+
+		return e.complexity.OrderLine.ProductID(childComplexity), true
+	case "OrderLine.productType":
+		if e.complexity.OrderLine.ProductType == nil {
+			break
+		}
+
+		return e.complexity.OrderLine.ProductType(childComplexity), true
+	case "OrderLine.quantity":
+		if e.complexity.OrderLine.Quantity == nil {
+			break
+		}
+
+		return e.complexity.OrderLine.Quantity(childComplexity), true
+	case "OrderLine.size":
+		if e.complexity.OrderLine.Size == nil {
+			break
+		}
+
+		return e.complexity.OrderLine.Size(childComplexity), true
+	case "OrderLine.sku":
+		if e.complexity.OrderLine.Sku == nil {
+			break
+		}
+
+		return e.complexity.OrderLine.Sku(childComplexity), true
+	case "OrderLine.title":
+		if e.complexity.OrderLine.Title == nil {
+			break
+		}
+
+		return e.complexity.OrderLine.Title(childComplexity), true
+	case "OrderLine.total":
+		if e.complexity.OrderLine.Total == nil {
+			break
+		}
+
+		return e.complexity.OrderLine.Total(childComplexity), true
+	case "OrderLine.unitBaseCost":
+		if e.complexity.OrderLine.UnitBaseCost == nil {
+			break
+		}
+
+		return e.complexity.OrderLine.UnitBaseCost(childComplexity), true
+	case "OrderLine.unitPrice":
+		if e.complexity.OrderLine.UnitPrice == nil {
+			break
+		}
+
+		return e.complexity.OrderLine.UnitPrice(childComplexity), true
+	case "OrderLine.variantId":
+		if e.complexity.OrderLine.VariantID == nil {
+			break
+		}
+
+		return e.complexity.OrderLine.VariantID(childComplexity), true
+
+	case "OrderPage.items":
+		if e.complexity.OrderPage.Items == nil {
+			break
+		}
+
+		return e.complexity.OrderPage.Items(childComplexity), true
+	case "OrderPage.pageInfo":
+		if e.complexity.OrderPage.PageInfo == nil {
+			break
+		}
+
+		return e.complexity.OrderPage.PageInfo(childComplexity), true
 
 	case "PageInfo.hasNext":
 		if e.complexity.PageInfo.HasNext == nil {
@@ -600,221 +874,173 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.PartnerShippingCostRule.Region(childComplexity), true
 
-	case "ProductSetupArtworkChecklist.backArtwork":
-		if e.complexity.ProductSetupArtworkChecklist.BackArtwork == nil {
+	case "Product.createdAt":
+		if e.complexity.Product.CreatedAt == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupArtworkChecklist.BackArtwork(childComplexity), true
-	case "ProductSetupArtworkChecklist.frontArtwork":
-		if e.complexity.ProductSetupArtworkChecklist.FrontArtwork == nil {
+		return e.complexity.Product.CreatedAt(childComplexity), true
+	case "Product.currency":
+		if e.complexity.Product.Currency == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupArtworkChecklist.FrontArtwork(childComplexity), true
-	case "ProductSetupArtworkChecklist.mockupReady":
-		if e.complexity.ProductSetupArtworkChecklist.MockupReady == nil {
+		return e.complexity.Product.Currency(childComplexity), true
+	case "Product.description":
+		if e.complexity.Product.Description == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupArtworkChecklist.MockupReady(childComplexity), true
-	case "ProductSetupArtworkChecklist.printSpecChecked":
-		if e.complexity.ProductSetupArtworkChecklist.PrintSpecChecked == nil {
+		return e.complexity.Product.Description(childComplexity), true
+	case "Product.id":
+		if e.complexity.Product.ID == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupArtworkChecklist.PrintSpecChecked(childComplexity), true
-
-	case "ProductSetupCandidate.artworkChecklist":
-		if e.complexity.ProductSetupCandidate.ArtworkChecklist == nil {
+		return e.complexity.Product.ID(childComplexity), true
+	case "Product.preferredPartnerId":
+		if e.complexity.Product.PreferredPartnerID == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupCandidate.ArtworkChecklist(childComplexity), true
-	case "ProductSetupCandidate.baseCost":
-		if e.complexity.ProductSetupCandidate.BaseCost == nil {
+		return e.complexity.Product.PreferredPartnerID(childComplexity), true
+	case "Product.productType":
+		if e.complexity.Product.ProductType == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupCandidate.BaseCost(childComplexity), true
-	case "ProductSetupCandidate.channel":
-		if e.complexity.ProductSetupCandidate.Channel == nil {
+		return e.complexity.Product.ProductType(childComplexity), true
+	case "Product.status":
+		if e.complexity.Product.Status == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupCandidate.Channel(childComplexity), true
-	case "ProductSetupCandidate.draftId":
-		if e.complexity.ProductSetupCandidate.DraftID == nil {
+		return e.complexity.Product.Status(childComplexity), true
+	case "Product.title":
+		if e.complexity.Product.Title == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupCandidate.DraftID(childComplexity), true
-	case "ProductSetupCandidate.estimatedMargin":
-		if e.complexity.ProductSetupCandidate.EstimatedMargin == nil {
+		return e.complexity.Product.Title(childComplexity), true
+	case "Product.updatedAt":
+		if e.complexity.Product.UpdatedAt == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupCandidate.EstimatedMargin(childComplexity), true
-	case "ProductSetupCandidate.id":
-		if e.complexity.ProductSetupCandidate.ID == nil {
+		return e.complexity.Product.UpdatedAt(childComplexity), true
+	case "Product.variants":
+		if e.complexity.Product.Variants == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupCandidate.ID(childComplexity), true
-	case "ProductSetupCandidate.merchandisingNotes":
-		if e.complexity.ProductSetupCandidate.MerchandisingNotes == nil {
+		return e.complexity.Product.Variants(childComplexity), true
+	case "Product.version":
+		if e.complexity.Product.Version == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupCandidate.MerchandisingNotes(childComplexity), true
-	case "ProductSetupCandidate.partner":
-		if e.complexity.ProductSetupCandidate.Partner == nil {
+		return e.complexity.Product.Version(childComplexity), true
+
+	case "ProductPage.items":
+		if e.complexity.ProductPage.Items == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupCandidate.Partner(childComplexity), true
-	case "ProductSetupCandidate.retailPrice":
-		if e.complexity.ProductSetupCandidate.RetailPrice == nil {
+		return e.complexity.ProductPage.Items(childComplexity), true
+	case "ProductPage.pageInfo":
+		if e.complexity.ProductPage.PageInfo == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupCandidate.RetailPrice(childComplexity), true
-	case "ProductSetupCandidate.sku":
-		if e.complexity.ProductSetupCandidate.Sku == nil {
+		return e.complexity.ProductPage.PageInfo(childComplexity), true
+
+	case "ProductVariant.archived":
+		if e.complexity.ProductVariant.Archived == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupCandidate.Sku(childComplexity), true
-	case "ProductSetupCandidate.status":
-		if e.complexity.ProductSetupCandidate.Status == nil {
+		return e.complexity.ProductVariant.Archived(childComplexity), true
+	case "ProductVariant.baseCost":
+		if e.complexity.ProductVariant.BaseCost == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupCandidate.Status(childComplexity), true
-	case "ProductSetupCandidate.title":
-		if e.complexity.ProductSetupCandidate.Title == nil {
+		return e.complexity.ProductVariant.BaseCost(childComplexity), true
+	case "ProductVariant.color":
+		if e.complexity.ProductVariant.Color == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupCandidate.Title(childComplexity), true
-	case "ProductSetupCandidate.updatedAt":
-		if e.complexity.ProductSetupCandidate.UpdatedAt == nil {
+		return e.complexity.ProductVariant.Color(childComplexity), true
+	case "ProductVariant.id":
+		if e.complexity.ProductVariant.ID == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupCandidate.UpdatedAt(childComplexity), true
-	case "ProductSetupCandidate.variants":
-		if e.complexity.ProductSetupCandidate.Variants == nil {
+		return e.complexity.ProductVariant.ID(childComplexity), true
+	case "ProductVariant.retailPrice":
+		if e.complexity.ProductVariant.RetailPrice == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupCandidate.Variants(childComplexity), true
-
-	case "ProductSetupDraft.baseCost":
-		if e.complexity.ProductSetupDraft.BaseCost == nil {
+		return e.complexity.ProductVariant.RetailPrice(childComplexity), true
+	case "ProductVariant.size":
+		if e.complexity.ProductVariant.Size == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupDraft.BaseCost(childComplexity), true
-	case "ProductSetupDraft.createdAt":
-		if e.complexity.ProductSetupDraft.CreatedAt == nil {
+		return e.complexity.ProductVariant.Size(childComplexity), true
+	case "ProductVariant.sku":
+		if e.complexity.ProductVariant.Sku == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupDraft.CreatedAt(childComplexity), true
-	case "ProductSetupDraft.id":
-		if e.complexity.ProductSetupDraft.ID == nil {
+		return e.complexity.ProductVariant.Sku(childComplexity), true
+
+	case "Query.order":
+		if e.complexity.Query.Order == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupDraft.ID(childComplexity), true
-	case "ProductSetupDraft.name":
-		if e.complexity.ProductSetupDraft.Name == nil {
+		args, err := ec.field_Query_order_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Query.Order(childComplexity, args["id"].(string)), true
+	case "Query.orders":
+		if e.complexity.Query.Orders == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupDraft.Name(childComplexity), true
-	case "ProductSetupDraft.notes":
-		if e.complexity.ProductSetupDraft.Notes == nil {
+		args, err := ec.field_Query_orders_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Query.Orders(childComplexity, args["collection"].(*model.CollectionInput)), true
+	case "Query.product":
+		if e.complexity.Query.Product == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupDraft.Notes(childComplexity), true
-	case "ProductSetupDraft.partner":
-		if e.complexity.ProductSetupDraft.Partner == nil {
+		args, err := ec.field_Query_product_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Query.Product(childComplexity, args["id"].(string)), true
+	case "Query.products":
+		if e.complexity.Query.Products == nil {
 			break
 		}
 
-		return e.complexity.ProductSetupDraft.Partner(childComplexity), true
-	case "ProductSetupDraft.retailPrice":
-		if e.complexity.ProductSetupDraft.RetailPrice == nil {
-			break
+		args, err := ec.field_Query_products_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
 		}
 
-		return e.complexity.ProductSetupDraft.RetailPrice(childComplexity), true
-	case "ProductSetupDraft.status":
-		if e.complexity.ProductSetupDraft.Status == nil {
-			break
-		}
-
-		return e.complexity.ProductSetupDraft.Status(childComplexity), true
-	case "ProductSetupDraft.updatedAt":
-		if e.complexity.ProductSetupDraft.UpdatedAt == nil {
-			break
-		}
-
-		return e.complexity.ProductSetupDraft.UpdatedAt(childComplexity), true
-
-	case "ProductSetupSnapshot.candidates":
-		if e.complexity.ProductSetupSnapshot.Candidates == nil {
-			break
-		}
-
-		return e.complexity.ProductSetupSnapshot.Candidates(childComplexity), true
-	case "ProductSetupSnapshot.drafts":
-		if e.complexity.ProductSetupSnapshot.Drafts == nil {
-			break
-		}
-
-		return e.complexity.ProductSetupSnapshot.Drafts(childComplexity), true
-
-	case "ProductSetupVariant.color":
-		if e.complexity.ProductSetupVariant.Color == nil {
-			break
-		}
-
-		return e.complexity.ProductSetupVariant.Color(childComplexity), true
-	case "ProductSetupVariant.id":
-		if e.complexity.ProductSetupVariant.ID == nil {
-			break
-		}
-
-		return e.complexity.ProductSetupVariant.ID(childComplexity), true
-	case "ProductSetupVariant.label":
-		if e.complexity.ProductSetupVariant.Label == nil {
-			break
-		}
-
-		return e.complexity.ProductSetupVariant.Label(childComplexity), true
-	case "ProductSetupVariant.size":
-		if e.complexity.ProductSetupVariant.Size == nil {
-			break
-		}
-
-		return e.complexity.ProductSetupVariant.Size(childComplexity), true
-	case "ProductSetupVariant.status":
-		if e.complexity.ProductSetupVariant.Status == nil {
-			break
-		}
-
-		return e.complexity.ProductSetupVariant.Status(childComplexity), true
-
-	case "Query.productSetupSnapshot":
-		if e.complexity.Query.ProductSetupSnapshot == nil {
-			break
-		}
-
-		return e.complexity.Query.ProductSetupSnapshot(childComplexity), true
+		return e.complexity.Query.Products(childComplexity, args["collection"].(*model.CollectionInput)), true
 	case "Query.routedOrderActivities":
 		if e.complexity.Query.RoutedOrderActivities == nil {
 			break
@@ -901,6 +1127,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.RoutedOrder.CustomerName(childComplexity), true
+	case "RoutedOrder.customerOrderId":
+		if e.complexity.RoutedOrder.CustomerOrderID == nil {
+			break
+		}
+
+		return e.complexity.RoutedOrder.CustomerOrderID(childComplexity), true
 	case "RoutedOrder.deliveredAt":
 		if e.complexity.RoutedOrder.DeliveredAt == nil {
 			break
@@ -955,6 +1187,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.RoutedOrder.IssueSLADueAt(childComplexity), true
+	case "RoutedOrder.lines":
+		if e.complexity.RoutedOrder.Lines == nil {
+			break
+		}
+
+		return e.complexity.RoutedOrder.Lines(childComplexity), true
 	case "RoutedOrder.operatorAssignee":
 		if e.complexity.RoutedOrder.OperatorAssignee == nil {
 			break
@@ -1201,24 +1439,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.RoutedOrderRecommendation.BlockedReasonCode(childComplexity), true
-	case "RoutedOrderRecommendation.candidateId":
-		if e.complexity.RoutedOrderRecommendation.CandidateID == nil {
-			break
-		}
-
-		return e.complexity.RoutedOrderRecommendation.CandidateID(childComplexity), true
-	case "RoutedOrderRecommendation.candidatePartner":
-		if e.complexity.RoutedOrderRecommendation.CandidatePartner == nil {
-			break
-		}
-
-		return e.complexity.RoutedOrderRecommendation.CandidatePartner(childComplexity), true
 	case "RoutedOrderRecommendation.options":
 		if e.complexity.RoutedOrderRecommendation.Options == nil {
 			break
 		}
 
 		return e.complexity.RoutedOrderRecommendation.Options(childComplexity), true
+	case "RoutedOrderRecommendation.parts":
+		if e.complexity.RoutedOrderRecommendation.Parts == nil {
+			break
+		}
+
+		return e.complexity.RoutedOrderRecommendation.Parts(childComplexity), true
 	case "RoutedOrderRecommendation.productTitle":
 		if e.complexity.RoutedOrderRecommendation.ProductTitle == nil {
 			break
@@ -1250,6 +1482,43 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.RoutedOrderRecommendation.Summary(childComplexity), true
 
+	case "RoutingPart.blockedReason":
+		if e.complexity.RoutingPart.BlockedReason == nil {
+			break
+		}
+
+		return e.complexity.RoutingPart.BlockedReason(childComplexity), true
+	case "RoutingPart.blockedReasonCode":
+		if e.complexity.RoutingPart.BlockedReasonCode == nil {
+			break
+		}
+
+		return e.complexity.RoutingPart.BlockedReasonCode(childComplexity), true
+	case "RoutingPart.margin":
+		if e.complexity.RoutingPart.Margin == nil {
+			break
+		}
+
+		return e.complexity.RoutingPart.Margin(childComplexity), true
+	case "RoutingPart.partner":
+		if e.complexity.RoutingPart.Partner == nil {
+			break
+		}
+
+		return e.complexity.RoutingPart.Partner(childComplexity), true
+	case "RoutingPart.summary":
+		if e.complexity.RoutingPart.Summary == nil {
+			break
+		}
+
+		return e.complexity.RoutingPart.Summary(childComplexity), true
+	case "RoutingPart.variantIds":
+		if e.complexity.RoutingPart.VariantIds == nil {
+			break
+		}
+
+		return e.complexity.RoutingPart.VariantIds(childComplexity), true
+
 	case "RoutingPartnerOption.eligible":
 		if e.complexity.RoutingPartnerOption.Eligible == nil {
 			break
@@ -1262,18 +1531,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.RoutingPartnerOption.EstimatedFulfillmentCost(childComplexity), true
+	case "RoutingPartnerOption.estimatedMargin":
+		if e.complexity.RoutingPartnerOption.EstimatedMargin == nil {
+			break
+		}
+
+		return e.complexity.RoutingPartnerOption.EstimatedMargin(childComplexity), true
 	case "RoutingPartnerOption.estimatedShippingCost":
 		if e.complexity.RoutingPartnerOption.EstimatedShippingCost == nil {
 			break
 		}
 
 		return e.complexity.RoutingPartnerOption.EstimatedShippingCost(childComplexity), true
-	case "RoutingPartnerOption.estimatedUnitMargin":
-		if e.complexity.RoutingPartnerOption.EstimatedUnitMargin == nil {
-			break
-		}
-
-		return e.complexity.RoutingPartnerOption.EstimatedUnitMargin(childComplexity), true
 	case "RoutingPartnerOption.partner":
 		if e.complexity.RoutingPartnerOption.Partner == nil {
 			break
@@ -1286,6 +1555,43 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.RoutingPartnerOption.Reason(childComplexity), true
+
+	case "ShippingAddress.city":
+		if e.complexity.ShippingAddress.City == nil {
+			break
+		}
+
+		return e.complexity.ShippingAddress.City(childComplexity), true
+	case "ShippingAddress.country":
+		if e.complexity.ShippingAddress.Country == nil {
+			break
+		}
+
+		return e.complexity.ShippingAddress.Country(childComplexity), true
+	case "ShippingAddress.line1":
+		if e.complexity.ShippingAddress.Line1 == nil {
+			break
+		}
+
+		return e.complexity.ShippingAddress.Line1(childComplexity), true
+	case "ShippingAddress.line2":
+		if e.complexity.ShippingAddress.Line2 == nil {
+			break
+		}
+
+		return e.complexity.ShippingAddress.Line2(childComplexity), true
+	case "ShippingAddress.postalCode":
+		if e.complexity.ShippingAddress.PostalCode == nil {
+			break
+		}
+
+		return e.complexity.ShippingAddress.PostalCode(childComplexity), true
+	case "ShippingAddress.region":
+		if e.complexity.ShippingAddress.Region == nil {
+			break
+		}
+
+		return e.complexity.ShippingAddress.Region(childComplexity), true
 
 	case "Store.created_at":
 		if e.complexity.Store.CreatedAt == nil {
@@ -1360,15 +1666,16 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputBulkUpdateRoutedOrdersInput,
 		ec.unmarshalInputCollectionFilterInput,
 		ec.unmarshalInputCollectionInput,
-		ec.unmarshalInputCreateProductSetupDraftInput,
-		ec.unmarshalInputCreateRoutedOrderInput,
+		ec.unmarshalInputCreateOrderInput,
 		ec.unmarshalInputCreateStoreInput,
 		ec.unmarshalInputForceRerouteBlockedOrderInput,
 		ec.unmarshalInputOpenOrderExceptionInput,
-		ec.unmarshalInputProductSetupArtworkChecklistInput,
-		ec.unmarshalInputPromoteProductSetupCandidateInput,
+		ec.unmarshalInputOrderLineInput,
+		ec.unmarshalInputProductInput,
+		ec.unmarshalInputProductVariantInput,
 		ec.unmarshalInputRoutedOrderActivityFeedInput,
 		ec.unmarshalInputRoutedOrderRecommendationInput,
+		ec.unmarshalInputShippingAddressInput,
 		ec.unmarshalInputUpdateOrderExceptionStatusInput,
 		ec.unmarshalInputUpdateOrderIssueHandlingInput,
 		ec.unmarshalInputUpdateOrderQueueControlInput,
@@ -1471,98 +1778,84 @@ func (ec *executionContext) introspectType(name string) (*introspection.Type, er
 }
 
 var sources = []*ast.Source{
-	{Name: "../schema/catalog.graphqls", Input: `type ProductSetupDraft {
+	{Name: "../schema/catalog.graphqls", Input: `enum ProductStatus {
+  draft
+  active
+  archived
+}
+
+type Product {
   id: ID!
-  name: String!
-  partner: String!
-  baseCost: String!
-  retailPrice: String!
-  status: String!
-  notes: String!
+  "Send it back with updateProduct."
+  version: Int!
+  title: String!
+  description: String!
+  productType: String!
+  preferredPartnerId: ID
+  currency: String!
+  status: ProductStatus!
+  variants: [ProductVariant!]!
   createdAt: Time!
   updatedAt: Time!
 }
 
-type ProductSetupVariant {
+type ProductVariant {
   id: ID!
-  label: String!
+  sku: String!
   color: String!
   size: String!
-  status: String!
+  baseCost: Money
+  retailPrice: Money
+  archived: Boolean!
 }
 
-type ProductSetupArtworkChecklist {
-  frontArtwork: Boolean!
-  backArtwork: Boolean!
-  mockupReady: Boolean!
-  printSpecChecked: Boolean!
+type ProductPage {
+  items: [Product!]!
+  pageInfo: PageInfo!
 }
 
-type ProductSetupCandidate {
-  id: ID!
-  draftId: ID!
+input ProductInput {
   title: String!
+  description: String! = ""
+  productType: String!
+  preferredPartnerId: ID
+  currency: String! = "USD"
+  "All variants of the product. One that is left out is deleted."
+  variants: [ProductVariantInput!]!
+}
+
+input ProductVariantInput {
+  "Leave it out for a new variant."
+  id: ID
   sku: String!
-  partner: String!
-  baseCost: String!
-  retailPrice: String!
-  estimatedMargin: String!
-  status: String!
-  channel: String!
-  updatedAt: Time!
-  variants: [ProductSetupVariant!]!
-  artworkChecklist: ProductSetupArtworkChecklist!
-  merchandisingNotes: String!
-}
-
-type ProductSetupSnapshot {
-  drafts: [ProductSetupDraft!]!
-  candidates: [ProductSetupCandidate!]!
-}
-
-input CreateProductSetupDraftInput {
-  name: String!
-  partner: String!
-  baseCost: String!
-  retailPrice: String!
-  status: String!
-  notes: String!
-}
-
-input ProductSetupArtworkChecklistInput {
-  frontArtwork: Boolean!
-  backArtwork: Boolean!
-  mockupReady: Boolean!
-  printSpecChecked: Boolean!
-}
-
-input PromoteProductSetupCandidateInput {
-  draftId: ID!
-  channel: String!
-  variantColor: String!
-  variantSize: String!
-  artworkChecklist: ProductSetupArtworkChecklistInput!
-  merchandisingNotes: String!
+  color: String! = ""
+  size: String! = ""
+  "A number in the currency of the product, such as 12.50. Leave it out if unknown."
+  baseCost: String
+  retailPrice: String
+  archived: Boolean! = false
 }
 
 extend type Query {
-  productSetupSnapshot: ProductSetupSnapshot!
+  products(collection: CollectionInput): ProductPage!
+  product(id: ID!): Product!
 }
 
 extend type Mutation {
-  createProductSetupDraft(
-    input: CreateProductSetupDraftInput!
-  ): ProductSetupDraft!
-  promoteProductSetupCandidate(
-    input: PromoteProductSetupCandidateInput!
-  ): ProductSetupCandidate!
-  updateProductSetupCandidateStatus(
-    id: ID!
-    status: String!
-  ): ProductSetupCandidate!
+  "Creates a draft."
+  createProduct(input: ProductInput!): Product!
+  "Fails with CONFLICT if the product has another version by now."
+  updateProduct(id: ID!, version: Int!, input: ProductInput!): Product!
+  setProductStatus(id: ID!, status: ProductStatus!): Product!
 }
 `, BuiltIn: false},
 	{Name: "../schema/common.graphqls", Input: `scalar Time
+
+"An exact amount, such as ` + "`" + `12.50` + "`" + ` and ` + "`" + `USD` + "`" + `. A field without a value is unknown."
+type Money {
+  amount: String!
+  currency: String!
+}
 
 enum CollectionSortDirection {
   ASC
@@ -1603,6 +1896,113 @@ type PageInfo {
   totalPages: Int!
   hasNext: Boolean!
   hasPrevious: Boolean!
+}
+`, BuiltIn: false},
+	{Name: "../schema/order.graphqls", Input: `enum OrderStatus {
+  needs_attention
+  queued
+  in_production
+  partially_shipped
+  shipped
+}
+
+"What one buyer ordered."
+type Order {
+  id: ID!
+  "Computed from the fulfillment orders."
+  status: OrderStatus!
+  customerName: String!
+  "Empty on orders made before orders had an address."
+  country: String!
+  "False if this user may not see the email, phone and address, which are null then."
+  contactVisible: Boolean!
+  email: String
+  phone: String
+  shippingAddress: ShippingAddress
+  currency: String!
+  "The lines before the discount."
+  subtotal: Money
+  shippingCharged: Money!
+  discount: Money!
+  tax: Money!
+  total: Money
+  "Null while a cost is unknown."
+  margin: Money
+  lines: [OrderLine!]!
+  "One for each partner. Their activity logs are empty in ` + "`" + `orders` + "`" + `."
+  fulfillmentOrders: [RoutedOrder!]!
+  createdAt: Time!
+}
+
+type ShippingAddress {
+  line1: String!
+  line2: String!
+  city: String!
+  region: String!
+  postalCode: String!
+  country: String!
+}
+
+"A copy of the variant as it was ordered."
+type OrderLine {
+  id: ID!
+  productId: ID!
+  variantId: ID!
+  fulfillmentOrderId: ID!
+  quantity: Int!
+  title: String!
+  productType: String!
+  sku: String!
+  color: String!
+  size: String!
+  unitPrice: Money
+  unitBaseCost: Money
+  discount: Money
+  "The price of the line after its share of the discount."
+  total: Money
+}
+
+type OrderPage {
+  items: [Order!]!
+  pageInfo: PageInfo!
+}
+
+input OrderLineInput {
+  variantId: ID!
+  quantity: Int!
+}
+
+input ShippingAddressInput {
+  line1: String!
+  line2: String! = ""
+  city: String!
+  region: String! = ""
+  postalCode: String! = ""
+  "ISO 3166-1 alpha-2, such as US."
+  country: String!
+}
+
+input CreateOrderInput {
+  "Made by the client. A retry with the same id returns the first order."
+  requestId: String!
+  customerName: String!
+  email: String! = ""
+  phone: String! = ""
+  shippingAddress: ShippingAddressInput!
+  lines: [OrderLineInput!]!
+  "Numbers in the currency of the products, such as 12.50. Zero if left out."
+  shippingCharged: String
+  discount: String
+  tax: String
+}
+
+extend type Query {
+  orders(collection: CollectionInput): OrderPage!
+  order(id: ID!): Order!
+}
+
+extend type Mutation {
+  createOrder(input: CreateOrderInput!): Order!
 }
 `, BuiltIn: false},
 	{Name: "../schema/routing.graphqls", Input: `type RoutedOrderActivity {
@@ -1662,25 +2062,44 @@ type RoutingPartnerOption {
   reason: String!
   estimatedFulfillmentCost: String!
   estimatedShippingCost: String!
-  estimatedUnitMargin: String!
+  estimatedMargin: String!
 }
 
 type RoutedOrderRecommendation {
-  candidateId: ID!
   productTitle: String!
-  candidatePartner: String!
   productType: String!
+  "The country code of the request."
   shipRegion: String!
+  "Empty when no partner can take the whole order. ` + "`" + `parts` + "`" + ` then shows the split."
   selectedPartner: String!
   blockedReasonCode: String!
   blockedReason: String!
   summary: String!
+  "Every active partner with its cost for all lines together, the best first."
   options: [RoutingPartnerOption!]!
+  parts: [RoutingPart!]!
 }
 
+"Lines that would become one fulfillment order."
+type RoutingPart {
+  "Empty for lines that nobody can make."
+  partner: String!
+  variantIds: [ID!]!
+  margin: Money
+  blockedReasonCode: String!
+  blockedReason: String!
+  summary: String!
+}
+
+"""
+The work of one partner for a customer order. Amounts are text for people, and
+"TBD" when unknown.
+"""
 type RoutedOrder {
   id: ID!
-  candidateId: ID!
+  customerOrderId: ID!
+  candidateId: ID! @deprecated(reason: "Use lines.")
+  lines: [OrderLine!]!
   productTitle: String!
   partner: String!
   quantity: Int!
@@ -1716,20 +2135,9 @@ type RoutedOrder {
   updatedAt: Time!
 }
 
-input CreateRoutedOrderInput {
-  candidateId: ID!
-  customerName: String!
-  quantity: Int!
-  productType: String!
-  shipRegion: String!
-  preferredPartner: String
-}
-
 input RoutedOrderRecommendationInput {
-  candidateId: ID!
-  productType: String!
-  shipRegion: String!
-  preferredPartner: String
+  lines: [OrderLineInput!]!
+  country: String!
 }
 
 input OpenOrderExceptionInput {
@@ -1808,7 +2216,6 @@ extend type Query {
 }
 
 extend type Mutation {
-  createRoutedOrder(input: CreateRoutedOrderInput!): RoutedOrder!
   forceRerouteBlockedOrder(input: ForceRerouteBlockedOrderInput!): RoutedOrder!
   advanceRoutedOrder(id: ID!): RoutedOrder!
   openOrderException(input: OpenOrderExceptionInput!): RoutedOrder!
@@ -1894,10 +2301,10 @@ func (ec *executionContext) field_Mutation_bulkUpdateRoutedOrders_args(ctx conte
 	return args, nil
 }
 
-func (ec *executionContext) field_Mutation_createProductSetupDraft_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+func (ec *executionContext) field_Mutation_createOrder_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input", ec.unmarshalNCreateProductSetupDraftInput2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐCreateProductSetupDraftInput)
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input", ec.unmarshalNCreateOrderInput2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐCreateOrderInput)
 	if err != nil {
 		return nil, err
 	}
@@ -1905,10 +2312,10 @@ func (ec *executionContext) field_Mutation_createProductSetupDraft_args(ctx cont
 	return args, nil
 }
 
-func (ec *executionContext) field_Mutation_createRoutedOrder_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+func (ec *executionContext) field_Mutation_createProduct_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input", ec.unmarshalNCreateRoutedOrderInput2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐCreateRoutedOrderInput)
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input", ec.unmarshalNProductInput2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductInput)
 	if err != nil {
 		return nil, err
 	}
@@ -1960,14 +2367,19 @@ func (ec *executionContext) field_Mutation_openOrderException_args(ctx context.C
 	return args, nil
 }
 
-func (ec *executionContext) field_Mutation_promoteProductSetupCandidate_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+func (ec *executionContext) field_Mutation_setProductStatus_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input", ec.unmarshalNPromoteProductSetupCandidateInput2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐPromoteProductSetupCandidateInput)
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id", ec.unmarshalNID2string)
 	if err != nil {
 		return nil, err
 	}
-	args["input"] = arg0
+	args["id"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "status", ec.unmarshalNProductStatus2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductStatus)
+	if err != nil {
+		return nil, err
+	}
+	args["status"] = arg1
 	return args, nil
 }
 
@@ -2026,7 +2438,7 @@ func (ec *executionContext) field_Mutation_updateOrderShipment_args(ctx context.
 	return args, nil
 }
 
-func (ec *executionContext) field_Mutation_updateProductSetupCandidateStatus_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+func (ec *executionContext) field_Mutation_updateProduct_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id", ec.unmarshalNID2string)
@@ -2034,11 +2446,16 @@ func (ec *executionContext) field_Mutation_updateProductSetupCandidateStatus_arg
 		return nil, err
 	}
 	args["id"] = arg0
-	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "status", ec.unmarshalNString2string)
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "version", ec.unmarshalNInt2int)
 	if err != nil {
 		return nil, err
 	}
-	args["status"] = arg1
+	args["version"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "input", ec.unmarshalNProductInput2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductInput)
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg2
 	return args, nil
 }
 
@@ -2050,6 +2467,50 @@ func (ec *executionContext) field_Query___type_args(ctx context.Context, rawArgs
 		return nil, err
 	}
 	args["name"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_order_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id", ec.unmarshalNID2string)
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_orders_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "collection", ec.unmarshalOCollectionInput2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐCollectionInput)
+	if err != nil {
+		return nil, err
+	}
+	args["collection"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_product_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id", ec.unmarshalNID2string)
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_products_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "collection", ec.unmarshalOCollectionInput2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐCollectionInput)
+	if err != nil {
+		return nil, err
+	}
+	args["collection"] = arg0
 	return args, nil
 }
 
@@ -2160,24 +2621,82 @@ func (ec *executionContext) field___Type_fields_args(ctx context.Context, rawArg
 
 // region    **************************** field.gotpl *****************************
 
-func (ec *executionContext) _Mutation_createProductSetupDraft(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+func (ec *executionContext) _Money_amount(ctx context.Context, field graphql.CollectedField, obj *model.Money) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_Mutation_createProductSetupDraft,
+		ec.fieldContext_Money_amount,
 		func(ctx context.Context) (any, error) {
-			fc := graphql.GetFieldContext(ctx)
-			return ec.resolvers.Mutation().CreateProductSetupDraft(ctx, fc.Args["input"].(model.CreateProductSetupDraftInput))
+			return obj.Amount, nil
 		},
 		nil,
-		ec.marshalNProductSetupDraft2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupDraft,
+		ec.marshalNString2string,
 		true,
 		true,
 	)
 }
 
-func (ec *executionContext) fieldContext_Mutation_createProductSetupDraft(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Money_amount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Money",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Money_currency(ctx context.Context, field graphql.CollectedField, obj *model.Money) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Money_currency,
+		func(ctx context.Context) (any, error) {
+			return obj.Currency, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Money_currency(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Money",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_createProduct(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Mutation_createProduct,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.resolvers.Mutation().CreateProduct(ctx, fc.Args["input"].(model.ProductInput))
+		},
+		nil,
+		ec.marshalNProduct2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProduct,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Mutation_createProduct(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Mutation",
 		Field:      field,
@@ -2186,25 +2705,29 @@ func (ec *executionContext) fieldContext_Mutation_createProductSetupDraft(ctx co
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
 			case "id":
-				return ec.fieldContext_ProductSetupDraft_id(ctx, field)
-			case "name":
-				return ec.fieldContext_ProductSetupDraft_name(ctx, field)
-			case "partner":
-				return ec.fieldContext_ProductSetupDraft_partner(ctx, field)
-			case "baseCost":
-				return ec.fieldContext_ProductSetupDraft_baseCost(ctx, field)
-			case "retailPrice":
-				return ec.fieldContext_ProductSetupDraft_retailPrice(ctx, field)
+				return ec.fieldContext_Product_id(ctx, field)
+			case "version":
+				return ec.fieldContext_Product_version(ctx, field)
+			case "title":
+				return ec.fieldContext_Product_title(ctx, field)
+			case "description":
+				return ec.fieldContext_Product_description(ctx, field)
+			case "productType":
+				return ec.fieldContext_Product_productType(ctx, field)
+			case "preferredPartnerId":
+				return ec.fieldContext_Product_preferredPartnerId(ctx, field)
+			case "currency":
+				return ec.fieldContext_Product_currency(ctx, field)
 			case "status":
-				return ec.fieldContext_ProductSetupDraft_status(ctx, field)
-			case "notes":
-				return ec.fieldContext_ProductSetupDraft_notes(ctx, field)
+				return ec.fieldContext_Product_status(ctx, field)
+			case "variants":
+				return ec.fieldContext_Product_variants(ctx, field)
 			case "createdAt":
-				return ec.fieldContext_ProductSetupDraft_createdAt(ctx, field)
+				return ec.fieldContext_Product_createdAt(ctx, field)
 			case "updatedAt":
-				return ec.fieldContext_ProductSetupDraft_updatedAt(ctx, field)
+				return ec.fieldContext_Product_updatedAt(ctx, field)
 			}
-			return nil, fmt.Errorf("no field named %q was found under type ProductSetupDraft", field.Name)
+			return nil, fmt.Errorf("no field named %q was found under type Product", field.Name)
 		},
 	}
 	defer func() {
@@ -2214,31 +2737,31 @@ func (ec *executionContext) fieldContext_Mutation_createProductSetupDraft(ctx co
 		}
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_createProductSetupDraft_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+	if fc.Args, err = ec.field_Mutation_createProduct_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
 	return fc, nil
 }
 
-func (ec *executionContext) _Mutation_promoteProductSetupCandidate(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+func (ec *executionContext) _Mutation_updateProduct(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_Mutation_promoteProductSetupCandidate,
+		ec.fieldContext_Mutation_updateProduct,
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.resolvers.Mutation().PromoteProductSetupCandidate(ctx, fc.Args["input"].(model.PromoteProductSetupCandidateInput))
+			return ec.resolvers.Mutation().UpdateProduct(ctx, fc.Args["id"].(string), fc.Args["version"].(int), fc.Args["input"].(model.ProductInput))
 		},
 		nil,
-		ec.marshalNProductSetupCandidate2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupCandidate,
+		ec.marshalNProduct2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProduct,
 		true,
 		true,
 	)
 }
 
-func (ec *executionContext) fieldContext_Mutation_promoteProductSetupCandidate(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Mutation_updateProduct(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Mutation",
 		Field:      field,
@@ -2247,35 +2770,29 @@ func (ec *executionContext) fieldContext_Mutation_promoteProductSetupCandidate(c
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
 			case "id":
-				return ec.fieldContext_ProductSetupCandidate_id(ctx, field)
-			case "draftId":
-				return ec.fieldContext_ProductSetupCandidate_draftId(ctx, field)
+				return ec.fieldContext_Product_id(ctx, field)
+			case "version":
+				return ec.fieldContext_Product_version(ctx, field)
 			case "title":
-				return ec.fieldContext_ProductSetupCandidate_title(ctx, field)
-			case "sku":
-				return ec.fieldContext_ProductSetupCandidate_sku(ctx, field)
-			case "partner":
-				return ec.fieldContext_ProductSetupCandidate_partner(ctx, field)
-			case "baseCost":
-				return ec.fieldContext_ProductSetupCandidate_baseCost(ctx, field)
-			case "retailPrice":
-				return ec.fieldContext_ProductSetupCandidate_retailPrice(ctx, field)
-			case "estimatedMargin":
-				return ec.fieldContext_ProductSetupCandidate_estimatedMargin(ctx, field)
+				return ec.fieldContext_Product_title(ctx, field)
+			case "description":
+				return ec.fieldContext_Product_description(ctx, field)
+			case "productType":
+				return ec.fieldContext_Product_productType(ctx, field)
+			case "preferredPartnerId":
+				return ec.fieldContext_Product_preferredPartnerId(ctx, field)
+			case "currency":
+				return ec.fieldContext_Product_currency(ctx, field)
 			case "status":
-				return ec.fieldContext_ProductSetupCandidate_status(ctx, field)
-			case "channel":
-				return ec.fieldContext_ProductSetupCandidate_channel(ctx, field)
-			case "updatedAt":
-				return ec.fieldContext_ProductSetupCandidate_updatedAt(ctx, field)
+				return ec.fieldContext_Product_status(ctx, field)
 			case "variants":
-				return ec.fieldContext_ProductSetupCandidate_variants(ctx, field)
-			case "artworkChecklist":
-				return ec.fieldContext_ProductSetupCandidate_artworkChecklist(ctx, field)
-			case "merchandisingNotes":
-				return ec.fieldContext_ProductSetupCandidate_merchandisingNotes(ctx, field)
+				return ec.fieldContext_Product_variants(ctx, field)
+			case "createdAt":
+				return ec.fieldContext_Product_createdAt(ctx, field)
+			case "updatedAt":
+				return ec.fieldContext_Product_updatedAt(ctx, field)
 			}
-			return nil, fmt.Errorf("no field named %q was found under type ProductSetupCandidate", field.Name)
+			return nil, fmt.Errorf("no field named %q was found under type Product", field.Name)
 		},
 	}
 	defer func() {
@@ -2285,31 +2802,31 @@ func (ec *executionContext) fieldContext_Mutation_promoteProductSetupCandidate(c
 		}
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_promoteProductSetupCandidate_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+	if fc.Args, err = ec.field_Mutation_updateProduct_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
 	return fc, nil
 }
 
-func (ec *executionContext) _Mutation_updateProductSetupCandidateStatus(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+func (ec *executionContext) _Mutation_setProductStatus(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_Mutation_updateProductSetupCandidateStatus,
+		ec.fieldContext_Mutation_setProductStatus,
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.resolvers.Mutation().UpdateProductSetupCandidateStatus(ctx, fc.Args["id"].(string), fc.Args["status"].(string))
+			return ec.resolvers.Mutation().SetProductStatus(ctx, fc.Args["id"].(string), fc.Args["status"].(model.ProductStatus))
 		},
 		nil,
-		ec.marshalNProductSetupCandidate2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupCandidate,
+		ec.marshalNProduct2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProduct,
 		true,
 		true,
 	)
 }
 
-func (ec *executionContext) fieldContext_Mutation_updateProductSetupCandidateStatus(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Mutation_setProductStatus(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Mutation",
 		Field:      field,
@@ -2318,35 +2835,29 @@ func (ec *executionContext) fieldContext_Mutation_updateProductSetupCandidateSta
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
 			case "id":
-				return ec.fieldContext_ProductSetupCandidate_id(ctx, field)
-			case "draftId":
-				return ec.fieldContext_ProductSetupCandidate_draftId(ctx, field)
+				return ec.fieldContext_Product_id(ctx, field)
+			case "version":
+				return ec.fieldContext_Product_version(ctx, field)
 			case "title":
-				return ec.fieldContext_ProductSetupCandidate_title(ctx, field)
-			case "sku":
-				return ec.fieldContext_ProductSetupCandidate_sku(ctx, field)
-			case "partner":
-				return ec.fieldContext_ProductSetupCandidate_partner(ctx, field)
-			case "baseCost":
-				return ec.fieldContext_ProductSetupCandidate_baseCost(ctx, field)
-			case "retailPrice":
-				return ec.fieldContext_ProductSetupCandidate_retailPrice(ctx, field)
-			case "estimatedMargin":
-				return ec.fieldContext_ProductSetupCandidate_estimatedMargin(ctx, field)
+				return ec.fieldContext_Product_title(ctx, field)
+			case "description":
+				return ec.fieldContext_Product_description(ctx, field)
+			case "productType":
+				return ec.fieldContext_Product_productType(ctx, field)
+			case "preferredPartnerId":
+				return ec.fieldContext_Product_preferredPartnerId(ctx, field)
+			case "currency":
+				return ec.fieldContext_Product_currency(ctx, field)
 			case "status":
-				return ec.fieldContext_ProductSetupCandidate_status(ctx, field)
-			case "channel":
-				return ec.fieldContext_ProductSetupCandidate_channel(ctx, field)
-			case "updatedAt":
-				return ec.fieldContext_ProductSetupCandidate_updatedAt(ctx, field)
+				return ec.fieldContext_Product_status(ctx, field)
 			case "variants":
-				return ec.fieldContext_ProductSetupCandidate_variants(ctx, field)
-			case "artworkChecklist":
-				return ec.fieldContext_ProductSetupCandidate_artworkChecklist(ctx, field)
-			case "merchandisingNotes":
-				return ec.fieldContext_ProductSetupCandidate_merchandisingNotes(ctx, field)
+				return ec.fieldContext_Product_variants(ctx, field)
+			case "createdAt":
+				return ec.fieldContext_Product_createdAt(ctx, field)
+			case "updatedAt":
+				return ec.fieldContext_Product_updatedAt(ctx, field)
 			}
-			return nil, fmt.Errorf("no field named %q was found under type ProductSetupCandidate", field.Name)
+			return nil, fmt.Errorf("no field named %q was found under type Product", field.Name)
 		},
 	}
 	defer func() {
@@ -2356,31 +2867,31 @@ func (ec *executionContext) fieldContext_Mutation_updateProductSetupCandidateSta
 		}
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_updateProductSetupCandidateStatus_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+	if fc.Args, err = ec.field_Mutation_setProductStatus_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
 	return fc, nil
 }
 
-func (ec *executionContext) _Mutation_createRoutedOrder(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+func (ec *executionContext) _Mutation_createOrder(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_Mutation_createRoutedOrder,
+		ec.fieldContext_Mutation_createOrder,
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.resolvers.Mutation().CreateRoutedOrder(ctx, fc.Args["input"].(model.CreateRoutedOrderInput))
+			return ec.resolvers.Mutation().CreateOrder(ctx, fc.Args["input"].(model.CreateOrderInput))
 		},
 		nil,
-		ec.marshalNRoutedOrder2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐRoutedOrder,
+		ec.marshalNOrder2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrder,
 		true,
 		true,
 	)
 }
 
-func (ec *executionContext) fieldContext_Mutation_createRoutedOrder(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Mutation_createOrder(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Mutation",
 		Field:      field,
@@ -2389,77 +2900,43 @@ func (ec *executionContext) fieldContext_Mutation_createRoutedOrder(ctx context.
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
 			case "id":
-				return ec.fieldContext_RoutedOrder_id(ctx, field)
-			case "candidateId":
-				return ec.fieldContext_RoutedOrder_candidateId(ctx, field)
-			case "productTitle":
-				return ec.fieldContext_RoutedOrder_productTitle(ctx, field)
-			case "partner":
-				return ec.fieldContext_RoutedOrder_partner(ctx, field)
-			case "quantity":
-				return ec.fieldContext_RoutedOrder_quantity(ctx, field)
-			case "total":
-				return ec.fieldContext_RoutedOrder_total(ctx, field)
+				return ec.fieldContext_Order_id(ctx, field)
+			case "status":
+				return ec.fieldContext_Order_status(ctx, field)
 			case "customerName":
-				return ec.fieldContext_RoutedOrder_customerName(ctx, field)
-			case "status":
-				return ec.fieldContext_RoutedOrder_status(ctx, field)
-			case "timeline":
-				return ec.fieldContext_RoutedOrder_timeline(ctx, field)
-			case "activityLog":
-				return ec.fieldContext_RoutedOrder_activityLog(ctx, field)
-			case "exceptionType":
-				return ec.fieldContext_RoutedOrder_exceptionType(ctx, field)
-			case "exceptionStatus":
-				return ec.fieldContext_RoutedOrder_exceptionStatus(ctx, field)
-			case "shipmentStatus":
-				return ec.fieldContext_RoutedOrder_shipmentStatus(ctx, field)
-			case "shipmentCarrier":
-				return ec.fieldContext_RoutedOrder_shipmentCarrier(ctx, field)
-			case "shipmentTrackingNumber":
-				return ec.fieldContext_RoutedOrder_shipmentTrackingNumber(ctx, field)
-			case "shipmentTrackingUrl":
-				return ec.fieldContext_RoutedOrder_shipmentTrackingUrl(ctx, field)
-			case "shipmentNotes":
-				return ec.fieldContext_RoutedOrder_shipmentNotes(ctx, field)
-			case "operatorAssignee":
-				return ec.fieldContext_RoutedOrder_operatorAssignee(ctx, field)
-			case "shipmentSlaDueAt":
-				return ec.fieldContext_RoutedOrder_shipmentSlaDueAt(ctx, field)
-			case "issueSlaDueAt":
-				return ec.fieldContext_RoutedOrder_issueSlaDueAt(ctx, field)
-			case "routingBlockCode":
-				return ec.fieldContext_RoutedOrder_routingBlockCode(ctx, field)
-			case "routingBlockReason":
-				return ec.fieldContext_RoutedOrder_routingBlockReason(ctx, field)
-			case "baseCostSnapshot":
-				return ec.fieldContext_RoutedOrder_baseCostSnapshot(ctx, field)
-			case "fulfillmentCost":
-				return ec.fieldContext_RoutedOrder_fulfillmentCost(ctx, field)
-			case "shippingCost":
-				return ec.fieldContext_RoutedOrder_shippingCost(ctx, field)
-			case "issueCost":
-				return ec.fieldContext_RoutedOrder_issueCost(ctx, field)
-			case "issueResolution":
-				return ec.fieldContext_RoutedOrder_issueResolution(ctx, field)
-			case "issueNotes":
-				return ec.fieldContext_RoutedOrder_issueNotes(ctx, field)
-			case "realizedMargin":
-				return ec.fieldContext_RoutedOrder_realizedMargin(ctx, field)
-			case "settlementStatus":
-				return ec.fieldContext_RoutedOrder_settlementStatus(ctx, field)
-			case "settlementNotes":
-				return ec.fieldContext_RoutedOrder_settlementNotes(ctx, field)
-			case "shippedAt":
-				return ec.fieldContext_RoutedOrder_shippedAt(ctx, field)
-			case "deliveredAt":
-				return ec.fieldContext_RoutedOrder_deliveredAt(ctx, field)
+				return ec.fieldContext_Order_customerName(ctx, field)
+			case "country":
+				return ec.fieldContext_Order_country(ctx, field)
+			case "contactVisible":
+				return ec.fieldContext_Order_contactVisible(ctx, field)
+			case "email":
+				return ec.fieldContext_Order_email(ctx, field)
+			case "phone":
+				return ec.fieldContext_Order_phone(ctx, field)
+			case "shippingAddress":
+				return ec.fieldContext_Order_shippingAddress(ctx, field)
+			case "currency":
+				return ec.fieldContext_Order_currency(ctx, field)
+			case "subtotal":
+				return ec.fieldContext_Order_subtotal(ctx, field)
+			case "shippingCharged":
+				return ec.fieldContext_Order_shippingCharged(ctx, field)
+			case "discount":
+				return ec.fieldContext_Order_discount(ctx, field)
+			case "tax":
+				return ec.fieldContext_Order_tax(ctx, field)
+			case "total":
+				return ec.fieldContext_Order_total(ctx, field)
+			case "margin":
+				return ec.fieldContext_Order_margin(ctx, field)
+			case "lines":
+				return ec.fieldContext_Order_lines(ctx, field)
+			case "fulfillmentOrders":
+				return ec.fieldContext_Order_fulfillmentOrders(ctx, field)
 			case "createdAt":
-				return ec.fieldContext_RoutedOrder_createdAt(ctx, field)
-			case "updatedAt":
-				return ec.fieldContext_RoutedOrder_updatedAt(ctx, field)
+				return ec.fieldContext_Order_createdAt(ctx, field)
 			}
-			return nil, fmt.Errorf("no field named %q was found under type RoutedOrder", field.Name)
+			return nil, fmt.Errorf("no field named %q was found under type Order", field.Name)
 		},
 	}
 	defer func() {
@@ -2469,7 +2946,7 @@ func (ec *executionContext) fieldContext_Mutation_createRoutedOrder(ctx context.
 		}
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_createRoutedOrder_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+	if fc.Args, err = ec.field_Mutation_createOrder_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -2503,8 +2980,12 @@ func (ec *executionContext) fieldContext_Mutation_forceRerouteBlockedOrder(ctx c
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "customerOrderId":
+				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
 				return ec.fieldContext_RoutedOrder_candidateId(ctx, field)
+			case "lines":
+				return ec.fieldContext_RoutedOrder_lines(ctx, field)
 			case "productTitle":
 				return ec.fieldContext_RoutedOrder_productTitle(ctx, field)
 			case "partner":
@@ -2616,8 +3097,12 @@ func (ec *executionContext) fieldContext_Mutation_advanceRoutedOrder(ctx context
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "customerOrderId":
+				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
 				return ec.fieldContext_RoutedOrder_candidateId(ctx, field)
+			case "lines":
+				return ec.fieldContext_RoutedOrder_lines(ctx, field)
 			case "productTitle":
 				return ec.fieldContext_RoutedOrder_productTitle(ctx, field)
 			case "partner":
@@ -2729,8 +3214,12 @@ func (ec *executionContext) fieldContext_Mutation_openOrderException(ctx context
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "customerOrderId":
+				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
 				return ec.fieldContext_RoutedOrder_candidateId(ctx, field)
+			case "lines":
+				return ec.fieldContext_RoutedOrder_lines(ctx, field)
 			case "productTitle":
 				return ec.fieldContext_RoutedOrder_productTitle(ctx, field)
 			case "partner":
@@ -2842,8 +3331,12 @@ func (ec *executionContext) fieldContext_Mutation_updateOrderExceptionStatus(ctx
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "customerOrderId":
+				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
 				return ec.fieldContext_RoutedOrder_candidateId(ctx, field)
+			case "lines":
+				return ec.fieldContext_RoutedOrder_lines(ctx, field)
 			case "productTitle":
 				return ec.fieldContext_RoutedOrder_productTitle(ctx, field)
 			case "partner":
@@ -2955,8 +3448,12 @@ func (ec *executionContext) fieldContext_Mutation_updateOrderShipment(ctx contex
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "customerOrderId":
+				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
 				return ec.fieldContext_RoutedOrder_candidateId(ctx, field)
+			case "lines":
+				return ec.fieldContext_RoutedOrder_lines(ctx, field)
 			case "productTitle":
 				return ec.fieldContext_RoutedOrder_productTitle(ctx, field)
 			case "partner":
@@ -3068,8 +3565,12 @@ func (ec *executionContext) fieldContext_Mutation_updateOrderSettlement(ctx cont
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "customerOrderId":
+				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
 				return ec.fieldContext_RoutedOrder_candidateId(ctx, field)
+			case "lines":
+				return ec.fieldContext_RoutedOrder_lines(ctx, field)
 			case "productTitle":
 				return ec.fieldContext_RoutedOrder_productTitle(ctx, field)
 			case "partner":
@@ -3181,8 +3682,12 @@ func (ec *executionContext) fieldContext_Mutation_updateOrderIssueHandling(ctx c
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "customerOrderId":
+				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
 				return ec.fieldContext_RoutedOrder_candidateId(ctx, field)
+			case "lines":
+				return ec.fieldContext_RoutedOrder_lines(ctx, field)
 			case "productTitle":
 				return ec.fieldContext_RoutedOrder_productTitle(ctx, field)
 			case "partner":
@@ -3294,8 +3799,12 @@ func (ec *executionContext) fieldContext_Mutation_updateOrderQueueControl(ctx co
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "customerOrderId":
+				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
 				return ec.fieldContext_RoutedOrder_candidateId(ctx, field)
+			case "lines":
+				return ec.fieldContext_RoutedOrder_lines(ctx, field)
 			case "productTitle":
 				return ec.fieldContext_RoutedOrder_productTitle(ctx, field)
 			case "partner":
@@ -3407,8 +3916,12 @@ func (ec *executionContext) fieldContext_Mutation_bulkUpdateRoutedOrders(ctx con
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "customerOrderId":
+				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
 				return ec.fieldContext_RoutedOrder_candidateId(ctx, field)
+			case "lines":
+				return ec.fieldContext_RoutedOrder_lines(ctx, field)
 			case "productTitle":
 				return ec.fieldContext_RoutedOrder_productTitle(ctx, field)
 			case "partner":
@@ -3666,6 +4179,1224 @@ func (ec *executionContext) fieldContext_Mutation_deactivateStore(ctx context.Co
 	if fc.Args, err = ec.field_Mutation_deactivateStore_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Order_id(ctx context.Context, field graphql.CollectedField, obj *model.Order) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Order_id,
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		ec.marshalNID2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Order_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Order",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Order_status(ctx context.Context, field graphql.CollectedField, obj *model.Order) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Order_status,
+		func(ctx context.Context) (any, error) {
+			return obj.Status, nil
+		},
+		nil,
+		ec.marshalNOrderStatus2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrderStatus,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Order_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Order",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type OrderStatus does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Order_customerName(ctx context.Context, field graphql.CollectedField, obj *model.Order) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Order_customerName,
+		func(ctx context.Context) (any, error) {
+			return obj.CustomerName, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Order_customerName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Order",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Order_country(ctx context.Context, field graphql.CollectedField, obj *model.Order) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Order_country,
+		func(ctx context.Context) (any, error) {
+			return obj.Country, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Order_country(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Order",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Order_contactVisible(ctx context.Context, field graphql.CollectedField, obj *model.Order) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Order_contactVisible,
+		func(ctx context.Context) (any, error) {
+			return obj.ContactVisible, nil
+		},
+		nil,
+		ec.marshalNBoolean2bool,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Order_contactVisible(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Order",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Order_email(ctx context.Context, field graphql.CollectedField, obj *model.Order) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Order_email,
+		func(ctx context.Context) (any, error) {
+			return obj.Email, nil
+		},
+		nil,
+		ec.marshalOString2ᚖstring,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_Order_email(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Order",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Order_phone(ctx context.Context, field graphql.CollectedField, obj *model.Order) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Order_phone,
+		func(ctx context.Context) (any, error) {
+			return obj.Phone, nil
+		},
+		nil,
+		ec.marshalOString2ᚖstring,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_Order_phone(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Order",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Order_shippingAddress(ctx context.Context, field graphql.CollectedField, obj *model.Order) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Order_shippingAddress,
+		func(ctx context.Context) (any, error) {
+			return obj.ShippingAddress, nil
+		},
+		nil,
+		ec.marshalOShippingAddress2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐShippingAddress,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_Order_shippingAddress(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Order",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "line1":
+				return ec.fieldContext_ShippingAddress_line1(ctx, field)
+			case "line2":
+				return ec.fieldContext_ShippingAddress_line2(ctx, field)
+			case "city":
+				return ec.fieldContext_ShippingAddress_city(ctx, field)
+			case "region":
+				return ec.fieldContext_ShippingAddress_region(ctx, field)
+			case "postalCode":
+				return ec.fieldContext_ShippingAddress_postalCode(ctx, field)
+			case "country":
+				return ec.fieldContext_ShippingAddress_country(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type ShippingAddress", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Order_currency(ctx context.Context, field graphql.CollectedField, obj *model.Order) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Order_currency,
+		func(ctx context.Context) (any, error) {
+			return obj.Currency, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Order_currency(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Order",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Order_subtotal(ctx context.Context, field graphql.CollectedField, obj *model.Order) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Order_subtotal,
+		func(ctx context.Context) (any, error) {
+			return obj.Subtotal, nil
+		},
+		nil,
+		ec.marshalOMoney2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐMoney,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_Order_subtotal(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Order",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "amount":
+				return ec.fieldContext_Money_amount(ctx, field)
+			case "currency":
+				return ec.fieldContext_Money_currency(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Money", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Order_shippingCharged(ctx context.Context, field graphql.CollectedField, obj *model.Order) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Order_shippingCharged,
+		func(ctx context.Context) (any, error) {
+			return obj.ShippingCharged, nil
+		},
+		nil,
+		ec.marshalNMoney2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐMoney,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Order_shippingCharged(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Order",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "amount":
+				return ec.fieldContext_Money_amount(ctx, field)
+			case "currency":
+				return ec.fieldContext_Money_currency(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Money", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Order_discount(ctx context.Context, field graphql.CollectedField, obj *model.Order) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Order_discount,
+		func(ctx context.Context) (any, error) {
+			return obj.Discount, nil
+		},
+		nil,
+		ec.marshalNMoney2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐMoney,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Order_discount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Order",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "amount":
+				return ec.fieldContext_Money_amount(ctx, field)
+			case "currency":
+				return ec.fieldContext_Money_currency(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Money", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Order_tax(ctx context.Context, field graphql.CollectedField, obj *model.Order) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Order_tax,
+		func(ctx context.Context) (any, error) {
+			return obj.Tax, nil
+		},
+		nil,
+		ec.marshalNMoney2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐMoney,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Order_tax(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Order",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "amount":
+				return ec.fieldContext_Money_amount(ctx, field)
+			case "currency":
+				return ec.fieldContext_Money_currency(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Money", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Order_total(ctx context.Context, field graphql.CollectedField, obj *model.Order) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Order_total,
+		func(ctx context.Context) (any, error) {
+			return obj.Total, nil
+		},
+		nil,
+		ec.marshalOMoney2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐMoney,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_Order_total(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Order",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "amount":
+				return ec.fieldContext_Money_amount(ctx, field)
+			case "currency":
+				return ec.fieldContext_Money_currency(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Money", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Order_margin(ctx context.Context, field graphql.CollectedField, obj *model.Order) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Order_margin,
+		func(ctx context.Context) (any, error) {
+			return obj.Margin, nil
+		},
+		nil,
+		ec.marshalOMoney2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐMoney,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_Order_margin(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Order",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "amount":
+				return ec.fieldContext_Money_amount(ctx, field)
+			case "currency":
+				return ec.fieldContext_Money_currency(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Money", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Order_lines(ctx context.Context, field graphql.CollectedField, obj *model.Order) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Order_lines,
+		func(ctx context.Context) (any, error) {
+			return obj.Lines, nil
+		},
+		nil,
+		ec.marshalNOrderLine2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrderLineᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Order_lines(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Order",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_OrderLine_id(ctx, field)
+			case "productId":
+				return ec.fieldContext_OrderLine_productId(ctx, field)
+			case "variantId":
+				return ec.fieldContext_OrderLine_variantId(ctx, field)
+			case "fulfillmentOrderId":
+				return ec.fieldContext_OrderLine_fulfillmentOrderId(ctx, field)
+			case "quantity":
+				return ec.fieldContext_OrderLine_quantity(ctx, field)
+			case "title":
+				return ec.fieldContext_OrderLine_title(ctx, field)
+			case "productType":
+				return ec.fieldContext_OrderLine_productType(ctx, field)
+			case "sku":
+				return ec.fieldContext_OrderLine_sku(ctx, field)
+			case "color":
+				return ec.fieldContext_OrderLine_color(ctx, field)
+			case "size":
+				return ec.fieldContext_OrderLine_size(ctx, field)
+			case "unitPrice":
+				return ec.fieldContext_OrderLine_unitPrice(ctx, field)
+			case "unitBaseCost":
+				return ec.fieldContext_OrderLine_unitBaseCost(ctx, field)
+			case "discount":
+				return ec.fieldContext_OrderLine_discount(ctx, field)
+			case "total":
+				return ec.fieldContext_OrderLine_total(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type OrderLine", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Order_fulfillmentOrders(ctx context.Context, field graphql.CollectedField, obj *model.Order) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Order_fulfillmentOrders,
+		func(ctx context.Context) (any, error) {
+			return obj.FulfillmentOrders, nil
+		},
+		nil,
+		ec.marshalNRoutedOrder2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐRoutedOrderᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Order_fulfillmentOrders(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Order",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "customerOrderId":
+				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
+			case "candidateId":
+				return ec.fieldContext_RoutedOrder_candidateId(ctx, field)
+			case "lines":
+				return ec.fieldContext_RoutedOrder_lines(ctx, field)
+			case "productTitle":
+				return ec.fieldContext_RoutedOrder_productTitle(ctx, field)
+			case "partner":
+				return ec.fieldContext_RoutedOrder_partner(ctx, field)
+			case "quantity":
+				return ec.fieldContext_RoutedOrder_quantity(ctx, field)
+			case "total":
+				return ec.fieldContext_RoutedOrder_total(ctx, field)
+			case "customerName":
+				return ec.fieldContext_RoutedOrder_customerName(ctx, field)
+			case "status":
+				return ec.fieldContext_RoutedOrder_status(ctx, field)
+			case "timeline":
+				return ec.fieldContext_RoutedOrder_timeline(ctx, field)
+			case "activityLog":
+				return ec.fieldContext_RoutedOrder_activityLog(ctx, field)
+			case "exceptionType":
+				return ec.fieldContext_RoutedOrder_exceptionType(ctx, field)
+			case "exceptionStatus":
+				return ec.fieldContext_RoutedOrder_exceptionStatus(ctx, field)
+			case "shipmentStatus":
+				return ec.fieldContext_RoutedOrder_shipmentStatus(ctx, field)
+			case "shipmentCarrier":
+				return ec.fieldContext_RoutedOrder_shipmentCarrier(ctx, field)
+			case "shipmentTrackingNumber":
+				return ec.fieldContext_RoutedOrder_shipmentTrackingNumber(ctx, field)
+			case "shipmentTrackingUrl":
+				return ec.fieldContext_RoutedOrder_shipmentTrackingUrl(ctx, field)
+			case "shipmentNotes":
+				return ec.fieldContext_RoutedOrder_shipmentNotes(ctx, field)
+			case "operatorAssignee":
+				return ec.fieldContext_RoutedOrder_operatorAssignee(ctx, field)
+			case "shipmentSlaDueAt":
+				return ec.fieldContext_RoutedOrder_shipmentSlaDueAt(ctx, field)
+			case "issueSlaDueAt":
+				return ec.fieldContext_RoutedOrder_issueSlaDueAt(ctx, field)
+			case "routingBlockCode":
+				return ec.fieldContext_RoutedOrder_routingBlockCode(ctx, field)
+			case "routingBlockReason":
+				return ec.fieldContext_RoutedOrder_routingBlockReason(ctx, field)
+			case "baseCostSnapshot":
+				return ec.fieldContext_RoutedOrder_baseCostSnapshot(ctx, field)
+			case "fulfillmentCost":
+				return ec.fieldContext_RoutedOrder_fulfillmentCost(ctx, field)
+			case "shippingCost":
+				return ec.fieldContext_RoutedOrder_shippingCost(ctx, field)
+			case "issueCost":
+				return ec.fieldContext_RoutedOrder_issueCost(ctx, field)
+			case "issueResolution":
+				return ec.fieldContext_RoutedOrder_issueResolution(ctx, field)
+			case "issueNotes":
+				return ec.fieldContext_RoutedOrder_issueNotes(ctx, field)
+			case "realizedMargin":
+				return ec.fieldContext_RoutedOrder_realizedMargin(ctx, field)
+			case "settlementStatus":
+				return ec.fieldContext_RoutedOrder_settlementStatus(ctx, field)
+			case "settlementNotes":
+				return ec.fieldContext_RoutedOrder_settlementNotes(ctx, field)
+			case "shippedAt":
+				return ec.fieldContext_RoutedOrder_shippedAt(ctx, field)
+			case "deliveredAt":
+				return ec.fieldContext_RoutedOrder_deliveredAt(ctx, field)
+			case "createdAt":
+				return ec.fieldContext_RoutedOrder_createdAt(ctx, field)
+			case "updatedAt":
+				return ec.fieldContext_RoutedOrder_updatedAt(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type RoutedOrder", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Order_createdAt(ctx context.Context, field graphql.CollectedField, obj *model.Order) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Order_createdAt,
+		func(ctx context.Context) (any, error) {
+			return obj.CreatedAt, nil
+		},
+		nil,
+		ec.marshalNTime2timeᚐTime,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Order_createdAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Order",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Time does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OrderLine_id(ctx context.Context, field graphql.CollectedField, obj *model.OrderLine) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_OrderLine_id,
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		ec.marshalNID2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_OrderLine_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OrderLine",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OrderLine_productId(ctx context.Context, field graphql.CollectedField, obj *model.OrderLine) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_OrderLine_productId,
+		func(ctx context.Context) (any, error) {
+			return obj.ProductID, nil
+		},
+		nil,
+		ec.marshalNID2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_OrderLine_productId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OrderLine",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OrderLine_variantId(ctx context.Context, field graphql.CollectedField, obj *model.OrderLine) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_OrderLine_variantId,
+		func(ctx context.Context) (any, error) {
+			return obj.VariantID, nil
+		},
+		nil,
+		ec.marshalNID2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_OrderLine_variantId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OrderLine",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OrderLine_fulfillmentOrderId(ctx context.Context, field graphql.CollectedField, obj *model.OrderLine) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_OrderLine_fulfillmentOrderId,
+		func(ctx context.Context) (any, error) {
+			return obj.FulfillmentOrderID, nil
+		},
+		nil,
+		ec.marshalNID2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_OrderLine_fulfillmentOrderId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OrderLine",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OrderLine_quantity(ctx context.Context, field graphql.CollectedField, obj *model.OrderLine) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_OrderLine_quantity,
+		func(ctx context.Context) (any, error) {
+			return obj.Quantity, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_OrderLine_quantity(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OrderLine",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OrderLine_title(ctx context.Context, field graphql.CollectedField, obj *model.OrderLine) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_OrderLine_title,
+		func(ctx context.Context) (any, error) {
+			return obj.Title, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_OrderLine_title(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OrderLine",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OrderLine_productType(ctx context.Context, field graphql.CollectedField, obj *model.OrderLine) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_OrderLine_productType,
+		func(ctx context.Context) (any, error) {
+			return obj.ProductType, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_OrderLine_productType(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OrderLine",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OrderLine_sku(ctx context.Context, field graphql.CollectedField, obj *model.OrderLine) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_OrderLine_sku,
+		func(ctx context.Context) (any, error) {
+			return obj.Sku, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_OrderLine_sku(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OrderLine",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OrderLine_color(ctx context.Context, field graphql.CollectedField, obj *model.OrderLine) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_OrderLine_color,
+		func(ctx context.Context) (any, error) {
+			return obj.Color, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_OrderLine_color(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OrderLine",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OrderLine_size(ctx context.Context, field graphql.CollectedField, obj *model.OrderLine) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_OrderLine_size,
+		func(ctx context.Context) (any, error) {
+			return obj.Size, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_OrderLine_size(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OrderLine",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OrderLine_unitPrice(ctx context.Context, field graphql.CollectedField, obj *model.OrderLine) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_OrderLine_unitPrice,
+		func(ctx context.Context) (any, error) {
+			return obj.UnitPrice, nil
+		},
+		nil,
+		ec.marshalOMoney2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐMoney,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_OrderLine_unitPrice(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OrderLine",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "amount":
+				return ec.fieldContext_Money_amount(ctx, field)
+			case "currency":
+				return ec.fieldContext_Money_currency(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Money", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OrderLine_unitBaseCost(ctx context.Context, field graphql.CollectedField, obj *model.OrderLine) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_OrderLine_unitBaseCost,
+		func(ctx context.Context) (any, error) {
+			return obj.UnitBaseCost, nil
+		},
+		nil,
+		ec.marshalOMoney2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐMoney,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_OrderLine_unitBaseCost(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OrderLine",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "amount":
+				return ec.fieldContext_Money_amount(ctx, field)
+			case "currency":
+				return ec.fieldContext_Money_currency(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Money", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OrderLine_discount(ctx context.Context, field graphql.CollectedField, obj *model.OrderLine) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_OrderLine_discount,
+		func(ctx context.Context) (any, error) {
+			return obj.Discount, nil
+		},
+		nil,
+		ec.marshalOMoney2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐMoney,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_OrderLine_discount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OrderLine",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "amount":
+				return ec.fieldContext_Money_amount(ctx, field)
+			case "currency":
+				return ec.fieldContext_Money_currency(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Money", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OrderLine_total(ctx context.Context, field graphql.CollectedField, obj *model.OrderLine) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_OrderLine_total,
+		func(ctx context.Context) (any, error) {
+			return obj.Total, nil
+		},
+		nil,
+		ec.marshalOMoney2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐMoney,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_OrderLine_total(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OrderLine",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "amount":
+				return ec.fieldContext_Money_amount(ctx, field)
+			case "currency":
+				return ec.fieldContext_Money_currency(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Money", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OrderPage_items(ctx context.Context, field graphql.CollectedField, obj *model.OrderPage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_OrderPage_items,
+		func(ctx context.Context) (any, error) {
+			return obj.Items, nil
+		},
+		nil,
+		ec.marshalNOrder2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrderᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_OrderPage_items(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OrderPage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_Order_id(ctx, field)
+			case "status":
+				return ec.fieldContext_Order_status(ctx, field)
+			case "customerName":
+				return ec.fieldContext_Order_customerName(ctx, field)
+			case "country":
+				return ec.fieldContext_Order_country(ctx, field)
+			case "contactVisible":
+				return ec.fieldContext_Order_contactVisible(ctx, field)
+			case "email":
+				return ec.fieldContext_Order_email(ctx, field)
+			case "phone":
+				return ec.fieldContext_Order_phone(ctx, field)
+			case "shippingAddress":
+				return ec.fieldContext_Order_shippingAddress(ctx, field)
+			case "currency":
+				return ec.fieldContext_Order_currency(ctx, field)
+			case "subtotal":
+				return ec.fieldContext_Order_subtotal(ctx, field)
+			case "shippingCharged":
+				return ec.fieldContext_Order_shippingCharged(ctx, field)
+			case "discount":
+				return ec.fieldContext_Order_discount(ctx, field)
+			case "tax":
+				return ec.fieldContext_Order_tax(ctx, field)
+			case "total":
+				return ec.fieldContext_Order_total(ctx, field)
+			case "margin":
+				return ec.fieldContext_Order_margin(ctx, field)
+			case "lines":
+				return ec.fieldContext_Order_lines(ctx, field)
+			case "fulfillmentOrders":
+				return ec.fieldContext_Order_fulfillmentOrders(ctx, field)
+			case "createdAt":
+				return ec.fieldContext_Order_createdAt(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Order", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OrderPage_pageInfo(ctx context.Context, field graphql.CollectedField, obj *model.OrderPage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_OrderPage_pageInfo,
+		func(ctx context.Context) (any, error) {
+			return obj.PageInfo, nil
+		},
+		nil,
+		ec.marshalNPageInfo2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐPageInfo,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_OrderPage_pageInfo(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OrderPage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "total":
+				return ec.fieldContext_PageInfo_total(ctx, field)
+			case "page":
+				return ec.fieldContext_PageInfo_page(ctx, field)
+			case "pageSize":
+				return ec.fieldContext_PageInfo_pageSize(ctx, field)
+			case "totalPages":
+				return ec.fieldContext_PageInfo_totalPages(ctx, field)
+			case "hasNext":
+				return ec.fieldContext_PageInfo_hasNext(ctx, field)
+			case "hasPrevious":
+				return ec.fieldContext_PageInfo_hasPrevious(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type PageInfo", field.Name)
+		},
 	}
 	return fc, nil
 }
@@ -4227,128 +5958,12 @@ func (ec *executionContext) fieldContext_PartnerShippingCostRule_cost(_ context.
 	return fc, nil
 }
 
-func (ec *executionContext) _ProductSetupArtworkChecklist_frontArtwork(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupArtworkChecklist) (ret graphql.Marshaler) {
+func (ec *executionContext) _Product_id(ctx context.Context, field graphql.CollectedField, obj *model.Product) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_ProductSetupArtworkChecklist_frontArtwork,
-		func(ctx context.Context) (any, error) {
-			return obj.FrontArtwork, nil
-		},
-		nil,
-		ec.marshalNBoolean2bool,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_ProductSetupArtworkChecklist_frontArtwork(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "ProductSetupArtworkChecklist",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Boolean does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _ProductSetupArtworkChecklist_backArtwork(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupArtworkChecklist) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_ProductSetupArtworkChecklist_backArtwork,
-		func(ctx context.Context) (any, error) {
-			return obj.BackArtwork, nil
-		},
-		nil,
-		ec.marshalNBoolean2bool,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_ProductSetupArtworkChecklist_backArtwork(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "ProductSetupArtworkChecklist",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Boolean does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _ProductSetupArtworkChecklist_mockupReady(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupArtworkChecklist) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_ProductSetupArtworkChecklist_mockupReady,
-		func(ctx context.Context) (any, error) {
-			return obj.MockupReady, nil
-		},
-		nil,
-		ec.marshalNBoolean2bool,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_ProductSetupArtworkChecklist_mockupReady(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "ProductSetupArtworkChecklist",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Boolean does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _ProductSetupArtworkChecklist_printSpecChecked(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupArtworkChecklist) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_ProductSetupArtworkChecklist_printSpecChecked,
-		func(ctx context.Context) (any, error) {
-			return obj.PrintSpecChecked, nil
-		},
-		nil,
-		ec.marshalNBoolean2bool,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_ProductSetupArtworkChecklist_printSpecChecked(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "ProductSetupArtworkChecklist",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Boolean does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _ProductSetupCandidate_id(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupCandidate) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_ProductSetupCandidate_id,
+		ec.fieldContext_Product_id,
 		func(ctx context.Context) (any, error) {
 			return obj.ID, nil
 		},
@@ -4359,9 +5974,9 @@ func (ec *executionContext) _ProductSetupCandidate_id(ctx context.Context, field
 	)
 }
 
-func (ec *executionContext) fieldContext_ProductSetupCandidate_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Product_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
-		Object:     "ProductSetupCandidate",
+		Object:     "Product",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
@@ -4372,41 +5987,41 @@ func (ec *executionContext) fieldContext_ProductSetupCandidate_id(_ context.Cont
 	return fc, nil
 }
 
-func (ec *executionContext) _ProductSetupCandidate_draftId(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupCandidate) (ret graphql.Marshaler) {
+func (ec *executionContext) _Product_version(ctx context.Context, field graphql.CollectedField, obj *model.Product) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_ProductSetupCandidate_draftId,
+		ec.fieldContext_Product_version,
 		func(ctx context.Context) (any, error) {
-			return obj.DraftID, nil
+			return obj.Version, nil
 		},
 		nil,
-		ec.marshalNID2string,
+		ec.marshalNInt2int,
 		true,
 		true,
 	)
 }
 
-func (ec *executionContext) fieldContext_ProductSetupCandidate_draftId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Product_version(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
-		Object:     "ProductSetupCandidate",
+		Object:     "Product",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type ID does not have child fields")
+			return nil, errors.New("field of type Int does not have child fields")
 		},
 	}
 	return fc, nil
 }
 
-func (ec *executionContext) _ProductSetupCandidate_title(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupCandidate) (ret graphql.Marshaler) {
+func (ec *executionContext) _Product_title(ctx context.Context, field graphql.CollectedField, obj *model.Product) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_ProductSetupCandidate_title,
+		ec.fieldContext_Product_title,
 		func(ctx context.Context) (any, error) {
 			return obj.Title, nil
 		},
@@ -4417,9 +6032,9 @@ func (ec *executionContext) _ProductSetupCandidate_title(ctx context.Context, fi
 	)
 }
 
-func (ec *executionContext) fieldContext_ProductSetupCandidate_title(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Product_title(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
-		Object:     "ProductSetupCandidate",
+		Object:     "Product",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
@@ -4430,14 +6045,14 @@ func (ec *executionContext) fieldContext_ProductSetupCandidate_title(_ context.C
 	return fc, nil
 }
 
-func (ec *executionContext) _ProductSetupCandidate_sku(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupCandidate) (ret graphql.Marshaler) {
+func (ec *executionContext) _Product_description(ctx context.Context, field graphql.CollectedField, obj *model.Product) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_ProductSetupCandidate_sku,
+		ec.fieldContext_Product_description,
 		func(ctx context.Context) (any, error) {
-			return obj.Sku, nil
+			return obj.Description, nil
 		},
 		nil,
 		ec.marshalNString2string,
@@ -4446,9 +6061,9 @@ func (ec *executionContext) _ProductSetupCandidate_sku(ctx context.Context, fiel
 	)
 }
 
-func (ec *executionContext) fieldContext_ProductSetupCandidate_sku(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Product_description(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
-		Object:     "ProductSetupCandidate",
+		Object:     "Product",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
@@ -4459,14 +6074,14 @@ func (ec *executionContext) fieldContext_ProductSetupCandidate_sku(_ context.Con
 	return fc, nil
 }
 
-func (ec *executionContext) _ProductSetupCandidate_partner(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupCandidate) (ret graphql.Marshaler) {
+func (ec *executionContext) _Product_productType(ctx context.Context, field graphql.CollectedField, obj *model.Product) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_ProductSetupCandidate_partner,
+		ec.fieldContext_Product_productType,
 		func(ctx context.Context) (any, error) {
-			return obj.Partner, nil
+			return obj.ProductType, nil
 		},
 		nil,
 		ec.marshalNString2string,
@@ -4475,9 +6090,9 @@ func (ec *executionContext) _ProductSetupCandidate_partner(ctx context.Context, 
 	)
 }
 
-func (ec *executionContext) fieldContext_ProductSetupCandidate_partner(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Product_productType(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
-		Object:     "ProductSetupCandidate",
+		Object:     "Product",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
@@ -4488,308 +6103,25 @@ func (ec *executionContext) fieldContext_ProductSetupCandidate_partner(_ context
 	return fc, nil
 }
 
-func (ec *executionContext) _ProductSetupCandidate_baseCost(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupCandidate) (ret graphql.Marshaler) {
+func (ec *executionContext) _Product_preferredPartnerId(ctx context.Context, field graphql.CollectedField, obj *model.Product) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_ProductSetupCandidate_baseCost,
+		ec.fieldContext_Product_preferredPartnerId,
 		func(ctx context.Context) (any, error) {
-			return obj.BaseCost, nil
+			return obj.PreferredPartnerID, nil
 		},
 		nil,
-		ec.marshalNString2string,
+		ec.marshalOID2ᚖstring,
 		true,
-		true,
+		false,
 	)
 }
 
-func (ec *executionContext) fieldContext_ProductSetupCandidate_baseCost(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Product_preferredPartnerId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
-		Object:     "ProductSetupCandidate",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _ProductSetupCandidate_retailPrice(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupCandidate) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_ProductSetupCandidate_retailPrice,
-		func(ctx context.Context) (any, error) {
-			return obj.RetailPrice, nil
-		},
-		nil,
-		ec.marshalNString2string,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_ProductSetupCandidate_retailPrice(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "ProductSetupCandidate",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _ProductSetupCandidate_estimatedMargin(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupCandidate) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_ProductSetupCandidate_estimatedMargin,
-		func(ctx context.Context) (any, error) {
-			return obj.EstimatedMargin, nil
-		},
-		nil,
-		ec.marshalNString2string,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_ProductSetupCandidate_estimatedMargin(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "ProductSetupCandidate",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _ProductSetupCandidate_status(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupCandidate) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_ProductSetupCandidate_status,
-		func(ctx context.Context) (any, error) {
-			return obj.Status, nil
-		},
-		nil,
-		ec.marshalNString2string,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_ProductSetupCandidate_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "ProductSetupCandidate",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _ProductSetupCandidate_channel(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupCandidate) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_ProductSetupCandidate_channel,
-		func(ctx context.Context) (any, error) {
-			return obj.Channel, nil
-		},
-		nil,
-		ec.marshalNString2string,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_ProductSetupCandidate_channel(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "ProductSetupCandidate",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _ProductSetupCandidate_updatedAt(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupCandidate) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_ProductSetupCandidate_updatedAt,
-		func(ctx context.Context) (any, error) {
-			return obj.UpdatedAt, nil
-		},
-		nil,
-		ec.marshalNTime2timeᚐTime,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_ProductSetupCandidate_updatedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "ProductSetupCandidate",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Time does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _ProductSetupCandidate_variants(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupCandidate) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_ProductSetupCandidate_variants,
-		func(ctx context.Context) (any, error) {
-			return obj.Variants, nil
-		},
-		nil,
-		ec.marshalNProductSetupVariant2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupVariantᚄ,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_ProductSetupCandidate_variants(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "ProductSetupCandidate",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "id":
-				return ec.fieldContext_ProductSetupVariant_id(ctx, field)
-			case "label":
-				return ec.fieldContext_ProductSetupVariant_label(ctx, field)
-			case "color":
-				return ec.fieldContext_ProductSetupVariant_color(ctx, field)
-			case "size":
-				return ec.fieldContext_ProductSetupVariant_size(ctx, field)
-			case "status":
-				return ec.fieldContext_ProductSetupVariant_status(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type ProductSetupVariant", field.Name)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _ProductSetupCandidate_artworkChecklist(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupCandidate) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_ProductSetupCandidate_artworkChecklist,
-		func(ctx context.Context) (any, error) {
-			return obj.ArtworkChecklist, nil
-		},
-		nil,
-		ec.marshalNProductSetupArtworkChecklist2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupArtworkChecklist,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_ProductSetupCandidate_artworkChecklist(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "ProductSetupCandidate",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "frontArtwork":
-				return ec.fieldContext_ProductSetupArtworkChecklist_frontArtwork(ctx, field)
-			case "backArtwork":
-				return ec.fieldContext_ProductSetupArtworkChecklist_backArtwork(ctx, field)
-			case "mockupReady":
-				return ec.fieldContext_ProductSetupArtworkChecklist_mockupReady(ctx, field)
-			case "printSpecChecked":
-				return ec.fieldContext_ProductSetupArtworkChecklist_printSpecChecked(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type ProductSetupArtworkChecklist", field.Name)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _ProductSetupCandidate_merchandisingNotes(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupCandidate) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_ProductSetupCandidate_merchandisingNotes,
-		func(ctx context.Context) (any, error) {
-			return obj.MerchandisingNotes, nil
-		},
-		nil,
-		ec.marshalNString2string,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_ProductSetupCandidate_merchandisingNotes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "ProductSetupCandidate",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _ProductSetupDraft_id(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupDraft) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_ProductSetupDraft_id,
-		func(ctx context.Context) (any, error) {
-			return obj.ID, nil
-		},
-		nil,
-		ec.marshalNID2string,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_ProductSetupDraft_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "ProductSetupDraft",
+		Object:     "Product",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
@@ -4800,14 +6132,14 @@ func (ec *executionContext) fieldContext_ProductSetupDraft_id(_ context.Context,
 	return fc, nil
 }
 
-func (ec *executionContext) _ProductSetupDraft_name(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupDraft) (ret graphql.Marshaler) {
+func (ec *executionContext) _Product_currency(ctx context.Context, field graphql.CollectedField, obj *model.Product) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_ProductSetupDraft_name,
+		ec.fieldContext_Product_currency,
 		func(ctx context.Context) (any, error) {
-			return obj.Name, nil
+			return obj.Currency, nil
 		},
 		nil,
 		ec.marshalNString2string,
@@ -4816,9 +6148,9 @@ func (ec *executionContext) _ProductSetupDraft_name(ctx context.Context, field g
 	)
 }
 
-func (ec *executionContext) fieldContext_ProductSetupDraft_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Product_currency(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
-		Object:     "ProductSetupDraft",
+		Object:     "Product",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
@@ -4829,157 +6161,86 @@ func (ec *executionContext) fieldContext_ProductSetupDraft_name(_ context.Contex
 	return fc, nil
 }
 
-func (ec *executionContext) _ProductSetupDraft_partner(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupDraft) (ret graphql.Marshaler) {
+func (ec *executionContext) _Product_status(ctx context.Context, field graphql.CollectedField, obj *model.Product) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_ProductSetupDraft_partner,
-		func(ctx context.Context) (any, error) {
-			return obj.Partner, nil
-		},
-		nil,
-		ec.marshalNString2string,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_ProductSetupDraft_partner(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "ProductSetupDraft",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _ProductSetupDraft_baseCost(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupDraft) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_ProductSetupDraft_baseCost,
-		func(ctx context.Context) (any, error) {
-			return obj.BaseCost, nil
-		},
-		nil,
-		ec.marshalNString2string,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_ProductSetupDraft_baseCost(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "ProductSetupDraft",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _ProductSetupDraft_retailPrice(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupDraft) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_ProductSetupDraft_retailPrice,
-		func(ctx context.Context) (any, error) {
-			return obj.RetailPrice, nil
-		},
-		nil,
-		ec.marshalNString2string,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_ProductSetupDraft_retailPrice(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "ProductSetupDraft",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _ProductSetupDraft_status(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupDraft) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_ProductSetupDraft_status,
+		ec.fieldContext_Product_status,
 		func(ctx context.Context) (any, error) {
 			return obj.Status, nil
 		},
 		nil,
-		ec.marshalNString2string,
+		ec.marshalNProductStatus2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductStatus,
 		true,
 		true,
 	)
 }
 
-func (ec *executionContext) fieldContext_ProductSetupDraft_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Product_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
-		Object:     "ProductSetupDraft",
+		Object:     "Product",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
+			return nil, errors.New("field of type ProductStatus does not have child fields")
 		},
 	}
 	return fc, nil
 }
 
-func (ec *executionContext) _ProductSetupDraft_notes(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupDraft) (ret graphql.Marshaler) {
+func (ec *executionContext) _Product_variants(ctx context.Context, field graphql.CollectedField, obj *model.Product) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_ProductSetupDraft_notes,
+		ec.fieldContext_Product_variants,
 		func(ctx context.Context) (any, error) {
-			return obj.Notes, nil
+			return obj.Variants, nil
 		},
 		nil,
-		ec.marshalNString2string,
+		ec.marshalNProductVariant2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductVariantᚄ,
 		true,
 		true,
 	)
 }
 
-func (ec *executionContext) fieldContext_ProductSetupDraft_notes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Product_variants(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
-		Object:     "ProductSetupDraft",
+		Object:     "Product",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_ProductVariant_id(ctx, field)
+			case "sku":
+				return ec.fieldContext_ProductVariant_sku(ctx, field)
+			case "color":
+				return ec.fieldContext_ProductVariant_color(ctx, field)
+			case "size":
+				return ec.fieldContext_ProductVariant_size(ctx, field)
+			case "baseCost":
+				return ec.fieldContext_ProductVariant_baseCost(ctx, field)
+			case "retailPrice":
+				return ec.fieldContext_ProductVariant_retailPrice(ctx, field)
+			case "archived":
+				return ec.fieldContext_ProductVariant_archived(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type ProductVariant", field.Name)
 		},
 	}
 	return fc, nil
 }
 
-func (ec *executionContext) _ProductSetupDraft_createdAt(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupDraft) (ret graphql.Marshaler) {
+func (ec *executionContext) _Product_createdAt(ctx context.Context, field graphql.CollectedField, obj *model.Product) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_ProductSetupDraft_createdAt,
+		ec.fieldContext_Product_createdAt,
 		func(ctx context.Context) (any, error) {
 			return obj.CreatedAt, nil
 		},
@@ -4990,9 +6251,9 @@ func (ec *executionContext) _ProductSetupDraft_createdAt(ctx context.Context, fi
 	)
 }
 
-func (ec *executionContext) fieldContext_ProductSetupDraft_createdAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Product_createdAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
-		Object:     "ProductSetupDraft",
+		Object:     "Product",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
@@ -5003,12 +6264,12 @@ func (ec *executionContext) fieldContext_ProductSetupDraft_createdAt(_ context.C
 	return fc, nil
 }
 
-func (ec *executionContext) _ProductSetupDraft_updatedAt(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupDraft) (ret graphql.Marshaler) {
+func (ec *executionContext) _Product_updatedAt(ctx context.Context, field graphql.CollectedField, obj *model.Product) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_ProductSetupDraft_updatedAt,
+		ec.fieldContext_Product_updatedAt,
 		func(ctx context.Context) (any, error) {
 			return obj.UpdatedAt, nil
 		},
@@ -5019,9 +6280,9 @@ func (ec *executionContext) _ProductSetupDraft_updatedAt(ctx context.Context, fi
 	)
 }
 
-func (ec *executionContext) fieldContext_ProductSetupDraft_updatedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Product_updatedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
-		Object:     "ProductSetupDraft",
+		Object:     "Product",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
@@ -5032,120 +6293,108 @@ func (ec *executionContext) fieldContext_ProductSetupDraft_updatedAt(_ context.C
 	return fc, nil
 }
 
-func (ec *executionContext) _ProductSetupSnapshot_drafts(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupSnapshot) (ret graphql.Marshaler) {
+func (ec *executionContext) _ProductPage_items(ctx context.Context, field graphql.CollectedField, obj *model.ProductPage) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_ProductSetupSnapshot_drafts,
+		ec.fieldContext_ProductPage_items,
 		func(ctx context.Context) (any, error) {
-			return obj.Drafts, nil
+			return obj.Items, nil
 		},
 		nil,
-		ec.marshalNProductSetupDraft2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupDraftᚄ,
+		ec.marshalNProduct2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductᚄ,
 		true,
 		true,
 	)
 }
 
-func (ec *executionContext) fieldContext_ProductSetupSnapshot_drafts(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_ProductPage_items(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
-		Object:     "ProductSetupSnapshot",
+		Object:     "ProductPage",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
 			case "id":
-				return ec.fieldContext_ProductSetupDraft_id(ctx, field)
-			case "name":
-				return ec.fieldContext_ProductSetupDraft_name(ctx, field)
-			case "partner":
-				return ec.fieldContext_ProductSetupDraft_partner(ctx, field)
-			case "baseCost":
-				return ec.fieldContext_ProductSetupDraft_baseCost(ctx, field)
-			case "retailPrice":
-				return ec.fieldContext_ProductSetupDraft_retailPrice(ctx, field)
-			case "status":
-				return ec.fieldContext_ProductSetupDraft_status(ctx, field)
-			case "notes":
-				return ec.fieldContext_ProductSetupDraft_notes(ctx, field)
-			case "createdAt":
-				return ec.fieldContext_ProductSetupDraft_createdAt(ctx, field)
-			case "updatedAt":
-				return ec.fieldContext_ProductSetupDraft_updatedAt(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type ProductSetupDraft", field.Name)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _ProductSetupSnapshot_candidates(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupSnapshot) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_ProductSetupSnapshot_candidates,
-		func(ctx context.Context) (any, error) {
-			return obj.Candidates, nil
-		},
-		nil,
-		ec.marshalNProductSetupCandidate2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupCandidateᚄ,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_ProductSetupSnapshot_candidates(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "ProductSetupSnapshot",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "id":
-				return ec.fieldContext_ProductSetupCandidate_id(ctx, field)
-			case "draftId":
-				return ec.fieldContext_ProductSetupCandidate_draftId(ctx, field)
+				return ec.fieldContext_Product_id(ctx, field)
+			case "version":
+				return ec.fieldContext_Product_version(ctx, field)
 			case "title":
-				return ec.fieldContext_ProductSetupCandidate_title(ctx, field)
-			case "sku":
-				return ec.fieldContext_ProductSetupCandidate_sku(ctx, field)
-			case "partner":
-				return ec.fieldContext_ProductSetupCandidate_partner(ctx, field)
-			case "baseCost":
-				return ec.fieldContext_ProductSetupCandidate_baseCost(ctx, field)
-			case "retailPrice":
-				return ec.fieldContext_ProductSetupCandidate_retailPrice(ctx, field)
-			case "estimatedMargin":
-				return ec.fieldContext_ProductSetupCandidate_estimatedMargin(ctx, field)
+				return ec.fieldContext_Product_title(ctx, field)
+			case "description":
+				return ec.fieldContext_Product_description(ctx, field)
+			case "productType":
+				return ec.fieldContext_Product_productType(ctx, field)
+			case "preferredPartnerId":
+				return ec.fieldContext_Product_preferredPartnerId(ctx, field)
+			case "currency":
+				return ec.fieldContext_Product_currency(ctx, field)
 			case "status":
-				return ec.fieldContext_ProductSetupCandidate_status(ctx, field)
-			case "channel":
-				return ec.fieldContext_ProductSetupCandidate_channel(ctx, field)
-			case "updatedAt":
-				return ec.fieldContext_ProductSetupCandidate_updatedAt(ctx, field)
+				return ec.fieldContext_Product_status(ctx, field)
 			case "variants":
-				return ec.fieldContext_ProductSetupCandidate_variants(ctx, field)
-			case "artworkChecklist":
-				return ec.fieldContext_ProductSetupCandidate_artworkChecklist(ctx, field)
-			case "merchandisingNotes":
-				return ec.fieldContext_ProductSetupCandidate_merchandisingNotes(ctx, field)
+				return ec.fieldContext_Product_variants(ctx, field)
+			case "createdAt":
+				return ec.fieldContext_Product_createdAt(ctx, field)
+			case "updatedAt":
+				return ec.fieldContext_Product_updatedAt(ctx, field)
 			}
-			return nil, fmt.Errorf("no field named %q was found under type ProductSetupCandidate", field.Name)
+			return nil, fmt.Errorf("no field named %q was found under type Product", field.Name)
 		},
 	}
 	return fc, nil
 }
 
-func (ec *executionContext) _ProductSetupVariant_id(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupVariant) (ret graphql.Marshaler) {
+func (ec *executionContext) _ProductPage_pageInfo(ctx context.Context, field graphql.CollectedField, obj *model.ProductPage) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_ProductSetupVariant_id,
+		ec.fieldContext_ProductPage_pageInfo,
+		func(ctx context.Context) (any, error) {
+			return obj.PageInfo, nil
+		},
+		nil,
+		ec.marshalNPageInfo2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐPageInfo,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ProductPage_pageInfo(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProductPage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "total":
+				return ec.fieldContext_PageInfo_total(ctx, field)
+			case "page":
+				return ec.fieldContext_PageInfo_page(ctx, field)
+			case "pageSize":
+				return ec.fieldContext_PageInfo_pageSize(ctx, field)
+			case "totalPages":
+				return ec.fieldContext_PageInfo_totalPages(ctx, field)
+			case "hasNext":
+				return ec.fieldContext_PageInfo_hasNext(ctx, field)
+			case "hasPrevious":
+				return ec.fieldContext_PageInfo_hasPrevious(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type PageInfo", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ProductVariant_id(ctx context.Context, field graphql.CollectedField, obj *model.ProductVariant) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ProductVariant_id,
 		func(ctx context.Context) (any, error) {
 			return obj.ID, nil
 		},
@@ -5156,9 +6405,9 @@ func (ec *executionContext) _ProductSetupVariant_id(ctx context.Context, field g
 	)
 }
 
-func (ec *executionContext) fieldContext_ProductSetupVariant_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_ProductVariant_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
-		Object:     "ProductSetupVariant",
+		Object:     "ProductVariant",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
@@ -5169,14 +6418,14 @@ func (ec *executionContext) fieldContext_ProductSetupVariant_id(_ context.Contex
 	return fc, nil
 }
 
-func (ec *executionContext) _ProductSetupVariant_label(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupVariant) (ret graphql.Marshaler) {
+func (ec *executionContext) _ProductVariant_sku(ctx context.Context, field graphql.CollectedField, obj *model.ProductVariant) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_ProductSetupVariant_label,
+		ec.fieldContext_ProductVariant_sku,
 		func(ctx context.Context) (any, error) {
-			return obj.Label, nil
+			return obj.Sku, nil
 		},
 		nil,
 		ec.marshalNString2string,
@@ -5185,9 +6434,9 @@ func (ec *executionContext) _ProductSetupVariant_label(ctx context.Context, fiel
 	)
 }
 
-func (ec *executionContext) fieldContext_ProductSetupVariant_label(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_ProductVariant_sku(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
-		Object:     "ProductSetupVariant",
+		Object:     "ProductVariant",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
@@ -5198,12 +6447,12 @@ func (ec *executionContext) fieldContext_ProductSetupVariant_label(_ context.Con
 	return fc, nil
 }
 
-func (ec *executionContext) _ProductSetupVariant_color(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupVariant) (ret graphql.Marshaler) {
+func (ec *executionContext) _ProductVariant_color(ctx context.Context, field graphql.CollectedField, obj *model.ProductVariant) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_ProductSetupVariant_color,
+		ec.fieldContext_ProductVariant_color,
 		func(ctx context.Context) (any, error) {
 			return obj.Color, nil
 		},
@@ -5214,9 +6463,9 @@ func (ec *executionContext) _ProductSetupVariant_color(ctx context.Context, fiel
 	)
 }
 
-func (ec *executionContext) fieldContext_ProductSetupVariant_color(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_ProductVariant_color(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
-		Object:     "ProductSetupVariant",
+		Object:     "ProductVariant",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
@@ -5227,12 +6476,12 @@ func (ec *executionContext) fieldContext_ProductSetupVariant_color(_ context.Con
 	return fc, nil
 }
 
-func (ec *executionContext) _ProductSetupVariant_size(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupVariant) (ret graphql.Marshaler) {
+func (ec *executionContext) _ProductVariant_size(ctx context.Context, field graphql.CollectedField, obj *model.ProductVariant) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_ProductSetupVariant_size,
+		ec.fieldContext_ProductVariant_size,
 		func(ctx context.Context) (any, error) {
 			return obj.Size, nil
 		},
@@ -5243,9 +6492,9 @@ func (ec *executionContext) _ProductSetupVariant_size(ctx context.Context, field
 	)
 }
 
-func (ec *executionContext) fieldContext_ProductSetupVariant_size(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_ProductVariant_size(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
-		Object:     "ProductSetupVariant",
+		Object:     "ProductVariant",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
@@ -5256,52 +6505,123 @@ func (ec *executionContext) fieldContext_ProductSetupVariant_size(_ context.Cont
 	return fc, nil
 }
 
-func (ec *executionContext) _ProductSetupVariant_status(ctx context.Context, field graphql.CollectedField, obj *model.ProductSetupVariant) (ret graphql.Marshaler) {
+func (ec *executionContext) _ProductVariant_baseCost(ctx context.Context, field graphql.CollectedField, obj *model.ProductVariant) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_ProductSetupVariant_status,
+		ec.fieldContext_ProductVariant_baseCost,
 		func(ctx context.Context) (any, error) {
-			return obj.Status, nil
+			return obj.BaseCost, nil
 		},
 		nil,
-		ec.marshalNString2string,
+		ec.marshalOMoney2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐMoney,
 		true,
-		true,
+		false,
 	)
 }
 
-func (ec *executionContext) fieldContext_ProductSetupVariant_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_ProductVariant_baseCost(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
-		Object:     "ProductSetupVariant",
+		Object:     "ProductVariant",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
+			switch field.Name {
+			case "amount":
+				return ec.fieldContext_Money_amount(ctx, field)
+			case "currency":
+				return ec.fieldContext_Money_currency(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Money", field.Name)
 		},
 	}
 	return fc, nil
 }
 
-func (ec *executionContext) _Query_productSetupSnapshot(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+func (ec *executionContext) _ProductVariant_retailPrice(ctx context.Context, field graphql.CollectedField, obj *model.ProductVariant) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_Query_productSetupSnapshot,
+		ec.fieldContext_ProductVariant_retailPrice,
 		func(ctx context.Context) (any, error) {
-			return ec.resolvers.Query().ProductSetupSnapshot(ctx)
+			return obj.RetailPrice, nil
 		},
 		nil,
-		ec.marshalNProductSetupSnapshot2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupSnapshot,
+		ec.marshalOMoney2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐMoney,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_ProductVariant_retailPrice(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProductVariant",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "amount":
+				return ec.fieldContext_Money_amount(ctx, field)
+			case "currency":
+				return ec.fieldContext_Money_currency(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Money", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ProductVariant_archived(ctx context.Context, field graphql.CollectedField, obj *model.ProductVariant) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ProductVariant_archived,
+		func(ctx context.Context) (any, error) {
+			return obj.Archived, nil
+		},
+		nil,
+		ec.marshalNBoolean2bool,
 		true,
 		true,
 	)
 }
 
-func (ec *executionContext) fieldContext_Query_productSetupSnapshot(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_ProductVariant_archived(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProductVariant",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_products(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Query_products,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.resolvers.Query().Products(ctx, fc.Args["collection"].(*model.CollectionInput))
+		},
+		nil,
+		ec.marshalNProductPage2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductPage,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Query_products(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Query",
 		Field:      field,
@@ -5309,13 +6629,215 @@ func (ec *executionContext) fieldContext_Query_productSetupSnapshot(_ context.Co
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
-			case "drafts":
-				return ec.fieldContext_ProductSetupSnapshot_drafts(ctx, field)
-			case "candidates":
-				return ec.fieldContext_ProductSetupSnapshot_candidates(ctx, field)
+			case "items":
+				return ec.fieldContext_ProductPage_items(ctx, field)
+			case "pageInfo":
+				return ec.fieldContext_ProductPage_pageInfo(ctx, field)
 			}
-			return nil, fmt.Errorf("no field named %q was found under type ProductSetupSnapshot", field.Name)
+			return nil, fmt.Errorf("no field named %q was found under type ProductPage", field.Name)
 		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_products_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_product(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Query_product,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.resolvers.Query().Product(ctx, fc.Args["id"].(string))
+		},
+		nil,
+		ec.marshalNProduct2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProduct,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Query_product(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_Product_id(ctx, field)
+			case "version":
+				return ec.fieldContext_Product_version(ctx, field)
+			case "title":
+				return ec.fieldContext_Product_title(ctx, field)
+			case "description":
+				return ec.fieldContext_Product_description(ctx, field)
+			case "productType":
+				return ec.fieldContext_Product_productType(ctx, field)
+			case "preferredPartnerId":
+				return ec.fieldContext_Product_preferredPartnerId(ctx, field)
+			case "currency":
+				return ec.fieldContext_Product_currency(ctx, field)
+			case "status":
+				return ec.fieldContext_Product_status(ctx, field)
+			case "variants":
+				return ec.fieldContext_Product_variants(ctx, field)
+			case "createdAt":
+				return ec.fieldContext_Product_createdAt(ctx, field)
+			case "updatedAt":
+				return ec.fieldContext_Product_updatedAt(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Product", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_product_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_orders(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Query_orders,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.resolvers.Query().Orders(ctx, fc.Args["collection"].(*model.CollectionInput))
+		},
+		nil,
+		ec.marshalNOrderPage2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrderPage,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Query_orders(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "items":
+				return ec.fieldContext_OrderPage_items(ctx, field)
+			case "pageInfo":
+				return ec.fieldContext_OrderPage_pageInfo(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type OrderPage", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_orders_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_order(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Query_order,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.resolvers.Query().Order(ctx, fc.Args["id"].(string))
+		},
+		nil,
+		ec.marshalNOrder2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrder,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Query_order(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_Order_id(ctx, field)
+			case "status":
+				return ec.fieldContext_Order_status(ctx, field)
+			case "customerName":
+				return ec.fieldContext_Order_customerName(ctx, field)
+			case "country":
+				return ec.fieldContext_Order_country(ctx, field)
+			case "contactVisible":
+				return ec.fieldContext_Order_contactVisible(ctx, field)
+			case "email":
+				return ec.fieldContext_Order_email(ctx, field)
+			case "phone":
+				return ec.fieldContext_Order_phone(ctx, field)
+			case "shippingAddress":
+				return ec.fieldContext_Order_shippingAddress(ctx, field)
+			case "currency":
+				return ec.fieldContext_Order_currency(ctx, field)
+			case "subtotal":
+				return ec.fieldContext_Order_subtotal(ctx, field)
+			case "shippingCharged":
+				return ec.fieldContext_Order_shippingCharged(ctx, field)
+			case "discount":
+				return ec.fieldContext_Order_discount(ctx, field)
+			case "tax":
+				return ec.fieldContext_Order_tax(ctx, field)
+			case "total":
+				return ec.fieldContext_Order_total(ctx, field)
+			case "margin":
+				return ec.fieldContext_Order_margin(ctx, field)
+			case "lines":
+				return ec.fieldContext_Order_lines(ctx, field)
+			case "fulfillmentOrders":
+				return ec.fieldContext_Order_fulfillmentOrders(ctx, field)
+			case "createdAt":
+				return ec.fieldContext_Order_createdAt(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Order", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_order_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
 	}
 	return fc, nil
 }
@@ -5441,12 +6963,8 @@ func (ec *executionContext) fieldContext_Query_routedOrderRecommendation(ctx con
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
-			case "candidateId":
-				return ec.fieldContext_RoutedOrderRecommendation_candidateId(ctx, field)
 			case "productTitle":
 				return ec.fieldContext_RoutedOrderRecommendation_productTitle(ctx, field)
-			case "candidatePartner":
-				return ec.fieldContext_RoutedOrderRecommendation_candidatePartner(ctx, field)
 			case "productType":
 				return ec.fieldContext_RoutedOrderRecommendation_productType(ctx, field)
 			case "shipRegion":
@@ -5461,6 +6979,8 @@ func (ec *executionContext) fieldContext_Query_routedOrderRecommendation(ctx con
 				return ec.fieldContext_RoutedOrderRecommendation_summary(ctx, field)
 			case "options":
 				return ec.fieldContext_RoutedOrderRecommendation_options(ctx, field)
+			case "parts":
+				return ec.fieldContext_RoutedOrderRecommendation_parts(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type RoutedOrderRecommendation", field.Name)
 		},
@@ -5722,6 +7242,35 @@ func (ec *executionContext) fieldContext_RoutedOrder_id(_ context.Context, field
 	return fc, nil
 }
 
+func (ec *executionContext) _RoutedOrder_customerOrderId(ctx context.Context, field graphql.CollectedField, obj *model.RoutedOrder) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RoutedOrder_customerOrderId,
+		func(ctx context.Context) (any, error) {
+			return obj.CustomerOrderID, nil
+		},
+		nil,
+		ec.marshalNID2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RoutedOrder_customerOrderId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RoutedOrder",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _RoutedOrder_candidateId(ctx context.Context, field graphql.CollectedField, obj *model.RoutedOrder) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -5746,6 +7295,65 @@ func (ec *executionContext) fieldContext_RoutedOrder_candidateId(_ context.Conte
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RoutedOrder_lines(ctx context.Context, field graphql.CollectedField, obj *model.RoutedOrder) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RoutedOrder_lines,
+		func(ctx context.Context) (any, error) {
+			return obj.Lines, nil
+		},
+		nil,
+		ec.marshalNOrderLine2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrderLineᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RoutedOrder_lines(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RoutedOrder",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_OrderLine_id(ctx, field)
+			case "productId":
+				return ec.fieldContext_OrderLine_productId(ctx, field)
+			case "variantId":
+				return ec.fieldContext_OrderLine_variantId(ctx, field)
+			case "fulfillmentOrderId":
+				return ec.fieldContext_OrderLine_fulfillmentOrderId(ctx, field)
+			case "quantity":
+				return ec.fieldContext_OrderLine_quantity(ctx, field)
+			case "title":
+				return ec.fieldContext_OrderLine_title(ctx, field)
+			case "productType":
+				return ec.fieldContext_OrderLine_productType(ctx, field)
+			case "sku":
+				return ec.fieldContext_OrderLine_sku(ctx, field)
+			case "color":
+				return ec.fieldContext_OrderLine_color(ctx, field)
+			case "size":
+				return ec.fieldContext_OrderLine_size(ctx, field)
+			case "unitPrice":
+				return ec.fieldContext_OrderLine_unitPrice(ctx, field)
+			case "unitBaseCost":
+				return ec.fieldContext_OrderLine_unitBaseCost(ctx, field)
+			case "discount":
+				return ec.fieldContext_OrderLine_discount(ctx, field)
+			case "total":
+				return ec.fieldContext_OrderLine_total(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type OrderLine", field.Name)
 		},
 	}
 	return fc, nil
@@ -7211,8 +8819,12 @@ func (ec *executionContext) fieldContext_RoutedOrderPage_items(_ context.Context
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "customerOrderId":
+				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
 				return ec.fieldContext_RoutedOrder_candidateId(ctx, field)
+			case "lines":
+				return ec.fieldContext_RoutedOrder_lines(ctx, field)
 			case "productTitle":
 				return ec.fieldContext_RoutedOrder_productTitle(ctx, field)
 			case "partner":
@@ -7329,35 +8941,6 @@ func (ec *executionContext) fieldContext_RoutedOrderPage_pageInfo(_ context.Cont
 	return fc, nil
 }
 
-func (ec *executionContext) _RoutedOrderRecommendation_candidateId(ctx context.Context, field graphql.CollectedField, obj *model.RoutedOrderRecommendation) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_RoutedOrderRecommendation_candidateId,
-		func(ctx context.Context) (any, error) {
-			return obj.CandidateID, nil
-		},
-		nil,
-		ec.marshalNID2string,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_RoutedOrderRecommendation_candidateId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "RoutedOrderRecommendation",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type ID does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
 func (ec *executionContext) _RoutedOrderRecommendation_productTitle(ctx context.Context, field graphql.CollectedField, obj *model.RoutedOrderRecommendation) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -7375,35 +8958,6 @@ func (ec *executionContext) _RoutedOrderRecommendation_productTitle(ctx context.
 }
 
 func (ec *executionContext) fieldContext_RoutedOrderRecommendation_productTitle(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "RoutedOrderRecommendation",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _RoutedOrderRecommendation_candidatePartner(ctx context.Context, field graphql.CollectedField, obj *model.RoutedOrderRecommendation) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_RoutedOrderRecommendation_candidatePartner,
-		func(ctx context.Context) (any, error) {
-			return obj.CandidatePartner, nil
-		},
-		nil,
-		ec.marshalNString2string,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_RoutedOrderRecommendation_candidatePartner(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "RoutedOrderRecommendation",
 		Field:      field,
@@ -7624,10 +9178,233 @@ func (ec *executionContext) fieldContext_RoutedOrderRecommendation_options(_ con
 				return ec.fieldContext_RoutingPartnerOption_estimatedFulfillmentCost(ctx, field)
 			case "estimatedShippingCost":
 				return ec.fieldContext_RoutingPartnerOption_estimatedShippingCost(ctx, field)
-			case "estimatedUnitMargin":
-				return ec.fieldContext_RoutingPartnerOption_estimatedUnitMargin(ctx, field)
+			case "estimatedMargin":
+				return ec.fieldContext_RoutingPartnerOption_estimatedMargin(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type RoutingPartnerOption", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RoutedOrderRecommendation_parts(ctx context.Context, field graphql.CollectedField, obj *model.RoutedOrderRecommendation) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RoutedOrderRecommendation_parts,
+		func(ctx context.Context) (any, error) {
+			return obj.Parts, nil
+		},
+		nil,
+		ec.marshalNRoutingPart2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐRoutingPartᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RoutedOrderRecommendation_parts(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RoutedOrderRecommendation",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "partner":
+				return ec.fieldContext_RoutingPart_partner(ctx, field)
+			case "variantIds":
+				return ec.fieldContext_RoutingPart_variantIds(ctx, field)
+			case "margin":
+				return ec.fieldContext_RoutingPart_margin(ctx, field)
+			case "blockedReasonCode":
+				return ec.fieldContext_RoutingPart_blockedReasonCode(ctx, field)
+			case "blockedReason":
+				return ec.fieldContext_RoutingPart_blockedReason(ctx, field)
+			case "summary":
+				return ec.fieldContext_RoutingPart_summary(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type RoutingPart", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RoutingPart_partner(ctx context.Context, field graphql.CollectedField, obj *model.RoutingPart) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RoutingPart_partner,
+		func(ctx context.Context) (any, error) {
+			return obj.Partner, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RoutingPart_partner(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RoutingPart",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RoutingPart_variantIds(ctx context.Context, field graphql.CollectedField, obj *model.RoutingPart) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RoutingPart_variantIds,
+		func(ctx context.Context) (any, error) {
+			return obj.VariantIds, nil
+		},
+		nil,
+		ec.marshalNID2ᚕstringᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RoutingPart_variantIds(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RoutingPart",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RoutingPart_margin(ctx context.Context, field graphql.CollectedField, obj *model.RoutingPart) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RoutingPart_margin,
+		func(ctx context.Context) (any, error) {
+			return obj.Margin, nil
+		},
+		nil,
+		ec.marshalOMoney2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐMoney,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_RoutingPart_margin(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RoutingPart",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "amount":
+				return ec.fieldContext_Money_amount(ctx, field)
+			case "currency":
+				return ec.fieldContext_Money_currency(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Money", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RoutingPart_blockedReasonCode(ctx context.Context, field graphql.CollectedField, obj *model.RoutingPart) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RoutingPart_blockedReasonCode,
+		func(ctx context.Context) (any, error) {
+			return obj.BlockedReasonCode, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RoutingPart_blockedReasonCode(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RoutingPart",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RoutingPart_blockedReason(ctx context.Context, field graphql.CollectedField, obj *model.RoutingPart) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RoutingPart_blockedReason,
+		func(ctx context.Context) (any, error) {
+			return obj.BlockedReason, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RoutingPart_blockedReason(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RoutingPart",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RoutingPart_summary(ctx context.Context, field graphql.CollectedField, obj *model.RoutingPart) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RoutingPart_summary,
+		func(ctx context.Context) (any, error) {
+			return obj.Summary, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RoutingPart_summary(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RoutingPart",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
 		},
 	}
 	return fc, nil
@@ -7802,14 +9579,14 @@ func (ec *executionContext) fieldContext_RoutingPartnerOption_estimatedShippingC
 	return fc, nil
 }
 
-func (ec *executionContext) _RoutingPartnerOption_estimatedUnitMargin(ctx context.Context, field graphql.CollectedField, obj *model.RoutingPartnerOption) (ret graphql.Marshaler) {
+func (ec *executionContext) _RoutingPartnerOption_estimatedMargin(ctx context.Context, field graphql.CollectedField, obj *model.RoutingPartnerOption) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_RoutingPartnerOption_estimatedUnitMargin,
+		ec.fieldContext_RoutingPartnerOption_estimatedMargin,
 		func(ctx context.Context) (any, error) {
-			return obj.EstimatedUnitMargin, nil
+			return obj.EstimatedMargin, nil
 		},
 		nil,
 		ec.marshalNString2string,
@@ -7818,9 +9595,183 @@ func (ec *executionContext) _RoutingPartnerOption_estimatedUnitMargin(ctx contex
 	)
 }
 
-func (ec *executionContext) fieldContext_RoutingPartnerOption_estimatedUnitMargin(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_RoutingPartnerOption_estimatedMargin(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "RoutingPartnerOption",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ShippingAddress_line1(ctx context.Context, field graphql.CollectedField, obj *model.ShippingAddress) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ShippingAddress_line1,
+		func(ctx context.Context) (any, error) {
+			return obj.Line1, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ShippingAddress_line1(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ShippingAddress",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ShippingAddress_line2(ctx context.Context, field graphql.CollectedField, obj *model.ShippingAddress) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ShippingAddress_line2,
+		func(ctx context.Context) (any, error) {
+			return obj.Line2, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ShippingAddress_line2(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ShippingAddress",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ShippingAddress_city(ctx context.Context, field graphql.CollectedField, obj *model.ShippingAddress) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ShippingAddress_city,
+		func(ctx context.Context) (any, error) {
+			return obj.City, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ShippingAddress_city(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ShippingAddress",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ShippingAddress_region(ctx context.Context, field graphql.CollectedField, obj *model.ShippingAddress) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ShippingAddress_region,
+		func(ctx context.Context) (any, error) {
+			return obj.Region, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ShippingAddress_region(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ShippingAddress",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ShippingAddress_postalCode(ctx context.Context, field graphql.CollectedField, obj *model.ShippingAddress) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ShippingAddress_postalCode,
+		func(ctx context.Context) (any, error) {
+			return obj.PostalCode, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ShippingAddress_postalCode(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ShippingAddress",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ShippingAddress_country(ctx context.Context, field graphql.CollectedField, obj *model.ShippingAddress) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ShippingAddress_country,
+		func(ctx context.Context) (any, error) {
+			return obj.Country, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ShippingAddress_country(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ShippingAddress",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
@@ -9760,89 +11711,34 @@ func (ec *executionContext) unmarshalInputCollectionInput(ctx context.Context, o
 	return it, nil
 }
 
-func (ec *executionContext) unmarshalInputCreateProductSetupDraftInput(ctx context.Context, obj any) (model.CreateProductSetupDraftInput, error) {
-	var it model.CreateProductSetupDraftInput
+func (ec *executionContext) unmarshalInputCreateOrderInput(ctx context.Context, obj any) (model.CreateOrderInput, error) {
+	var it model.CreateOrderInput
 	asMap := map[string]any{}
 	for k, v := range obj.(map[string]any) {
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"name", "partner", "baseCost", "retailPrice", "status", "notes"}
+	if _, present := asMap["email"]; !present {
+		asMap["email"] = ""
+	}
+	if _, present := asMap["phone"]; !present {
+		asMap["phone"] = ""
+	}
+
+	fieldsInOrder := [...]string{"requestId", "customerName", "email", "phone", "shippingAddress", "lines", "shippingCharged", "discount", "tax"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
-		case "name":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("name"))
+		case "requestId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("requestId"))
 			data, err := ec.unmarshalNString2string(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.Name = data
-		case "partner":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("partner"))
-			data, err := ec.unmarshalNString2string(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Partner = data
-		case "baseCost":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("baseCost"))
-			data, err := ec.unmarshalNString2string(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.BaseCost = data
-		case "retailPrice":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("retailPrice"))
-			data, err := ec.unmarshalNString2string(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.RetailPrice = data
-		case "status":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("status"))
-			data, err := ec.unmarshalNString2string(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Status = data
-		case "notes":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("notes"))
-			data, err := ec.unmarshalNString2string(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Notes = data
-		}
-	}
-
-	return it, nil
-}
-
-func (ec *executionContext) unmarshalInputCreateRoutedOrderInput(ctx context.Context, obj any) (model.CreateRoutedOrderInput, error) {
-	var it model.CreateRoutedOrderInput
-	asMap := map[string]any{}
-	for k, v := range obj.(map[string]any) {
-		asMap[k] = v
-	}
-
-	fieldsInOrder := [...]string{"candidateId", "customerName", "quantity", "productType", "shipRegion", "preferredPartner"}
-	for _, k := range fieldsInOrder {
-		v, ok := asMap[k]
-		if !ok {
-			continue
-		}
-		switch k {
-		case "candidateId":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("candidateId"))
-			data, err := ec.unmarshalNID2string(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.CandidateID = data
+			it.RequestID = data
 		case "customerName":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("customerName"))
 			data, err := ec.unmarshalNString2string(ctx, v)
@@ -9850,34 +11746,55 @@ func (ec *executionContext) unmarshalInputCreateRoutedOrderInput(ctx context.Con
 				return it, err
 			}
 			it.CustomerName = data
-		case "quantity":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("quantity"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Quantity = data
-		case "productType":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productType"))
+		case "email":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("email"))
 			data, err := ec.unmarshalNString2string(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.ProductType = data
-		case "shipRegion":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("shipRegion"))
+			it.Email = data
+		case "phone":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("phone"))
 			data, err := ec.unmarshalNString2string(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.ShipRegion = data
-		case "preferredPartner":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("preferredPartner"))
+			it.Phone = data
+		case "shippingAddress":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("shippingAddress"))
+			data, err := ec.unmarshalNShippingAddressInput2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐShippingAddressInput(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ShippingAddress = data
+		case "lines":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("lines"))
+			data, err := ec.unmarshalNOrderLineInput2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrderLineInputᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Lines = data
+		case "shippingCharged":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("shippingCharged"))
 			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.PreferredPartner = data
+			it.ShippingCharged = data
+		case "discount":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("discount"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Discount = data
+		case "tax":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("tax"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Tax = data
 		}
 	}
 
@@ -9986,110 +11903,182 @@ func (ec *executionContext) unmarshalInputOpenOrderExceptionInput(ctx context.Co
 	return it, nil
 }
 
-func (ec *executionContext) unmarshalInputProductSetupArtworkChecklistInput(ctx context.Context, obj any) (model.ProductSetupArtworkChecklistInput, error) {
-	var it model.ProductSetupArtworkChecklistInput
+func (ec *executionContext) unmarshalInputOrderLineInput(ctx context.Context, obj any) (model.OrderLineInput, error) {
+	var it model.OrderLineInput
 	asMap := map[string]any{}
 	for k, v := range obj.(map[string]any) {
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"frontArtwork", "backArtwork", "mockupReady", "printSpecChecked"}
+	fieldsInOrder := [...]string{"variantId", "quantity"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
-		case "frontArtwork":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("frontArtwork"))
-			data, err := ec.unmarshalNBoolean2bool(ctx, v)
+		case "variantId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("variantId"))
+			data, err := ec.unmarshalNID2string(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.FrontArtwork = data
-		case "backArtwork":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("backArtwork"))
-			data, err := ec.unmarshalNBoolean2bool(ctx, v)
+			it.VariantID = data
+		case "quantity":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("quantity"))
+			data, err := ec.unmarshalNInt2int(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.BackArtwork = data
-		case "mockupReady":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("mockupReady"))
-			data, err := ec.unmarshalNBoolean2bool(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.MockupReady = data
-		case "printSpecChecked":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("printSpecChecked"))
-			data, err := ec.unmarshalNBoolean2bool(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.PrintSpecChecked = data
+			it.Quantity = data
 		}
 	}
 
 	return it, nil
 }
 
-func (ec *executionContext) unmarshalInputPromoteProductSetupCandidateInput(ctx context.Context, obj any) (model.PromoteProductSetupCandidateInput, error) {
-	var it model.PromoteProductSetupCandidateInput
+func (ec *executionContext) unmarshalInputProductInput(ctx context.Context, obj any) (model.ProductInput, error) {
+	var it model.ProductInput
 	asMap := map[string]any{}
 	for k, v := range obj.(map[string]any) {
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"draftId", "channel", "variantColor", "variantSize", "artworkChecklist", "merchandisingNotes"}
+	if _, present := asMap["description"]; !present {
+		asMap["description"] = ""
+	}
+	if _, present := asMap["currency"]; !present {
+		asMap["currency"] = "USD"
+	}
+
+	fieldsInOrder := [...]string{"title", "description", "productType", "preferredPartnerId", "currency", "variants"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
-		case "draftId":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("draftId"))
-			data, err := ec.unmarshalNID2string(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.DraftID = data
-		case "channel":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("channel"))
+		case "title":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("title"))
 			data, err := ec.unmarshalNString2string(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.Channel = data
-		case "variantColor":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("variantColor"))
+			it.Title = data
+		case "description":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("description"))
 			data, err := ec.unmarshalNString2string(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.VariantColor = data
-		case "variantSize":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("variantSize"))
+			it.Description = data
+		case "productType":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productType"))
 			data, err := ec.unmarshalNString2string(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.VariantSize = data
-		case "artworkChecklist":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("artworkChecklist"))
-			data, err := ec.unmarshalNProductSetupArtworkChecklistInput2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupArtworkChecklistInput(ctx, v)
+			it.ProductType = data
+		case "preferredPartnerId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("preferredPartnerId"))
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.ArtworkChecklist = data
-		case "merchandisingNotes":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("merchandisingNotes"))
+			it.PreferredPartnerID = data
+		case "currency":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("currency"))
 			data, err := ec.unmarshalNString2string(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.MerchandisingNotes = data
+			it.Currency = data
+		case "variants":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("variants"))
+			data, err := ec.unmarshalNProductVariantInput2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductVariantInputᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Variants = data
+		}
+	}
+
+	return it, nil
+}
+
+func (ec *executionContext) unmarshalInputProductVariantInput(ctx context.Context, obj any) (model.ProductVariantInput, error) {
+	var it model.ProductVariantInput
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	if _, present := asMap["color"]; !present {
+		asMap["color"] = ""
+	}
+	if _, present := asMap["size"]; !present {
+		asMap["size"] = ""
+	}
+	if _, present := asMap["archived"]; !present {
+		asMap["archived"] = false
+	}
+
+	fieldsInOrder := [...]string{"id", "sku", "color", "size", "baseCost", "retailPrice", "archived"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "id":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ID = data
+		case "sku":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("sku"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Sku = data
+		case "color":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("color"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Color = data
+		case "size":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("size"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Size = data
+		case "baseCost":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("baseCost"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.BaseCost = data
+		case "retailPrice":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("retailPrice"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.RetailPrice = data
+		case "archived":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("archived"))
+			data, err := ec.unmarshalNBoolean2bool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Archived = data
 		}
 	}
 
@@ -10186,41 +12175,99 @@ func (ec *executionContext) unmarshalInputRoutedOrderRecommendationInput(ctx con
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"candidateId", "productType", "shipRegion", "preferredPartner"}
+	fieldsInOrder := [...]string{"lines", "country"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
-		case "candidateId":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("candidateId"))
-			data, err := ec.unmarshalNID2string(ctx, v)
+		case "lines":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("lines"))
+			data, err := ec.unmarshalNOrderLineInput2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrderLineInputᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.CandidateID = data
-		case "productType":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productType"))
+			it.Lines = data
+		case "country":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("country"))
 			data, err := ec.unmarshalNString2string(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.ProductType = data
-		case "shipRegion":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("shipRegion"))
+			it.Country = data
+		}
+	}
+
+	return it, nil
+}
+
+func (ec *executionContext) unmarshalInputShippingAddressInput(ctx context.Context, obj any) (model.ShippingAddressInput, error) {
+	var it model.ShippingAddressInput
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	if _, present := asMap["line2"]; !present {
+		asMap["line2"] = ""
+	}
+	if _, present := asMap["region"]; !present {
+		asMap["region"] = ""
+	}
+	if _, present := asMap["postalCode"]; !present {
+		asMap["postalCode"] = ""
+	}
+
+	fieldsInOrder := [...]string{"line1", "line2", "city", "region", "postalCode", "country"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "line1":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("line1"))
 			data, err := ec.unmarshalNString2string(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.ShipRegion = data
-		case "preferredPartner":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("preferredPartner"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			it.Line1 = data
+		case "line2":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("line2"))
+			data, err := ec.unmarshalNString2string(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.PreferredPartner = data
+			it.Line2 = data
+		case "city":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("city"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.City = data
+		case "region":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("region"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Region = data
+		case "postalCode":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("postalCode"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.PostalCode = data
+		case "country":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("country"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Country = data
 		}
 	}
 
@@ -10482,6 +12529,50 @@ func (ec *executionContext) unmarshalInputUpdateOrderShipmentInput(ctx context.C
 
 // region    **************************** object.gotpl ****************************
 
+var moneyImplementors = []string{"Money"}
+
+func (ec *executionContext) _Money(ctx context.Context, sel ast.SelectionSet, obj *model.Money) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, moneyImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("Money")
+		case "amount":
+			out.Values[i] = ec._Money_amount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "currency":
+			out.Values[i] = ec._Money_currency(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var mutationImplementors = []string{"Mutation"}
 
 func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet) graphql.Marshaler {
@@ -10501,30 +12592,30 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("Mutation")
-		case "createProductSetupDraft":
+		case "createProduct":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_createProductSetupDraft(ctx, field)
+				return ec._Mutation_createProduct(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "promoteProductSetupCandidate":
+		case "updateProduct":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_promoteProductSetupCandidate(ctx, field)
+				return ec._Mutation_updateProduct(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "updateProductSetupCandidateStatus":
+		case "setProductStatus":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_updateProductSetupCandidateStatus(ctx, field)
+				return ec._Mutation_setProductStatus(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "createRoutedOrder":
+		case "createOrder":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_createRoutedOrder(ctx, field)
+				return ec._Mutation_createOrder(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -10610,6 +12701,248 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_deactivateStore(ctx, field)
 			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var orderImplementors = []string{"Order"}
+
+func (ec *executionContext) _Order(ctx context.Context, sel ast.SelectionSet, obj *model.Order) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, orderImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("Order")
+		case "id":
+			out.Values[i] = ec._Order_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "status":
+			out.Values[i] = ec._Order_status(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "customerName":
+			out.Values[i] = ec._Order_customerName(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "country":
+			out.Values[i] = ec._Order_country(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "contactVisible":
+			out.Values[i] = ec._Order_contactVisible(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "email":
+			out.Values[i] = ec._Order_email(ctx, field, obj)
+		case "phone":
+			out.Values[i] = ec._Order_phone(ctx, field, obj)
+		case "shippingAddress":
+			out.Values[i] = ec._Order_shippingAddress(ctx, field, obj)
+		case "currency":
+			out.Values[i] = ec._Order_currency(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "subtotal":
+			out.Values[i] = ec._Order_subtotal(ctx, field, obj)
+		case "shippingCharged":
+			out.Values[i] = ec._Order_shippingCharged(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "discount":
+			out.Values[i] = ec._Order_discount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "tax":
+			out.Values[i] = ec._Order_tax(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "total":
+			out.Values[i] = ec._Order_total(ctx, field, obj)
+		case "margin":
+			out.Values[i] = ec._Order_margin(ctx, field, obj)
+		case "lines":
+			out.Values[i] = ec._Order_lines(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "fulfillmentOrders":
+			out.Values[i] = ec._Order_fulfillmentOrders(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "createdAt":
+			out.Values[i] = ec._Order_createdAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var orderLineImplementors = []string{"OrderLine"}
+
+func (ec *executionContext) _OrderLine(ctx context.Context, sel ast.SelectionSet, obj *model.OrderLine) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, orderLineImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("OrderLine")
+		case "id":
+			out.Values[i] = ec._OrderLine_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "productId":
+			out.Values[i] = ec._OrderLine_productId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "variantId":
+			out.Values[i] = ec._OrderLine_variantId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "fulfillmentOrderId":
+			out.Values[i] = ec._OrderLine_fulfillmentOrderId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "quantity":
+			out.Values[i] = ec._OrderLine_quantity(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "title":
+			out.Values[i] = ec._OrderLine_title(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "productType":
+			out.Values[i] = ec._OrderLine_productType(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "sku":
+			out.Values[i] = ec._OrderLine_sku(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "color":
+			out.Values[i] = ec._OrderLine_color(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "size":
+			out.Values[i] = ec._OrderLine_size(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "unitPrice":
+			out.Values[i] = ec._OrderLine_unitPrice(ctx, field, obj)
+		case "unitBaseCost":
+			out.Values[i] = ec._OrderLine_unitBaseCost(ctx, field, obj)
+		case "discount":
+			out.Values[i] = ec._OrderLine_discount(ctx, field, obj)
+		case "total":
+			out.Values[i] = ec._OrderLine_total(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var orderPageImplementors = []string{"OrderPage"}
+
+func (ec *executionContext) _OrderPage(ctx context.Context, sel ast.SelectionSet, obj *model.OrderPage) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, orderPageImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("OrderPage")
+		case "items":
+			out.Values[i] = ec._OrderPage_items(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "pageInfo":
+			out.Values[i] = ec._OrderPage_pageInfo(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -10833,217 +13166,66 @@ func (ec *executionContext) _PartnerShippingCostRule(ctx context.Context, sel as
 	return out
 }
 
-var productSetupArtworkChecklistImplementors = []string{"ProductSetupArtworkChecklist"}
+var productImplementors = []string{"Product"}
 
-func (ec *executionContext) _ProductSetupArtworkChecklist(ctx context.Context, sel ast.SelectionSet, obj *model.ProductSetupArtworkChecklist) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, productSetupArtworkChecklistImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := make(map[string]*graphql.FieldSet)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("ProductSetupArtworkChecklist")
-		case "frontArtwork":
-			out.Values[i] = ec._ProductSetupArtworkChecklist_frontArtwork(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "backArtwork":
-			out.Values[i] = ec._ProductSetupArtworkChecklist_backArtwork(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "mockupReady":
-			out.Values[i] = ec._ProductSetupArtworkChecklist_mockupReady(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "printSpecChecked":
-			out.Values[i] = ec._ProductSetupArtworkChecklist_printSpecChecked(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
-
-	for label, dfs := range deferred {
-		ec.processDeferredGroup(graphql.DeferredGroup{
-			Label:    label,
-			Path:     graphql.GetPath(ctx),
-			FieldSet: dfs,
-			Context:  ctx,
-		})
-	}
-
-	return out
-}
-
-var productSetupCandidateImplementors = []string{"ProductSetupCandidate"}
-
-func (ec *executionContext) _ProductSetupCandidate(ctx context.Context, sel ast.SelectionSet, obj *model.ProductSetupCandidate) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, productSetupCandidateImplementors)
+func (ec *executionContext) _Product(ctx context.Context, sel ast.SelectionSet, obj *model.Product) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, productImplementors)
 
 	out := graphql.NewFieldSet(fields)
 	deferred := make(map[string]*graphql.FieldSet)
 	for i, field := range fields {
 		switch field.Name {
 		case "__typename":
-			out.Values[i] = graphql.MarshalString("ProductSetupCandidate")
+			out.Values[i] = graphql.MarshalString("Product")
 		case "id":
-			out.Values[i] = ec._ProductSetupCandidate_id(ctx, field, obj)
+			out.Values[i] = ec._Product_id(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "draftId":
-			out.Values[i] = ec._ProductSetupCandidate_draftId(ctx, field, obj)
+		case "version":
+			out.Values[i] = ec._Product_version(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		case "title":
-			out.Values[i] = ec._ProductSetupCandidate_title(ctx, field, obj)
+			out.Values[i] = ec._Product_title(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "sku":
-			out.Values[i] = ec._ProductSetupCandidate_sku(ctx, field, obj)
+		case "description":
+			out.Values[i] = ec._Product_description(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "partner":
-			out.Values[i] = ec._ProductSetupCandidate_partner(ctx, field, obj)
+		case "productType":
+			out.Values[i] = ec._Product_productType(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "baseCost":
-			out.Values[i] = ec._ProductSetupCandidate_baseCost(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "retailPrice":
-			out.Values[i] = ec._ProductSetupCandidate_retailPrice(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "estimatedMargin":
-			out.Values[i] = ec._ProductSetupCandidate_estimatedMargin(ctx, field, obj)
+		case "preferredPartnerId":
+			out.Values[i] = ec._Product_preferredPartnerId(ctx, field, obj)
+		case "currency":
+			out.Values[i] = ec._Product_currency(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		case "status":
-			out.Values[i] = ec._ProductSetupCandidate_status(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "channel":
-			out.Values[i] = ec._ProductSetupCandidate_channel(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "updatedAt":
-			out.Values[i] = ec._ProductSetupCandidate_updatedAt(ctx, field, obj)
+			out.Values[i] = ec._Product_status(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		case "variants":
-			out.Values[i] = ec._ProductSetupCandidate_variants(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "artworkChecklist":
-			out.Values[i] = ec._ProductSetupCandidate_artworkChecklist(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "merchandisingNotes":
-			out.Values[i] = ec._ProductSetupCandidate_merchandisingNotes(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
-
-	for label, dfs := range deferred {
-		ec.processDeferredGroup(graphql.DeferredGroup{
-			Label:    label,
-			Path:     graphql.GetPath(ctx),
-			FieldSet: dfs,
-			Context:  ctx,
-		})
-	}
-
-	return out
-}
-
-var productSetupDraftImplementors = []string{"ProductSetupDraft"}
-
-func (ec *executionContext) _ProductSetupDraft(ctx context.Context, sel ast.SelectionSet, obj *model.ProductSetupDraft) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, productSetupDraftImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := make(map[string]*graphql.FieldSet)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("ProductSetupDraft")
-		case "id":
-			out.Values[i] = ec._ProductSetupDraft_id(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "name":
-			out.Values[i] = ec._ProductSetupDraft_name(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "partner":
-			out.Values[i] = ec._ProductSetupDraft_partner(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "baseCost":
-			out.Values[i] = ec._ProductSetupDraft_baseCost(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "retailPrice":
-			out.Values[i] = ec._ProductSetupDraft_retailPrice(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "status":
-			out.Values[i] = ec._ProductSetupDraft_status(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "notes":
-			out.Values[i] = ec._ProductSetupDraft_notes(ctx, field, obj)
+			out.Values[i] = ec._Product_variants(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		case "createdAt":
-			out.Values[i] = ec._ProductSetupDraft_createdAt(ctx, field, obj)
+			out.Values[i] = ec._Product_createdAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		case "updatedAt":
-			out.Values[i] = ec._ProductSetupDraft_updatedAt(ctx, field, obj)
+			out.Values[i] = ec._Product_updatedAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -11070,24 +13252,24 @@ func (ec *executionContext) _ProductSetupDraft(ctx context.Context, sel ast.Sele
 	return out
 }
 
-var productSetupSnapshotImplementors = []string{"ProductSetupSnapshot"}
+var productPageImplementors = []string{"ProductPage"}
 
-func (ec *executionContext) _ProductSetupSnapshot(ctx context.Context, sel ast.SelectionSet, obj *model.ProductSetupSnapshot) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, productSetupSnapshotImplementors)
+func (ec *executionContext) _ProductPage(ctx context.Context, sel ast.SelectionSet, obj *model.ProductPage) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, productPageImplementors)
 
 	out := graphql.NewFieldSet(fields)
 	deferred := make(map[string]*graphql.FieldSet)
 	for i, field := range fields {
 		switch field.Name {
 		case "__typename":
-			out.Values[i] = graphql.MarshalString("ProductSetupSnapshot")
-		case "drafts":
-			out.Values[i] = ec._ProductSetupSnapshot_drafts(ctx, field, obj)
+			out.Values[i] = graphql.MarshalString("ProductPage")
+		case "items":
+			out.Values[i] = ec._ProductPage_items(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "candidates":
-			out.Values[i] = ec._ProductSetupSnapshot_candidates(ctx, field, obj)
+		case "pageInfo":
+			out.Values[i] = ec._ProductPage_pageInfo(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -11114,39 +13296,43 @@ func (ec *executionContext) _ProductSetupSnapshot(ctx context.Context, sel ast.S
 	return out
 }
 
-var productSetupVariantImplementors = []string{"ProductSetupVariant"}
+var productVariantImplementors = []string{"ProductVariant"}
 
-func (ec *executionContext) _ProductSetupVariant(ctx context.Context, sel ast.SelectionSet, obj *model.ProductSetupVariant) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, productSetupVariantImplementors)
+func (ec *executionContext) _ProductVariant(ctx context.Context, sel ast.SelectionSet, obj *model.ProductVariant) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, productVariantImplementors)
 
 	out := graphql.NewFieldSet(fields)
 	deferred := make(map[string]*graphql.FieldSet)
 	for i, field := range fields {
 		switch field.Name {
 		case "__typename":
-			out.Values[i] = graphql.MarshalString("ProductSetupVariant")
+			out.Values[i] = graphql.MarshalString("ProductVariant")
 		case "id":
-			out.Values[i] = ec._ProductSetupVariant_id(ctx, field, obj)
+			out.Values[i] = ec._ProductVariant_id(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "label":
-			out.Values[i] = ec._ProductSetupVariant_label(ctx, field, obj)
+		case "sku":
+			out.Values[i] = ec._ProductVariant_sku(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		case "color":
-			out.Values[i] = ec._ProductSetupVariant_color(ctx, field, obj)
+			out.Values[i] = ec._ProductVariant_color(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		case "size":
-			out.Values[i] = ec._ProductSetupVariant_size(ctx, field, obj)
+			out.Values[i] = ec._ProductVariant_size(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "status":
-			out.Values[i] = ec._ProductSetupVariant_status(ctx, field, obj)
+		case "baseCost":
+			out.Values[i] = ec._ProductVariant_baseCost(ctx, field, obj)
+		case "retailPrice":
+			out.Values[i] = ec._ProductVariant_retailPrice(ctx, field, obj)
+		case "archived":
+			out.Values[i] = ec._ProductVariant_archived(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -11192,7 +13378,7 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("Query")
-		case "productSetupSnapshot":
+		case "products":
 			field := field
 
 			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
@@ -11201,7 +13387,73 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 						ec.Error(ctx, ec.Recover(ctx, r))
 					}
 				}()
-				res = ec._Query_productSetupSnapshot(ctx, field)
+				res = ec._Query_products(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "product":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_product(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "orders":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_orders(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "order":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_order(ctx, field)
 				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
@@ -11368,8 +13620,18 @@ func (ec *executionContext) _RoutedOrder(ctx context.Context, sel ast.SelectionS
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "customerOrderId":
+			out.Values[i] = ec._RoutedOrder_customerOrderId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "candidateId":
 			out.Values[i] = ec._RoutedOrder_candidateId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "lines":
+			out.Values[i] = ec._RoutedOrder_lines(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -11812,18 +14074,8 @@ func (ec *executionContext) _RoutedOrderRecommendation(ctx context.Context, sel 
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("RoutedOrderRecommendation")
-		case "candidateId":
-			out.Values[i] = ec._RoutedOrderRecommendation_candidateId(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
 		case "productTitle":
 			out.Values[i] = ec._RoutedOrderRecommendation_productTitle(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "candidatePartner":
-			out.Values[i] = ec._RoutedOrderRecommendation_candidatePartner(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -11859,6 +14111,72 @@ func (ec *executionContext) _RoutedOrderRecommendation(ctx context.Context, sel 
 			}
 		case "options":
 			out.Values[i] = ec._RoutedOrderRecommendation_options(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "parts":
+			out.Values[i] = ec._RoutedOrderRecommendation_parts(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var routingPartImplementors = []string{"RoutingPart"}
+
+func (ec *executionContext) _RoutingPart(ctx context.Context, sel ast.SelectionSet, obj *model.RoutingPart) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, routingPartImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("RoutingPart")
+		case "partner":
+			out.Values[i] = ec._RoutingPart_partner(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "variantIds":
+			out.Values[i] = ec._RoutingPart_variantIds(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "margin":
+			out.Values[i] = ec._RoutingPart_margin(ctx, field, obj)
+		case "blockedReasonCode":
+			out.Values[i] = ec._RoutingPart_blockedReasonCode(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "blockedReason":
+			out.Values[i] = ec._RoutingPart_blockedReason(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "summary":
+			out.Values[i] = ec._RoutingPart_summary(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -11921,8 +14239,72 @@ func (ec *executionContext) _RoutingPartnerOption(ctx context.Context, sel ast.S
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "estimatedUnitMargin":
-			out.Values[i] = ec._RoutingPartnerOption_estimatedUnitMargin(ctx, field, obj)
+		case "estimatedMargin":
+			out.Values[i] = ec._RoutingPartnerOption_estimatedMargin(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var shippingAddressImplementors = []string{"ShippingAddress"}
+
+func (ec *executionContext) _ShippingAddress(ctx context.Context, sel ast.SelectionSet, obj *model.ShippingAddress) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, shippingAddressImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ShippingAddress")
+		case "line1":
+			out.Values[i] = ec._ShippingAddress_line1(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "line2":
+			out.Values[i] = ec._ShippingAddress_line2(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "city":
+			out.Values[i] = ec._ShippingAddress_city(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "region":
+			out.Values[i] = ec._ShippingAddress_region(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "postalCode":
+			out.Values[i] = ec._ShippingAddress_postalCode(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "country":
+			out.Values[i] = ec._ShippingAddress_country(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -12438,13 +14820,8 @@ func (ec *executionContext) marshalNCollectionFilterOperator2githubᚗcomᚋtuan
 	return v
 }
 
-func (ec *executionContext) unmarshalNCreateProductSetupDraftInput2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐCreateProductSetupDraftInput(ctx context.Context, v any) (model.CreateProductSetupDraftInput, error) {
-	res, err := ec.unmarshalInputCreateProductSetupDraftInput(ctx, v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) unmarshalNCreateRoutedOrderInput2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐCreateRoutedOrderInput(ctx context.Context, v any) (model.CreateRoutedOrderInput, error) {
-	res, err := ec.unmarshalInputCreateRoutedOrderInput(ctx, v)
+func (ec *executionContext) unmarshalNCreateOrderInput2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐCreateOrderInput(ctx context.Context, v any) (model.CreateOrderInput, error) {
+	res, err := ec.unmarshalInputCreateOrderInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
@@ -12520,9 +14897,175 @@ func (ec *executionContext) marshalNInt2int(ctx context.Context, sel ast.Selecti
 	return res
 }
 
+func (ec *executionContext) marshalNMoney2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐMoney(ctx context.Context, sel ast.SelectionSet, v *model.Money) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._Money(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNOpenOrderExceptionInput2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOpenOrderExceptionInput(ctx context.Context, v any) (model.OpenOrderExceptionInput, error) {
 	res, err := ec.unmarshalInputOpenOrderExceptionInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNOrder2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrder(ctx context.Context, sel ast.SelectionSet, v model.Order) graphql.Marshaler {
+	return ec._Order(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNOrder2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrderᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.Order) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNOrder2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrder(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNOrder2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrder(ctx context.Context, sel ast.SelectionSet, v *model.Order) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._Order(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNOrderLine2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrderLineᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.OrderLine) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNOrderLine2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrderLine(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNOrderLine2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrderLine(ctx context.Context, sel ast.SelectionSet, v *model.OrderLine) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._OrderLine(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNOrderLineInput2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrderLineInputᚄ(ctx context.Context, v any) ([]*model.OrderLineInput, error) {
+	var vSlice []any
+	vSlice = graphql.CoerceList(v)
+	var err error
+	res := make([]*model.OrderLineInput, len(vSlice))
+	for i := range vSlice {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
+		res[i], err = ec.unmarshalNOrderLineInput2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrderLineInput(ctx, vSlice[i])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
+func (ec *executionContext) unmarshalNOrderLineInput2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrderLineInput(ctx context.Context, v any) (*model.OrderLineInput, error) {
+	res, err := ec.unmarshalInputOrderLineInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNOrderPage2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrderPage(ctx context.Context, sel ast.SelectionSet, v model.OrderPage) graphql.Marshaler {
+	return ec._OrderPage(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNOrderPage2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrderPage(ctx context.Context, sel ast.SelectionSet, v *model.OrderPage) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._OrderPage(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNOrderStatus2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrderStatus(ctx context.Context, v any) (model.OrderStatus, error) {
+	var res model.OrderStatus
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNOrderStatus2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐOrderStatus(ctx context.Context, sel ast.SelectionSet, v model.OrderStatus) graphql.Marshaler {
+	return v
 }
 
 func (ec *executionContext) marshalNPageInfo2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐPageInfo(ctx context.Context, sel ast.SelectionSet, v *model.PageInfo) graphql.Marshaler {
@@ -12599,26 +15142,11 @@ func (ec *executionContext) marshalNPartnerShippingCostRule2ᚖgithubᚗcomᚋtu
 	return ec._PartnerShippingCostRule(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNProductSetupArtworkChecklist2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupArtworkChecklist(ctx context.Context, sel ast.SelectionSet, v *model.ProductSetupArtworkChecklist) graphql.Marshaler {
-	if v == nil {
-		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
-			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
-		}
-		return graphql.Null
-	}
-	return ec._ProductSetupArtworkChecklist(ctx, sel, v)
+func (ec *executionContext) marshalNProduct2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProduct(ctx context.Context, sel ast.SelectionSet, v model.Product) graphql.Marshaler {
+	return ec._Product(ctx, sel, &v)
 }
 
-func (ec *executionContext) unmarshalNProductSetupArtworkChecklistInput2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupArtworkChecklistInput(ctx context.Context, v any) (*model.ProductSetupArtworkChecklistInput, error) {
-	res, err := ec.unmarshalInputProductSetupArtworkChecklistInput(ctx, v)
-	return &res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNProductSetupCandidate2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupCandidate(ctx context.Context, sel ast.SelectionSet, v model.ProductSetupCandidate) graphql.Marshaler {
-	return ec._ProductSetupCandidate(ctx, sel, &v)
-}
-
-func (ec *executionContext) marshalNProductSetupCandidate2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupCandidateᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ProductSetupCandidate) graphql.Marshaler {
+func (ec *executionContext) marshalNProduct2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.Product) graphql.Marshaler {
 	ret := make(graphql.Array, len(v))
 	var wg sync.WaitGroup
 	isLen1 := len(v) == 1
@@ -12642,7 +15170,7 @@ func (ec *executionContext) marshalNProductSetupCandidate2ᚕᚖgithubᚗcomᚋt
 			if !isLen1 {
 				defer wg.Done()
 			}
-			ret[i] = ec.marshalNProductSetupCandidate2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupCandidate(ctx, sel, v[i])
+			ret[i] = ec.marshalNProduct2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProduct(ctx, sel, v[i])
 		}
 		if isLen1 {
 			f(i)
@@ -12662,145 +15190,117 @@ func (ec *executionContext) marshalNProductSetupCandidate2ᚕᚖgithubᚗcomᚋt
 	return ret
 }
 
-func (ec *executionContext) marshalNProductSetupCandidate2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupCandidate(ctx context.Context, sel ast.SelectionSet, v *model.ProductSetupCandidate) graphql.Marshaler {
+func (ec *executionContext) marshalNProduct2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProduct(ctx context.Context, sel ast.SelectionSet, v *model.Product) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
 		}
 		return graphql.Null
 	}
-	return ec._ProductSetupCandidate(ctx, sel, v)
+	return ec._Product(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNProductSetupDraft2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupDraft(ctx context.Context, sel ast.SelectionSet, v model.ProductSetupDraft) graphql.Marshaler {
-	return ec._ProductSetupDraft(ctx, sel, &v)
-}
-
-func (ec *executionContext) marshalNProductSetupDraft2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupDraftᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ProductSetupDraft) graphql.Marshaler {
-	ret := make(graphql.Array, len(v))
-	var wg sync.WaitGroup
-	isLen1 := len(v) == 1
-	if !isLen1 {
-		wg.Add(len(v))
-	}
-	for i := range v {
-		i := i
-		fc := &graphql.FieldContext{
-			Index:  &i,
-			Result: &v[i],
-		}
-		ctx := graphql.WithFieldContext(ctx, fc)
-		f := func(i int) {
-			defer func() {
-				if r := recover(); r != nil {
-					ec.Error(ctx, ec.Recover(ctx, r))
-					ret = nil
-				}
-			}()
-			if !isLen1 {
-				defer wg.Done()
-			}
-			ret[i] = ec.marshalNProductSetupDraft2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupDraft(ctx, sel, v[i])
-		}
-		if isLen1 {
-			f(i)
-		} else {
-			go f(i)
-		}
-
-	}
-	wg.Wait()
-
-	for _, e := range ret {
-		if e == graphql.Null {
-			return graphql.Null
-		}
-	}
-
-	return ret
-}
-
-func (ec *executionContext) marshalNProductSetupDraft2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupDraft(ctx context.Context, sel ast.SelectionSet, v *model.ProductSetupDraft) graphql.Marshaler {
-	if v == nil {
-		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
-			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
-		}
-		return graphql.Null
-	}
-	return ec._ProductSetupDraft(ctx, sel, v)
-}
-
-func (ec *executionContext) marshalNProductSetupSnapshot2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupSnapshot(ctx context.Context, sel ast.SelectionSet, v model.ProductSetupSnapshot) graphql.Marshaler {
-	return ec._ProductSetupSnapshot(ctx, sel, &v)
-}
-
-func (ec *executionContext) marshalNProductSetupSnapshot2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupSnapshot(ctx context.Context, sel ast.SelectionSet, v *model.ProductSetupSnapshot) graphql.Marshaler {
-	if v == nil {
-		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
-			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
-		}
-		return graphql.Null
-	}
-	return ec._ProductSetupSnapshot(ctx, sel, v)
-}
-
-func (ec *executionContext) marshalNProductSetupVariant2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupVariantᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ProductSetupVariant) graphql.Marshaler {
-	ret := make(graphql.Array, len(v))
-	var wg sync.WaitGroup
-	isLen1 := len(v) == 1
-	if !isLen1 {
-		wg.Add(len(v))
-	}
-	for i := range v {
-		i := i
-		fc := &graphql.FieldContext{
-			Index:  &i,
-			Result: &v[i],
-		}
-		ctx := graphql.WithFieldContext(ctx, fc)
-		f := func(i int) {
-			defer func() {
-				if r := recover(); r != nil {
-					ec.Error(ctx, ec.Recover(ctx, r))
-					ret = nil
-				}
-			}()
-			if !isLen1 {
-				defer wg.Done()
-			}
-			ret[i] = ec.marshalNProductSetupVariant2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupVariant(ctx, sel, v[i])
-		}
-		if isLen1 {
-			f(i)
-		} else {
-			go f(i)
-		}
-
-	}
-	wg.Wait()
-
-	for _, e := range ret {
-		if e == graphql.Null {
-			return graphql.Null
-		}
-	}
-
-	return ret
-}
-
-func (ec *executionContext) marshalNProductSetupVariant2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductSetupVariant(ctx context.Context, sel ast.SelectionSet, v *model.ProductSetupVariant) graphql.Marshaler {
-	if v == nil {
-		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
-			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
-		}
-		return graphql.Null
-	}
-	return ec._ProductSetupVariant(ctx, sel, v)
-}
-
-func (ec *executionContext) unmarshalNPromoteProductSetupCandidateInput2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐPromoteProductSetupCandidateInput(ctx context.Context, v any) (model.PromoteProductSetupCandidateInput, error) {
-	res, err := ec.unmarshalInputPromoteProductSetupCandidateInput(ctx, v)
+func (ec *executionContext) unmarshalNProductInput2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductInput(ctx context.Context, v any) (model.ProductInput, error) {
+	res, err := ec.unmarshalInputProductInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNProductPage2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductPage(ctx context.Context, sel ast.SelectionSet, v model.ProductPage) graphql.Marshaler {
+	return ec._ProductPage(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNProductPage2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductPage(ctx context.Context, sel ast.SelectionSet, v *model.ProductPage) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._ProductPage(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNProductStatus2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductStatus(ctx context.Context, v any) (model.ProductStatus, error) {
+	var res model.ProductStatus
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNProductStatus2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductStatus(ctx context.Context, sel ast.SelectionSet, v model.ProductStatus) graphql.Marshaler {
+	return v
+}
+
+func (ec *executionContext) marshalNProductVariant2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductVariantᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ProductVariant) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNProductVariant2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductVariant(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNProductVariant2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductVariant(ctx context.Context, sel ast.SelectionSet, v *model.ProductVariant) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._ProductVariant(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNProductVariantInput2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductVariantInputᚄ(ctx context.Context, v any) ([]*model.ProductVariantInput, error) {
+	var vSlice []any
+	vSlice = graphql.CoerceList(v)
+	var err error
+	res := make([]*model.ProductVariantInput, len(vSlice))
+	for i := range vSlice {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
+		res[i], err = ec.unmarshalNProductVariantInput2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductVariantInput(ctx, vSlice[i])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
+func (ec *executionContext) unmarshalNProductVariantInput2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐProductVariantInput(ctx context.Context, v any) (*model.ProductVariantInput, error) {
+	res, err := ec.unmarshalInputProductVariantInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
 }
 
 func (ec *executionContext) marshalNRoutedOrder2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐRoutedOrder(ctx context.Context, sel ast.SelectionSet, v model.RoutedOrder) graphql.Marshaler {
@@ -13070,6 +15570,60 @@ func (ec *executionContext) unmarshalNRoutedOrderRecommendationInput2githubᚗco
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
+func (ec *executionContext) marshalNRoutingPart2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐRoutingPartᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.RoutingPart) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNRoutingPart2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐRoutingPart(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNRoutingPart2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐRoutingPart(ctx context.Context, sel ast.SelectionSet, v *model.RoutingPart) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._RoutingPart(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNRoutingPartnerOption2ᚕᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐRoutingPartnerOptionᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.RoutingPartnerOption) graphql.Marshaler {
 	ret := make(graphql.Array, len(v))
 	var wg sync.WaitGroup
@@ -13122,6 +15676,11 @@ func (ec *executionContext) marshalNRoutingPartnerOption2ᚖgithubᚗcomᚋtuann
 		return graphql.Null
 	}
 	return ec._RoutingPartnerOption(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNShippingAddressInput2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐShippingAddressInput(ctx context.Context, v any) (*model.ShippingAddressInput, error) {
+	res, err := ec.unmarshalInputShippingAddressInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
 }
 
 func (ec *executionContext) marshalNStore2githubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐStore(ctx context.Context, sel ast.SelectionSet, v model.Store) graphql.Marshaler {
@@ -13596,7 +16155,7 @@ func (ec *executionContext) unmarshalOCollectionSortDirection2ᚖgithubᚗcomᚋ
 	if v == nil {
 		return nil, nil
 	}
-	res := new(model.CollectionSortDirection)
+	var res = new(model.CollectionSortDirection)
 	err := res.UnmarshalGQL(v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
@@ -13644,12 +16203,26 @@ func (ec *executionContext) marshalOInt2ᚖint(ctx context.Context, sel ast.Sele
 	return res
 }
 
+func (ec *executionContext) marshalOMoney2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐMoney(ctx context.Context, sel ast.SelectionSet, v *model.Money) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._Money(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalORoutedOrderActivityFeedInput2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐRoutedOrderActivityFeedInput(ctx context.Context, v any) (*model.RoutedOrderActivityFeedInput, error) {
 	if v == nil {
 		return nil, nil
 	}
 	res, err := ec.unmarshalInputRoutedOrderActivityFeedInput(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOShippingAddress2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐShippingAddress(ctx context.Context, sel ast.SelectionSet, v *model.ShippingAddress) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._ShippingAddress(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalOStore2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐStore(ctx context.Context, sel ast.SelectionSet, v *model.Store) graphql.Marshaler {

@@ -31,11 +31,8 @@ func (i *ExceptionInteractor) OpenOrderException(
 	if err != nil {
 		return nil, err
 	}
-	order, err := i.orders.GetByID(ctx, strings.TrimSpace(cmd.OrderID))
+	order, err := i.orders.GetByID(ctx, storeID, strings.TrimSpace(cmd.OrderID))
 	if err != nil {
-		return nil, err
-	}
-	if err := routingctx.EnsureOrderStore(order, storeID); err != nil {
 		return nil, err
 	}
 	now := i.clock.Now()
@@ -61,11 +58,8 @@ func (i *ExceptionInteractor) UpdateOrderExceptionStatus(
 	if err != nil {
 		return nil, err
 	}
-	order, err := i.orders.GetByID(ctx, strings.TrimSpace(cmd.OrderID))
+	order, err := i.orders.GetByID(ctx, storeID, strings.TrimSpace(cmd.OrderID))
 	if err != nil {
-		return nil, err
-	}
-	if err := routingctx.EnsureOrderStore(order, storeID); err != nil {
 		return nil, err
 	}
 	now := i.clock.Now()

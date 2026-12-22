@@ -107,3 +107,33 @@ func TestBuildRoutedOrderCollectionQueryPrioritySort(t *testing.T) {
 	assert.Contains(t, orderBy, "WHEN exception_status = 'escalated' THEN 0")
 	assert.Contains(t, orderBy, "ASC")
 }
+
+func TestBuildRoutedOrderCollectionQueryMarginIsANumber(t *testing.T) {
+	t.Parallel()
+
+	_, predicates, orderBy, err := buildRoutedOrderCollectionQuery("store-1", collection.Query{
+		SortBy: "realizedMargin",
+		Filters: []collection.Filter{{
+			Field:    "realizedMargin",
+			Operator: collection.FilterLessThan,
+			Values:   []string{"-1.5"},
+		}},
+	})
+	require.NoError(t, err)
+	sql, args, err := predicates[1].ToSql()
+	require.NoError(t, err)
+	assert.Contains(t, sql, "('JPY', 'VND')")
+	assert.Equal(t, []any{-1.5}, args)
+	assert.Contains(t, orderBy, "realized_margin_amount")
+
+	for _, filter := range []collection.Filter{
+		{Operator: collection.FilterEqual, Values: []string{"TBD"}},
+		{Operator: collection.FilterEqual, Values: []string{"NaN"}},
+		{Operator: collection.FilterContains, Values: []string{"1"}},
+		{Operator: collection.FilterEqual},
+	} {
+		filter.Field = "realizedMargin"
+		_, _, _, err := buildRoutedOrderCollectionQuery("store-1", collection.Query{Filters: []collection.Filter{filter}})
+		require.ErrorIs(t, err, collection.ErrInvalidQuery)
+	}
+}

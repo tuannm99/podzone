@@ -1,90 +1,70 @@
-type ProductSetupDraft {
+enum ProductStatus {
+  draft
+  active
+  archived
+}
+
+type Product {
   id: ID!
-  name: String!
-  partner: String!
-  baseCost: String!
-  retailPrice: String!
-  status: String!
-  notes: String!
+  "Send it back with updateProduct."
+  version: Int!
+  title: String!
+  description: String!
+  productType: String!
+  preferredPartnerId: ID
+  currency: String!
+  status: ProductStatus!
+  variants: [ProductVariant!]!
   createdAt: Time!
   updatedAt: Time!
 }
 
-type ProductSetupVariant {
+type ProductVariant {
   id: ID!
-  label: String!
+  sku: String!
   color: String!
   size: String!
-  status: String!
+  baseCost: Money
+  retailPrice: Money
+  archived: Boolean!
 }
 
-type ProductSetupArtworkChecklist {
-  frontArtwork: Boolean!
-  backArtwork: Boolean!
-  mockupReady: Boolean!
-  printSpecChecked: Boolean!
+type ProductPage {
+  items: [Product!]!
+  pageInfo: PageInfo!
 }
 
-type ProductSetupCandidate {
-  id: ID!
-  draftId: ID!
+input ProductInput {
   title: String!
+  description: String! = ""
+  productType: String!
+  preferredPartnerId: ID
+  currency: String! = "USD"
+  "All variants of the product. One that is left out is deleted."
+  variants: [ProductVariantInput!]!
+}
+
+input ProductVariantInput {
+  "Leave it out for a new variant."
+  id: ID
   sku: String!
-  partner: String!
-  baseCost: String!
-  retailPrice: String!
-  estimatedMargin: String!
-  status: String!
-  channel: String!
-  updatedAt: Time!
-  variants: [ProductSetupVariant!]!
-  artworkChecklist: ProductSetupArtworkChecklist!
-  merchandisingNotes: String!
-}
-
-type ProductSetupSnapshot {
-  drafts: [ProductSetupDraft!]!
-  candidates: [ProductSetupCandidate!]!
-}
-
-input CreateProductSetupDraftInput {
-  name: String!
-  partner: String!
-  baseCost: String!
-  retailPrice: String!
-  status: String!
-  notes: String!
-}
-
-input ProductSetupArtworkChecklistInput {
-  frontArtwork: Boolean!
-  backArtwork: Boolean!
-  mockupReady: Boolean!
-  printSpecChecked: Boolean!
-}
-
-input PromoteProductSetupCandidateInput {
-  draftId: ID!
-  channel: String!
-  variantColor: String!
-  variantSize: String!
-  artworkChecklist: ProductSetupArtworkChecklistInput!
-  merchandisingNotes: String!
+  color: String! = ""
+  size: String! = ""
+  "A number in the currency of the product, such as 12.50. Leave it out if unknown."
+  baseCost: String
+  retailPrice: String
+  archived: Boolean! = false
 }
 
 extend type Query {
-  productSetupSnapshot: ProductSetupSnapshot!
+  products(collection: CollectionInput): ProductPage!
+  product(id: ID!): Product!
 }
 
 extend type Mutation {
-  createProductSetupDraft(
-    input: CreateProductSetupDraftInput!
-  ): ProductSetupDraft!
-  promoteProductSetupCandidate(
-    input: PromoteProductSetupCandidateInput!
-  ): ProductSetupCandidate!
-  updateProductSetupCandidateStatus(
-    id: ID!
-    status: String!
-  ): ProductSetupCandidate!
+  "Creates a draft."
+  createProduct(input: ProductInput!): Product!
+  "Fails with CONFLICT if the product has another version by now."
+  updateProduct(id: ID!, version: Int!, input: ProductInput!): Product!
+  setProductStatus(id: ID!, status: ProductStatus!): Product!
 }

@@ -2,6 +2,7 @@ package backoffice
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -216,6 +217,25 @@ func (a *authTenantAuthorizer) ReadableStoreIDs(ctx context.Context, storeIDs []
 		}
 	}
 	return readable, nil
+}
+
+// CanSeeBuyerContact lets those see a buyer's email, phone and address who may
+// change orders of the store.
+func (a *authTenantAuthorizer) CanSeeBuyerContact(ctx context.Context, storeID string) (bool, error) {
+	tenantID, err := toolkit.GetTenantID(ctx)
+	if err != nil {
+		return false, err
+	}
+	userID, err := toolkit.GetUserID(ctx)
+	if err != nil {
+		return false, err
+	}
+	err = a.RequirePermission(ctx, userID, tenantID, "store:update", storeResource(tenantID, storeID))
+	var denied *PermissionDeniedError
+	if errors.As(err, &denied) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 func storeResource(tenantID, storeID string) string {
