@@ -1,7 +1,8 @@
 # PZEP-0026: Our own mockup platform
 
 ## Status
-Approved on 2026-12-22, not implemented yet.
+Implemented — approved on 2026-12-22. Not run on `make docker-dev` yet, and the only
+template is a drawing: merchants need real photos first.
 
 Decided with the approval: SeaweedFS is the object storage of Docker dev.
 
@@ -14,7 +15,7 @@ Decided with the approval: SeaweedFS is the object storage of Docker dev.
 - Business: Flow 2 "Product setup and publishing" in
   [POD operating model](../00-project-vision/04-dropship-operating-model.md); the
   decision on 2026-12-22 that Podzone builds mockups itself
-- Functional Requirements: none for mockups. TASK-0001 adds SRS-MOCKUP-001.
+- Functional Requirements: [SRS-MOCKUP-001](../01-srs/mockup/SRS-MOCKUP-001-designs-mockups-and-print-files.md)
 - Acceptance Criteria: see mapping below
 - UI Specs: none yet; one editor described below
 
@@ -204,7 +205,7 @@ ones names a tenant and store.
 | `ListRevisions`, `GetRevision` | `store_config:read` | with render status and image URLs |
 | `RenderRevision` | `store_config:update` | colors; repeats are harmless |
 | `GetPrintFiles` | `store:read` | download URLs |
-| `CheckRevision` | `store_config:read` | gRPC only, called by Backoffice with the user's token |
+| `CheckRevision` | `store_config:update` | gRPC only, called by Backoffice with the user's token. It changes something: images of a revision that passes are kept |
 
 Backoffice GraphQL adds `approveProductDesign`, `Product.approvedDesignRevisionId`
 and `OrderLine.designRevisionId`.
@@ -219,6 +220,7 @@ New database `mockup`. Every table except the template ones has `tenant_id` and
 | `designs` | name, storage key, SHA-256, size, status |
 | `design_revisions`, `design_placements` | immutable |
 | `render_jobs` | kind, input hash, status, attempts, lease, result key, error. Unique `(tenant_id, input_hash)` |
+| `revision_renders`, `render_turns` | added while building: the jobs of a revision, and which workspace is next |
 
 Backoffice adds `approved_design_revision_id` to `products` and
 `design_revision_id` to `customer_order_lines`.
@@ -307,7 +309,9 @@ Cons:
 - E2E on local services: upload to approved product, order, downloaded print file
   with the expected pixels; then a new design, and the old order keeps the old file.
 - Measured, not assumed: time and memory for one mockup and one print file. Target:
-  mockup under 3 seconds, worker under 1 GB.
+  mockup under 3 seconds, worker under 1 GB. Measured on 2026-12-22: 0.3 seconds for a
+  mockup, 1 second for a print file, 5 seconds with a design of 100 million pixels, and
+  917 MB at most.
 
 ## Agent Implementation Plan
 - TASK-0001: SRS-MOCKUP-001, ADR-0009, DB and API design docs; storage in Docker dev;

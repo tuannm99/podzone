@@ -33,6 +33,8 @@ after a store is provisioned and ready (see
 - Does not own partner records — reads them through
   `infrastructure/partnerdirectory`, a gRPC client to the `partner`
   service, not a local copy.
+- Does not own designs, mockups or print files — it keeps the id of a revision of the
+  [Mockup service](../mockup/README.md).
 - Does not evaluate permissions itself — delegates every check to IAM via
   gRPC (`CheckPermission`, `GetTenantMembership`).
 
@@ -70,6 +72,7 @@ GraphQL-only (no REST/gRPC inbound). Schema:
 | `deactivateStore(id)` | Mutation | |
 | `products(collection)`, `product(id)` | Query | |
 | `createProduct(input)`, `updateProduct(id, version, input)`, `setProductStatus(id, status)` | Mutation | Variants are part of the input |
+| `approveProductDesign(productId, revisionId)` | Mutation | New orders print this revision of the Mockup service |
 | `orders(collection)`, `order(id)` | Query | Customer orders with lines and fulfillment orders |
 | `createOrder(input)` | Mutation | Splits the order between partners |
 | `routedOrders(collection)` | Query | Paginated list of fulfillment orders |
@@ -91,6 +94,7 @@ Permission mapping per field lives in `tenant_middleware.go`
 | `auth` service | gRPC (`AuthServiceClient.GetSession`) | Validate session from bearer token |
 | `iam` service | gRPC (`IAMQueryServiceClient.GetTenantMembership`, `CheckPermission`) | Tenant membership + per-field permission check |
 | `partner` service | gRPC (`infrastructure/partnerdirectory/adapter.go`) | Partner directory read-through |
+| `mockup` service | gRPC (`infrastructure/mockupplatform/adapter.go`) | Checks a design revision before it is approved |
 | Postgres (tenant DB) | `pkg/pdtenantdb` route resolution | All domain reads/writes |
 
 ## Dependencies
@@ -99,7 +103,7 @@ Permission mapping per field lives in `tenant_middleware.go`
 |---|---|---|
 | Postgres | DB | Tenant-scoped operational data, routed via `pdtenantdb` |
 | `pkg/pdtenantdb` | Internal pkg | Resolves tenant DB connection from KV route projection (published by onboarding) |
-| `auth`, `iam`, `partner` | gRPC | Session validation, permission checks, partner directory |
+| `auth`, `iam`, `partner`, `mockup` | gRPC | Session validation, permission checks, partner directory, design revisions |
 | `99designs/gqlgen` | Library | GraphQL server codegen |
 
 ## Runtime Flows
@@ -171,7 +175,7 @@ in the current screen (see Frontend Surface).
 ## Config
 
 Loaded via `pkg/pdconfig` — service host/port, Postgres connection
-routing (via `pdtenantdb`), auth/iam/partner gRPC endpoints. See
+routing (via `pdtenantdb`), auth/iam/partner/mockup gRPC endpoints. See
 `deployments/docker/config/backoffice.yml` for the dev shape.
 
 ## Agent Rules

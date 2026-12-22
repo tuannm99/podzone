@@ -57,6 +57,8 @@ from the currency.
 - Owner: backoffice (catalog). Store-scoped.
 - `version` increases with every change and is used to refuse an outdated update.
 - `status` is `draft`, `active` or `archived`. `preferred_partner_id` is optional.
+- `approved_design_revision_id` is what new orders print: a logical reference to the
+  Mockup service, `NULL` without an approved design.
 - Index: `(store_id, created_at DESC)`.
 
 ### `product_variants`
@@ -80,6 +82,8 @@ from the currency.
 - Owner: backoffice (order). A variant and quantity with a copy of title, product type,
   SKU, color, size, price and base cost.
 - `routed_order_id` is the fulfillment order that makes the line.
+- `design_revision_id` is copied from the product when the order is placed and never
+  changes.
 - Indexes: `(order_id, position)`, `(routed_order_id, position)`, `(variant_id)`.
 
 ### `routed_orders`

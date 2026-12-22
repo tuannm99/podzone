@@ -69,7 +69,7 @@ subdomain:
 | Subdomain | Queries | Mutations |
 |---|---|---|
 | store | `stores`, `store` | `createStore`, `activateStore`, `deactivateStore` |
-| catalog | `products`, `product` | `createProduct`, `updateProduct`, `setProductStatus` |
+| catalog | `products`, `product` | `createProduct`, `updateProduct`, `setProductStatus`, `approveProductDesign` |
 | order | `orders`, `order` | `createOrder` |
 | routing | `routedOrders`, `routedOrderRecommendation` | `forceRerouteBlockedOrder`, `advanceRoutedOrder`, `bulkUpdateRoutedOrders` |
 | exception | — | `openOrderException`, `updateOrderExceptionStatus` |
@@ -109,6 +109,14 @@ tenant and resend a query. It must not resend a mutation automatically. See
 [PZEP-0021](../../../09-pzep/PZEP-0021-frontend-v2-workspace-entry.md).
 
 ## C4: Sequences Per Usecase
+
+### Approve Product Design
+
+`approveProductDesign` asks the Mockup service whether the revision belongs to the
+product, shows the color of every active variant and has all its images. If not, it
+fails with `FAILED_PRECONDITION` and every reason, or with `NOT_FOUND`. Changing the
+variants at the same time gives `CONFLICT`. Variants added later are not checked again.
+Sequence: [Mockup API Design](../mockup/api-design.md#from-upload-to-approval).
 
 ### Create Order
 

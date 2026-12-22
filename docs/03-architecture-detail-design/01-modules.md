@@ -100,6 +100,7 @@ flowchart LR
     Store["domain/store"]
     Repo["infrastructure/repository"]
     PartnerDir["infrastructure/partnerdirectory"]
+    MockupDir["infrastructure/mockupplatform"]
     BOAuthz["tenant middleware/authz"]
     BODB["backoffice DB"]
 
@@ -111,6 +112,7 @@ flowchart LR
     Routing --> Repo
     Store --> Repo
     Routing --> PartnerDir
+    Catalog --> MockupDir
     Repo --> BODB
 ```
 
@@ -142,6 +144,31 @@ flowchart LR
 - `domain`: partner profile, capabilities, cost rules, operational settings
 - `controller/grpchandler`: gRPC transport surface for partner management
 - `infrastructure/repository`: SQL persistence
+
+## Mockup Service
+
+```mermaid
+flowchart LR
+    MockupServer["controller/grpchandler"]
+    MockupApp["application: usecases, worker, import"]
+    MockupDomain["domain"]
+    MockupRender["render"]
+    MockupRepo["infrastructure/repository"]
+    MockupObjects["infrastructure/objectstore"]
+    MockupDB["mockup DB"]
+    S3["S3 storage"]
+
+    MockupServer --> MockupApp
+    MockupApp --> MockupDomain
+    MockupRender --> MockupDomain
+    MockupRepo --> MockupDomain
+    MockupObjects --> MockupDomain
+    MockupRepo --> MockupDB
+    MockupObjects --> S3
+```
+
+The API and the worker are two processes of the same code. See
+[Mockup Service](./services/mockup/README.md).
 
 ## Onboarding Service
 

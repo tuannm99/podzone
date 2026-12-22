@@ -15,6 +15,8 @@ flowchart TB
         BACKOFFICE["Backoffice Service"]
         CATALOG["Catalog Service"]
         PARTNER["Partner Service"]
+        MOCKUP["Mockup Service"]
+        MOCKUPWORKER["Mockup Worker"]
         ONBOARDING["Onboarding Service"]
     end
 
@@ -29,6 +31,8 @@ flowchart TB
         BACKOFFICEDB["Postgres: tenant data pools"]
         CATALOGDB["Postgres: catalog"]
         PARTNERDB["Postgres: partner"]
+        MOCKUPDB["Postgres: mockup"]
+        OBJECTS["S3 storage"]
         ONBOARDINGDB["Mongo: onboarding"]
         REDIS["Redis"]
         KAFKA["Kafka"]
@@ -45,10 +49,12 @@ flowchart TB
     GRPCGW --> IAM
     GRPCGW --> CATALOG
     GRPCGW --> PARTNER
+    GRPCGW --> MOCKUP
 
     BACKOFFICE --> AUTH
     BACKOFFICE --> IAM
     BACKOFFICE --> PARTNER
+    BACKOFFICE --> MOCKUP
 
     AUTH --> AUTHDB
     AUTH --> REDIS
@@ -63,6 +69,10 @@ flowchart TB
     CATALOG --> CATALOGDB
     PARTNER --> PARTNERDB
     PARTNER --> KAFKA
+    MOCKUP --> MOCKUPDB
+    MOCKUP --> OBJECTS
+    MOCKUPWORKER --> MOCKUPDB
+    MOCKUPWORKER --> OBJECTS
     ONBOARDING --> ONBOARDINGDB
     ONBOARDING --> KAFKA
     ONBOARDING --> PROVWORKER

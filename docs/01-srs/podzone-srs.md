@@ -82,6 +82,7 @@ contract/sprint links per requirement.
 | [SRS-ORDER-001](./backoffice/SRS-ORDER-001-order-operations.md) | Order Operations | Active |
 | [SRS-SETTLEMENT-001](./backoffice/SRS-SETTLEMENT-001-margin-and-settlement-visibility.md) | Margin And Settlement Visibility | Active |
 | [SRS-PARTNER-001](./partner/SRS-PARTNER-001-partner-connection.md) | Partner Connection | Active |
+| [SRS-MOCKUP-001](./mockup/SRS-MOCKUP-001-designs-mockups-and-print-files.md) | Designs, Mockups And Print Files | Active |
 
 `SRS-CAT-001`, `SRS-ORDER-001`, and `SRS-SETTLEMENT-001` live under
 `backoffice/` because they are DDD subdomains inside the single
