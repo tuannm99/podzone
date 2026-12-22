@@ -1,0 +1,39 @@
+logger:
+  app_name: 'podzone_mockup'
+  provider: 'zap'
+  level: 'debug'
+  env: 'dev'
+
+sql:
+  mockup:
+    uri: postgres://postgres:postgres@postgres:5432/mockup?sslmode=disable
+    provider: postgres
+    should_run_migration: true
+
+mockup:
+  warn_dpi: 150
+  min_dpi: 100
+  max_waiting_jobs: 200
+  auth:
+    jwt_secret: 'dev-secret'
+    jwt_key: ''
+    grpc_host: auth-service
+    grpc_port: '50051'
+  iam:
+    grpc_host: iam-service
+    grpc_port: '50053'
+  storage:
+    endpoint: http://seaweedfs:8333
+    # The address that the browser of the developer uses.
+    public_endpoint: http://localhost:8333
+    region: us-east-1
+    bucket: podzone-mockup
+    access_key: podzone-dev
+    secret_key: podzone-dev-secret
+
+grpc:
+  port: 50055
+
+pprof:
+  enable: false
+  addr: '127.0.0.1:6060'

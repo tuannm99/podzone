@@ -66,6 +66,16 @@ var gatewayRegistrarModule = fx.Options(
 			fx.ResultTags(`group:"gateway-registrars"`),
 		),
 	),
+	fx.Provide(
+		fx.Annotate(
+			func() grpcgateway.GatewayRegistrar {
+				return &grpcgateway.MockupRegistrar{
+					AddrVal: toolkit.GetEnv("MOCKUP_GRPC_ADDR", "localhost:50055"),
+				}
+			},
+			fx.ResultTags(`group:"gateway-registrars"`),
+		),
+	),
 )
 
 func newAppContainer() *fx.App {

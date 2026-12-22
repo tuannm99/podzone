@@ -16,7 +16,7 @@ x-go-dev-common: &go-dev-common
 
 # Profiles
 # --------
-# backoffice  — auth + iam + partner + catalog + backoffice-service + backoffice-remote + shell
+# backoffice  — auth + iam + partner + mockup + catalog + backoffice-service + backoffice-remote + shell
 # iam         — auth + iam + iam-remote + shell
 # onboarding  — auth + iam + onboarding-service + onboarding-remote + shell
 # full        — everything
@@ -163,6 +163,69 @@ services:
     # ports:
     #   - '50054:50054'
 
+  # Creates the bucket and the tables, and imports the T-shirt that we draw ourselves.
+  mockup-setup:
+    <<: *go-dev-common
+    container_name: podzone-mockup-setup-dev
+    profiles: [backoffice, full]
+    command:
+      - sh
+      - -ec
+      - |
+        go build -o ./bin/mockup-templates ./cmd/mockup-templates
+        ./bin/mockup-templates create-bucket
+        ./bin/mockup-templates draw-sample /tmp/sample-t-shirt
+        ./bin/mockup-templates import /tmp/sample-t-shirt
+    environment:
+      GOMODCACHE: /go/pkg/mod
+      GOCACHE: /root/.cache/go-build
+      CONFIG_PATH: deployments/docker/config/mockup.yml
+    depends_on:
+      postgres:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+    mem_limit: 1g
+
+  mockup-service:
+    <<: *go-dev-common
+    container_name: podzone-mockup-dev
+    profiles: [backoffice, full]
+    command: ['sh', 'deployments/docker/run-go-service.sh']
+    environment:
+      GO_SERVICE: mockup
+      GOMODCACHE: /go/pkg/mod
+      GOCACHE: /root/.cache/go-build
+      CONFIG_PATH: deployments/docker/config/mockup.yml
+    depends_on:
+      mockup-setup:
+        condition: service_completed_successfully
+      auth-service:
+        condition: service_started
+      iam-service:
+        condition: service_started
+    # ports:
+    #   - '50055:50055'
+    # The build of the storage library needs about 450 MB.
+    mem_limit: 1g
+
+  mockup-worker:
+    <<: *go-dev-common
+    container_name: podzone-mockup-worker-dev
+    profiles: [backoffice, full]
+    command: ['sh', 'deployments/docker/run-go-service.sh']
+    environment:
+      GO_SERVICE: mockup-worker
+      GOMODCACHE: /go/pkg/mod
+      GOCACHE: /root/.cache/go-build
+      CONFIG_PATH: deployments/docker/config/mockup.yml
+      GOMEMLIMIT: 900MiB
+    depends_on:
+      mockup-setup:
+        condition: service_completed_successfully
+    # Room for one design of 100 million pixels, and for the build while it runs.
+    mem_limit: 1536m
+
   onboarding-service:
     <<: *go-dev-common
     container_name: podzone-onboarding-dev
@@ -221,6 +284,8 @@ services:
       iam-worker:
         condition: service_started
       partner-service:
+        condition: service_started
+      mockup-service:
         condition: service_started
     ports:
       - '8000:8000'
@@ -291,6 +356,7 @@ services:
       IAM_GRPC_ADDR: iam-service:50053
       CATALOG_GRPC_ADDR: catalog-service:50051
       PARTNER_GRPC_ADDR: partner-service:50054
+      MOCKUP_GRPC_ADDR: mockup-service:50055
       ORDER_GRPC_ADDR: order-service:50051
       PAYMENT_GRPC_ADDR: payment-service:50051
       CART_GRPC_ADDR: cart-service:50051
@@ -303,6 +369,9 @@ services:
         condition: service_started
         required: false
       partner-service:
+        condition: service_started
+        required: false
+      mockup-service:
         condition: service_started
         required: false
       redis:

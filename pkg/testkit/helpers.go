@@ -35,6 +35,11 @@ var (
 	esURL string
 	errES error
 	esC   testcontainers.Container
+
+	seaweedFSMu  sync.Mutex
+	seaweedFSURL string
+	errSeaweedFS error
+	seaweedFSC   testcontainers.Container
 )
 
 func reuseEnabled() bool {
