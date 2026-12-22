@@ -7,9 +7,9 @@ import (
 	partnermapper "github.com/tuannm99/podzone/internal/partner/controller/mapper"
 	partnerdomain "github.com/tuannm99/podzone/internal/partner/domain"
 	pbpartnerv1 "github.com/tuannm99/podzone/pkg/api/proto/partner/v1"
-	"github.com/tuannm99/podzone/pkg/toolkit"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type PartnerServer struct {
@@ -47,7 +47,7 @@ func (s *PartnerServer) CreatePartner(
 	if err != nil {
 		return nil, partnerStatusError(err)
 	}
-	return toProtoPartner(out)
+	return toProtoPartner(out), nil
 }
 
 func (s *PartnerServer) GetPartner(
@@ -61,7 +61,7 @@ func (s *PartnerServer) GetPartner(
 	if _, err := s.authorizer.AuthorizeTenant(ctx, out.TenantID, "partner:read"); err != nil {
 		return nil, status.Error(codes.PermissionDenied, err.Error())
 	}
-	return toProtoPartner(out)
+	return toProtoPartner(out), nil
 }
 
 func (s *PartnerServer) ListPartners(
@@ -82,11 +82,7 @@ func (s *PartnerServer) ListPartners(
 	}
 	partners := make([]*pbpartnerv1.Partner, 0, len(page.Items))
 	for i := range page.Items {
-		mapped, err := toProtoPartner(&page.Items[i])
-		if err != nil {
-			return nil, err
-		}
-		partners = append(partners, mapped)
+		partners = append(partners, toProtoPartner(&page.Items[i]))
 	}
 	return &pbpartnerv1.ListPartnersResponse{
 		Partners: partners,
@@ -122,7 +118,7 @@ func (s *PartnerServer) UpdatePartner(
 	if err != nil {
 		return nil, partnerStatusError(err)
 	}
-	return toProtoPartner(out)
+	return toProtoPartner(out), nil
 }
 
 func (s *PartnerServer) UpdatePartnerStatus(
@@ -140,7 +136,7 @@ func (s *PartnerServer) UpdatePartnerStatus(
 	if err != nil {
 		return nil, partnerStatusError(err)
 	}
-	return toProtoPartner(out)
+	return toProtoPartner(out), nil
 }
 
 func partnerStatusError(err error) error {
@@ -161,13 +157,26 @@ func partnerStatusError(err error) error {
 	}
 }
 
-func toProtoPartner(in *partnerdomain.Partner) (*pbpartnerv1.Partner, error) {
-	out, err := toolkit.MapStruct[partnerdomain.Partner, pbpartnerv1.Partner](*in)
-	if err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
+func toProtoPartner(in *partnerdomain.Partner) *pbpartnerv1.Partner {
+	return &pbpartnerv1.Partner{
+		Id:                    in.ID,
+		TenantId:              in.TenantID,
+		Code:                  in.Code,
+		Name:                  in.Name,
+		ContactName:           in.ContactName,
+		ContactEmail:          in.ContactEmail,
+		Notes:                 in.Notes,
+		PartnerType:           in.PartnerType,
+		Status:                in.Status,
+		CreatedAt:             timestamppb.New(in.CreatedAt),
+		UpdatedAt:             timestamppb.New(in.UpdatedAt),
+		SupportedProductTypes: in.SupportedProductTypes,
+		SupportedRegions:      in.SupportedRegions,
+		SlaDays:               in.SLADays,
+		RoutingPriority:       in.RoutingPriority,
+		BaseFulfillmentCost:   in.BaseFulfillmentCost,
+		ShippingCostRules:     toProtoShippingCostRules(in.ShippingCostRules),
 	}
-	out.ShippingCostRules = toProtoShippingCostRules(in.ShippingCostRules)
-	return out, nil
 }
 
 func fromProtoShippingCostRules(items []*pbpartnerv1.ShippingCostRule) []partnerdomain.ShippingCostRule {
