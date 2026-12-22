@@ -91,16 +91,15 @@ grep evidence).
 ```mermaid
 flowchart LR
     Stores["stores"]
-    ProductSetup["product_setup_*"]
-    RoutedOrders["routed_orders (legacy, still written)"]
-    CustomerOrders["customer_orders (current aggregate)"]
+    Products["products + product_variants"]
+    RoutedOrders["routed_orders (one per partner)"]
+    CustomerOrders["customer_orders + customer_order_lines"]
     Activities["routed_order_activities"]
 
-    Stores --> ProductSetup
-    Stores --> RoutedOrders
+    Stores --> Products
     Stores --> CustomerOrders
     RoutedOrders --> Activities
-    CustomerOrders --> Activities
+    CustomerOrders --> RoutedOrders
 ```
 
 ## Notes

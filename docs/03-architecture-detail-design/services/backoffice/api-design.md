@@ -10,9 +10,9 @@ flowchart TB
     Resolver["controller/graphql/resolver/*.resolvers.go"]
     Mid["tenant_middleware.go (TenantMiddleware)"]
 
-    Catalog["domain/catalog (ProductSetupDraftAggregate)"]
+    Catalog["domain/catalog (Product)"]
     Store["domain/store"]
-    Order["domain/order"]
+    Order["domain/order (CustomerOrder)"]
     Routing["domain/routing (OrderRoutingRepository)"]
     Fulfillment["domain/fulfillment"]
     Settlement["domain/settlement (SettlementRecord aggregate)"]
@@ -52,8 +52,7 @@ Domain subdomains confirmed from `internal/backoffice/domain/`: `activity`,
 `catalog`, `exception`, `fulfillment`, `order`, `routing`, `settlement`,
 `store` (plus `shared`, common code, not a subdomain). `catalog` and
 `settlement` use explicit DDD aggregate roots with domain events
-(`ProductSetupDraftAggregate.PromoteCandidate`, `SettlementRecord.
-UpdateSettlement`/`UpdateIssueHandling`) — the others are simpler
+(`Product`, `SettlementRecord.UpdateSettlement`/`UpdateIssueHandling`) — the others are simpler
 CRUD-shaped usecases over the `routing` repository, which backs
 `routed_orders`/`customer_orders`/`routed_order_activities` for all of
 routing, fulfillment, settlement, exception, and activity concerns (see
@@ -70,8 +69,9 @@ subdomain:
 | Subdomain | Queries | Mutations |
 |---|---|---|
 | store | `stores`, `store` | `createStore`, `activateStore`, `deactivateStore` |
-| catalog (product setup) | `productSetupSnapshot` | `createProductSetupDraft`, `promoteProductSetupCandidate`, `updateProductSetupCandidateStatus` |
-| routing / order | `routedOrders`, `routedOrderRecommendation` | `createRoutedOrder`, `forceRerouteBlockedOrder`, `advanceRoutedOrder`, `bulkUpdateRoutedOrders` |
+| catalog | `products`, `product` | `createProduct`, `updateProduct`, `setProductStatus` |
+| order | `orders`, `order` | `createOrder` |
+| routing | `routedOrders`, `routedOrderRecommendation` | `forceRerouteBlockedOrder`, `advanceRoutedOrder`, `bulkUpdateRoutedOrders` |
 | exception | — | `openOrderException`, `updateOrderExceptionStatus` |
 | fulfillment | — | `updateOrderShipment` |
 | settlement | — | `updateOrderSettlement`, `updateOrderIssueHandling` |
@@ -95,7 +95,9 @@ repeated here.
 
 Returned in `errors[].extensions.code`: `UNAUTHENTICATED`, `FORBIDDEN` (with
 `permission` and `resource`), `TENANT_MISMATCH`, `NOT_FOUND`,
-`FAILED_PRECONDITION`, `INTERNAL`.
+`FAILED_PRECONDITION`, `INTERNAL`, `BAD_USER_INPUT` (with `field` when one field is at
+fault) and `CONFLICT`: a SKU or option pair already used, an outdated `version`, or a
+`requestId` reused with other content.
 
 A client that receives `UNAUTHENTICATED` (HTTP status 200, like every GraphQL
 error) refreshes its access token and resends the request once. Nothing has run
@@ -108,56 +110,35 @@ tenant and resend a query. It must not resend a mutation automatically. See
 
 ## C4: Sequences Per Usecase
 
-### Create Routed Order Recommendation → Create Routed Order
+### Create Order
 
-Reused from the former `docs/02-architecture-overall/05-sequences.md`,
-corrected: `Create` in `infrastructure/repository/routing/repository.go`
-inserts into **both** `routed_orders` and `customer_orders` in the same
-call (dual-write, not a `routed_orders`-only legacy path) — the given
-diagram's single "persist routed order + activity" step undersold this.
+`createOrder` is safe to repeat: the same `requestId` with the same content returns the
+first order. Rules for choosing partners and splitting lines are in
+[PZEP-0025](../../../09-pzep/PZEP-0025-product-and-order-model.md).
 
 ```mermaid
 sequenceDiagram
     participant UI as Backoffice UI
     participant BO as Backoffice Service
     participant Partner as Partner Service
-    participant IAM as IAM Service
     participant BODB as Backoffice DB (Postgres)
 
-    UI->>BO: routedOrderRecommendation(input)
-    BO->>IAM: check tenant permission
-    IAM-->>BO: allow
-    BO->>Partner: list/find partner capabilities
-    Partner-->>BO: partner capabilities
-    BO->>BO: evaluate eligibility, priority, SLA, margin snapshot
-    BO-->>UI: recommendation
-
-    UI->>BO: createRoutedOrder(selected recommendation)
-    BO->>BODB: INSERT routed_orders (legacy table, still written)
-    BO->>BODB: INSERT customer_orders (current aggregate, aggregate_version set)
-    BO->>BODB: INSERT routed_order_activities (audit entry)
-    BO-->>UI: routed order created
+    UI->>BO: createOrder(requestId, lines, buyer, address)
+    BO->>BODB: order with this requestId?
+    BO->>BODB: load variants, check active and currency
+    BO->>Partner: list active partners
+    Partner-->>BO: product types, regions, costs, SLA
+    BO->>BO: choose partners, split lines
+    BO->>BODB: one transaction: order, fulfillment orders, lines, activity
+    BO-->>UI: order with its fulfillment orders
 ```
 
-### Product Setup Draft → Candidate Promotion
+If a product changed between reading and writing, the write is refused.
 
-```mermaid
-sequenceDiagram
-    participant UI as Backoffice UI
-    participant Resolver as catalog.resolvers.go
-    participant Agg as ProductSetupDraftAggregate
-    participant RepoCatalog as catalog repository (Postgres)
+### Update Product
 
-    UI->>Resolver: promoteProductSetupCandidate(input)
-    Resolver->>RepoCatalog: load draft aggregate by ID
-    RepoCatalog-->>Resolver: ProductSetupDraftAggregate
-    Resolver->>Agg: PromoteCandidate(cmd)
-    Agg->>Agg: validate draft status, build candidate, raise ProductSetupCandidatePromoted event
-    Agg-->>Resolver: candidate + events
-    Resolver->>RepoCatalog: persist candidate (product_setup_candidates), mark draft promoted
-    RepoCatalog-->>Resolver: ok
-    Resolver-->>UI: candidate
-```
+`updateProduct` sends the `version` it read and all variants. A newer version in the
+database gives `CONFLICT`. Removing a variant that was ordered is refused.
 
 ### Open Order Exception → Update Exception Status
 
@@ -168,10 +149,10 @@ sequenceDiagram
     participant RepoRouting as routing repository (Postgres)
 
     UI->>Resolver: openOrderException(input)
-    Resolver->>RepoRouting: load order (customer_orders)
+    Resolver->>RepoRouting: load order (routed_orders)
     RepoRouting-->>Resolver: order
     Resolver->>Resolver: set exception_type, exception_status = open
-    Resolver->>RepoRouting: UPDATE customer_orders + routed_orders, INSERT activity entry
+    Resolver->>RepoRouting: UPDATE routed_orders, INSERT activity entry
     RepoRouting-->>Resolver: ok
     Resolver-->>UI: updated order
 
@@ -211,7 +192,7 @@ separately, same pattern.
 | Outbound | `iam` service | gRPC (`GetTenantMembership`, `CheckPermission`) | Tenant membership + per-field permission checks |
 | Outbound | `partner` service | gRPC (`infrastructure/partnerdirectory/adapter.go`) | Partner capability/directory read-through |
 | Outbound | Postgres (tenant-routed) | `pkg/pdtenantdb` | All domain reads/writes — DB route resolved from the KV projection onboarding publishes |
-| Inbound | Frontend (`frontend/apps/backoffice`) | GraphQL over HTTPS, via APISIX `/backoffice/graphql` → rewritten to `/query` | Only inbound caller — see
+| Inbound | Frontend (`frontend-v2`) | GraphQL over HTTPS, via APISIX `/backoffice/graphql` → rewritten to `/query` | Only inbound caller — see
 [knowledge base: backoffice GraphQL 404](../../../10-knowledge-base/local-dev/2026-07-11-backoffice-graphql-404.md)
 for why that route exists instead of hitting the service's own port directly |
 

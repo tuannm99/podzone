@@ -72,7 +72,7 @@ Pending migration:
   memberships, roles, and invites
 - onboarding workspaces, stores, provisioning requests, connections, events,
   placements, and resource inventories
-- backoffice stores, catalog drafts/candidates, orders, partners, activity,
+- backoffice stores, products, orders, partners, activity,
   fulfillment, and settlement views
 
 An endpoint remains pending until its repository performs pagination and

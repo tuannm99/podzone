@@ -192,6 +192,7 @@ sẵn sàng sau khoảng 10 giây.
 | RS18 | Admin không từ chối được yêu cầu: chỉ `pending_approval` từ chối được, nhưng không có gì đưa store tới trạng thái đó | P2 | Đã sửa, từ chối được cả `requested`; chưa chạy lại trên trình duyệt |
 | RS19 | Thành viên mở được store nhưng danh sách Stores trong Backoffice rỗng, vì vẫn lọc theo `owner_id` | P2 | Đã sửa theo [PZEP-0024](../09-pzep/PZEP-0024-workspace-members-and-store-list.md) |
 | RS20 | Gateway bỏ qua bộ lọc của mọi danh sách REST mà không báo lỗi | P2 | Đã sửa |
+| RS21 | Partner trả thiếu loại sản phẩm, vùng, SLA, ưu tiên và chi phí qua gRPC, nên Backoffice chọn đối tác mà không biết các thông tin đó | P1 | Đã sửa cùng [PZEP-0025](../09-pzep/PZEP-0025-product-and-order-model.md) |
 
 ## Thứ tự làm
 

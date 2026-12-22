@@ -1,7 +1,9 @@
 # PZEP-0026: Our own mockup platform
 
 ## Status
-Review
+Approved on 2026-12-22, not implemented yet.
+
+Decided with the approval: SeaweedFS is the object storage of Docker dev.
 
 ## Date
 2026-12-22
@@ -339,5 +341,4 @@ a template screen; then templates by merchants and AI backgrounds.
 - Who provides the photos of the T-shirt? Needed before merchants use this: front and
   back, flat, evenly lit, with the right to use them commercially. Development does
   not wait for them.
-- Is SeaweedFS fine for Docker dev? Proposed: yes. Production storage is chosen when
-  there is a production environment.
+- Production storage is chosen when there is a production environment.

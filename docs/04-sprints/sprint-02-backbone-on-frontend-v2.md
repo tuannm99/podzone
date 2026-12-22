@@ -56,7 +56,7 @@ Chạy `make docker-dev`, mở `http://localhost:3004`, lưu ảnh chụp và k�
 
 | # | Kịch bản | Kết quả mong đợi |
 |---|---|---|
-| 1 | User mới: đăng ký → workspace → store → Backoffice | Thấy số liệu `productSetupSnapshot` |
+| 1 | User mới: đăng ký → workspace → store → Backoffice | Thấy số sản phẩm của store |
 | 2 | Hai workspace, hai tab; mở link của workspace kia | Không bao giờ thấy dữ liệu nhầm workspace |
 | 3 | Store ở `pending`, `provisioning`, `blocked`, `failed` | Đúng nhãn, không có nút Open |
 | 4 | Thành viên không phải owner, có và không có quyền vào store | Vào được, hoặc báo rõ quyền còn thiếu |

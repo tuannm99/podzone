@@ -43,8 +43,8 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0022](./PZEP-0022-google-sign-in-on-frontend-v2.md) | Google sign-in on frontend-v2 — identity by `sub`, root organization, callback page | Implementing | 2026-12-22 |
 | [PZEP-0023](./PZEP-0023-email-verification-and-password-setup.md) | Email verification, password reset, first password for people added by email | Implementing (QA pending) | 2026-12-22 |
 | [PZEP-0024](./PZEP-0024-workspace-members-and-store-list.md) | Workspace members screen, and a Backoffice store list that follows IAM (RS19) | Implemented | 2026-12-22 |
-| [PZEP-0025](./PZEP-0025-product-and-order-model.md) | Products with variants, orders with lines, one fulfillment order per partner | Review | 2026-12-22 |
-| [PZEP-0026](./PZEP-0026-mockup-platform.md) | Our own mockup platform — designs, templates, rendering, print files | Review | 2026-12-22 |
+| [PZEP-0025](./PZEP-0025-product-and-order-model.md) | Products with variants, orders with lines, one fulfillment order per partner | Implemented | 2026-12-22 |
+| [PZEP-0026](./PZEP-0026-mockup-platform.md) | Our own mockup platform — designs, templates, rendering, print files | Approved | 2026-12-22 |
 
 ## Links Back To Delivery
 

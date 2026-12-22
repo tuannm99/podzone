@@ -1,7 +1,10 @@
 # PZEP-0025: Products with variants, orders with lines
 
 ## Status
-Review
+Implemented — approved on 2026-12-22. Not run on `make docker-dev` yet.
+
+Decided with the approval: a new product starts in USD, and each product can use
+another currency.
 
 ## Date
 2026-12-22
@@ -335,6 +338,18 @@ page reads.
 | AC-8: existing products and orders are still there | TASK-0001, 0002 | Postgres |
 | AC-9: a viewer sees no address, email or phone | TASK-0002 | Go + E2E |
 
-## Open Questions
-- Which currency does a new product start with? Proposed: USD, changeable on each
-  product. A default for the store can come later.
+## Differences From The Proposal
+- The old Orders list is now **Fulfillment**, one row for each fulfillment order.
+  Orders is a new list with one row for each buyer's order.
+- The preferred partner of a product only decides between partners that rank equally.
+- A forced reroute is refused when the chosen partner cannot make the products or
+  ship to the country.
+- `customer_order_lines` also has `product_type` and `position`.
+- Supported currencies: USD, EUR, GBP, CAD, AUD, NZD, SGD, JPY, VND.
+- Fulfillment orders inside `orders(collection)` have an empty activity log; read it
+  from `order(id)`.
+- `RoutedOrder.candidateId` stays, deprecated.
+- Found while running it: Partner returned only part of each partner over gRPC, so
+  routing never saw product types, regions, SLA or cost. Fixed as RS21 in
+  [the recovery status](../07-problems/recovery-status-2026-12-22.md). Routing results
+  can therefore differ from before.

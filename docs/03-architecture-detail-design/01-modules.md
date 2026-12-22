@@ -117,8 +117,9 @@ flowchart LR
 ### Main modules
 
 - `store`: store aggregate, store-scoped access, and workspace-facing store metadata
-- `catalog`: product setup draft/candidate flow inside the active store context
-- `routing`: routed order aggregate, recommendation, shipment, settlement, and audit feed
+- `catalog`: products and their variants inside the active store
+- `order`: customer orders, their lines, computed status and margin
+- `routing`: splitting an order between partners, fulfillment order aggregate, recommendation, shipment, settlement, and audit feed
 - Backoffice DDD boundary: GraphQL maps transport DTOs to context usecases; repositories stay behind each context output port.
 - Cross-context calls should use domain ports or external adapters, not direct repository imports.
 

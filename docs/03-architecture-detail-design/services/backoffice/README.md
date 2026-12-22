@@ -4,7 +4,7 @@ Parent: [Services Index](../README.md)
 
 ## Purpose
 
-Store-scoped operating surface for sellers: product setup, order routing,
+Store-scoped operating surface for sellers: products, orders, routing,
 fulfillment exceptions, settlement, and partner visibility. Opens only
 after a store is provisioned and ready (see
 [onboarding](../onboarding/README.md) and
@@ -14,7 +14,8 @@ after a store is provisioned and ready (see
 
 - Store lifecycle within backoffice scope (create/activate/deactivate —
   not provisioning, that's onboarding's job).
-- Product setup draft → candidate promotion workflow.
+- Products with variants.
+- Orders with several lines, split into one fulfillment order for each partner.
 - Order routing, exception handling, shipment tracking, settlement,
   operator queue control.
 - Order activity feed (audit trail) per order/store.
@@ -39,9 +40,9 @@ after a store is provisioned and ready (see
 
 See [DB Design](./db-design.md) for the full ERD. Summary: one Postgres
 database, resolved per-tenant through `pkg/pdtenantdb` (no shared
-cross-tenant schema) — `stores`, `product_setup_drafts`,
-`product_setup_candidates`, `routed_orders`, `routed_order_activities`,
-`customer_orders`.
+cross-tenant schema) — `stores`, `products`, `product_variants`,
+`customer_orders`, `customer_order_lines`, `routed_orders`,
+`routed_order_activities`.
 
 **Correction to `docs/06-recovery/legacy-inventory.md`**: that doc lists
 backoffice as "Postgres (tenant DB via `pdtenantdb`) + Mongo (store-scoped
@@ -67,14 +68,13 @@ GraphQL-only (no REST/gRPC inbound). Schema:
 | `createStore(input)` | Mutation | |
 | `activateStore(id)` | Mutation | |
 | `deactivateStore(id)` | Mutation | |
-| `productSetupSnapshot` | Query | Draft + candidate state for current store |
-| `createProductSetupDraft(input)` | Mutation | |
-| `promoteProductSetupCandidate(input)` | Mutation | Draft → candidate |
-| `updateProductSetupCandidateStatus(id, status)` | Mutation | |
-| `routedOrders(collection)` | Query | Paginated order list |
+| `products(collection)`, `product(id)` | Query | |
+| `createProduct(input)`, `updateProduct(id, version, input)`, `setProductStatus(id, status)` | Mutation | Variants are part of the input |
+| `orders(collection)`, `order(id)` | Query | Customer orders with lines and fulfillment orders |
+| `createOrder(input)` | Mutation | Splits the order between partners |
+| `routedOrders(collection)` | Query | Paginated list of fulfillment orders |
 | `routedOrderActivities(input)` | Query | Paginated activity feed |
-| `routedOrderRecommendation(input)` | Query | Routing recommendation |
-| `createRoutedOrder(input)` | Mutation | |
+| `routedOrderRecommendation(input)` | Query | How lines for a country would be routed |
 | `forceRerouteBlockedOrder(input)` | Mutation | |
 | `advanceRoutedOrder(id)` | Mutation | |
 | `openOrderException(input)` / `updateOrderExceptionStatus(input)` | Mutation | |
@@ -158,8 +158,9 @@ in the current screen (see Frontend Surface).
 - Tenant/workspace/store isolation: `X-Store-ID` header + JWT tenant claim
   cross-checked; DB access routed per-tenant via `pdtenantdb`, no shared
   cross-tenant table.
-- Sensitive data: none stored directly beyond order/customer names already
-  present in domain tables — no payment card data, no credentials.
+- Sensitive data: buyer name, email, phone and address in `customer_orders`. Email,
+  phone and address are returned only to people with `store:update`, and never go to
+  logs or the activity log. No payment card data, no credentials.
 
 ## Observability
 
@@ -183,27 +184,16 @@ routing (via `pdtenantdb`), auth/iam/partner gRPC endpoints. See
   session/membership/permission chain, not a per-resolver ad hoc check.
 - Do not call `partner`, `auth`, or `iam` directly from a resolver —
   route through the existing adapters (`partnerdirectory`, `authz.go`).
-- `customer_orders` is the newer order aggregate (see DB Design) — new
-  order-domain work should target it, not `routed_orders`, unless
-  explicitly extending legacy behavior. Confirm which table a change
-  should touch before writing to both.
+- A customer order (`customer_orders`) is what the buyer bought; a fulfillment order
+  (`routed_orders`) is the part one partner makes. Shipment, issues and settlement
+  belong to the fulfillment order.
 
 ## Frontend Surface
 
-Dedicated MFE remote: `frontend/apps/backoffice`. Routes
-(`frontend/apps/backoffice/src/routes.ts`), all under `/t/$tenantId/*`:
+`frontend-v2/src/app/features/backoffice`, under `/t/:tenantId`: home, `stores`,
+`products`, `products/new`, `products/:productId`, `orders`, `orders/new`,
+`orders/:orderId`, `fulfillment` and `members`.
 
-- **Home** — `/t/$tenantId` (`pages/home/`)
-- **Orders** — `/t/$tenantId/orders` (`pages/orders/` — has `shared/`,
-  `hooks/`, `panels/`, `order-card/` subfolders; largest page area)
-- **Order Audit** — `/t/$tenantId/orders/audit` (`pages/order-audit/`)
-- **Order Finance** — `/t/$tenantId/orders/finance` (`pages/order-finance/`)
-- **Partners** — `/t/$tenantId/partners` and
-  `/t/$tenantId/partners/$partnerId` (`pages/partners/`)
-- **Product Setup** — `/t/$tenantId/products/setup` (`pages/product-setup/`)
-
-Each route is wrapped with `remotePage()` from
-`@podzone/shared/ui/remotePage` for error isolation (see
-[MFE Federation Contract](../../14-mfe-federation-contract.md)). ViewModel
-pattern and state conventions: `agent/SOLID_STYLE_GUIDE.md` — not
-re-explained here.
+The frozen `frontend/apps/backoffice` calls operations that were removed with
+[PZEP-0025](../../../09-pzep/PZEP-0025-product-and-order-model.md); its product and
+order screens no longer work.
