@@ -1,10 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth/auth.service';
+import { renewSession } from '../../core/http/auth.interceptor';
 import { httpErrorMessage } from '../../core/http/http-error';
+import { TokenStorageService } from '../../core/storage/token-storage.service';
 
 // Ported from frontend/packages/shared/services/backofficeGraphql.ts. Lives
 // under features/backoffice (not shared/) because it is scoped to one
@@ -53,6 +56,8 @@ function isReadOperation(document: string): boolean {
 export class BackofficeGraphqlService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly tokenStorage = inject(TokenStorageService);
 
   // storeId is optional: some backoffice queries (e.g. `stores`, the
   // tenant-level store list) are tenant-scoped only and must omit
@@ -74,6 +79,16 @@ export class BackofficeGraphqlService {
 
     try {
       let payload = await this.post<T>(query, variables, headers);
+
+      // GraphQL errors come with HTTP 200, so the interceptor does not see an
+      // expired token. The request was refused before anything ran, so
+      // mutations can be resent too.
+      if (
+        payload.errors?.[0]?.extensions?.code === 'UNAUTHENTICATED' &&
+        (await renewSession(this.tokenStorage, this.router))
+      ) {
+        payload = await this.post<T>(query, variables, headers);
+      }
 
       // Another tab moved the shared session to a different workspace. Move it
       // back to this page's workspace and resend, for reads only.

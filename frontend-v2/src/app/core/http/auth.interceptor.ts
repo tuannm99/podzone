@@ -55,6 +55,19 @@ function refreshAccessToken(tokenStorage: TokenStorageService): Promise<string |
   return refreshInFlight;
 }
 
+/** Returns a new access token, or ends the session and goes to sign-in. */
+export async function renewSession(
+  tokenStorage: TokenStorageService,
+  router: Router,
+): Promise<string | null> {
+  const token = await refreshAccessToken(tokenStorage);
+  if (!token) {
+    tokenStorage.clearAll();
+    void router.navigateByUrl('/login');
+  }
+  return token;
+}
+
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const tokenStorage = inject(TokenStorageService);
   const router = inject(Router);
@@ -72,13 +85,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => error);
       }
 
-      return from(refreshAccessToken(tokenStorage)).pipe(
+      return from(renewSession(tokenStorage, router)).pipe(
         switchMap((nextToken) => {
-          if (!nextToken) {
-            tokenStorage.clearAll();
-            void router.navigateByUrl('/login');
-            return throwError(() => error);
-          }
+          if (!nextToken) return throwError(() => error);
           const retriedReq = req.clone({
             setHeaders: { Authorization: `Bearer ${nextToken}` },
             context: req.context.set(RETRIED, true),

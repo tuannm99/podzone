@@ -1,7 +1,7 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
 import { environment } from '../../../environments/environment';
@@ -72,6 +72,42 @@ describe('BackofficeGraphqlService tenant mismatch', () => {
     );
 
     expect(await result).toEqual({ success: false, message: 'membership not found' });
+  });
+
+  describe('expired token', () => {
+    const EXPIRED = {
+      errors: [{ message: 'invalid token', extensions: { code: 'UNAUTHENTICATED' } }],
+    };
+    const mutation = 'mutation Create { createStore { id } }';
+    const refresh = vi.fn();
+
+    beforeEach(() => {
+      vi.stubGlobal('fetch', refresh);
+      TestBed.inject(TokenStorageService).setRefreshToken('refresh-1');
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('renews the token and resends once, mutations included', async () => {
+      refresh.mockResolvedValue({ ok: true, json: async () => ({ jwtToken: tokenFor('A') }) });
+      const result = graphql.query(mutation, undefined, { tenantId: 'A' });
+      backend.expectOne(environment.graphqlApiUrl).flush(EXPIRED);
+
+      const resent = await vi.waitFor(() => backend.expectOne(environment.graphqlApiUrl));
+      expect(resent.request.headers.get('Authorization')).toBe(`Bearer ${tokenFor('A')}`);
+      resent.flush(EXPIRED);
+      expect(await result).toEqual({ success: false, message: 'invalid token' });
+    });
+
+    it('goes to sign-in when the session is over', async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      refresh.mockResolvedValue({ ok: false });
+      const result = graphql.query(mutation, undefined, { tenantId: 'A' });
+      backend.expectOne(environment.graphqlApiUrl).flush(EXPIRED);
+
+      expect(await result).toMatchObject({ success: false });
+      expect(navigate).toHaveBeenCalledWith('/login');
+      expect(TestBed.inject(TokenStorageService).getToken()).toBeFalsy();
+    });
   });
 
   it('never resends a mutation', async () => {

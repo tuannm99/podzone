@@ -99,8 +99,13 @@ func NewTenantAuthorizer(p authClientParams) (TenantAuthorizer, error) {
 
 func (a *authTenantAuthorizer) AuthorizeTenant(ctx context.Context, sessionID, userID, tenantID string) error {
 	sessionResp, err := a.authClient.GetSession(ctx, &pbauthv1.GetSessionRequest{SessionId: sessionID})
+	if code := status.Code(err); code == codes.NotFound || code == codes.Unauthenticated {
+		return fmt.Errorf("session not found")
+	}
 	if err != nil {
-		return mapAuthzError("session validation failed", err)
+		// Not an UNAUTHENTICATED answer: clients end the session on that one, and
+		// an outage of auth says nothing about the session.
+		return mapAuthzError("auth service check failed", err)
 	}
 	session := sessionResp.GetSession()
 	if session == nil {

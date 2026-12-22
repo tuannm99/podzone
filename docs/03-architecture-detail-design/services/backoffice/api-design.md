@@ -97,6 +97,11 @@ Returned in `errors[].extensions.code`: `UNAUTHENTICATED`, `FORBIDDEN` (with
 `permission` and `resource`), `TENANT_MISMATCH`, `NOT_FOUND`,
 `FAILED_PRECONDITION`, `INTERNAL`.
 
+A client that receives `UNAUTHENTICATED` (HTTP status 200, like every GraphQL
+error) refreshes its access token and resends the request once. Nothing has run
+at that point, so this is safe for mutations too. A failure to reach auth is
+`INTERNAL`, not `UNAUTHENTICATED`.
+
 A client that receives `TENANT_MISMATCH` may switch the session back to its own
 tenant and resend a query. It must not resend a mutation automatically. See
 [PZEP-0021](../../../09-pzep/PZEP-0021-frontend-v2-workspace-entry.md).
