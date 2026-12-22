@@ -78,8 +78,9 @@ kịch bản đó. Khi cả 6 pass, cập nhật `STATUS_CURRENT.md`,
 3. **RS6:** đã code theo
    [PZEP-0022](../09-pzep/PZEP-0022-google-sign-in-on-frontend-v2.md), còn thử với
    Google OAuth client thật. RS13 (người được thêm bằng email) đã sửa cho
-   Google; đặt mật khẩu qua email chờ duyệt ở
-   [PZEP-0023](../09-pzep/PZEP-0023-email-verification-and-password-setup.md).
+   Google. Xác minh email và đặt mật khẩu qua email đã code theo
+   [PZEP-0023](../09-pzep/PZEP-0023-email-verification-and-password-setup.md), còn
+   thử trên Docker dev.
 4. Đưa kịch bản 1 thành test Playwright tự động. Là dependency mới nên cần
    quyết định riêng.
 

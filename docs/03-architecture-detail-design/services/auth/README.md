@@ -174,7 +174,9 @@ only, no inbound gRPC).
 ## Config
 
 Loaded via `pkg/pdconfig` (`internal/auth/config/auth_config.go`):
-`JWT_SECRET`, `JWT_KEY`, `APP_REDIRECT_URL`, IAM gRPC host/port. See
+`JWT_SECRET`, `JWT_KEY`, `APP_REDIRECT_URL`, `APP_PUBLIC_URL`, `SMTP_HOST`,
+`SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TLS`
+(`starttls`, `tls` or `none`; mail is off without `SMTP_HOST`), IAM gRPC host/port. See
 `docs/00-governance/twelve-factor.md` Factor III — never hardcode these,
 never commit a real value.
 

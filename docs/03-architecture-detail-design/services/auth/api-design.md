@@ -59,7 +59,11 @@ below). 19 RPCs.
 | RPC | HTTP | Request | Response | Errors |
 |---|---|---|---|---|
 | `Login` | `POST /auth/v1/login` | `username, password` | `jwt_token, user_info, refresh_token` | `Unauthenticated` (wrong password/not found) |
-| `Register` | `POST /auth/v1/register` | `username, password, email` | same as `Login` | `InvalidArgument` (duplicate username/email). Usernames starting with `google_` or `invited_` are reserved, a username must not contain `@`, and an email must |
+| `Register` | `POST /auth/v1/register` | `username, password, email` | same as `Login` | `InvalidArgument` (duplicate username/email, or a password outside 8 characters to 72 bytes). Usernames starting with `google_` or `invited_` are reserved, a username must not contain `@`, and an email must |
+| `SendVerificationEmail` | `POST /auth/v1/email:send-verification` | — (signed-in user) | `{}` | `Unauthenticated`, `ResourceExhausted`, `Unavailable` (mail is off) |
+| `VerifyEmail` | `POST /auth/v1/email:verify` | `token` (signed-in user, who must own the link) | `{}` | `Unauthenticated`, `InvalidArgument` (unusable link) |
+| `ForgotPassword` | `POST /auth/v1/password:forgot` | `email` | `{}`, the same whether or not there is an account | `Unavailable` (mail is off) |
+| `ResetPassword` | `POST /auth/v1/password:reset` | `token, password`, and `username` for the first password | `{}`; ends every session | `InvalidArgument` (unusable link, password or username) |
 | `GoogleLogin` | `GET /auth/v1/google/login` | `redirect_after_login` | `redirect_url` | — |
 | `GoogleCallback` | `GET /auth/v1/google/callback` | `state, code` | `exchange_code, redirect_url, user_info` | None in normal operation: a failure redirects to `APP_REDIRECT_URL?error=<code>`, see below |
 | `ExchangeGoogleLogin` | `POST /auth/v1/google/exchange` | `exchange_code` | same as `Login` | `Unauthenticated`/`Internal` |
@@ -75,7 +79,7 @@ below). 19 RPCs.
 | `RevokeSession` | `DELETE /auth/v1/sessions/{session_id}` | `session_id` | `{}` | `NotFound` |
 | `ListAuditLogs` | `GET /auth/v1/audit-logs` | `page_size` (legacy), `collection` | `logs, page_info` | — |
 | `GetUserByIdentity` | internal only, no HTTP annotation | `identity` | `user_info` | `NotFound` |
-| `EnsureUserByEmail` | internal only, no HTTP annotation | `email` (matches the email only, never a username) | `user_info, created` | — |
+| `EnsureUserByEmail` | internal only, no HTTP annotation | `email` (matches the email only, never a username) | `user_info, created, unclaimed`. A created account gets a mail to set its password. `unclaimed`: nobody has signed in yet and only the owner of the email can | — |
 | `GetUserByID` | internal only, no HTTP annotation | `user_id` | `user_info` | `NotFound` |
 | `ListUsers` | internal only, no HTTP annotation | `collection` | `users, page_info` | — (see proto comment: "Internal directory query. Public IAM management APIs authorize callers before proxying directory results.") |
 
@@ -83,7 +87,8 @@ Error mapping (`authStatusError` in `auth_server.go`): `ErrUserNotFound` →
 `NotFound`; `ErrWrongPassword` → `Unauthenticated`;
 `ErrUserAlreadyExists`/`ErrUsernameExisted`/`ErrEmailExisted`/
 `ErrInvalidUsername`/`ErrInvalidEmail`/`ErrInvalidSessionPolicy`/
-`ErrInvalidUserID` → `InvalidArgument`;
+`ErrInvalidUserID`/`ErrInvalidPassword`/`ErrEmailTokenInvalid` → `InvalidArgument`;
+`ErrTooManyEmails` → `ResourceExhausted`; `ErrMailUnavailable` → `Unavailable`;
 `ErrSessionNotFound`/`ErrSessionRevoked`/`ErrRefreshTokenInvalid`/
 `ErrRefreshTokenExpired` → `Unauthenticated`; everything else → `Internal`.
 

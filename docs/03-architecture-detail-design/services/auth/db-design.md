@@ -4,7 +4,7 @@ Parent: [Services Index](../README.md) · [auth README](./README.md)
 
 Database: **Postgres**, single schema (no `pkg/pdtenantdb` tenant-routing —
 auth is platform-scoped, not tenant-scoped storage). Migrations:
-`internal/auth/migrations/authsql/` (goose, files `0001`–`0024`, not all
+`internal/auth/migrations/authsql/` (goose, files `0001`–`0025`, not all
 numbers present — gaps are migrations owned by other services sharing the
 same goose sequence numbering convention, not missing files here).
 
@@ -17,7 +17,7 @@ Only edges backed by an actual `REFERENCES` constraint in the migrations
 are drawn as relationships. Cross-table associations that exist only as a
 plain column (no FK constraint) are called out as **logical references**
 in the owning table's attribute block, not drawn as an edge. Auth only has
-7 tables, but a single diagram mixing identity, session, audit, and the
+8 tables, but a single diagram mixing identity, session, audit, and the
 IAM read-model still reads as clutter — so it is split into a one-screen
 overview plus one diagram per concern below, matching the table headings
 in `## Tables`. Attribute blocks here keep only PK/FK/UK columns and
@@ -30,11 +30,17 @@ erDiagram
     users ||--o{ auth_sessions : "user_id"
     users ||--o{ auth_audit_logs : "actor_user_id"
     auth_sessions ||--o{ auth_refresh_tokens : "session_id"
+    users ||--o{ auth_email_tokens : "user_id"
 
     users {
         bigint id PK
         text username UK
         text email UK
+    }
+    auth_email_tokens {
+        text id PK
+        bigint user_id FK
+        text token_hash UK "sha256 hex, secret"
     }
     auth_sessions {
         text id PK
@@ -148,6 +154,7 @@ per human identity across the whole platform).
 | `full_name`, `middle_name`, `first_name`, `last_name`, `address`, `initial_from` | `TEXT` | no | `''` | |
 | `age` | `SMALLINT` | no | `0` | |
 | `dob` | `TIMESTAMPTZ` | no | `now()` | |
+| `email_verified_at` | `TIMESTAMPTZ` | yes | — | when the owner proved to control `email`; null means not verified |
 | `created_at`, `updated_at` | `TIMESTAMPTZ` | no | `now()` | |
 
 Indexes: `idx_users_email`, `idx_users_username` (both non-unique btree —
@@ -188,6 +195,24 @@ Owner: auth. Scope: platform.
 | `revoked_at` | `TIMESTAMPTZ` | yes | — | |
 
 Index: `idx_auth_refresh_tokens_session_id`.
+
+### `auth_email_tokens`
+
+Owner: auth. Scope: platform. One-time links sent by mail, see
+[PZEP-0023](../../../09-pzep/PZEP-0023-email-verification-and-password-setup.md).
+A new token deletes the older ones of the same user and purpose.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | `TEXT` | no | — | PK |
+| `user_id` | `BIGINT` | no | — | FK → `users.id` `ON DELETE CASCADE` |
+| `purpose` | `TEXT` | no | — | `verify_email` \| `set_password` |
+| `email` | `TEXT` | no | — | address it was sent to; the token works only while it is still the user's |
+| `token_hash` | `TEXT` | no | — | **secret** — SHA-256 hex of the raw token, `UNIQUE` |
+| `created_at`, `expires_at` | `TIMESTAMPTZ` | no | `now()` (created) | |
+| `used_at` | `TIMESTAMPTZ` | yes | — | set by the statement that checks the token |
+
+Index: `idx_auth_email_tokens_user_purpose (user_id, purpose)`.
 
 ### `auth_audit_logs`
 

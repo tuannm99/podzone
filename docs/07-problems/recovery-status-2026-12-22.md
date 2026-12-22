@@ -161,7 +161,7 @@ RS6 đã làm theo
 trên trình duyệt với code auth và gateway thật, Postgres, Redis, nhưng Google và
 IAM giả lập. Chưa thử với Google OAuth client thật.
 
-### RS13: Người được thêm vào workspace bằng email không đăng nhập được (P2, đã sửa cho Google)
+### RS13: Người được thêm vào workspace bằng email không đăng nhập được (P2, đã sửa)
 
 Thêm thành viên bằng email chưa có tài khoản sẽ tạo user không mật khẩu, không
 username. Người đó không đăng ký được (email đã tồn tại), không đăng nhập bằng
@@ -169,9 +169,10 @@ mật khẩu được, và Google trả `account_exists`. Ngoài ra chỉ tạo 
 vậy, vì username rỗng phải là duy nhất.
 
 Đã sửa: tài khoản mời có username riêng (`invited_<uuid>`), và người có email đó
-nhận tài khoản khi đăng nhập Google lần đầu. Người không dùng Google vẫn cần luồng
-đặt mật khẩu qua email, thiết kế ở
-[PZEP-0023](../09-pzep/PZEP-0023-email-verification-and-password-setup.md) (chờ duyệt).
+nhận tài khoản khi đăng nhập Google lần đầu. Người không dùng Google nhận
+email có link để chọn username và mật khẩu, theo
+[PZEP-0023](../09-pzep/PZEP-0023-email-verification-and-password-setup.md). Còn
+thử trên Docker dev.
 
 ## Thứ tự làm
 

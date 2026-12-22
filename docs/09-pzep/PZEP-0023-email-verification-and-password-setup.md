@@ -1,12 +1,14 @@
 # PZEP-0023: Email verification and password setup
 
 ## Status
-Draft — needs owner approval before implementation.
+Implementing — approved by the owner 2026-12-22. Code done; QA on Docker dev is
+open.
 
 ## Date
 2026-12-22
 
 ## Related Commit
+[PR #5](https://github.com/tuannm99/podzone/pull/5)
 
 ## Requirement Sources
 - Feature: RS13 in [Recovery status, 2026-12-22](../07-problems/recovery-status-2026-12-22.md)
@@ -64,6 +66,9 @@ invite, while its address is unverified. The administrator sees that the person
 must verify first. Accounts created by email are accepted, because only the
 owner of the address can enter them.
 
+A Google account has no password. "Forgot password" for one sends a mail that says
+to sign in with Google, without a link to set a password.
+
 **Existing accounts.** Google accounts (`google_<sub>`) are marked verified by
 the migration. Password accounts start unverified. They keep signing in and keep
 their memberships; a banner offers to send the verification mail.
@@ -117,11 +122,16 @@ sequenceDiagram
 | RPC | HTTP | Request | Response |
 |---|---|---|---|
 | `SendVerificationEmail` | `POST /auth/v1/email:send-verification` | signed-in user | `{}` |
-| `VerifyEmail` | `POST /auth/v1/email:verify` | `token` | `{}` |
+| `VerifyEmail` | `POST /auth/v1/email:verify` | signed-in user, `token` | `{}` |
 | `ForgotPassword` | `POST /auth/v1/password:forgot` | `email` | `{}`, always the same |
 | `ResetPassword` | `POST /auth/v1/password:reset` | `token, password, username` (first password only) | `{}` |
 
 - `ResetPassword` returns no tokens; the person signs in afterwards.
+- `VerifyEmail` works only for the account the link was sent for. Otherwise
+  somebody could register another person's address and get it verified when that
+  person opens the mail.
+- Internal: `EnsureUserByEmailResponse.unclaimed` is true when nobody has signed
+  in to the account yet. IAM accepts such an account although it is not verified.
 - `UserInfo.email_verified` exists in the contract and is filled from now on.
 
 ## DB Contract Changes
@@ -150,9 +160,13 @@ Index on `(user_id, purpose)`. Rolling back drops the table and the column.
 - None. `tenant:manage_members` still guards adding members.
 
 ## Error Codes
-- `EMAIL_TOKEN_INVALID` (400): unknown, used, replaced or expired.
-- `EMAIL_NOT_VERIFIED` (409): IAM refuses access for an unverified address.
-- `PASSWORD_INVALID` (400), `RATE_LIMITED` (429).
+Like the rest of auth and IAM, these are gRPC codes with a message:
+
+- `InvalidArgument` (400): the link is unknown, used, replaced or expired; the
+  password or username is not allowed.
+- `FailedPrecondition` (400): IAM refuses access for an unverified address.
+- `ResourceExhausted` (429): too many verification mails.
+- `Unavailable` (503): mail is off or the queue is full.
 
 ## Data Ownership
 - Auth owns verification and tokens. IAM reads `email_verified` through the
@@ -163,19 +177,23 @@ Index on `(user_id, purpose)`. Rolling back drops the table and the column.
 - Account discovery: `ForgotPassword` answers the same, equally fast, whether the
   address exists or not.
 - Abuse: at most 1 mail per minute and 5 per hour for each address, counted in
-  Redis. Limits by client IP belong to the gateway and are not part of this.
+  Redis. `ForgotPassword` drops a request over the limit without saying so. The
+  one mail of a new account is counted but always sent. Limits by client IP belong to the gateway and are not part of this.
 - Tenant isolation: unchanged.
 - Sensitive data: tokens, links and addresses are never logged.
 
 ## Observability
 - Logs: purpose, user id and result of each send.
-- Metrics: mails sent and failed; tokens used and refused.
+- Metrics: none. The services have no metrics library, and adding one is a
+  separate decision. Count the `Mail sent` and `Mail not sent` log lines.
 
 ## Configuration And Rollout
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` (secret),
   `SMTP_FROM`, `SMTP_TLS`, and `APP_PUBLIC_URL` for links.
 - Without SMTP settings the services run and log that mail is off.
-- The IAM check has a switch, `iam.require_verified_email`: on in Docker dev, off
+- With `SMTP_HOST` set, auth does not start if the other settings are incomplete.
+- The IAM check has a switch, `iam.require_verified_email` (or
+  `IAM_REQUIRE_VERIFIED_EMAIL`): on in Docker dev, off
   elsewhere until mail works there. Otherwise nobody could be added by email.
 
 ## Alternatives Considered
@@ -229,6 +247,6 @@ Cons:
 | AC-6: existing users still sign in and keep their workspaces | TASK-0001 | Go + QA |
 
 ## Open Questions
-- May unverified accounts sign in and create their own workspace? Proposed: yes.
+- Decided: unverified accounts may sign in and create their own workspace.
 - Which SMTP provider will staging and production use? Not needed to start;
   Docker dev uses Mailpit.

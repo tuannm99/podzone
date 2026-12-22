@@ -68,6 +68,10 @@ actually intended for new callers. Grouped by domain area:
 | Service control policies (org-level) | `AttachServiceControlPolicy`, `DetachServiceControlPolicy`, `ListServiceControlPolicies` | Platform admin |
 | Directory | `ListDirectoryUsers`, `ListUserTenants`, `ListPermissions` | `frontend/apps/iam` directory section |
 
+With `iam.require_verified_email` on, `AddTenantMemberByIdentity` by email and
+`AcceptTenantInvite` answer `FailedPrecondition` for an account that has not
+verified its email. Turn it on only where auth can send mail.
+
 `AddTenantMemberByIdentity` treats an identity with an `@` as an email and matches
 emails only, creating an unclaimed account when there is none. Any other identity
 must be an existing account.
