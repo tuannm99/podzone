@@ -83,6 +83,24 @@ per-field `InterceptField`) before reaching a resolver — see Runtime Flows
 in [README.md](./README.md#runtime-flows) for that request path, not
 repeated here.
 
+### Request scope headers
+
+| Header | Rule |
+|---|---|
+| `Authorization` | Required. The tenant always comes from the token's `active_tenant_id`. |
+| `X-Tenant-ID` | Optional. When present it must equal the token's tenant, otherwise the request fails with `TENANT_MISMATCH` before authorization runs. It never selects the tenant. |
+| `X-Store-ID` | Required by store-scoped operations. |
+
+### Error codes
+
+Returned in `errors[].extensions.code`: `UNAUTHENTICATED`, `FORBIDDEN` (with
+`permission` and `resource`), `TENANT_MISMATCH`, `NOT_FOUND`,
+`FAILED_PRECONDITION`, `INTERNAL`.
+
+A client that receives `TENANT_MISMATCH` may switch the session back to its own
+tenant and resend a query. It must not resend a mutation automatically. See
+[PZEP-0021](../../../09-pzep/PZEP-0021-frontend-v2-workspace-entry.md).
+
 ## C4: Sequences Per Usecase
 
 ### Create Routed Order Recommendation → Create Routed Order

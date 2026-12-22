@@ -13,6 +13,7 @@ const (
 	graphQLErrorCodeUnauthenticated = "UNAUTHENTICATED"
 	graphQLErrorCodeForbidden       = "FORBIDDEN"
 	graphQLErrorCodeNotFound        = "NOT_FOUND"
+	graphQLErrorCodeTenantMismatch  = "TENANT_MISMATCH"
 	graphQLErrorCodeFailed          = "FAILED_PRECONDITION"
 	graphQLErrorCodeInternal        = "INTERNAL"
 )
@@ -38,6 +39,7 @@ func graphQLError(ctx context.Context, err error) *gqlerror.Error {
 
 	var permissionErr *PermissionDeniedError
 	var permissionMappingErr *PermissionMappingError
+	var tenantMismatchErr *TenantMismatchError
 	switch {
 	case errors.As(err, &permissionErr):
 		gqlErr.Message = permissionErr.Error()
@@ -48,6 +50,9 @@ func graphQLError(ctx context.Context, err error) *gqlerror.Error {
 		gqlErr.Message = permissionMappingErr.Error()
 		gqlErr.Extensions["code"] = graphQLErrorCodeInternal
 		gqlErr.Extensions["field"] = permissionMappingErr.Object + "." + permissionMappingErr.Field
+	case errors.As(err, &tenantMismatchErr):
+		gqlErr.Message = tenantMismatchErr.Error()
+		gqlErr.Extensions["code"] = graphQLErrorCodeTenantMismatch
 	case isUnauthenticatedError(err):
 		gqlErr.Extensions["code"] = graphQLErrorCodeUnauthenticated
 	case isNotFoundError(err):

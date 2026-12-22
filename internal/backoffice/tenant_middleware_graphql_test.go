@@ -33,6 +33,7 @@ import (
 	"github.com/tuannm99/podzone/internal/backoffice/runtime/storeaccess"
 	"github.com/tuannm99/podzone/internal/backoffice/runtime/tenancy"
 	"github.com/tuannm99/podzone/pkg/collection"
+	"github.com/tuannm99/podzone/pkg/pdlog"
 	"github.com/tuannm99/podzone/pkg/toolkit"
 	"github.com/vektah/gqlparser/v2/ast"
 )
@@ -309,6 +310,36 @@ func TestTenantMiddlewareGraphQLRejectsBootstrapFailure(t *testing.T) {
 	assert.Contains(t, payload.Errors[0].Message, "tenant bootstrap failed")
 }
 
+func TestTenantMiddlewareGraphQLRejectsTenantMismatch(t *testing.T) {
+	tokenUC := authdomain.NewTokenUsecase(authconfig.AuthConfig{
+		JWTSecret: "secret",
+		JWTKey:    "app-key",
+	})
+	token, err := tokenUC.CreateJwtTokenForSession(authentity.User{
+		Id:       42,
+		Email:    "ops@podzone.io",
+		Username: "ops",
+	}, "tenant-b", "session-3")
+	require.NoError(t, err)
+
+	// No expectations: authorization, bootstrap and resolvers must not run.
+	srv := newBackofficeGraphQLTestServer(t, backofficemocks.NewMockTenantAuthorizer(t), &resolver.Resolver{
+		ProductSetupUsecase: cataloginputmocks.NewMockProductSetupUsecase(t),
+		OrderRoutingUsecase: operationsmocks.NewMockOrderRoutingUsecase(t),
+	}, backofficemocks.NewMockTenantBootstrapper(t), nil)
+
+	rec := doGraphQLRequest(t, srv, "Bearer "+token, map[string]string{
+		"X-Tenant-ID": "tenant-a",
+	})
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	var payload graphQLResponse
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &payload))
+	require.Len(t, payload.Errors, 1)
+	assert.Equal(t, graphQLErrorCodeTenantMismatch, payload.Errors[0].Extensions["code"])
+	assert.Empty(t, payload.Data.RoutedOrders.Items)
+}
+
 func newBackofficeGraphQLTestServer(
 	t *testing.T,
 	authz TenantAuthorizer,
@@ -329,7 +360,7 @@ func newBackofficeGraphQLTestServer(
 			JWTSecret: "secret",
 			JWTKey:    "app-key",
 		},
-	}, authz, tenancy.New(bootstrapper, storeAccess, nil)))
+	}, authz, tenancy.New(bootstrapper, storeAccess, nil), pdlog.NopLogger{}))
 	return srv
 }
 

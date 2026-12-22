@@ -11,6 +11,7 @@ import (
 	boconfig "github.com/tuannm99/podzone/internal/backoffice/config"
 	"github.com/tuannm99/podzone/internal/backoffice/runtime/scope"
 	"github.com/tuannm99/podzone/internal/backoffice/runtime/tenancy"
+	"github.com/tuannm99/podzone/pkg/pdlog"
 	"github.com/tuannm99/podzone/pkg/toolkit"
 	"google.golang.org/grpc/metadata"
 )
@@ -20,6 +21,18 @@ type TenantMiddleware struct {
 	authCfg    boconfig.RPCConfig
 	authorizer TenantAuthorizer
 	tenancy    tenancy.Runtime
+	logger     pdlog.Logger
+}
+
+// TenantMismatchError reports a request whose X-Tenant-ID contradicts the
+// tenant the session token is scoped to.
+type TenantMismatchError struct {
+	RequestedTenantID string
+	ActiveTenantID    string
+}
+
+func (e *TenantMismatchError) Error() string {
+	return "requested tenant does not match the active tenant"
 }
 
 type backofficeJWTClaims struct {
@@ -34,11 +47,13 @@ func NewTenantMiddleware(
 	cfg boconfig.Config,
 	authorizer TenantAuthorizer,
 	tenancyRuntime tenancy.Runtime,
+	logger pdlog.Logger,
 ) *TenantMiddleware {
 	return &TenantMiddleware{
 		authCfg:    cfg.Auth,
 		authorizer: authorizer,
 		tenancy:    tenancyRuntime,
+		logger:     logger,
 	}
 }
 
@@ -68,6 +83,18 @@ func (m *TenantMiddleware) InterceptOperation(
 
 	tenantID, err := resolveTenantID(activeTenantID)
 	if err != nil {
+		return func(ctx context.Context) *graphql.Response {
+			return graphQLErrorResponse(ctx, err)
+		}
+	}
+
+	if err := checkRequestedTenant(op.Headers.Get("X-Tenant-ID"), tenantID); err != nil {
+		m.logger.Warn(
+			"Rejected backoffice request for a non-active tenant",
+			"requested_tenant_id", err.RequestedTenantID,
+			"active_tenant_id", err.ActiveTenantID,
+			"user_id", userID,
+		)
 		return func(ctx context.Context) *graphql.Response {
 			return graphQLErrorResponse(ctx, err)
 		}
@@ -190,6 +217,16 @@ func resolveTenantID(claimTenantID string) (string, error) {
 		return "", fmt.Errorf("authorization token missing active_tenant_id")
 	}
 	return claimTenantID, nil
+}
+
+// checkRequestedTenant treats X-Tenant-ID as an assertion about the token, never
+// as the source of the tenant. An absent header asserts nothing.
+func checkRequestedTenant(requestedTenantID, activeTenantID string) *TenantMismatchError {
+	requestedTenantID = strings.TrimSpace(requestedTenantID)
+	if requestedTenantID == "" || requestedTenantID == activeTenantID {
+		return nil
+	}
+	return &TenantMismatchError{RequestedTenantID: requestedTenantID, ActiveTenantID: activeTenantID}
 }
 
 func permissionForField(objectName, fieldName string) (string, bool) {

@@ -11,6 +11,7 @@ import (
 	boconfig "github.com/tuannm99/podzone/internal/backoffice/config"
 	backofficemocks "github.com/tuannm99/podzone/internal/backoffice/mocks"
 	"github.com/tuannm99/podzone/internal/backoffice/runtime/tenancy"
+	"github.com/tuannm99/podzone/pkg/pdlog"
 )
 
 func TestIdentityFromAuthorization_ReadsUserAndActiveTenant(t *testing.T) {
@@ -32,7 +33,7 @@ func TestIdentityFromAuthorization_ReadsUserAndActiveTenant(t *testing.T) {
 			JWTSecret: "secret",
 			JWTKey:    "app-key",
 		},
-	}, authz, tenancy.New(bootstrapper, nil, nil))
+	}, authz, tenancy.New(bootstrapper, nil, nil), pdlog.NopLogger{})
 
 	userID, tenantID, sessionID, err := m.identityFromAuthorization("Bearer " + token)
 	require.NoError(t, err)
@@ -53,6 +54,17 @@ func TestResolveTenantID(t *testing.T) {
 		require.Error(t, err)
 		assert.Empty(t, tenantID)
 	})
+}
+
+func TestCheckRequestedTenant(t *testing.T) {
+	assert.Nil(t, checkRequestedTenant("", "tenant-1"))
+	assert.Nil(t, checkRequestedTenant("  ", "tenant-1"))
+	assert.Nil(t, checkRequestedTenant(" tenant-1 ", "tenant-1"))
+
+	err := checkRequestedTenant("tenant-2", "tenant-1")
+	require.NotNil(t, err)
+	assert.Equal(t, "tenant-2", err.RequestedTenantID)
+	assert.Equal(t, "tenant-1", err.ActiveTenantID)
 }
 
 func TestPermissionForField(t *testing.T) {
