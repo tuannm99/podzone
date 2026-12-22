@@ -5,6 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
+import { AuthService } from '../../../core/auth/auth.service';
 import { httpErrorMessage } from '../../../core/http/http-error';
 import { activeProvisioningStatuses, type StoreReadiness, type StoreRequest } from './store.types';
 
@@ -28,6 +29,7 @@ function slugify(value: string): string {
 @Injectable()
 export class OnboardingStoreService {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly paramMap = toSignal(inject(ActivatedRoute).paramMap, { requireSync: true });
@@ -39,9 +41,14 @@ export class OnboardingStoreService {
   readonly creating = this._creating.asReadonly();
   readonly retryingId = this._retryingId.asReadonly();
 
+  // Another tab may have moved the shared session to a different workspace, and
+  // onboarding refuses a tenant that is not the active one, so every action
+  // first makes this page's workspace active. No request is sent when it is.
   readonly requests = resource({
     params: () => (this.tenantId() ? { tenantId: this.tenantId() } : undefined),
     loader: async ({ params }) => {
+      const active = await this.auth.ensureActiveTenant(params.tenantId);
+      if (!active.success) throw new Error(active.message);
       const result = await this.listStoreRequests(params.tenantId);
       if (!result.success) throw new Error(result.message);
       return result.data;
@@ -79,6 +86,8 @@ export class OnboardingStoreService {
 
   constructor() {
     const timer = setInterval(() => {
+      // A background tab must not pull the shared session back to its workspace.
+      if (document.hidden) return;
       const hasActiveProvisioning = this.stores().some((request) =>
         activeProvisioningStatuses.includes(request.status),
       );
@@ -98,6 +107,8 @@ export class OnboardingStoreService {
 
     this._creating.set(true);
     try {
+      const active = await this.auth.ensureActiveTenant(tenantId);
+      if (!active.success) return { success: false, message: active.message };
       await firstValueFrom(
         this.http.post<StoreRequest>(
           `${environment.onboardingApiUrl}/onboarding/v1/requests`,
@@ -122,6 +133,8 @@ export class OnboardingStoreService {
 
     this._retryingId.set(requestId);
     try {
+      const active = await this.auth.ensureActiveTenant(tenantId);
+      if (!active.success) return { success: false, message: active.message };
       await firstValueFrom(
         this.http.post(
           `${environment.onboardingApiUrl}/onboarding/v1/requests/${encodeURIComponent(requestId)}/retry`,

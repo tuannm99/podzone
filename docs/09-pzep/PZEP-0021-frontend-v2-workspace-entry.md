@@ -225,7 +225,7 @@ protos, migrations or `frontend/`; new dependencies.
 - The user can edit the slug. It is prefilled from the name, because slugs are
   unique across the platform and a conflict must be fixable.
 
-## Known Limits
-- The store chooser calls onboarding, not Backoffice. If another tab switches
-  workspace while it is open, onboarding rejects its requests and the page shows
-  an error until it is reloaded. No wrong data is shown. Tracked as RS12.
+## Follow-up
+- The store chooser calls onboarding, which also refuses a tenant that is not
+  active. It makes its own workspace active before each call, and stops polling
+  while its tab is hidden (RS12).

@@ -75,6 +75,14 @@ export class OrganizationsService {
     },
   });
 
+  // `value()` throws while the resource is in its error state.
+  readonly rows = computed(() =>
+    this.organizations.hasValue() ? this.organizations.value().items : [],
+  );
+  readonly total = computed(() =>
+    this.organizations.hasValue() ? this.organizations.value().pageInfo.total : 0,
+  );
+
   readonly members = resource({
     params: () => (this._selectedOrgId() ? { orgId: this._selectedOrgId() } : undefined),
     loader: async ({ params }) => {

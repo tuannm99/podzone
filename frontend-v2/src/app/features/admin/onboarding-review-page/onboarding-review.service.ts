@@ -82,6 +82,10 @@ export class OnboardingReviewService {
     },
   });
 
+  // `value()` throws while the resource is in its error state.
+  readonly rows = computed(() => (this.page.hasValue() ? this.page.value().items : []));
+  readonly total = computed(() => (this.page.hasValue() ? this.page.value().pageInfo.total : 0));
+
   updateQuery(patch: Partial<CollectionQuery>): void {
     const queryParams: Record<string, string | number | null> = {
       ...(patch.page ? {} : { page: 1 }),
