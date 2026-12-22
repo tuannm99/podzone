@@ -113,24 +113,24 @@ that package.
 ```mermaid
 sequenceDiagram
   actor User
-  participant FE as Frontend (HOST shell)
+  participant FE as frontend-v2
+  participant GW as gRPC gateway
   participant Auth as Auth Service
   participant Google
   participant IAM
 
   User->>FE: Click "Sign in with Google"
-  FE->>Auth: GoogleLogin
-  Auth-->>FE: Google consent URL
-  FE->>Google: Redirect
-  Google-->>FE: Redirect with code
-  FE->>Auth: GoogleCallback / ExchangeGoogleLogin(code)
-  Auth->>Google: ExchangeCode
-  Google-->>Auth: OAuth token
-  Auth->>Google: FetchUserInfo
-  Google-->>Auth: GoogleUserInfo
-  Auth->>Auth: EnsureUserByEmail (find or create)
-  Auth->>IAM: EnsureRootOrganization (first login only)
-  Auth->>Auth: create auth_sessions row, sign JWT
+  FE->>GW: GET /auth/v1/google/login
+  GW->>Auth: GoogleLogin
+  GW-->>FE: state cookie, redirect to Google
+  Google-->>GW: GET /auth/v1/google/callback
+  GW->>GW: state must equal the cookie
+  GW->>Auth: GoogleCallback(code, state)
+  Auth->>Google: exchange code, fetch user info
+  Auth->>Auth: find or create user google_<sub>, create session
+  Auth->>IAM: EnsureRootOrganization (idempotent)
+  GW-->>FE: APP_REDIRECT_URL?exchange_code or ?error
+  FE->>Auth: ExchangeGoogleLogin(exchange_code), once
   Auth-->>FE: LoginResponse { access_token, refresh_token }
 ```
 
@@ -142,7 +142,7 @@ only, no inbound gRPC).
 
 | Failure | Expected Behavior |
 |---|---|
-| Google OAuth exchange fails | `GoogleCallback`/`ExchangeGoogleLogin` returns an error; no session created |
+| Google OAuth exchange fails | `GoogleCallback` redirects to the app with an error code, see [API Design](./api-design.md); no tokens are issued |
 | IAM unreachable during `EnsureRootOrganization` | Login fails rather than creating a user with no organization — see `auth_interactor.go` |
 | Refresh token reused after rotation | Rejected — `replaced_by_token_id` chain marks prior tokens revoked |
 | Unknown Kafka event type on the IAM projection topic | No-op (forward-compatible), not an error — see `pkg/messaging` registry note above |

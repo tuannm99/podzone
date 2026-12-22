@@ -40,7 +40,7 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0019](./PZEP-0019-staging-k8s-survivability-track-a.md) | Staging Kubernetes survivability, Track A (PS8, PS9, PS10, PS11) | Done | 2026-07-27 |
 | [PZEP-0020](./PZEP-0020-frontend-v2-admin-console.md) | frontend-v2 admin console — cross-tenant onboarding review, readiness debug, IAM section | Done (tenant directory dropped — no backend RPC) | 2026-07-27 |
 | [PZEP-0021](./PZEP-0021-frontend-v2-workspace-entry.md) | frontend-v2 workspace entry — create first workspace, URL/session tenant sync | Implementing (QA pending) | 2026-12-22 |
-| [PZEP-0022](./PZEP-0022-google-sign-in-on-frontend-v2.md) | Google sign-in on frontend-v2 — identity by `sub`, root organization, callback page | Draft | 2026-12-22 |
+| [PZEP-0022](./PZEP-0022-google-sign-in-on-frontend-v2.md) | Google sign-in on frontend-v2 — identity by `sub`, root organization, callback page | Implementing | 2026-12-22 |
 
 ## Links Back To Delivery
 

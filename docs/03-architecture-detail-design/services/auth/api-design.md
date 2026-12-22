@@ -59,9 +59,9 @@ below). 19 RPCs.
 | RPC | HTTP | Request | Response | Errors |
 |---|---|---|---|---|
 | `Login` | `POST /auth/v1/login` | `username, password` | `jwt_token, user_info, refresh_token` | `Unauthenticated` (wrong password/not found) |
-| `Register` | `POST /auth/v1/register` | `username, password, email` | same as `Login` | `InvalidArgument` (duplicate username/email) |
+| `Register` | `POST /auth/v1/register` | `username, password, email` | same as `Login` | `InvalidArgument` (duplicate username/email). Usernames starting with `google_` are reserved |
 | `GoogleLogin` | `GET /auth/v1/google/login` | `redirect_after_login` | `redirect_url` | — |
-| `GoogleCallback` | `GET /auth/v1/google/callback` | `state, code` | `exchange_code, redirect_url, user_info` | `Internal` (OAuth exchange failure) |
+| `GoogleCallback` | `GET /auth/v1/google/callback` | `state, code` | `exchange_code, redirect_url, user_info` | None in normal operation: a failure redirects to `APP_REDIRECT_URL?error=<code>`, see below |
 | `ExchangeGoogleLogin` | `POST /auth/v1/google/exchange` | `exchange_code` | same as `Login` | `Unauthenticated`/`Internal` |
 | `RefreshToken` | `POST /auth/v1/refresh` | `refresh_token` | same as `Login` | `Unauthenticated` (`ErrRefreshTokenInvalid`/`ErrRefreshTokenExpired`/`ErrSessionRevoked`) |
 | `Logout` | `POST /auth/v1/logout` | `token` | `success, redirect_url` | — |
@@ -225,6 +225,19 @@ JWT. No call to IAM on clear.
 See [auth README](./README.md) "Runtime Flows" — the full
 `GoogleLogin -> GoogleCallback -> ExchangeGoogleLogin` sequence lives
 there already; not duplicated here.
+
+A refused `GoogleCallback` redirects to `APP_REDIRECT_URL?error=<code>`:
+
+| Code | Meaning |
+|---|---|
+| `account_exists` | The email belongs to another account; accounts are not linked |
+| `email_unverified` | Google does not report a verified email |
+| `session_expired` | State missing, expired, used, or not matching the browser's cookie |
+| `google_failed` | Anything else; the cause is in the auth service log |
+
+The gateway keeps the state in the `podzone_oauth_state` cookie (`HttpOnly`,
+`SameSite=Lax`, 10 minutes), so the login URL must be opened on the same host
+as `OAUTH_REDIRECT_URL`.
 
 ## Cross-Service Dependencies
 

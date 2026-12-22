@@ -75,9 +75,9 @@ kịch bản đó. Khi cả 6 pass, cập nhật `STATUS_CURRENT.md`,
    bản 1, 2 và 4. Có lỗi thì tắt cờ để quay lại.
 2. **RS8:** URL API cho production. Cần chốt cách deploy trước: cùng domain hay
    cấu hình lúc chạy.
-3. **RS6:** đăng nhập Google, PZEP riêng. Lưu ý user Google hiện không được tạo
-   root organization (`ensureRootOrganization` chỉ áp dụng cho user đăng ký
-   thường).
+3. **RS6:** đã code theo
+   [PZEP-0022](../09-pzep/PZEP-0022-google-sign-in-on-frontend-v2.md), còn thử với
+   Google OAuth client thật. RS13 (người được thêm bằng email) chờ quyết định.
 4. Đưa kịch bản 1 thành test Playwright tự động. Là dependency mới nên cần
    quyết định riêng.
 

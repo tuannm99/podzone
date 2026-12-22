@@ -1,12 +1,14 @@
 # PZEP-0022: Google sign-in on frontend-v2
 
 ## Status
-Draft — needs owner approval before implementation.
+Implementing — approved by the owner on 2026-12-22. All tasks are implemented;
+a sign-in with a real Google OAuth client is still to run.
 
 ## Date
 2026-12-22
 
 ## Related Commit
+https://github.com/tuannm99/podzone/pull/5
 
 ## Requirement Sources
 - Feature: RS6 in [Recovery status, 2026-12-22](../07-problems/recovery-status-2026-12-22.md)
@@ -44,7 +46,8 @@ workspace, for any number of users.
 username `google_<sub>`. Email is never used to pick the account.
 
 - Known `google_<sub>`: sign in.
-- Unknown, email free: create the user.
+- Unknown, email free: create the user. Registration refuses usernames starting
+  with `google_`.
 - Unknown, email already used: refuse with `account_exists` and ask the user to
   sign in with their password. No automatic linking.
 - Google does not report the email as verified: refuse.
@@ -55,7 +58,9 @@ for Google users too, so a failed attempt is repaired at the next sign-in.
 **Browser binding.** The gateway stores the OAuth state in a short-lived,
 `HttpOnly`, `SameSite=Lax` cookie at login and requires it to match on callback,
 so a sign-in can only finish in the browser that started it. The one-time
-exchange code is consumed atomically and left out of gateway logs.
+exchange code is consumed atomically and left out of gateway logs. The frontend
+also marks the tab that starts a sign-in, and refuses an exchange code in any
+other tab, so a copied link cannot sign someone into another account.
 
 **Frontend.** A public `/auth/google/callback` page exchanges the code through
 `AuthService`, removes it from the browser history, and opens `/`. An `error`
@@ -166,6 +171,15 @@ Cons:
 | AC-5: a callback in another browser is refused | TASK-0002 | Go |
 | AC-6: every failure ends on `/login` with a message | TASK-0002, TASK-0003 | Go + Angular |
 
+## Implementation Notes
+- The workspace header shows the full name first, because `google_<sub>` is not
+  readable.
+- Docker dev needs `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and
+  `OAUTH_REDIRECT_URL=http://localhost:8080/auth/v1/google/callback`, with the
+  same redirect URL registered at Google.
+
 ## Open Questions
 - Is refusing an email that already has a password account acceptable for the
-  first version? Proposed: yes.
+  first version? Yes, approved with this PZEP.
+- RS13: people added to a workspace by email have an account without a password,
+  so this rule refuses them too. Needs an owner decision.

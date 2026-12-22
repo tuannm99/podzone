@@ -153,9 +153,20 @@ chạy nền ngừng tự làm mới để không giành phiên của tab đang 
 
 ## Cập nhật sau PZEP-0021
 
-RS1, RS2, RS4, RS7, RS11, RS12 đã sửa trong PR #5; RS6 mới ẩn nút Google, thiết kế ở
-[PZEP-0022](../09-pzep/PZEP-0022-google-sign-in-on-frontend-v2.md) (chờ duyệt). Đã chạy trên
-trình duyệt với API giả lập, chưa chạy với backend thật.
+RS1, RS2, RS4, RS7, RS11, RS12 đã sửa trong PR #5. Đã chạy trên trình duyệt với
+API giả lập, chưa chạy với backend thật.
+
+RS6 đã làm theo
+[PZEP-0022](../09-pzep/PZEP-0022-google-sign-in-on-frontend-v2.md): chạy đủ luồng
+trên trình duyệt với code auth và gateway thật, Postgres, Redis, nhưng Google và
+IAM giả lập. Chưa thử với Google OAuth client thật.
+
+### RS13: Người được thêm vào workspace bằng email không đăng nhập được (P2, mở)
+
+Thêm thành viên bằng email chưa có tài khoản sẽ tạo user không mật khẩu, không
+username. Người đó không đăng ký được (email đã tồn tại), không đăng nhập bằng
+mật khẩu được, và Google trả `account_exists`. Ngoài ra chỉ tạo được một user như
+vậy, vì username rỗng phải là duy nhất. Cần quyết định cách nhận tài khoản.
 
 ## Thứ tự làm
 
@@ -176,7 +187,8 @@ order, settlement. Các việc này không giúp backbone chạy được.
 
 - Lint `lll`: bỏ qua cho resolver, sửa phần còn lại.
 - Lỗ hổng `docker/docker`: được chấp nhận tạm, nhưng không còn cần thiết (xem RS3).
-- Đăng nhập Google: ẩn nút tới khi backbone pass (làm cùng RS6).
+- Đăng nhập Google: ban đầu ẩn nút; sau đó duyệt PZEP-0022 và bật lại.
+- Email Google trùng tài khoản có sẵn: từ chối, không tự gộp.
 
 ## Đã kiểm tra và chưa kiểm tra
 

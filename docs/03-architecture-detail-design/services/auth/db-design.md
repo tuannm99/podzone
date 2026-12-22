@@ -142,7 +142,7 @@ per human identity across the whole platform).
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | `id` | `BIGSERIAL` | no | auto | PK |
-| `username` | `TEXT` | no | `''` | `UNIQUE`, indexed |
+| `username` | `TEXT` | no | `''` | `UNIQUE`, indexed. `google_<sub>` for Google accounts |
 | `email` | `TEXT` | no | `''` | `UNIQUE`, indexed |
 | `password` | `TEXT` | no | `''` | **secret** — bcrypt hash (`entity.GeneratePasswordHash`), never log |
 | `full_name`, `middle_name`, `first_name`, `last_name`, `address`, `initial_from` | `TEXT` | no | `''` | |
