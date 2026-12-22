@@ -14,6 +14,7 @@ import (
 	"github.com/jmoiron/sqlx"
 	_ "github.com/lib/pq"
 
+	"github.com/tuannm99/podzone/internal/backoffice/domain/shared"
 	"github.com/tuannm99/podzone/internal/backoffice/migrations"
 	"github.com/tuannm99/podzone/pkg/toolkit"
 )
@@ -166,7 +167,7 @@ func seedBackoffice(ctx context.Context, db *sqlx.DB, cfg cfg) error {
 	}
 
 	now := time.Now().UTC()
-	storeID := "seed-store-main"
+	storeID := envOr("STORE_ID", "seed-store-main")
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO stores (id, name, description, owner_id, status, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -180,122 +181,91 @@ func seedBackoffice(ctx context.Context, db *sqlx.DB, cfg cfg) error {
 		return err
 	}
 
-	type draft struct {
-		id, name, partner, baseCost, retailPrice, status, notes string
-		createdAt, updatedAt                                    time.Time
+	type variant struct {
+		id, sku, color, size string
 	}
-	drafts := []draft{
+	type product struct {
+		id, title, description, productType, partnerID, baseCost, retailPrice string
+		variants                                                              []variant
+		createdAt, updatedAt                                                  time.Time
+	}
+	products := []product{
 		{
-			id:          "seed-draft-classic-tee",
-			name:        "Classic POD Tee",
-			partner:     "Print Partner A",
+			id:          "seed-candidate-classic-tee",
+			title:       "Classic POD Tee",
+			description: "Primary bestseller lane for quick-turn POD samples.",
+			productType: "t-shirt",
+			partnerID:   "seed-partner-print-a",
 			baseCost:    "$12.40",
 			retailPrice: "$29.99",
-			status:      "publish_candidate",
-			notes:       "Approved for launch and reprint-safe artwork specs.",
-			createdAt:   now.Add(-48 * time.Hour),
-			updatedAt:   now.Add(-26 * time.Hour),
+			variants: []variant{
+				{id: "seed-variant-tee-black-m", sku: "TEE-CLASSIC-BLK-M", color: "Black", size: "M"},
+				{id: "seed-variant-tee-white-l", sku: "TEE-CLASSIC-WHT-L", color: "White", size: "L"},
+			},
+			createdAt: now.Add(-48 * time.Hour),
+			updatedAt: now.Add(-20 * time.Hour),
 		},
 		{
-			id:          "seed-draft-heavy-hoodie",
-			name:        "Heavy Hoodie",
-			partner:     "Rapid Fulfillment",
+			id:          "seed-candidate-heavy-hoodie",
+			title:       "Heavy Hoodie",
+			description: "Higher order value, for settlement testing.",
+			productType: "hoodie",
+			partnerID:   "seed-partner-rapid-fulfillment",
 			baseCost:    "$24.10",
 			retailPrice: "$54.00",
-			status:      "ready_for_review",
-			notes:       "Margin review pending for EU lane.",
-			createdAt:   now.Add(-36 * time.Hour),
-			updatedAt:   now.Add(-18 * time.Hour),
+			variants: []variant{
+				{id: "seed-variant-hoodie-ash-xl", sku: "HOOD-HEAVY-ASH-XL", color: "Ash", size: "XL"},
+			},
+			createdAt: now.Add(-36 * time.Hour),
+			updatedAt: now.Add(-12 * time.Hour),
 		},
 	}
-	for _, item := range drafts {
+	productByID := make(map[string]product, len(products))
+	for _, item := range products {
+		productByID[item.id] = item
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO product_setup_drafts (id, name, partner, base_cost, retail_price, status, notes, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			INSERT INTO products (
+				id, store_id, title, description, product_type, preferred_partner_id, currency, status, created_at, updated_at
+			) VALUES ($1, $2, $3, $4, $5, $6, 'USD', 'active', $7, $8)
 			ON CONFLICT (id) DO UPDATE SET
-				name = EXCLUDED.name,
-				partner = EXCLUDED.partner,
-				base_cost = EXCLUDED.base_cost,
-				retail_price = EXCLUDED.retail_price,
+				store_id = EXCLUDED.store_id,
+				version = products.version + 1,
+				title = EXCLUDED.title,
+				description = EXCLUDED.description,
+				product_type = EXCLUDED.product_type,
+				preferred_partner_id = EXCLUDED.preferred_partner_id,
+				currency = EXCLUDED.currency,
 				status = EXCLUDED.status,
-				notes = EXCLUDED.notes,
 				updated_at = EXCLUDED.updated_at
-		`, item.id, item.name, item.partner, item.baseCost, item.retailPrice, item.status, item.notes, item.createdAt, item.updatedAt); err != nil {
+		`, item.id, storeID, item.title, item.description, item.productType, item.partnerID,
+			item.createdAt, item.updatedAt); err != nil {
 			return err
 		}
-	}
-
-	type candidate struct {
-		id, draftID, title, sku, partner, baseCost, retailPrice, estimatedMargin, status, channel, variantsJSON, checklistJSON, merchandisingNotes string
-		updatedAt                                                                                                                                  time.Time
-	}
-	candidates := []candidate{
-		{
-			id:                 "seed-candidate-classic-tee",
-			draftID:            "seed-draft-classic-tee",
-			title:              "Classic POD Tee",
-			sku:                "TEE-CLASSIC-BLK-M",
-			partner:            "Print Partner A",
-			baseCost:           "$12.40",
-			retailPrice:        "$29.99",
-			estimatedMargin:    "$17.59",
-			status:             "published_mock",
-			channel:            "etsy",
-			variantsJSON:       `[{"id":"variant-tee-black-m","label":"Black / M","color":"Black","size":"M","status":"ready"},{"id":"variant-tee-white-l","label":"White / L","color":"White","size":"L","status":"ready"}]`,
-			checklistJSON:      `{"frontArtwork":true,"backArtwork":false,"mockupReady":true,"printSpecChecked":true}`,
-			merchandisingNotes: "Primary bestseller lane for quick-turn POD samples.",
-			updatedAt:          now.Add(-20 * time.Hour),
-		},
-		{
-			id:                 "seed-candidate-heavy-hoodie",
-			draftID:            "seed-draft-heavy-hoodie",
-			title:              "Heavy Hoodie",
-			sku:                "HOOD-HEAVY-ASH-XL",
-			partner:            "Rapid Fulfillment",
-			baseCost:           "$24.10",
-			retailPrice:        "$54.00",
-			estimatedMargin:    "$29.90",
-			status:             "published_mock",
-			channel:            "shopify",
-			variantsJSON:       `[{"id":"variant-hoodie-ash-xl","label":"Ash / XL","color":"Ash","size":"XL","status":"ready"}]`,
-			checklistJSON:      `{"frontArtwork":true,"backArtwork":true,"mockupReady":true,"printSpecChecked":true}`,
-			merchandisingNotes: "Use this candidate for higher AOV routes and settlement testing.",
-			updatedAt:          now.Add(-12 * time.Hour),
-		},
-	}
-	for _, item := range candidates {
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO product_setup_candidates (id, draft_id, title, sku, partner, base_cost, retail_price, estimated_margin, status, channel, variants_json, artwork_checklist_json, merchandising_notes, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-			ON CONFLICT (id) DO UPDATE SET
-				draft_id = EXCLUDED.draft_id,
-				title = EXCLUDED.title,
-				sku = EXCLUDED.sku,
-				partner = EXCLUDED.partner,
-				base_cost = EXCLUDED.base_cost,
-				retail_price = EXCLUDED.retail_price,
-				estimated_margin = EXCLUDED.estimated_margin,
-				status = EXCLUDED.status,
-				channel = EXCLUDED.channel,
-				variants_json = EXCLUDED.variants_json,
-				artwork_checklist_json = EXCLUDED.artwork_checklist_json,
-				merchandising_notes = EXCLUDED.merchandising_notes,
-				updated_at = EXCLUDED.updated_at
-		`, item.id, item.draftID, item.title, item.sku, item.partner, item.baseCost, item.retailPrice, item.estimatedMargin, item.status, item.channel, item.variantsJSON, item.checklistJSON, item.merchandisingNotes, item.updatedAt); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM product_variants WHERE product_id = $1`, item.id); err != nil {
 			return err
+		}
+		for position, v := range item.variants {
+			if _, err := tx.ExecContext(ctx, `
+				INSERT INTO product_variants (
+					id, store_id, product_id, position, sku, color, size, base_cost_amount, retail_price_amount, status
+				) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'active')
+			`, v.id, storeID, item.id, position, v.sku, v.color, v.size,
+				cents(item.baseCost), cents(item.retailPrice)); err != nil {
+				return err
+			}
 		}
 	}
 
 	type order struct {
-		id, candidateID, productTitle, partner, total, customerName, status, exceptionType, exceptionStatus string
-		quantity                                                                                            int
-		timelineJSON                                                                                        string
-		shipmentStatus, shipmentCarrier, shipmentTrackingNumber, shipmentTrackingURL, shipmentNotes         string
-		operatorAssignee, baseCostSnapshot, fulfillmentCost, shippingCost, issueCost, issueResolution       string
-		issueNotes, realizedMargin, settlementStatus, settlementNotes                                       string
-		shipmentSlaDueAt, issueSlaDueAt, shippedAt, deliveredAt                                             *time.Time
-		createdAt, updatedAt                                                                                time.Time
-		activities                                                                                          []orderActivity
+		id, productID, productTitle, partner, total, customerName, status, exceptionType, exceptionStatus string
+		quantity                                                                                          int
+		timelineJSON                                                                                      string
+		shipmentStatus, shipmentCarrier, shipmentTrackingNumber, shipmentTrackingURL, shipmentNotes       string
+		operatorAssignee, baseCostSnapshot, fulfillmentCost, shippingCost, issueCost, issueResolution     string
+		issueNotes, realizedMargin, settlementStatus, settlementNotes                                     string
+		shipmentSlaDueAt, issueSlaDueAt, shippedAt, deliveredAt                                           *time.Time
+		createdAt, updatedAt                                                                              time.Time
+		activities                                                                                        []orderActivity
 	}
 	order1ShipmentSLA := now.Add(-4 * time.Hour)
 	order2IssueSLA := now.Add(-2 * time.Hour)
@@ -308,7 +278,7 @@ func seedBackoffice(ctx context.Context, db *sqlx.DB, cfg cfg) error {
 	orders := []order{
 		{
 			id:               "seed-order-001",
-			candidateID:      "seed-candidate-classic-tee",
+			productID:        "seed-candidate-classic-tee",
 			productTitle:     "Classic POD Tee",
 			partner:          "Print Partner A",
 			quantity:         1,
@@ -359,7 +329,7 @@ func seedBackoffice(ctx context.Context, db *sqlx.DB, cfg cfg) error {
 		},
 		{
 			id:                     "seed-order-002",
-			candidateID:            "seed-candidate-heavy-hoodie",
+			productID:              "seed-candidate-heavy-hoodie",
 			productTitle:           "Heavy Hoodie",
 			partner:                "Rapid Fulfillment",
 			quantity:               2,
@@ -415,7 +385,7 @@ func seedBackoffice(ctx context.Context, db *sqlx.DB, cfg cfg) error {
 		},
 		{
 			id:                     "seed-order-003",
-			candidateID:            "seed-candidate-classic-tee",
+			productID:              "seed-candidate-classic-tee",
 			productTitle:           "Classic POD Tee",
 			partner:                "Print Partner A",
 			quantity:               2,
@@ -472,7 +442,7 @@ func seedBackoffice(ctx context.Context, db *sqlx.DB, cfg cfg) error {
 		},
 		{
 			id:                     "seed-order-004",
-			candidateID:            "seed-candidate-heavy-hoodie",
+			productID:              "seed-candidate-heavy-hoodie",
 			productTitle:           "Heavy Hoodie",
 			partner:                "Rapid Fulfillment",
 			quantity:               1,
@@ -532,7 +502,7 @@ func seedBackoffice(ctx context.Context, db *sqlx.DB, cfg cfg) error {
 		},
 		{
 			id:                     "seed-order-005",
-			candidateID:            "seed-candidate-classic-tee",
+			productID:              "seed-candidate-classic-tee",
 			productTitle:           "Classic POD Tee",
 			partner:                "Print Partner A",
 			quantity:               1,
@@ -595,26 +565,49 @@ func seedBackoffice(ctx context.Context, db *sqlx.DB, cfg cfg) error {
 	}
 
 	for _, item := range orders {
+		sold := productByID[item.productID]
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO customer_orders (
+				id, store_id, customer_name, customer_email, address_line1, city, region, postal_code, country,
+				currency, created_at, updated_at
+			) VALUES ($1, $2, $3, $4, '1 Sample Street', 'Austin', 'TX', '78701', 'US', 'USD', $5, $6)
+			ON CONFLICT (id) DO UPDATE SET
+				store_id = EXCLUDED.store_id,
+				customer_name = EXCLUDED.customer_name,
+				customer_email = EXCLUDED.customer_email,
+				address_line1 = EXCLUDED.address_line1,
+				city = EXCLUDED.city,
+				region = EXCLUDED.region,
+				postal_code = EXCLUDED.postal_code,
+				country = EXCLUDED.country,
+				updated_at = EXCLUDED.updated_at
+		`, item.id, storeID, item.customerName, item.id+"@example.com", item.createdAt, item.updatedAt); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO routed_orders (
-				id, candidate_id, product_title, partner, quantity, total, customer_name, status, timeline_json,
-				exception_type, exception_status, shipment_status, shipment_carrier, shipment_tracking_number,
-				shipment_tracking_url, shipment_notes, operator_assignee, shipment_sla_due_at, issue_sla_due_at,
-				base_cost_snapshot, fulfillment_cost, shipping_cost, issue_cost, issue_resolution, issue_notes,
-				realized_margin, settlement_status, settlement_notes, shipped_at, delivered_at, created_at, updated_at
+				id, store_id, customer_order_id, partner_id, product_title,
+				partner, quantity, total_amount, customer_name, status,
+				timeline_json, exception_type, exception_status, shipment_status, shipment_carrier,
+				shipment_tracking_number, shipment_tracking_url, shipment_notes, operator_assignee, shipment_sla_due_at,
+				issue_sla_due_at, base_cost_amount, fulfillment_cost_amount, shipping_cost_amount, issue_cost_amount,
+				issue_resolution, issue_notes, realized_margin_amount, settlement_status, settlement_notes,
+				shipped_at, delivered_at, created_at, updated_at
 			) VALUES (
-				$1, $2, $3, $4, $5, $6, $7, $8, $9,
-				$10, $11, $12, $13, $14,
-				$15, $16, $17, $18, $19,
-				$20, $21, $22, $23, $24, $25,
-				$26, $27, $28, $29, $30, $31, $32
+				$1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+				$11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+				$21, $22, $23, $24, $25, $26, $27, $28, $29, $30,
+				$31, $32, $33, $34
 			)
 			ON CONFLICT (id) DO UPDATE SET
-				candidate_id = EXCLUDED.candidate_id,
+				aggregate_version = routed_orders.aggregate_version + 1,
+				store_id = EXCLUDED.store_id,
+				customer_order_id = EXCLUDED.customer_order_id,
+				partner_id = EXCLUDED.partner_id,
 				product_title = EXCLUDED.product_title,
 				partner = EXCLUDED.partner,
 				quantity = EXCLUDED.quantity,
-				total = EXCLUDED.total,
+				total_amount = EXCLUDED.total_amount,
 				customer_name = EXCLUDED.customer_name,
 				status = EXCLUDED.status,
 				timeline_json = EXCLUDED.timeline_json,
@@ -628,23 +621,47 @@ func seedBackoffice(ctx context.Context, db *sqlx.DB, cfg cfg) error {
 				operator_assignee = EXCLUDED.operator_assignee,
 				shipment_sla_due_at = EXCLUDED.shipment_sla_due_at,
 				issue_sla_due_at = EXCLUDED.issue_sla_due_at,
-				base_cost_snapshot = EXCLUDED.base_cost_snapshot,
-				fulfillment_cost = EXCLUDED.fulfillment_cost,
-				shipping_cost = EXCLUDED.shipping_cost,
-				issue_cost = EXCLUDED.issue_cost,
+				base_cost_amount = EXCLUDED.base_cost_amount,
+				fulfillment_cost_amount = EXCLUDED.fulfillment_cost_amount,
+				shipping_cost_amount = EXCLUDED.shipping_cost_amount,
+				issue_cost_amount = EXCLUDED.issue_cost_amount,
 				issue_resolution = EXCLUDED.issue_resolution,
 				issue_notes = EXCLUDED.issue_notes,
-				realized_margin = EXCLUDED.realized_margin,
+				realized_margin_amount = EXCLUDED.realized_margin_amount,
 				settlement_status = EXCLUDED.settlement_status,
 				settlement_notes = EXCLUDED.settlement_notes,
 				shipped_at = EXCLUDED.shipped_at,
 				delivered_at = EXCLUDED.delivered_at,
 				updated_at = EXCLUDED.updated_at
-		`, item.id, item.candidateID, item.productTitle, item.partner, item.quantity, item.total, item.customerName, item.status, item.timelineJSON,
-			item.exceptionType, item.exceptionStatus, item.shipmentStatus, item.shipmentCarrier, item.shipmentTrackingNumber,
-			item.shipmentTrackingURL, item.shipmentNotes, item.operatorAssignee, item.shipmentSlaDueAt, item.issueSlaDueAt,
-			item.baseCostSnapshot, item.fulfillmentCost, item.shippingCost, item.issueCost, item.issueResolution, item.issueNotes,
-			item.realizedMargin, item.settlementStatus, item.settlementNotes, item.shippedAt, item.deliveredAt, item.createdAt, item.updatedAt); err != nil {
+		`, item.id, storeID, item.id, sold.partnerID, item.productTitle, item.partner, item.quantity,
+			cents(item.total), item.customerName, item.status, item.timelineJSON, item.exceptionType,
+			item.exceptionStatus, item.shipmentStatus, item.shipmentCarrier, item.shipmentTrackingNumber,
+			item.shipmentTrackingURL, item.shipmentNotes, item.operatorAssignee, item.shipmentSlaDueAt,
+			item.issueSlaDueAt, cents(item.baseCostSnapshot), cents(item.fulfillmentCost), cents(item.shippingCost),
+			cents(item.issueCost), item.issueResolution, item.issueNotes, cents(item.realizedMargin),
+			item.settlementStatus, item.settlementNotes, item.shippedAt, item.deliveredAt, item.createdAt,
+			item.updatedAt); err != nil {
+			return err
+		}
+		line := sold.variants[0]
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO customer_order_lines (
+				id, store_id, order_id, routed_order_id, position, product_id, variant_id, quantity,
+				title, product_type, sku, color, size, unit_price_amount, base_cost_amount
+			) VALUES ($1, $2, $3, $3, 0, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+			ON CONFLICT (id) DO UPDATE SET
+				store_id = EXCLUDED.store_id,
+				variant_id = EXCLUDED.variant_id,
+				quantity = EXCLUDED.quantity,
+				title = EXCLUDED.title,
+				product_type = EXCLUDED.product_type,
+				sku = EXCLUDED.sku,
+				color = EXCLUDED.color,
+				size = EXCLUDED.size,
+				unit_price_amount = EXCLUDED.unit_price_amount,
+				base_cost_amount = EXCLUDED.base_cost_amount
+		`, item.id+"_line", storeID, item.id, sold.id, line.id, item.quantity, sold.title, sold.productType,
+			line.sku, line.color, line.size, cents(sold.retailPrice), cents(sold.baseCost)); err != nil {
 			return err
 		}
 		for _, activity := range item.activities {
@@ -654,15 +671,25 @@ func seedBackoffice(ctx context.Context, db *sqlx.DB, cfg cfg) error {
 			}
 			if _, err := tx.ExecContext(ctx, `
 				INSERT INTO routed_order_activities (
-					order_id, product_title, partner, operator_assignee, activity_type, actor, message, details_json, created_at
-				) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-			`, item.id, item.productTitle, item.partner, item.operatorAssignee, activity.Type, activity.Actor, activity.Message, string(detailsJSON), activity.CreatedAt); err != nil {
+					store_id, order_id, product_title, partner, operator_assignee, activity_type, actor, message,
+					details_json, created_at
+				) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+			`, storeID, item.id, item.productTitle, item.partner, item.operatorAssignee, activity.Type, activity.Actor, activity.Message, string(detailsJSON), activity.CreatedAt); err != nil {
 				return err
 			}
 		}
 	}
 
 	return tx.Commit()
+}
+
+// cents reads an amount of USD such as "$12.40".
+func cents(amount string) int64 {
+	money, err := shared.ParseMoney(amount, shared.CurrencyUSD)
+	if err != nil {
+		fail("read amount "+amount, err)
+	}
+	return *money.MinorUnits()
 }
 
 func deleteActivities(ctx context.Context, tx *sqlx.Tx, orderIDs []string) error {
