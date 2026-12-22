@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -67,7 +68,13 @@ func (u User) IsUnclaimed() bool {
 		(u.Username == "" || strings.HasPrefix(u.Username, InvitedUsernamePrefix))
 }
 
+// CheckPassword takes as long for an empty hash as for a real one, so the
+// response time does not tell which accounts have a password.
 func CheckPassword(hashedPassword, plainPassword string) error {
+	if hashedPassword == "" {
+		_ = bcrypt.CompareHashAndPassword(placeholderHash(), []byte(plainPassword))
+		return ErrWrongPassword
+	}
 	err := bcrypt.CompareHashAndPassword([]byte(hashedPassword), []byte(plainPassword))
 	if err != nil {
 		return ErrWrongPassword
@@ -75,6 +82,11 @@ func CheckPassword(hashedPassword, plainPassword string) error {
 
 	return nil
 }
+
+var placeholderHash = sync.OnceValue(func() []byte {
+	hashed, _ := bcrypt.GenerateFromPassword([]byte("placeholder"), bcrypt.DefaultCost)
+	return hashed
+})
 
 func GeneratePasswordHash(password string) (string, error) {
 	hashed, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
@@ -89,7 +101,7 @@ var (
 	ErrEmailExisted      = errors.New("email existed")
 	ErrInvalidUserID     = errors.New("user id is required")
 	ErrUserNotFound      = errors.New("user not found")
-	ErrWrongPassword     = errors.New("wrong password")
+	ErrWrongPassword     = errors.New("wrong username, email or password")
 	ErrUserAlreadyExists = errors.New("user already exists")
 	ErrInvalidUsername   = errors.New("username is required and must not contain '@'")
 	ErrInvalidEmail      = errors.New("email must contain '@'")

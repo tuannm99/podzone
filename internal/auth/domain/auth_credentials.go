@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -12,6 +13,11 @@ import (
 
 func (u *authInteractorImpl) Login(ctx context.Context, username, password string) (*inputport.AuthResult, error) {
 	user, err := u.userRepository.GetByUsernameOrEmail(username)
+	if errors.Is(err, entity.ErrUserNotFound) {
+		// Same answer and same work as a wrong password: login must not tell
+		// which accounts exist.
+		return nil, entity.CheckPassword("", password)
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -43,6 +44,32 @@ func TestLogin_Success(t *testing.T) {
 
 	ur.AssertExpectations(t)
 	tuc.AssertExpectations(t)
+}
+
+func TestLogin_RefusalsLookTheSame(t *testing.T) {
+	hashed, err := entity.GeneratePasswordHash("pass123")
+	require.NoError(t, err)
+	dbDown := errors.New("db down")
+
+	for name, tc := range map[string]struct {
+		user      *entity.User
+		lookupErr error
+		want      error
+	}{
+		"wrong password":          {user: &entity.User{Id: 1, Password: hashed}, want: entity.ErrWrongPassword},
+		"account has no password": {user: &entity.User{Id: 1}, want: entity.ErrWrongPassword},
+		"unknown account":         {lookupErr: entity.ErrUserNotFound, want: entity.ErrWrongPassword},
+		"lookup failed":           {lookupErr: dbDown, want: dbDown},
+	} {
+		t.Run(name, func(t *testing.T) {
+			uuc, tuc, ext, ur, sr := initMock()
+			ur.On("GetByUsernameOrEmail", "jdoe").Return(tc.user, tc.lookupErr)
+
+			resp, err := newUC(t, uuc, tuc, ext, ur, sr).Login(context.Background(), "jdoe", "nope")
+			require.Nil(t, resp)
+			require.Equal(t, tc.want, err)
+		})
+	}
 }
 
 func TestRegister_Success(t *testing.T) {

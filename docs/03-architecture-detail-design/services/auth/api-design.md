@@ -58,7 +58,7 @@ below). 19 RPCs.
 
 | RPC | HTTP | Request | Response | Errors |
 |---|---|---|---|---|
-| `Login` | `POST /auth/v1/login` | `username, password` | `jwt_token, user_info, refresh_token` | `Unauthenticated` (wrong password/not found) |
+| `Login` | `POST /auth/v1/login` | `username, password` | `jwt_token, user_info, refresh_token` | `Unauthenticated`, with the same message for a wrong password, an unknown account and an account without a password |
 | `Register` | `POST /auth/v1/register` | `username, password, email` | same as `Login` | `InvalidArgument` (duplicate username/email, or a password outside 8 characters to 72 bytes). Usernames starting with `google_` or `invited_` are reserved, a username must not contain `@`, and an email must |
 | `SendVerificationEmail` | `POST /auth/v1/email:send-verification` | — (signed-in user) | `{}` | `Unauthenticated`, `ResourceExhausted`, `Unavailable` (mail is off) |
 | `VerifyEmail` | `POST /auth/v1/email:verify` | `token` (signed-in user, who must own the link) | `{}` | `Unauthenticated`, `InvalidArgument` (unusable link) |

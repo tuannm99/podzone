@@ -91,6 +91,9 @@ func (s *AuthServer) Logout(ctx context.Context, req *pbauthv1.LogoutRequest) (*
 
 func (s *AuthServer) Login(ctx context.Context, req *pbauthv1.LoginRequest) (*pbauthv1.LoginResponse, error) {
 	loginResp, err := s.authUC.Login(ctx, req.Username, req.Password)
+	if errors.Is(err, entity.ErrWrongPassword) {
+		return nil, authStatusError(err)
+	}
 	if err != nil {
 		return nil, err
 	}
