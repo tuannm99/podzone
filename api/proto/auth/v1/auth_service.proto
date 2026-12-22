@@ -58,6 +58,40 @@ service AuthService {
     };
   }
 
+  // Mails a new verification link to the signed-in user.
+  rpc SendVerificationEmail(SendVerificationEmailRequest) returns (SendVerificationEmailResponse) {
+    option (google.api.http) = {
+      post: "/auth/v1/email:send-verification"
+      body: "*"
+    };
+  }
+
+  // The caller must be signed in to the account the link was sent for.
+  // Otherwise a stranger could register somebody's address and have the owner
+  // confirm it by opening the mail.
+  rpc VerifyEmail(VerifyEmailRequest) returns (VerifyEmailResponse) {
+    option (google.api.http) = {
+      post: "/auth/v1/email:verify"
+      body: "*"
+    };
+  }
+
+  // Answers the same whether or not the email has an account.
+  rpc ForgotPassword(ForgotPasswordRequest) returns (ForgotPasswordResponse) {
+    option (google.api.http) = {
+      post: "/auth/v1/password:forgot"
+      body: "*"
+    };
+  }
+
+  // Sets the password, marks the email verified and ends every session.
+  rpc ResetPassword(ResetPasswordRequest) returns (ResetPasswordResponse) {
+    option (google.api.http) = {
+      post: "/auth/v1/password:reset"
+      body: "*"
+    };
+  }
+
   rpc SwitchActiveTenant(SwitchActiveTenantRequest) returns (SwitchActiveTenantResponse) {
     option (google.api.http) = {
       post: "/auth/v1/iam/tenants:switch"

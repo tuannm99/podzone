@@ -105,6 +105,7 @@ func TestAssumeRole_Success(t *testing.T) {
 		tenantAccessChecker,
 		roleAssumer,
 		outputmocks.NewMockAccountBootstrapper(t),
+		newAccountEmailStub(t),
 		cfg,
 	)
 	state.sessions["session-1"] = entity.Session{
@@ -185,6 +186,7 @@ func TestAssumeRole_IAMDeny(t *testing.T) {
 		tenantAccessChecker,
 		roleAssumer,
 		outputmocks.NewMockAccountBootstrapper(t),
+		newAccountEmailStub(t),
 		cfg,
 	)
 	state.sessions["session-1"] = entity.Session{
@@ -271,6 +273,7 @@ func TestClearAssumedRole_PreservesSessionPolicy(t *testing.T) {
 		tenantAccessChecker,
 		roleAssumer,
 		outputmocks.NewMockAccountBootstrapper(t),
+		newAccountEmailStub(t),
 		cfg,
 	)
 	state.sessions["session-1"] = entity.Session{

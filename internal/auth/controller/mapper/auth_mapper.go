@@ -37,17 +37,18 @@ func ToPBUserInfo(in *entity.User) *pbauthv1.UserInfo {
 		return nil
 	}
 	return &pbauthv1.UserInfo{
-		Id:          int32(in.Id),
-		Email:       in.Email,
-		Username:    in.Username,
-		FullName:    in.FullName,
-		MiddleName:  in.MiddleName,
-		FirstName:   in.FirstName,
-		LastName:    in.LastName,
-		Address:     in.Address,
-		InitialFrom: in.InitialFrom,
-		Age:         int32(in.Age),
-		Dob:         in.Dob.Format(time.RFC3339),
+		Id:            int32(in.Id),
+		Email:         in.Email,
+		Username:      in.Username,
+		FullName:      in.FullName,
+		MiddleName:    in.MiddleName,
+		FirstName:     in.FirstName,
+		LastName:      in.LastName,
+		Address:       in.Address,
+		InitialFrom:   in.InitialFrom,
+		Age:           int32(in.Age),
+		Dob:           in.Dob.Format(time.RFC3339),
+		EmailVerified: in.EmailVerified,
 	}
 }
 

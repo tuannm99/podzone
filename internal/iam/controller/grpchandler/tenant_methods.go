@@ -121,7 +121,8 @@ func (s *IAMCommandServer) AddTenantMemberByIdentity(
 	// through the username-or-email lookup.
 	var user *iamdomain.User
 	createdUser := false
-	if strings.Contains(identity, "@") {
+	byEmail := strings.Contains(identity, "@")
+	if byEmail {
 		user, createdUser, err = s.userDirectory.EnsureByEmail(ctx, identity)
 	} else {
 		user, err = s.userDirectory.GetByIdentity(ctx, identity)
@@ -134,6 +135,9 @@ func (s *IAMCommandServer) AddTenantMemberByIdentity(
 	}
 	if user == nil || user.ID == 0 {
 		return nil, status.Error(codes.NotFound, "user not found")
+	}
+	if byEmail && s.requireVerifiedEmail && !user.CanReceiveAccessByEmail() {
+		return nil, iamStatusError(iamdomain.ErrEmailNotVerified)
 	}
 
 	if err := s.commands.AddMember(ctx, req.TenantId, user.ID, req.RoleName); err != nil {
@@ -232,6 +236,9 @@ func (s *IAMCommandServer) AcceptTenantInvite(
 	user, err := s.userDirectory.GetByID(ctx, actorUserID)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
+	}
+	if s.requireVerifiedEmail && !user.EmailVerified {
+		return nil, iamStatusError(iamdomain.ErrEmailNotVerified)
 	}
 	membership, err := s.commands.AcceptInvite(ctx, req.InviteToken, actorUserID, user.Email)
 	if err != nil {

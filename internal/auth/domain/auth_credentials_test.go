@@ -51,7 +51,7 @@ func TestRegister_Success(t *testing.T) {
 
 	created := &entity.User{Id: 10, Username: "neo", Email: "neo@mx.io"}
 
-	ur.On("Create", entity.User{Username: "neo", Password: "TheOne!", Email: "neo@mx.io"}).Return(created, nil)
+	ur.On("Create", entity.User{Username: "neo", Password: "TheOne!!", Email: "neo@mx.io"}).Return(created, nil)
 	ur.On("UpdateById", uint(10), entity.User{InitialFrom: "podzone"}).Return(nil)
 	tuc.On(
 		"CreateJwtTokenForSession",
@@ -65,7 +65,7 @@ func TestRegister_Success(t *testing.T) {
 	uc := newUC(t, uuc, tuc, ext, ur, sr)
 
 	resp, err := uc.Register(ctx, inputport.RegisterCmd{
-		Username: "neo", Password: "TheOne!", Email: "neo@mx.io",
+		Username: "neo", Password: "TheOne!!", Email: "neo@mx.io",
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "jwt-register", resp.JwtToken)

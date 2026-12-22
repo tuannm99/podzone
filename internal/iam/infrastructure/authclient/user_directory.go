@@ -62,7 +62,11 @@ func (d *UserDirectory) EnsureByEmail(ctx context.Context, email string) (*entit
 	if err != nil {
 		return nil, false, err
 	}
-	return toIAMUser(resp.GetUserInfo()), resp.GetCreated(), nil
+	user := toIAMUser(resp.GetUserInfo())
+	if user != nil {
+		user.Unclaimed = resp.GetUnclaimed()
+	}
+	return user, resp.GetCreated(), nil
 }
 
 func (d *UserDirectory) GetByID(ctx context.Context, userID uint) (*entity.User, error) {
@@ -109,10 +113,11 @@ func toIAMUser(in *pbauthv1.UserInfo) *entity.User {
 		return nil
 	}
 	return &entity.User{
-		ID:          uint(in.Id),
-		Email:       in.Email,
-		Username:    in.Username,
-		DisplayName: in.FullName,
+		ID:            uint(in.Id),
+		Email:         in.Email,
+		Username:      in.Username,
+		DisplayName:   in.FullName,
+		EmailVerified: in.EmailVerified,
 	}
 }
 

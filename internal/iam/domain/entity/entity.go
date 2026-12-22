@@ -74,6 +74,7 @@ var (
 	ErrInviteRevoked           = errors.New("iam: invite revoked")
 	ErrInviteAccepted          = errors.New("iam: invite already accepted")
 	ErrInviteEmailMismatch     = errors.New("iam: invite email does not match authenticated user")
+	ErrEmailNotVerified        = errors.New("iam: this person must verify their email before getting access by email")
 	ErrImmutablePolicy         = errors.New("iam: managed/system policy cannot be deleted")
 	ErrImmutableGroup          = errors.New("iam: system group cannot be deleted")
 	ErrPolicyInUse             = errors.New("iam: policy is still attached")

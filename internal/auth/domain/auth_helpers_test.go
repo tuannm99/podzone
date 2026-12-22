@@ -235,6 +235,7 @@ func newStatefulAuthUC(
 		tenantAccessChecker,
 		roleAssumer,
 		accountBootstrapper,
+		newAccountEmailStub(t),
 		cfg,
 	), state
 }
@@ -280,4 +281,10 @@ func makeOAuthCfg(tokenURL string) *oauth2.Config {
 		RedirectURL: "https://app.example.com/callback",
 		Scopes:      []string{"openid", "email", "profile"},
 	}
+}
+
+func newAccountEmailStub(t *testing.T) inputport.AccountEmailUsecase {
+	accountEmail := inputmocks.NewMockAccountEmailUsecase(t)
+	accountEmail.EXPECT().Registered(mock.Anything, mock.Anything).Maybe()
+	return accountEmail
 }

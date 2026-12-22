@@ -69,6 +69,7 @@ var userColumns = []string{
 	"initial_from",
 	"age",
 	"dob",
+	"email_verified_at",
 	"created_at",
 	"updated_at",
 }
@@ -85,6 +86,7 @@ var userDirectoryColumns = []string{
 	"initial_from",
 	"age",
 	"dob",
+	"email_verified_at",
 	"created_at",
 	"updated_at",
 }
@@ -271,19 +273,22 @@ func (u *UserRepositoryImpl) Create(e entity.User) (*entity.User, error) {
 	now := time.Now().UTC()
 	m.CreatedAt = now
 	m.UpdatedAt = now
+	if e.EmailVerified {
+		m.EmailVerifiedAt = &now
+	}
 
 	qb := psql.
 		Insert("users").
 		Columns(
 			"username", "email", "password",
 			"full_name", "middle_name", "first_name", "last_name",
-			"address", "initial_from", "age", "dob",
+			"address", "initial_from", "age", "dob", "email_verified_at",
 			"created_at", "updated_at",
 		).
 		Values(
 			m.Username, m.Email, m.Password,
 			m.FullName, m.MiddleName, m.FirstName, m.LastName,
-			m.Address, m.InitialFrom, m.Age, m.Dob,
+			m.Address, m.InitialFrom, m.Age, m.Dob, m.EmailVerifiedAt,
 			m.CreatedAt, m.UpdatedAt,
 		).
 		Suffix("RETURNING " + strings.Join(userColumns, ","))
@@ -329,26 +334,29 @@ func (u *UserRepositoryImpl) CreateByEmailIfNotExisted(email string) (*entity.Us
 	return u.GetByEmail(email)
 }
 
+// unclaimed is entity.User.IsUnclaimed as a condition.
+var unclaimed = sq.And{
+	sq.Eq{"password": "", "initial_from": entity.UserSourceGoogle},
+	sq.Or{
+		sq.Expr("STARTS_WITH(username, ?)", entity.InvitedUsernamePrefix),
+		sq.Eq{"username": ""},
+	},
+}
+
 // ClaimInvited implements outputport.UserRepository. The conditions are part of
 // the UPDATE, so an account can be claimed only once.
 func (u *UserRepositoryImpl) ClaimInvited(e entity.User) (*entity.User, error) {
-	invited := sq.And{
-		sq.Expr("LOWER(email) = LOWER(?)", e.Email),
-		sq.Eq{"password": "", "initial_from": entity.UserSourceGoogle},
-		sq.Or{
-			sq.Expr("STARTS_WITH(username, ?)", entity.InvitedUsernamePrefix),
-			// Accounts created before invited usernames existed.
-			sq.Eq{"username": ""},
-		},
-	}
+	now := time.Now().UTC()
+	invited := sq.And{sq.Expr("LOWER(email) = LOWER(?)", e.Email), unclaimed}
 	query, args, err := psql.
 		Update("users").
 		SetMap(sq.Eq{
-			"username":   e.Username,
-			"full_name":  e.FullName,
-			"first_name": e.FirstName,
-			"last_name":  e.LastName,
-			"updated_at": time.Now().UTC(),
+			"username":          e.Username,
+			"full_name":         e.FullName,
+			"first_name":        e.FirstName,
+			"last_name":         e.LastName,
+			"email_verified_at": now,
+			"updated_at":        now,
 		}).
 		Where(invited).
 		// Emails are stored as typed, so two rows may differ only in case.

@@ -53,6 +53,7 @@ packages:
       AuthUsecase:
       TokenUsecase:
       UserUsecase:
+      AccountEmailUsecase:
 
   github.com/tuannm99/podzone/internal/auth/domain/outputport:
     config:
@@ -68,6 +69,10 @@ packages:
       RoleAssumer:
       AccountBootstrapper:
       IAMProjectionRepository:
+      EmailTokenRepository:
+      Mailer:
+      EmailLimiter:
+      BackgroundRunner:
 
   github.com/tuannm99/podzone/internal/backoffice:
     config:

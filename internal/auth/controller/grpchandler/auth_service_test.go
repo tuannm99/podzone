@@ -128,12 +128,13 @@ func TestGetUserByIdentity_OK(t *testing.T) {
 }
 
 func TestEnsureUserByEmail_OK(t *testing.T) {
-	srv, _, _, _, userRepo := newAuthServer(t)
-	userRepo.EXPECT().GetByEmail("neo@mx.io").Return(nil, entity.ErrUserNotFound)
-	userRepo.EXPECT().CreateByEmailIfNotExisted("neo@mx.io").Return(&entity.User{
-		Id:    9,
-		Email: "neo@mx.io",
-	}, nil)
+	srv, emailUC := newEmailServer(t)
+	emailUC.EXPECT().EnsureAccount(mock.Anything, "neo@mx.io").Return(&entity.User{
+		Id:          9,
+		Email:       "neo@mx.io",
+		Username:    "invited_1",
+		InitialFrom: entity.UserSourceGoogle,
+	}, true, nil)
 
 	res, err := srv.EnsureUserByEmail(context.Background(), &pbauthv1.EnsureUserByEmailRequest{
 		Email: "neo@mx.io",
@@ -144,6 +145,8 @@ func TestEnsureUserByEmail_OK(t *testing.T) {
 	assert.EqualValues(t, 9, res.UserInfo.Id)
 	assert.Equal(t, "neo@mx.io", res.UserInfo.Email)
 	assert.True(t, res.Created)
+	assert.True(t, res.Unclaimed)
+	assert.False(t, res.UserInfo.EmailVerified)
 }
 
 func TestGetUserByID_OK(t *testing.T) {

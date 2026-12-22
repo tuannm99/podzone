@@ -32,16 +32,14 @@ func (u *authInteractorImpl) Login(ctx context.Context, username, password strin
 }
 
 func (u *authInteractorImpl) Register(ctx context.Context, req inputport.RegisterCmd) (*inputport.AuthResult, error) {
-	// Usernames and emails must stay distinguishable: people are looked up by
-	// either one, for example when they are added to a workspace.
-	if strings.Contains(req.Username, "@") {
-		return nil, entity.ErrInvalidUsername
+	if err := entity.ValidateNewUsername(req.Username); err != nil {
+		return nil, err
 	}
 	if !strings.Contains(req.Email, "@") {
 		return nil, entity.ErrInvalidEmail
 	}
-	if entity.IsReservedUsername(req.Username) {
-		return nil, entity.ErrUsernameExisted
+	if err := entity.ValidatePassword(req.Password); err != nil {
+		return nil, err
 	}
 	user, err := u.userRepository.Create(
 		entity.User{
@@ -59,6 +57,7 @@ func (u *authInteractorImpl) Register(ctx context.Context, req inputport.Registe
 		return nil, err
 	}
 	user.InitialFrom = entity.UserSourcePodzone
+	u.accountEmail.Registered(ctx, *user)
 
 	result, err := u.newSessionAuthResult(ctx, user, "")
 	if err != nil {

@@ -11,6 +11,8 @@ iam:
   auth:
     grpc_host: auth-service
     grpc_port: 50051
+  # Auth sends mail in Docker dev, so people can verify their email.
+  require_verified_email: true
 
 messaging:
   kafka:

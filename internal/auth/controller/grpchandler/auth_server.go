@@ -24,6 +24,7 @@ import (
 type AuthServer struct {
 	pbauthv1.UnimplementedAuthServiceServer
 	authUC         inputport.AuthUsecase
+	emailUC        inputport.AccountEmailUsecase
 	sessionRep     outputport.SessionRepository
 	auditRep       outputport.AuditLogRepository
 	userRepo       outputport.UserRepository
@@ -35,6 +36,7 @@ type AuthServer struct {
 
 func NewAuthServer(
 	authUC inputport.AuthUsecase,
+	emailUC inputport.AccountEmailUsecase,
 	sessionRep outputport.SessionRepository,
 	auditRep outputport.AuditLogRepository,
 	userRepo outputport.UserRepository,
@@ -43,6 +45,7 @@ func NewAuthServer(
 ) *AuthServer {
 	return &AuthServer{
 		authUC:         authUC,
+		emailUC:        emailUC,
 		sessionRep:     sessionRep,
 		auditRep:       auditRep,
 		userRepo:       userRepo,
@@ -97,6 +100,8 @@ func authStatusError(err error) error {
 		errors.Is(err, entity.ErrEmailExisted),
 		errors.Is(err, entity.ErrInvalidUsername),
 		errors.Is(err, entity.ErrInvalidEmail),
+		errors.Is(err, entity.ErrInvalidPassword),
+		errors.Is(err, entity.ErrEmailTokenInvalid),
 		errors.Is(err, entity.ErrInvalidSessionPolicy),
 		errors.Is(err, entity.ErrInvalidUserID):
 		return status.Error(codes.InvalidArgument, err.Error())
@@ -106,6 +111,10 @@ func authStatusError(err error) error {
 		errors.Is(err, entity.ErrRefreshTokenInvalid),
 		errors.Is(err, entity.ErrRefreshTokenExpired):
 		return status.Error(codes.Unauthenticated, err.Error())
+	case errors.Is(err, entity.ErrTooManyEmails):
+		return status.Error(codes.ResourceExhausted, err.Error())
+	case errors.Is(err, entity.ErrMailUnavailable):
+		return status.Error(codes.Unavailable, err.Error())
 	default:
 		return status.Error(codes.Internal, err.Error())
 	}

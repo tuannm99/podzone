@@ -11,6 +11,8 @@ iam:
   auth:
     grpc_host: localhost
     grpc_port: 50051
+  # Turn on only where auth can send mail, or nobody can verify their email.
+  require_verified_email: false
 
 messaging:
   kafka:

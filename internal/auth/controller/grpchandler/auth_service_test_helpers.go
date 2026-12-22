@@ -37,6 +37,7 @@ func newAuthServer(t *testing.T) (
 	userRepo := outputmocks.NewMockUserRepository(t)
 	return NewAuthServer(
 		authUC,
+		inputmocks.NewMockAccountEmailUsecase(t),
 		sessionRepo,
 		auditRepo,
 		userRepo,

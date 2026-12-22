@@ -42,6 +42,15 @@ services:
       OAUTH_REDIRECT_URL: ${OAUTH_REDIRECT_URL:-}
       JWT_SECRET: ${JWT_SECRET:-dev-secret}
       APP_REDIRECT_URL: ${APP_REDIRECT_URL:-http://localhost:3004/auth/google/callback}
+      # Links in mails. Mailpit (infras.yml) catches every mail: open
+      # http://localhost:8025 to read them.
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:3004}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-Podzone <no-reply@podzone.dev>}
+      SMTP_TLS: ${SMTP_TLS:-none}
     depends_on:
       redis:
         condition: service_healthy

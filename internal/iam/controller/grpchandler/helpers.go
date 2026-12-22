@@ -121,7 +121,8 @@ func iamStatusError(err error) error {
 	case errors.Is(err, iamdomain.ErrPermissionDenied),
 		errors.Is(err, iamdomain.ErrAssumeRoleDenied):
 		return permissionDeniedStatus(err)
-	case errors.Is(err, iamdomain.ErrInactiveMembership):
+	case errors.Is(err, iamdomain.ErrInactiveMembership),
+		errors.Is(err, iamdomain.ErrEmailNotVerified):
 		return status.Error(codes.FailedPrecondition, err.Error())
 	case errors.Is(err, iamdomain.ErrImmutablePolicy),
 		errors.Is(err, iamdomain.ErrImmutableGroup),

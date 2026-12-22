@@ -19,26 +19,30 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AuthService_GoogleLogin_FullMethodName         = "/auth.AuthService/GoogleLogin"
-	AuthService_GoogleCallback_FullMethodName      = "/auth.AuthService/GoogleCallback"
-	AuthService_ExchangeGoogleLogin_FullMethodName = "/auth.AuthService/ExchangeGoogleLogin"
-	AuthService_Login_FullMethodName               = "/auth.AuthService/Login"
-	AuthService_Register_FullMethodName            = "/auth.AuthService/Register"
-	AuthService_RefreshToken_FullMethodName        = "/auth.AuthService/RefreshToken"
-	AuthService_Logout_FullMethodName              = "/auth.AuthService/Logout"
-	AuthService_SwitchActiveTenant_FullMethodName  = "/auth.AuthService/SwitchActiveTenant"
-	AuthService_AssumeSessionPolicy_FullMethodName = "/auth.AuthService/AssumeSessionPolicy"
-	AuthService_ClearSessionPolicy_FullMethodName  = "/auth.AuthService/ClearSessionPolicy"
-	AuthService_AssumeRole_FullMethodName          = "/auth.AuthService/AssumeRole"
-	AuthService_ClearAssumedRole_FullMethodName    = "/auth.AuthService/ClearAssumedRole"
-	AuthService_GetSession_FullMethodName          = "/auth.AuthService/GetSession"
-	AuthService_ListSessions_FullMethodName        = "/auth.AuthService/ListSessions"
-	AuthService_RevokeSession_FullMethodName       = "/auth.AuthService/RevokeSession"
-	AuthService_ListAuditLogs_FullMethodName       = "/auth.AuthService/ListAuditLogs"
-	AuthService_GetUserByIdentity_FullMethodName   = "/auth.AuthService/GetUserByIdentity"
-	AuthService_EnsureUserByEmail_FullMethodName   = "/auth.AuthService/EnsureUserByEmail"
-	AuthService_GetUserByID_FullMethodName         = "/auth.AuthService/GetUserByID"
-	AuthService_ListUsers_FullMethodName           = "/auth.AuthService/ListUsers"
+	AuthService_GoogleLogin_FullMethodName           = "/auth.AuthService/GoogleLogin"
+	AuthService_GoogleCallback_FullMethodName        = "/auth.AuthService/GoogleCallback"
+	AuthService_ExchangeGoogleLogin_FullMethodName   = "/auth.AuthService/ExchangeGoogleLogin"
+	AuthService_Login_FullMethodName                 = "/auth.AuthService/Login"
+	AuthService_Register_FullMethodName              = "/auth.AuthService/Register"
+	AuthService_RefreshToken_FullMethodName          = "/auth.AuthService/RefreshToken"
+	AuthService_Logout_FullMethodName                = "/auth.AuthService/Logout"
+	AuthService_SendVerificationEmail_FullMethodName = "/auth.AuthService/SendVerificationEmail"
+	AuthService_VerifyEmail_FullMethodName           = "/auth.AuthService/VerifyEmail"
+	AuthService_ForgotPassword_FullMethodName        = "/auth.AuthService/ForgotPassword"
+	AuthService_ResetPassword_FullMethodName         = "/auth.AuthService/ResetPassword"
+	AuthService_SwitchActiveTenant_FullMethodName    = "/auth.AuthService/SwitchActiveTenant"
+	AuthService_AssumeSessionPolicy_FullMethodName   = "/auth.AuthService/AssumeSessionPolicy"
+	AuthService_ClearSessionPolicy_FullMethodName    = "/auth.AuthService/ClearSessionPolicy"
+	AuthService_AssumeRole_FullMethodName            = "/auth.AuthService/AssumeRole"
+	AuthService_ClearAssumedRole_FullMethodName      = "/auth.AuthService/ClearAssumedRole"
+	AuthService_GetSession_FullMethodName            = "/auth.AuthService/GetSession"
+	AuthService_ListSessions_FullMethodName          = "/auth.AuthService/ListSessions"
+	AuthService_RevokeSession_FullMethodName         = "/auth.AuthService/RevokeSession"
+	AuthService_ListAuditLogs_FullMethodName         = "/auth.AuthService/ListAuditLogs"
+	AuthService_GetUserByIdentity_FullMethodName     = "/auth.AuthService/GetUserByIdentity"
+	AuthService_EnsureUserByEmail_FullMethodName     = "/auth.AuthService/EnsureUserByEmail"
+	AuthService_GetUserByID_FullMethodName           = "/auth.AuthService/GetUserByID"
+	AuthService_ListUsers_FullMethodName             = "/auth.AuthService/ListUsers"
 )
 
 // AuthServiceClient is the client API for AuthService service.
@@ -55,6 +59,16 @@ type AuthServiceClient interface {
 	Register(ctx context.Context, in *RegisterRequest, opts ...grpc.CallOption) (*RegisterResponse, error)
 	RefreshToken(ctx context.Context, in *RefreshTokenRequest, opts ...grpc.CallOption) (*RefreshTokenResponse, error)
 	Logout(ctx context.Context, in *LogoutRequest, opts ...grpc.CallOption) (*LogoutResponse, error)
+	// Mails a new verification link to the signed-in user.
+	SendVerificationEmail(ctx context.Context, in *SendVerificationEmailRequest, opts ...grpc.CallOption) (*SendVerificationEmailResponse, error)
+	// The caller must be signed in to the account the link was sent for.
+	// Otherwise a stranger could register somebody's address and have the owner
+	// confirm it by opening the mail.
+	VerifyEmail(ctx context.Context, in *VerifyEmailRequest, opts ...grpc.CallOption) (*VerifyEmailResponse, error)
+	// Answers the same whether or not the email has an account.
+	ForgotPassword(ctx context.Context, in *ForgotPasswordRequest, opts ...grpc.CallOption) (*ForgotPasswordResponse, error)
+	// Sets the password, marks the email verified and ends every session.
+	ResetPassword(ctx context.Context, in *ResetPasswordRequest, opts ...grpc.CallOption) (*ResetPasswordResponse, error)
 	SwitchActiveTenant(ctx context.Context, in *SwitchActiveTenantRequest, opts ...grpc.CallOption) (*SwitchActiveTenantResponse, error)
 	AssumeSessionPolicy(ctx context.Context, in *AssumeSessionPolicyRequest, opts ...grpc.CallOption) (*AssumeSessionPolicyResponse, error)
 	ClearSessionPolicy(ctx context.Context, in *ClearSessionPolicyRequest, opts ...grpc.CallOption) (*ClearSessionPolicyResponse, error)
@@ -149,6 +163,46 @@ func (c *authServiceClient) Logout(ctx context.Context, in *LogoutRequest, opts 
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(LogoutResponse)
 	err := c.cc.Invoke(ctx, AuthService_Logout_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *authServiceClient) SendVerificationEmail(ctx context.Context, in *SendVerificationEmailRequest, opts ...grpc.CallOption) (*SendVerificationEmailResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SendVerificationEmailResponse)
+	err := c.cc.Invoke(ctx, AuthService_SendVerificationEmail_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *authServiceClient) VerifyEmail(ctx context.Context, in *VerifyEmailRequest, opts ...grpc.CallOption) (*VerifyEmailResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(VerifyEmailResponse)
+	err := c.cc.Invoke(ctx, AuthService_VerifyEmail_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *authServiceClient) ForgotPassword(ctx context.Context, in *ForgotPasswordRequest, opts ...grpc.CallOption) (*ForgotPasswordResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ForgotPasswordResponse)
+	err := c.cc.Invoke(ctx, AuthService_ForgotPassword_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *authServiceClient) ResetPassword(ctx context.Context, in *ResetPasswordRequest, opts ...grpc.CallOption) (*ResetPasswordResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResetPasswordResponse)
+	err := c.cc.Invoke(ctx, AuthService_ResetPassword_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -299,6 +353,16 @@ type AuthServiceServer interface {
 	Register(context.Context, *RegisterRequest) (*RegisterResponse, error)
 	RefreshToken(context.Context, *RefreshTokenRequest) (*RefreshTokenResponse, error)
 	Logout(context.Context, *LogoutRequest) (*LogoutResponse, error)
+	// Mails a new verification link to the signed-in user.
+	SendVerificationEmail(context.Context, *SendVerificationEmailRequest) (*SendVerificationEmailResponse, error)
+	// The caller must be signed in to the account the link was sent for.
+	// Otherwise a stranger could register somebody's address and have the owner
+	// confirm it by opening the mail.
+	VerifyEmail(context.Context, *VerifyEmailRequest) (*VerifyEmailResponse, error)
+	// Answers the same whether or not the email has an account.
+	ForgotPassword(context.Context, *ForgotPasswordRequest) (*ForgotPasswordResponse, error)
+	// Sets the password, marks the email verified and ends every session.
+	ResetPassword(context.Context, *ResetPasswordRequest) (*ResetPasswordResponse, error)
 	SwitchActiveTenant(context.Context, *SwitchActiveTenantRequest) (*SwitchActiveTenantResponse, error)
 	AssumeSessionPolicy(context.Context, *AssumeSessionPolicyRequest) (*AssumeSessionPolicyResponse, error)
 	ClearSessionPolicy(context.Context, *ClearSessionPolicyRequest) (*ClearSessionPolicyResponse, error)
@@ -349,6 +413,18 @@ func (UnimplementedAuthServiceServer) RefreshToken(context.Context, *RefreshToke
 }
 func (UnimplementedAuthServiceServer) Logout(context.Context, *LogoutRequest) (*LogoutResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Logout not implemented")
+}
+func (UnimplementedAuthServiceServer) SendVerificationEmail(context.Context, *SendVerificationEmailRequest) (*SendVerificationEmailResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SendVerificationEmail not implemented")
+}
+func (UnimplementedAuthServiceServer) VerifyEmail(context.Context, *VerifyEmailRequest) (*VerifyEmailResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method VerifyEmail not implemented")
+}
+func (UnimplementedAuthServiceServer) ForgotPassword(context.Context, *ForgotPasswordRequest) (*ForgotPasswordResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ForgotPassword not implemented")
+}
+func (UnimplementedAuthServiceServer) ResetPassword(context.Context, *ResetPasswordRequest) (*ResetPasswordResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ResetPassword not implemented")
 }
 func (UnimplementedAuthServiceServer) SwitchActiveTenant(context.Context, *SwitchActiveTenantRequest) (*SwitchActiveTenantResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method SwitchActiveTenant not implemented")
@@ -532,6 +608,78 @@ func _AuthService_Logout_Handler(srv interface{}, ctx context.Context, dec func(
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AuthServiceServer).Logout(ctx, req.(*LogoutRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AuthService_SendVerificationEmail_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SendVerificationEmailRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthServiceServer).SendVerificationEmail(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuthService_SendVerificationEmail_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthServiceServer).SendVerificationEmail(ctx, req.(*SendVerificationEmailRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AuthService_VerifyEmail_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(VerifyEmailRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthServiceServer).VerifyEmail(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuthService_VerifyEmail_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthServiceServer).VerifyEmail(ctx, req.(*VerifyEmailRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AuthService_ForgotPassword_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ForgotPasswordRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthServiceServer).ForgotPassword(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuthService_ForgotPassword_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthServiceServer).ForgotPassword(ctx, req.(*ForgotPasswordRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AuthService_ResetPassword_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResetPasswordRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthServiceServer).ResetPassword(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuthService_ResetPassword_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthServiceServer).ResetPassword(ctx, req.(*ResetPasswordRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -804,6 +952,22 @@ var AuthService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Logout",
 			Handler:    _AuthService_Logout_Handler,
+		},
+		{
+			MethodName: "SendVerificationEmail",
+			Handler:    _AuthService_SendVerificationEmail_Handler,
+		},
+		{
+			MethodName: "VerifyEmail",
+			Handler:    _AuthService_VerifyEmail_Handler,
+		},
+		{
+			MethodName: "ForgotPassword",
+			Handler:    _AuthService_ForgotPassword_Handler,
+		},
+		{
+			MethodName: "ResetPassword",
+			Handler:    _AuthService_ResetPassword_Handler,
 		},
 		{
 			MethodName: "SwitchActiveTenant",

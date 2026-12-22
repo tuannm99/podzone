@@ -58,12 +58,13 @@ func (u *authInteractorImpl) HandleOAuthCallback(
 	}
 
 	usr, err := u.userUC.CreateNewAfterAuthCallback(entity.User{
-		Username:    entity.GoogleUsernamePrefix + userInfo.Sub,
-		Email:       userInfo.Email,
-		FullName:    userInfo.Name,
-		FirstName:   userInfo.GivenName,
-		LastName:    userInfo.FamilyName,
-		InitialFrom: entity.UserSourceGoogle,
+		Username:      entity.GoogleUsernamePrefix + userInfo.Sub,
+		Email:         userInfo.Email,
+		FullName:      userInfo.Name,
+		FirstName:     userInfo.GivenName,
+		LastName:      userInfo.FamilyName,
+		InitialFrom:   entity.UserSourceGoogle,
+		EmailVerified: true,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create new user: %w", err)

@@ -57,9 +57,6 @@ type seedOutput struct {
 
 func main() {
 	cfg := loadCfg()
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-
 	authDB, err := openDB(cfg, "auth")
 	if err != nil {
 		fail("open auth db", err)
@@ -72,6 +69,11 @@ func main() {
 	}
 	defer iamDB.Close()
 
+	if err := waitForAuthSchema(authDB); err != nil {
+		fail("wait for auth migrations", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
 	out, err := seedAuth(ctx, authDB, iamDB, cfg)
 	if err != nil {
 		fail("seed auth bootstrap", err)
@@ -246,6 +248,26 @@ func openDB(cfg cfg, dbName string) (*sqlx.DB, error) {
 	return db, nil
 }
 
+// waitForAuthSchema waits until auth-service, which may still be compiling, has
+// run the migration that adds the newest column used here.
+func waitForAuthSchema(db *sqlx.DB) error {
+	deadline := time.Now().Add(3 * time.Minute)
+	for {
+		var ready bool
+		err := db.Get(&ready, `SELECT EXISTS (
+			SELECT 1 FROM information_schema.columns
+			WHERE table_name = 'users' AND column_name = 'email_verified_at'
+		)`)
+		if err != nil || ready {
+			return err
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("users.email_verified_at does not exist")
+		}
+		time.Sleep(time.Second)
+	}
+}
+
 func upsertUser(ctx context.Context, tx *sqlx.Tx, cfg cfg, now time.Time) (uint, error) {
 	hashed, err := authentity.GeneratePasswordHash(cfg.Password)
 	if err != nil {
@@ -255,12 +277,13 @@ func upsertUser(ctx context.Context, tx *sqlx.Tx, cfg cfg, now time.Time) (uint,
 	var userID uint
 	err = tx.GetContext(ctx, &userID, `
 		INSERT INTO users (
-			username, email, password, full_name, initial_from, dob, created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			username, email, password, full_name, initial_from, dob, created_at, updated_at, email_verified_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
 		ON CONFLICT (email) DO UPDATE SET
 			username = EXCLUDED.username,
 			password = EXCLUDED.password,
 			full_name = EXCLUDED.full_name,
+			email_verified_at = EXCLUDED.email_verified_at,
 			updated_at = EXCLUDED.updated_at
 		RETURNING id
 	`, cfg.Username, cfg.Email, hashed, cfg.FullName, "podzone-dev-seed", now, now, now)

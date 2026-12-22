@@ -29,6 +29,7 @@ func NewAuthUsecase(
 	tenantAccessChecker outputport.TenantAccessChecker,
 	roleAssumer outputport.RoleAssumer,
 	accountBootstrapper outputport.AccountBootstrapper,
+	accountEmail inputport.AccountEmailUsecase,
 	cfg config.AuthConfig,
 ) *authInteractorImpl {
 	return &authInteractorImpl{
@@ -45,6 +46,7 @@ func NewAuthUsecase(
 		tenantAccessChecker:  tenantAccessChecker,
 		roleAssumer:          roleAssumer,
 		accountBootstrapper:  accountBootstrapper,
+		accountEmail:         accountEmail,
 	}
 }
 
@@ -53,8 +55,9 @@ type authInteractorImpl struct {
 	jwtKey         string
 	appRedirectURL string
 
-	userUC  inputport.UserUsecase
-	tokenUC inputport.TokenUsecase
+	userUC       inputport.UserUsecase
+	tokenUC      inputport.TokenUsecase
+	accountEmail inputport.AccountEmailUsecase
 
 	oauthExternal        outputport.GoogleOauthExternal
 	oauthStateRepository outputport.OauthStateRepository

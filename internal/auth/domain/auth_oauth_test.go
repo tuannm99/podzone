@@ -289,7 +289,7 @@ func TestRegister_RefusesReservedUsername(t *testing.T) {
 		uuc, tuc, ext, ur, sr := initMock()
 		_, err := newUC(t, uuc, tuc, ext, ur, sr).Register(
 			context.Background(),
-			inputport.RegisterCmd{Username: username, Password: "pw", Email: "e@x.io"},
+			inputport.RegisterCmd{Username: username, Password: "password", Email: "e@x.io"},
 		)
 		require.ErrorIs(t, err, entity.ErrUsernameExisted)
 	}
@@ -301,9 +301,18 @@ func TestRegister_RefusesAmbiguousIdentity(t *testing.T) {
 		want error
 	}{
 		"username is an email": {
-			inputport.RegisterCmd{Username: "bob@x.io", Password: "pw", Email: "e@x.io"}, entity.ErrInvalidUsername,
+			inputport.RegisterCmd{Username: "bob@x.io", Password: "password", Email: "e@x.io"}, entity.ErrInvalidUsername,
 		},
-		"email is a name": {inputport.RegisterCmd{Username: "neo", Password: "pw", Email: "bob"}, entity.ErrInvalidEmail},
+		"email is a name": {
+			inputport.RegisterCmd{Username: "neo", Password: "password", Email: "bob"}, entity.ErrInvalidEmail,
+		},
+		"short password": {
+			inputport.RegisterCmd{Username: "neo", Password: "1234567", Email: "e@x.io"}, entity.ErrInvalidPassword,
+		},
+		"password over the bcrypt limit": {
+			inputport.RegisterCmd{Username: "neo", Password: strings.Repeat("a", 73), Email: "e@x.io"},
+			entity.ErrInvalidPassword,
+		},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
