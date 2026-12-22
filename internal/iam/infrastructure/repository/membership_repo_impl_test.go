@@ -124,6 +124,11 @@ func TestMembershipRepository(t *testing.T) {
 		ids, err := repo.ListUserIDsByTenant(ctx, "state")
 		require.NoError(t, err)
 		require.Equal(t, []uint{1, 2}, ids)
+		exec(`INSERT INTO iam_organization_memberships (org_id, user_id, role_id, status, created_at, updated_at)
+		      SELECT 'o1', 4, id, 'active', now(), now() FROM iam_roles ORDER BY id LIMIT 1`)
+		orgIDs, err := NewOrganizationRepository(repoParams{DB: db}).ListMemberUserIDs(ctx, "o1")
+		require.NoError(t, err)
+		require.Equal(t, []uint{4, 9}, orgIDs)
 		page, err := repo.ListPageByTenant(ctx, "state", collection.Query{Filters: []collection.Filter{
 			{Field: "userId", Operator: collection.FilterIn, Values: []string{"2", "77"}},
 		}})

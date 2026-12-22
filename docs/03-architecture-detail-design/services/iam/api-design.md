@@ -81,6 +81,9 @@ policies, permission boundary and group memberships of that tenant.
 Names, emails and the search over them come from auth's `ListUsers`; without an
 answer the list fails with `Unavailable`.
 
+`ListDirectoryUsers` returns every user for the `platform` scope only. For a
+tenant or an organization it returns that scope's members.
+
 `CheckPermissionForResources` (query service only, no HTTP) decides one permission
 for up to 500 resources with the evaluator of `CheckPermission`.
 

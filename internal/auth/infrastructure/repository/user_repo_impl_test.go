@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"testing"
 	"time"
@@ -258,6 +259,26 @@ func TestUserRepository_ListSearchesAndPaginates(t *testing.T) {
 	require.False(t, page.HasNext)
 	require.True(t, page.HasPrevious)
 	require.Empty(t, page.Items[0].Password)
+}
+
+// IAM restricts a list to the members of a workspace by adding a filter, so a
+// second filter on the same field must narrow the result, not replace the first.
+func TestUserRepository_ListRequiresEveryFilter(t *testing.T) {
+	repo, db := setupRepo(t)
+	alice := fmt.Sprint(insertUser(t, db, entity.User{Username: "alice", Email: "alice@example.com"}))
+	bob := fmt.Sprint(insertUser(t, db, entity.User{Username: "bob", Email: "bob@example.com"}))
+	carol := fmt.Sprint(insertUser(t, db, entity.User{Username: "carol", Email: "carol@example.com"}))
+
+	page, err := repo.List(context.Background(), collection.Query{
+		Search: "example.com",
+		Filters: []collection.Filter{
+			{Field: "id", Operator: collection.FilterIn, Values: []string{bob, carol}},
+			{Field: "id", Operator: collection.FilterIn, Values: []string{alice, bob}},
+		},
+	})
+	require.NoError(t, err)
+	require.Equal(t, int64(1), page.Total)
+	require.Equal(t, "bob", page.Items[0].Username)
 }
 
 func TestUserRepository_GetByID(t *testing.T) {

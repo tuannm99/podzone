@@ -104,6 +104,7 @@ type iamUsecaseMockConfig struct {
 	) (collection.Page[iamentity.Group], error)
 	listDirectoryUsersFunc func(
 		ctx context.Context,
+		scope iamentity.DirectoryScope,
 		query collection.Query,
 	) (collection.Page[iamentity.User], error)
 	listPermissionsFunc func(
@@ -222,7 +223,7 @@ func newIAMUsecaseMock(t *testing.T, cfg iamUsecaseMockConfig) iamUsecaseMocks {
 	}
 	if cfg.listDirectoryUsersFunc != nil {
 		queries.EXPECT().
-			ListDirectoryUsers(mock.Anything, mock.Anything).
+			ListDirectoryUsers(mock.Anything, mock.Anything, mock.Anything).
 			RunAndReturn(cfg.listDirectoryUsersFunc).
 			Maybe()
 	}

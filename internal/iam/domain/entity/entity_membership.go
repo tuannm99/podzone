@@ -13,6 +13,14 @@ type MemberPage struct {
 	RootUserID uint
 }
 
+// DirectoryScope says whose users a directory request may see: everybody for the
+// platform, otherwise only the members of the organization or tenant.
+type DirectoryScope struct {
+	Scope    string
+	OrgID    string
+	TenantID string
+}
+
 // MembershipState is what the member rules need to know. It is read under a lock
 // on the tenant, so it still holds when the change is written.
 type MembershipState struct {

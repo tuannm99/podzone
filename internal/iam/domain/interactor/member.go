@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -160,14 +159,12 @@ func (s *interactor) ListTenantMembers(
 			empty := collection.NewPage([]entity.Membership{}, 0, query)
 			return entity.MemberPage{Page: empty, RootUserID: rootUserID}, nil
 		}
-		matchedIDs := make([]string, 0, len(matches))
+		matchedIDs := make([]uint, 0, len(matches))
 		for _, user := range matches {
-			matchedIDs = append(matchedIDs, strconv.FormatUint(uint64(user.ID), 10))
+			matchedIDs = append(matchedIDs, user.ID)
 		}
 		query.Search = ""
-		query.Filters = append(slices.Clone(query.Filters), collection.Filter{
-			Field: "userId", Operator: collection.FilterIn, Values: matchedIDs,
-		})
+		query.Filters = append(slices.Clone(query.Filters), userIDFilter("userId", matchedIDs))
 	}
 
 	page, err := s.membershipQueries.ListPageByTenant(ctx, tenantID, query)
@@ -211,14 +208,10 @@ func (s *interactor) usersByID(ctx context.Context, ids []uint, search string) (
 	}
 	var users []entity.User
 	for chunk := range slices.Chunk(ids, collection.MaxPageSize) {
-		values := make([]string, 0, len(chunk))
-		for _, id := range chunk {
-			values = append(values, strconv.FormatUint(uint64(id), 10))
-		}
 		page, err := s.userDirectory.List(ctx, collection.Query{
 			PageSize: collection.MaxPageSize,
 			Search:   search,
-			Filters:  []collection.Filter{{Field: "id", Operator: collection.FilterIn, Values: values}},
+			Filters:  []collection.Filter{userIDFilter("id", chunk)},
 		})
 		if err != nil {
 			return nil, fmt.Errorf("%w: %w", entity.ErrUserDirectory, err)

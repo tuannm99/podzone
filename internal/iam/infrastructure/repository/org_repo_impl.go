@@ -171,6 +171,20 @@ func (r *OrganizationRepositoryImpl) GetMembership(
 	return organizationMembershipModelToEntity(row), nil
 }
 
+func (r *OrganizationRepositoryImpl) ListMemberUserIDs(ctx context.Context, orgID string) ([]uint, error) {
+	var ids []uint
+	err := r.db.SelectContext(
+		ctx,
+		&ids,
+		`SELECT user_id FROM iam_organization_memberships WHERE org_id = $1
+		 UNION
+		 SELECT root_user_id FROM iam_organizations WHERE id = $1 AND root_user_id IS NOT NULL
+		 ORDER BY 1`,
+		orgID,
+	)
+	return ids, err
+}
+
 func (r *OrganizationRepositoryImpl) ListMemberships(
 	ctx context.Context,
 	orgID string,

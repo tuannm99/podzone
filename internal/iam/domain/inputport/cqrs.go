@@ -29,7 +29,11 @@ type IAMQueryUsecase interface {
 }
 
 type DirectoryQueryUsecase interface {
-	ListDirectoryUsers(ctx context.Context, query collection.Query) (collection.Page[entity.User], error)
+	ListDirectoryUsers(
+		ctx context.Context,
+		scope entity.DirectoryScope,
+		query collection.Query,
+	) (collection.Page[entity.User], error)
 	ListPermissions(ctx context.Context, query collection.Query) (collection.Page[entity.Permission], error)
 }
 

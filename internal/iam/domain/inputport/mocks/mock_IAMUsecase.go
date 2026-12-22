@@ -3565,8 +3565,8 @@ func (_c *MockIAMUsecase_IsOrganizationRoot_Call) RunAndReturn(run func(ctx cont
 }
 
 // ListDirectoryUsers provides a mock function for the type MockIAMUsecase
-func (_mock *MockIAMUsecase) ListDirectoryUsers(ctx context.Context, query collection.Query) (collection.Page[entity.User], error) {
-	ret := _mock.Called(ctx, query)
+func (_mock *MockIAMUsecase) ListDirectoryUsers(ctx context.Context, scope entity.DirectoryScope, query collection.Query) (collection.Page[entity.User], error) {
+	ret := _mock.Called(ctx, scope, query)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListDirectoryUsers")
@@ -3574,16 +3574,16 @@ func (_mock *MockIAMUsecase) ListDirectoryUsers(ctx context.Context, query colle
 
 	var r0 collection.Page[entity.User]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, collection.Query) (collection.Page[entity.User], error)); ok {
-		return returnFunc(ctx, query)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entity.DirectoryScope, collection.Query) (collection.Page[entity.User], error)); ok {
+		return returnFunc(ctx, scope, query)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, collection.Query) collection.Page[entity.User]); ok {
-		r0 = returnFunc(ctx, query)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entity.DirectoryScope, collection.Query) collection.Page[entity.User]); ok {
+		r0 = returnFunc(ctx, scope, query)
 	} else {
 		r0 = ret.Get(0).(collection.Page[entity.User])
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, collection.Query) error); ok {
-		r1 = returnFunc(ctx, query)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entity.DirectoryScope, collection.Query) error); ok {
+		r1 = returnFunc(ctx, scope, query)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -3597,24 +3597,30 @@ type MockIAMUsecase_ListDirectoryUsers_Call struct {
 
 // ListDirectoryUsers is a helper method to define mock.On call
 //   - ctx context.Context
+//   - scope entity.DirectoryScope
 //   - query collection.Query
-func (_e *MockIAMUsecase_Expecter) ListDirectoryUsers(ctx interface{}, query interface{}) *MockIAMUsecase_ListDirectoryUsers_Call {
-	return &MockIAMUsecase_ListDirectoryUsers_Call{Call: _e.mock.On("ListDirectoryUsers", ctx, query)}
+func (_e *MockIAMUsecase_Expecter) ListDirectoryUsers(ctx interface{}, scope interface{}, query interface{}) *MockIAMUsecase_ListDirectoryUsers_Call {
+	return &MockIAMUsecase_ListDirectoryUsers_Call{Call: _e.mock.On("ListDirectoryUsers", ctx, scope, query)}
 }
 
-func (_c *MockIAMUsecase_ListDirectoryUsers_Call) Run(run func(ctx context.Context, query collection.Query)) *MockIAMUsecase_ListDirectoryUsers_Call {
+func (_c *MockIAMUsecase_ListDirectoryUsers_Call) Run(run func(ctx context.Context, scope entity.DirectoryScope, query collection.Query)) *MockIAMUsecase_ListDirectoryUsers_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 collection.Query
+		var arg1 entity.DirectoryScope
 		if args[1] != nil {
-			arg1 = args[1].(collection.Query)
+			arg1 = args[1].(entity.DirectoryScope)
+		}
+		var arg2 collection.Query
+		if args[2] != nil {
+			arg2 = args[2].(collection.Query)
 		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -3625,7 +3631,7 @@ func (_c *MockIAMUsecase_ListDirectoryUsers_Call) Return(page collection.Page[en
 	return _c
 }
 
-func (_c *MockIAMUsecase_ListDirectoryUsers_Call) RunAndReturn(run func(ctx context.Context, query collection.Query) (collection.Page[entity.User], error)) *MockIAMUsecase_ListDirectoryUsers_Call {
+func (_c *MockIAMUsecase_ListDirectoryUsers_Call) RunAndReturn(run func(ctx context.Context, scope entity.DirectoryScope, query collection.Query) (collection.Page[entity.User], error)) *MockIAMUsecase_ListDirectoryUsers_Call {
 	_c.Call.Return(run)
 	return _c
 }
