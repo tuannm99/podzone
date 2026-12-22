@@ -43,7 +43,7 @@ func TestAddMemberByEmail_RequiresAnEmailThatReachesItsOwner(t *testing.T) {
 			queries.EXPECT().RequirePermission(mock.Anything, "t1", uint(7), "tenant:manage_members").Return(nil)
 			directory.EXPECT().EnsureByEmail(mock.Anything, "bob@x.io").Return(&tc.user, false, nil)
 			if tc.addable {
-				commands.EXPECT().AddMember(mock.Anything, "t1", uint(9), "tenant_viewer").Return(nil)
+				commands.EXPECT().AddNewMember(mock.Anything, "t1", uint(9), "tenant_viewer").Return(nil)
 				audit.EXPECT().Create(mock.Anything, mock.Anything).Return(nil)
 			}
 			cfg := testIAMServerCfg

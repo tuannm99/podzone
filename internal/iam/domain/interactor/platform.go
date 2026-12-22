@@ -18,12 +18,11 @@ func (s *interactor) CheckPlatformPermission(ctx context.Context, userID uint, p
 		if assumedRole.RoleScope != entity.PolicyScopePlatform {
 			return false, nil
 		}
-		return s.evaluateAssumedRolePermission(ctx, entity.AccessRequest{
+		return s.assumedRoleDecider(ctx, entity.AccessRequest{
 			UserID:     userID,
 			Action:     permission,
-			Resource:   "*",
 			Attributes: requestAttributesFromContext(ctx),
-		}, assumedRole.RoleID, permission)
+		}, assumedRole.RoleID)("*")
 	}
 	request := entity.AccessRequest{
 		UserID:     userID,

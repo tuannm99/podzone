@@ -62,7 +62,7 @@ func TestAddTenantMemberByIdentity(t *testing.T) {
 			queries.EXPECT().RequirePermission(mock.Anything, "t1", uint(7), "tenant:manage_members").Return(nil)
 			tc.directory(directory)
 			if tc.code == codes.OK {
-				commands.EXPECT().AddMember(mock.Anything, "t1", uint(9), "tenant_viewer").Return(nil)
+				commands.EXPECT().AddNewMember(mock.Anything, "t1", uint(9), "tenant_viewer").Return(nil)
 				audit.EXPECT().Create(mock.Anything, mock.Anything).Return(nil)
 			}
 

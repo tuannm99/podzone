@@ -10,6 +10,9 @@ import (
 type TenantUsecase interface {
 	CreateTenant(ctx context.Context, ownerUserID uint, cmd entity.CreateTenantCmd) (*entity.Tenant, error)
 	AddMember(ctx context.Context, tenantID string, userID uint, roleName string) error
+	// AddNewMember is AddMember, but refuses somebody who is already a member.
+	AddNewMember(ctx context.Context, tenantID string, userID uint, roleName string) error
+	UpdateMemberRole(ctx context.Context, tenantID string, userID uint, roleName string) (*entity.Membership, error)
 	PutTenantUserInlinePolicy(ctx context.Context, input entity.PutTenantUserInlinePolicyInput) error
 	GetTenantUserInlinePolicy(
 		ctx context.Context,
@@ -58,6 +61,6 @@ type TenantUsecase interface {
 		ctx context.Context,
 		tenantID string,
 		query collection.Query,
-	) (collection.Page[entity.Membership], error)
+	) (entity.MemberPage, error)
 	RemoveMember(ctx context.Context, tenantID string, userID uint) error
 }

@@ -79,6 +79,7 @@ const (
 	IAMService_DeletePlatformUserPermissionBoundary_FullMethodName = "/iam.IAMService/DeletePlatformUserPermissionBoundary"
 	IAMService_RemovePlatformRole_FullMethodName                   = "/iam.IAMService/RemovePlatformRole"
 	IAMService_ListTenantMembers_FullMethodName                    = "/iam.IAMService/ListTenantMembers"
+	IAMService_UpdateTenantMemberRole_FullMethodName               = "/iam.IAMService/UpdateTenantMemberRole"
 	IAMService_RemoveTenantMember_FullMethodName                   = "/iam.IAMService/RemoveTenantMember"
 	IAMService_PutTenantUserInlinePolicy_FullMethodName            = "/iam.IAMService/PutTenantUserInlinePolicy"
 	IAMService_GetTenantUserInlinePolicy_FullMethodName            = "/iam.IAMService/GetTenantUserInlinePolicy"
@@ -167,6 +168,7 @@ type IAMServiceClient interface {
 	DeletePlatformUserPermissionBoundary(ctx context.Context, in *DeletePlatformUserPermissionBoundaryRequest, opts ...grpc.CallOption) (*DeletePlatformUserPermissionBoundaryResponse, error)
 	RemovePlatformRole(ctx context.Context, in *RemovePlatformRoleRequest, opts ...grpc.CallOption) (*RemovePlatformRoleResponse, error)
 	ListTenantMembers(ctx context.Context, in *ListTenantMembersRequest, opts ...grpc.CallOption) (*ListTenantMembersResponse, error)
+	UpdateTenantMemberRole(ctx context.Context, in *UpdateTenantMemberRoleRequest, opts ...grpc.CallOption) (*UpdateTenantMemberRoleResponse, error)
 	RemoveTenantMember(ctx context.Context, in *RemoveTenantMemberRequest, opts ...grpc.CallOption) (*RemoveTenantMemberResponse, error)
 	PutTenantUserInlinePolicy(ctx context.Context, in *PutTenantUserInlinePolicyRequest, opts ...grpc.CallOption) (*PutTenantUserInlinePolicyResponse, error)
 	GetTenantUserInlinePolicy(ctx context.Context, in *GetTenantUserInlinePolicyRequest, opts ...grpc.CallOption) (*GetTenantUserInlinePolicyResponse, error)
@@ -795,6 +797,16 @@ func (c *iAMServiceClient) ListTenantMembers(ctx context.Context, in *ListTenant
 	return out, nil
 }
 
+func (c *iAMServiceClient) UpdateTenantMemberRole(ctx context.Context, in *UpdateTenantMemberRoleRequest, opts ...grpc.CallOption) (*UpdateTenantMemberRoleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateTenantMemberRoleResponse)
+	err := c.cc.Invoke(ctx, IAMService_UpdateTenantMemberRole_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *iAMServiceClient) RemoveTenantMember(ctx context.Context, in *RemoveTenantMemberRequest, opts ...grpc.CallOption) (*RemoveTenantMemberResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RemoveTenantMemberResponse)
@@ -1043,6 +1055,7 @@ type IAMServiceServer interface {
 	DeletePlatformUserPermissionBoundary(context.Context, *DeletePlatformUserPermissionBoundaryRequest) (*DeletePlatformUserPermissionBoundaryResponse, error)
 	RemovePlatformRole(context.Context, *RemovePlatformRoleRequest) (*RemovePlatformRoleResponse, error)
 	ListTenantMembers(context.Context, *ListTenantMembersRequest) (*ListTenantMembersResponse, error)
+	UpdateTenantMemberRole(context.Context, *UpdateTenantMemberRoleRequest) (*UpdateTenantMemberRoleResponse, error)
 	RemoveTenantMember(context.Context, *RemoveTenantMemberRequest) (*RemoveTenantMemberResponse, error)
 	PutTenantUserInlinePolicy(context.Context, *PutTenantUserInlinePolicyRequest) (*PutTenantUserInlinePolicyResponse, error)
 	GetTenantUserInlinePolicy(context.Context, *GetTenantUserInlinePolicyRequest) (*GetTenantUserInlinePolicyResponse, error)
@@ -1250,6 +1263,9 @@ func (UnimplementedIAMServiceServer) RemovePlatformRole(context.Context, *Remove
 }
 func (UnimplementedIAMServiceServer) ListTenantMembers(context.Context, *ListTenantMembersRequest) (*ListTenantMembersResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListTenantMembers not implemented")
+}
+func (UnimplementedIAMServiceServer) UpdateTenantMemberRole(context.Context, *UpdateTenantMemberRoleRequest) (*UpdateTenantMemberRoleResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateTenantMemberRole not implemented")
 }
 func (UnimplementedIAMServiceServer) RemoveTenantMember(context.Context, *RemoveTenantMemberRequest) (*RemoveTenantMemberResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method RemoveTenantMember not implemented")
@@ -2406,6 +2422,24 @@ func _IAMService_ListTenantMembers_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IAMService_UpdateTenantMemberRole_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateTenantMemberRoleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IAMServiceServer).UpdateTenantMemberRole(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IAMService_UpdateTenantMemberRole_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IAMServiceServer).UpdateTenantMemberRole(ctx, req.(*UpdateTenantMemberRoleRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _IAMService_RemoveTenantMember_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RemoveTenantMemberRequest)
 	if err := dec(in); err != nil {
@@ -2978,6 +3012,10 @@ var IAMService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _IAMService_ListTenantMembers_Handler,
 		},
 		{
+			MethodName: "UpdateTenantMemberRole",
+			Handler:    _IAMService_UpdateTenantMemberRole_Handler,
+		},
+		{
 			MethodName: "RemoveTenantMember",
 			Handler:    _IAMService_RemoveTenantMember_Handler,
 		},
@@ -3091,6 +3129,7 @@ const (
 	IAMCommandService_DetachPlatformUserPolicy_FullMethodName             = "/iam.IAMCommandService/DetachPlatformUserPolicy"
 	IAMCommandService_PutPlatformUserPermissionBoundary_FullMethodName    = "/iam.IAMCommandService/PutPlatformUserPermissionBoundary"
 	IAMCommandService_DeletePlatformUserPermissionBoundary_FullMethodName = "/iam.IAMCommandService/DeletePlatformUserPermissionBoundary"
+	IAMCommandService_UpdateTenantMemberRole_FullMethodName               = "/iam.IAMCommandService/UpdateTenantMemberRole"
 	IAMCommandService_RemoveTenantMember_FullMethodName                   = "/iam.IAMCommandService/RemoveTenantMember"
 	IAMCommandService_PutTenantUserInlinePolicy_FullMethodName            = "/iam.IAMCommandService/PutTenantUserInlinePolicy"
 	IAMCommandService_DeleteTenantUserInlinePolicy_FullMethodName         = "/iam.IAMCommandService/DeleteTenantUserInlinePolicy"
@@ -3147,6 +3186,7 @@ type IAMCommandServiceClient interface {
 	DetachPlatformUserPolicy(ctx context.Context, in *DetachPlatformUserPolicyRequest, opts ...grpc.CallOption) (*DetachPlatformUserPolicyResponse, error)
 	PutPlatformUserPermissionBoundary(ctx context.Context, in *PutPlatformUserPermissionBoundaryRequest, opts ...grpc.CallOption) (*PutPlatformUserPermissionBoundaryResponse, error)
 	DeletePlatformUserPermissionBoundary(ctx context.Context, in *DeletePlatformUserPermissionBoundaryRequest, opts ...grpc.CallOption) (*DeletePlatformUserPermissionBoundaryResponse, error)
+	UpdateTenantMemberRole(ctx context.Context, in *UpdateTenantMemberRoleRequest, opts ...grpc.CallOption) (*UpdateTenantMemberRoleResponse, error)
 	RemoveTenantMember(ctx context.Context, in *RemoveTenantMemberRequest, opts ...grpc.CallOption) (*RemoveTenantMemberResponse, error)
 	PutTenantUserInlinePolicy(ctx context.Context, in *PutTenantUserInlinePolicyRequest, opts ...grpc.CallOption) (*PutTenantUserInlinePolicyResponse, error)
 	DeleteTenantUserInlinePolicy(ctx context.Context, in *DeleteTenantUserInlinePolicyRequest, opts ...grpc.CallOption) (*DeleteTenantUserInlinePolicyResponse, error)
@@ -3528,6 +3568,16 @@ func (c *iAMCommandServiceClient) DeletePlatformUserPermissionBoundary(ctx conte
 	return out, nil
 }
 
+func (c *iAMCommandServiceClient) UpdateTenantMemberRole(ctx context.Context, in *UpdateTenantMemberRoleRequest, opts ...grpc.CallOption) (*UpdateTenantMemberRoleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateTenantMemberRoleResponse)
+	err := c.cc.Invoke(ctx, IAMCommandService_UpdateTenantMemberRole_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *iAMCommandServiceClient) RemoveTenantMember(ctx context.Context, in *RemoveTenantMemberRequest, opts ...grpc.CallOption) (*RemoveTenantMemberResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RemoveTenantMemberResponse)
@@ -3681,6 +3731,7 @@ type IAMCommandServiceServer interface {
 	DetachPlatformUserPolicy(context.Context, *DetachPlatformUserPolicyRequest) (*DetachPlatformUserPolicyResponse, error)
 	PutPlatformUserPermissionBoundary(context.Context, *PutPlatformUserPermissionBoundaryRequest) (*PutPlatformUserPermissionBoundaryResponse, error)
 	DeletePlatformUserPermissionBoundary(context.Context, *DeletePlatformUserPermissionBoundaryRequest) (*DeletePlatformUserPermissionBoundaryResponse, error)
+	UpdateTenantMemberRole(context.Context, *UpdateTenantMemberRoleRequest) (*UpdateTenantMemberRoleResponse, error)
 	RemoveTenantMember(context.Context, *RemoveTenantMemberRequest) (*RemoveTenantMemberResponse, error)
 	PutTenantUserInlinePolicy(context.Context, *PutTenantUserInlinePolicyRequest) (*PutTenantUserInlinePolicyResponse, error)
 	DeleteTenantUserInlinePolicy(context.Context, *DeleteTenantUserInlinePolicyRequest) (*DeleteTenantUserInlinePolicyResponse, error)
@@ -3809,6 +3860,9 @@ func (UnimplementedIAMCommandServiceServer) PutPlatformUserPermissionBoundary(co
 }
 func (UnimplementedIAMCommandServiceServer) DeletePlatformUserPermissionBoundary(context.Context, *DeletePlatformUserPermissionBoundaryRequest) (*DeletePlatformUserPermissionBoundaryResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method DeletePlatformUserPermissionBoundary not implemented")
+}
+func (UnimplementedIAMCommandServiceServer) UpdateTenantMemberRole(context.Context, *UpdateTenantMemberRoleRequest) (*UpdateTenantMemberRoleResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateTenantMemberRole not implemented")
 }
 func (UnimplementedIAMCommandServiceServer) RemoveTenantMember(context.Context, *RemoveTenantMemberRequest) (*RemoveTenantMemberResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method RemoveTenantMember not implemented")
@@ -4512,6 +4566,24 @@ func _IAMCommandService_DeletePlatformUserPermissionBoundary_Handler(srv interfa
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IAMCommandService_UpdateTenantMemberRole_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateTenantMemberRoleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IAMCommandServiceServer).UpdateTenantMemberRole(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IAMCommandService_UpdateTenantMemberRole_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IAMCommandServiceServer).UpdateTenantMemberRole(ctx, req.(*UpdateTenantMemberRoleRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _IAMCommandService_RemoveTenantMember_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RemoveTenantMemberRequest)
 	if err := dec(in); err != nil {
@@ -4862,6 +4934,10 @@ var IAMCommandService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _IAMCommandService_DeletePlatformUserPermissionBoundary_Handler,
 		},
 		{
+			MethodName: "UpdateTenantMemberRole",
+			Handler:    _IAMCommandService_UpdateTenantMemberRole_Handler,
+		},
+		{
 			MethodName: "RemoveTenantMember",
 			Handler:    _IAMCommandService_RemoveTenantMember_Handler,
 		},
@@ -4917,6 +4993,7 @@ const (
 	IAMQueryService_ListTenantInvites_FullMethodName                 = "/iam.IAMQueryService/ListTenantInvites"
 	IAMQueryService_GetTenantMembership_FullMethodName               = "/iam.IAMQueryService/GetTenantMembership"
 	IAMQueryService_CheckPermission_FullMethodName                   = "/iam.IAMQueryService/CheckPermission"
+	IAMQueryService_CheckPermissionForResources_FullMethodName       = "/iam.IAMQueryService/CheckPermissionForResources"
 	IAMQueryService_CheckPlatformPermission_FullMethodName           = "/iam.IAMQueryService/CheckPlatformPermission"
 	IAMQueryService_ListUserTenants_FullMethodName                   = "/iam.IAMQueryService/ListUserTenants"
 	IAMQueryService_ListPlatformRoles_FullMethodName                 = "/iam.IAMQueryService/ListPlatformRoles"
@@ -4958,6 +5035,7 @@ type IAMQueryServiceClient interface {
 	ListTenantInvites(ctx context.Context, in *ListTenantInvitesRequest, opts ...grpc.CallOption) (*ListTenantInvitesResponse, error)
 	GetTenantMembership(ctx context.Context, in *GetTenantMembershipRequest, opts ...grpc.CallOption) (*GetTenantMembershipResponse, error)
 	CheckPermission(ctx context.Context, in *CheckPermissionRequest, opts ...grpc.CallOption) (*CheckPermissionResponse, error)
+	CheckPermissionForResources(ctx context.Context, in *CheckPermissionForResourcesRequest, opts ...grpc.CallOption) (*CheckPermissionForResourcesResponse, error)
 	CheckPlatformPermission(ctx context.Context, in *CheckPlatformPermissionRequest, opts ...grpc.CallOption) (*CheckPermissionResponse, error)
 	ListUserTenants(ctx context.Context, in *ListUserTenantsRequest, opts ...grpc.CallOption) (*ListUserTenantsResponse, error)
 	ListPlatformRoles(ctx context.Context, in *ListPlatformRolesRequest, opts ...grpc.CallOption) (*ListPlatformRolesResponse, error)
@@ -5048,6 +5126,16 @@ func (c *iAMQueryServiceClient) CheckPermission(ctx context.Context, in *CheckPe
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CheckPermissionResponse)
 	err := c.cc.Invoke(ctx, IAMQueryService_CheckPermission_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *iAMQueryServiceClient) CheckPermissionForResources(ctx context.Context, in *CheckPermissionForResourcesRequest, opts ...grpc.CallOption) (*CheckPermissionForResourcesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckPermissionForResourcesResponse)
+	err := c.cc.Invoke(ctx, IAMQueryService_CheckPermissionForResources_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -5327,6 +5415,7 @@ type IAMQueryServiceServer interface {
 	ListTenantInvites(context.Context, *ListTenantInvitesRequest) (*ListTenantInvitesResponse, error)
 	GetTenantMembership(context.Context, *GetTenantMembershipRequest) (*GetTenantMembershipResponse, error)
 	CheckPermission(context.Context, *CheckPermissionRequest) (*CheckPermissionResponse, error)
+	CheckPermissionForResources(context.Context, *CheckPermissionForResourcesRequest) (*CheckPermissionForResourcesResponse, error)
 	CheckPlatformPermission(context.Context, *CheckPlatformPermissionRequest) (*CheckPermissionResponse, error)
 	ListUserTenants(context.Context, *ListUserTenantsRequest) (*ListUserTenantsResponse, error)
 	ListPlatformRoles(context.Context, *ListPlatformRolesRequest) (*ListPlatformRolesResponse, error)
@@ -5380,6 +5469,9 @@ func (UnimplementedIAMQueryServiceServer) GetTenantMembership(context.Context, *
 }
 func (UnimplementedIAMQueryServiceServer) CheckPermission(context.Context, *CheckPermissionRequest) (*CheckPermissionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method CheckPermission not implemented")
+}
+func (UnimplementedIAMQueryServiceServer) CheckPermissionForResources(context.Context, *CheckPermissionForResourcesRequest) (*CheckPermissionForResourcesResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CheckPermissionForResources not implemented")
 }
 func (UnimplementedIAMQueryServiceServer) CheckPlatformPermission(context.Context, *CheckPlatformPermissionRequest) (*CheckPermissionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method CheckPlatformPermission not implemented")
@@ -5584,6 +5676,24 @@ func _IAMQueryService_CheckPermission_Handler(srv interface{}, ctx context.Conte
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(IAMQueryServiceServer).CheckPermission(ctx, req.(*CheckPermissionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IAMQueryService_CheckPermissionForResources_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckPermissionForResourcesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IAMQueryServiceServer).CheckPermissionForResources(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IAMQueryService_CheckPermissionForResources_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IAMQueryServiceServer).CheckPermissionForResources(ctx, req.(*CheckPermissionForResourcesRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -6086,6 +6196,10 @@ var IAMQueryService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CheckPermission",
 			Handler:    _IAMQueryService_CheckPermission_Handler,
+		},
+		{
+			MethodName: "CheckPermissionForResources",
+			Handler:    _IAMQueryService_CheckPermissionForResources_Handler,
 		},
 		{
 			MethodName: "CheckPlatformPermission",

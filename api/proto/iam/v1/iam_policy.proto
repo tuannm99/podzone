@@ -512,6 +512,19 @@ message CheckPermissionResponse {
   bool allowed = 1;
 }
 
+message CheckPermissionForResourcesRequest {
+  string tenant_id = 1;
+  uint64 user_id = 2;
+  string permission = 3;
+  // At most 500.
+  repeated string resources = 4;
+}
+
+message CheckPermissionForResourcesResponse {
+  // The requested resources that are allowed, in request order.
+  repeated string allowed_resources = 1;
+}
+
 message ListTenantUserPoliciesRequest {
   string tenant_id = 1;
   uint64 user_id = 2;

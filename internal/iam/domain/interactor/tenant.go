@@ -11,51 +11,6 @@ import (
 	"github.com/tuannm99/podzone/pkg/collection"
 )
 
-func (s *interactor) AddMember(ctx context.Context, tenantID string, userID uint, roleName string) error {
-	if strings.TrimSpace(tenantID) == "" {
-		return entity.ErrTenantNotFound
-	}
-	if userID == 0 {
-		return entity.ErrInvalidUserID
-	}
-	roleName = strings.TrimSpace(roleName)
-	if roleName == "" {
-		return entity.ErrInvalidRoleName
-	}
-
-	if _, err := s.tenantQueries.GetByID(ctx, tenantID); err != nil {
-		return err
-	}
-	role, err := s.roleQueries.GetByName(ctx, roleName)
-	if err != nil {
-		return err
-	}
-
-	now := time.Now().UTC()
-	membership := entity.Membership{
-		TenantID:  tenantID,
-		UserID:    userID,
-		RoleID:    role.ID,
-		RoleName:  role.Name,
-		Status:    entity.MembershipStatusActive,
-		CreatedAt: now,
-		UpdatedAt: now,
-	}
-	if err := s.membershipCommands.Upsert(ctx, membership); err != nil {
-		return err
-	}
-	record, err := newIAMEventOutboxRecord(now, "tenant.member.added", tenantID, tenantID, tenantID, map[string]any{
-		"tenant_id": tenantID,
-		"user_id":   userID,
-		"role_name": role.Name,
-		"status":    membership.Status,
-	})
-	if err != nil {
-		return err
-	}
-	return s.appendOutboxRecord(ctx, now, record)
-}
-
 func (s *interactor) PutTenantUserInlinePolicy(ctx context.Context, input entity.PutTenantUserInlinePolicyInput) error {
 	if strings.TrimSpace(input.TenantID) == "" {
 		return entity.ErrTenantNotFound
@@ -298,6 +253,9 @@ func (s *interactor) CreateInvite(
 	if roleName == "" {
 		return nil, "", entity.ErrInvalidRoleName
 	}
+	if !entity.IsWorkspaceRole(roleName) {
+		return nil, "", entity.ErrInvalidMemberRole
+	}
 	if _, err := s.tenantQueries.GetByID(ctx, tenantID); err != nil {
 		return nil, "", err
 	}
@@ -396,22 +354,14 @@ func (s *interactor) AcceptInvite(
 		return nil, entity.ErrInviteEmailMismatch
 	}
 
-	membership := entity.Membership{
-		TenantID:  invite.TenantID,
-		UserID:    userID,
-		RoleID:    invite.RoleID,
-		RoleName:  invite.RoleName,
-		Status:    entity.MembershipStatusActive,
-		CreatedAt: now,
-		UpdatedAt: now,
-	}
-	if err := s.membershipCommands.Upsert(ctx, membership); err != nil {
+	membership, err := s.putMember(ctx, invite.TenantID, userID, invite.RoleName, nil)
+	if err != nil {
 		return nil, err
 	}
 	if err := s.inviteCommands.MarkAccepted(ctx, invite.ID, userID, now); err != nil {
 		return nil, err
 	}
-	return &membership, nil
+	return membership, nil
 }
 
 func (s *interactor) GetMembership(ctx context.Context, tenantID string, userID uint) (*entity.Membership, error) {
@@ -430,25 +380,4 @@ func (s *interactor) ListUserTenants(ctx context.Context, userID uint) ([]entity
 		return nil, entity.ErrInvalidUserID
 	}
 	return s.membershipQueries.ListByUser(ctx, userID)
-}
-
-func (s *interactor) ListTenantMembers(
-	ctx context.Context,
-	tenantID string,
-	query collection.Query,
-) (collection.Page[entity.Membership], error) {
-	if strings.TrimSpace(tenantID) == "" {
-		return collection.Page[entity.Membership]{}, entity.ErrTenantNotFound
-	}
-	return s.membershipQueries.ListPageByTenant(ctx, tenantID, query.Normalize())
-}
-
-func (s *interactor) RemoveMember(ctx context.Context, tenantID string, userID uint) error {
-	if strings.TrimSpace(tenantID) == "" {
-		return entity.ErrTenantNotFound
-	}
-	if userID == 0 {
-		return entity.ErrInvalidUserID
-	}
-	return s.membershipCommands.Delete(ctx, tenantID, userID)
 }

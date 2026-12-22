@@ -250,6 +250,75 @@ func (_c *MockIAMCommandUsecase_AddMember_Call) RunAndReturn(run func(ctx contex
 	return _c
 }
 
+// AddNewMember provides a mock function for the type MockIAMCommandUsecase
+func (_mock *MockIAMCommandUsecase) AddNewMember(ctx context.Context, tenantID string, userID uint, roleName string) error {
+	ret := _mock.Called(ctx, tenantID, userID, roleName)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddNewMember")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, uint, string) error); ok {
+		r0 = returnFunc(ctx, tenantID, userID, roleName)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockIAMCommandUsecase_AddNewMember_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddNewMember'
+type MockIAMCommandUsecase_AddNewMember_Call struct {
+	*mock.Call
+}
+
+// AddNewMember is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tenantID string
+//   - userID uint
+//   - roleName string
+func (_e *MockIAMCommandUsecase_Expecter) AddNewMember(ctx interface{}, tenantID interface{}, userID interface{}, roleName interface{}) *MockIAMCommandUsecase_AddNewMember_Call {
+	return &MockIAMCommandUsecase_AddNewMember_Call{Call: _e.mock.On("AddNewMember", ctx, tenantID, userID, roleName)}
+}
+
+func (_c *MockIAMCommandUsecase_AddNewMember_Call) Run(run func(ctx context.Context, tenantID string, userID uint, roleName string)) *MockIAMCommandUsecase_AddNewMember_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 uint
+		if args[2] != nil {
+			arg2 = args[2].(uint)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockIAMCommandUsecase_AddNewMember_Call) Return(err error) *MockIAMCommandUsecase_AddNewMember_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockIAMCommandUsecase_AddNewMember_Call) RunAndReturn(run func(ctx context.Context, tenantID string, userID uint, roleName string) error) *MockIAMCommandUsecase_AddNewMember_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // AddOrganizationMember provides a mock function for the type MockIAMCommandUsecase
 func (_mock *MockIAMCommandUsecase) AddOrganizationMember(ctx context.Context, orgID string, userID uint, roleName string) error {
 	ret := _mock.Called(ctx, orgID, userID, roleName)
@@ -3023,6 +3092,86 @@ func (_c *MockIAMCommandUsecase_SetDefaultPolicyVersion_Call) Return(err error) 
 }
 
 func (_c *MockIAMCommandUsecase_SetDefaultPolicyVersion_Call) RunAndReturn(run func(ctx context.Context, ref entity.PolicyRef, version string) error) *MockIAMCommandUsecase_SetDefaultPolicyVersion_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateMemberRole provides a mock function for the type MockIAMCommandUsecase
+func (_mock *MockIAMCommandUsecase) UpdateMemberRole(ctx context.Context, tenantID string, userID uint, roleName string) (*entity.Membership, error) {
+	ret := _mock.Called(ctx, tenantID, userID, roleName)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateMemberRole")
+	}
+
+	var r0 *entity.Membership
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, uint, string) (*entity.Membership, error)); ok {
+		return returnFunc(ctx, tenantID, userID, roleName)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, uint, string) *entity.Membership); ok {
+		r0 = returnFunc(ctx, tenantID, userID, roleName)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*entity.Membership)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, uint, string) error); ok {
+		r1 = returnFunc(ctx, tenantID, userID, roleName)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockIAMCommandUsecase_UpdateMemberRole_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateMemberRole'
+type MockIAMCommandUsecase_UpdateMemberRole_Call struct {
+	*mock.Call
+}
+
+// UpdateMemberRole is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tenantID string
+//   - userID uint
+//   - roleName string
+func (_e *MockIAMCommandUsecase_Expecter) UpdateMemberRole(ctx interface{}, tenantID interface{}, userID interface{}, roleName interface{}) *MockIAMCommandUsecase_UpdateMemberRole_Call {
+	return &MockIAMCommandUsecase_UpdateMemberRole_Call{Call: _e.mock.On("UpdateMemberRole", ctx, tenantID, userID, roleName)}
+}
+
+func (_c *MockIAMCommandUsecase_UpdateMemberRole_Call) Run(run func(ctx context.Context, tenantID string, userID uint, roleName string)) *MockIAMCommandUsecase_UpdateMemberRole_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 uint
+		if args[2] != nil {
+			arg2 = args[2].(uint)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockIAMCommandUsecase_UpdateMemberRole_Call) Return(membership *entity.Membership, err error) *MockIAMCommandUsecase_UpdateMemberRole_Call {
+	_c.Call.Return(membership, err)
+	return _c
+}
+
+func (_c *MockIAMCommandUsecase_UpdateMemberRole_Call) RunAndReturn(run func(ctx context.Context, tenantID string, userID uint, roleName string) (*entity.Membership, error)) *MockIAMCommandUsecase_UpdateMemberRole_Call {
 	_c.Call.Return(run)
 	return _c
 }

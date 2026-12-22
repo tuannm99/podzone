@@ -38,37 +38,38 @@ func (_m *MockMembershipCommandRepository) EXPECT() *MockMembershipCommandReposi
 	return &MockMembershipCommandRepository_Expecter{mock: &_m.Mock}
 }
 
-// Delete provides a mock function for the type MockMembershipCommandRepository
-func (_mock *MockMembershipCommandRepository) Delete(ctx context.Context, tenantID string, userID uint) error {
-	ret := _mock.Called(ctx, tenantID, userID)
+// Change provides a mock function for the type MockMembershipCommandRepository
+func (_mock *MockMembershipCommandRepository) Change(ctx context.Context, tenantID string, userID uint, decide func(entity.MembershipState) (entity.MembershipChange, error)) error {
+	ret := _mock.Called(ctx, tenantID, userID, decide)
 
 	if len(ret) == 0 {
-		panic("no return value specified for Delete")
+		panic("no return value specified for Change")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, uint) error); ok {
-		r0 = returnFunc(ctx, tenantID, userID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, uint, func(entity.MembershipState) (entity.MembershipChange, error)) error); ok {
+		r0 = returnFunc(ctx, tenantID, userID, decide)
 	} else {
 		r0 = ret.Error(0)
 	}
 	return r0
 }
 
-// MockMembershipCommandRepository_Delete_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Delete'
-type MockMembershipCommandRepository_Delete_Call struct {
+// MockMembershipCommandRepository_Change_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Change'
+type MockMembershipCommandRepository_Change_Call struct {
 	*mock.Call
 }
 
-// Delete is a helper method to define mock.On call
+// Change is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tenantID string
 //   - userID uint
-func (_e *MockMembershipCommandRepository_Expecter) Delete(ctx interface{}, tenantID interface{}, userID interface{}) *MockMembershipCommandRepository_Delete_Call {
-	return &MockMembershipCommandRepository_Delete_Call{Call: _e.mock.On("Delete", ctx, tenantID, userID)}
+//   - decide func(entity.MembershipState) (entity.MembershipChange, error)
+func (_e *MockMembershipCommandRepository_Expecter) Change(ctx interface{}, tenantID interface{}, userID interface{}, decide interface{}) *MockMembershipCommandRepository_Change_Call {
+	return &MockMembershipCommandRepository_Change_Call{Call: _e.mock.On("Change", ctx, tenantID, userID, decide)}
 }
 
-func (_c *MockMembershipCommandRepository_Delete_Call) Run(run func(ctx context.Context, tenantID string, userID uint)) *MockMembershipCommandRepository_Delete_Call {
+func (_c *MockMembershipCommandRepository_Change_Call) Run(run func(ctx context.Context, tenantID string, userID uint, decide func(entity.MembershipState) (entity.MembershipChange, error))) *MockMembershipCommandRepository_Change_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -82,21 +83,26 @@ func (_c *MockMembershipCommandRepository_Delete_Call) Run(run func(ctx context.
 		if args[2] != nil {
 			arg2 = args[2].(uint)
 		}
+		var arg3 func(entity.MembershipState) (entity.MembershipChange, error)
+		if args[3] != nil {
+			arg3 = args[3].(func(entity.MembershipState) (entity.MembershipChange, error))
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
 }
 
-func (_c *MockMembershipCommandRepository_Delete_Call) Return(err error) *MockMembershipCommandRepository_Delete_Call {
+func (_c *MockMembershipCommandRepository_Change_Call) Return(err error) *MockMembershipCommandRepository_Change_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *MockMembershipCommandRepository_Delete_Call) RunAndReturn(run func(ctx context.Context, tenantID string, userID uint) error) *MockMembershipCommandRepository_Delete_Call {
+func (_c *MockMembershipCommandRepository_Change_Call) RunAndReturn(run func(ctx context.Context, tenantID string, userID uint, decide func(entity.MembershipState) (entity.MembershipChange, error)) error) *MockMembershipCommandRepository_Change_Call {
 	_c.Call.Return(run)
 	return _c
 }

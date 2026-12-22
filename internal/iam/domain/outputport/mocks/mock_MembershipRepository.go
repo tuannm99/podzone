@@ -39,37 +39,38 @@ func (_m *MockMembershipRepository) EXPECT() *MockMembershipRepository_Expecter 
 	return &MockMembershipRepository_Expecter{mock: &_m.Mock}
 }
 
-// Delete provides a mock function for the type MockMembershipRepository
-func (_mock *MockMembershipRepository) Delete(ctx context.Context, tenantID string, userID uint) error {
-	ret := _mock.Called(ctx, tenantID, userID)
+// Change provides a mock function for the type MockMembershipRepository
+func (_mock *MockMembershipRepository) Change(ctx context.Context, tenantID string, userID uint, decide func(entity.MembershipState) (entity.MembershipChange, error)) error {
+	ret := _mock.Called(ctx, tenantID, userID, decide)
 
 	if len(ret) == 0 {
-		panic("no return value specified for Delete")
+		panic("no return value specified for Change")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, uint) error); ok {
-		r0 = returnFunc(ctx, tenantID, userID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, uint, func(entity.MembershipState) (entity.MembershipChange, error)) error); ok {
+		r0 = returnFunc(ctx, tenantID, userID, decide)
 	} else {
 		r0 = ret.Error(0)
 	}
 	return r0
 }
 
-// MockMembershipRepository_Delete_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Delete'
-type MockMembershipRepository_Delete_Call struct {
+// MockMembershipRepository_Change_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Change'
+type MockMembershipRepository_Change_Call struct {
 	*mock.Call
 }
 
-// Delete is a helper method to define mock.On call
+// Change is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tenantID string
 //   - userID uint
-func (_e *MockMembershipRepository_Expecter) Delete(ctx interface{}, tenantID interface{}, userID interface{}) *MockMembershipRepository_Delete_Call {
-	return &MockMembershipRepository_Delete_Call{Call: _e.mock.On("Delete", ctx, tenantID, userID)}
+//   - decide func(entity.MembershipState) (entity.MembershipChange, error)
+func (_e *MockMembershipRepository_Expecter) Change(ctx interface{}, tenantID interface{}, userID interface{}, decide interface{}) *MockMembershipRepository_Change_Call {
+	return &MockMembershipRepository_Change_Call{Call: _e.mock.On("Change", ctx, tenantID, userID, decide)}
 }
 
-func (_c *MockMembershipRepository_Delete_Call) Run(run func(ctx context.Context, tenantID string, userID uint)) *MockMembershipRepository_Delete_Call {
+func (_c *MockMembershipRepository_Change_Call) Run(run func(ctx context.Context, tenantID string, userID uint, decide func(entity.MembershipState) (entity.MembershipChange, error))) *MockMembershipRepository_Change_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -83,21 +84,26 @@ func (_c *MockMembershipRepository_Delete_Call) Run(run func(ctx context.Context
 		if args[2] != nil {
 			arg2 = args[2].(uint)
 		}
+		var arg3 func(entity.MembershipState) (entity.MembershipChange, error)
+		if args[3] != nil {
+			arg3 = args[3].(func(entity.MembershipState) (entity.MembershipChange, error))
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
 }
 
-func (_c *MockMembershipRepository_Delete_Call) Return(err error) *MockMembershipRepository_Delete_Call {
+func (_c *MockMembershipRepository_Change_Call) Return(err error) *MockMembershipRepository_Change_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *MockMembershipRepository_Delete_Call) RunAndReturn(run func(ctx context.Context, tenantID string, userID uint) error) *MockMembershipRepository_Delete_Call {
+func (_c *MockMembershipRepository_Change_Call) RunAndReturn(run func(ctx context.Context, tenantID string, userID uint, decide func(entity.MembershipState) (entity.MembershipChange, error)) error) *MockMembershipRepository_Change_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -312,6 +318,74 @@ func (_c *MockMembershipRepository_ListPageByTenant_Call) Return(page collection
 }
 
 func (_c *MockMembershipRepository_ListPageByTenant_Call) RunAndReturn(run func(ctx context.Context, tenantID string, query collection.Query) (collection.Page[entity.Membership], error)) *MockMembershipRepository_ListPageByTenant_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListUserIDsByTenant provides a mock function for the type MockMembershipRepository
+func (_mock *MockMembershipRepository) ListUserIDsByTenant(ctx context.Context, tenantID string) ([]uint, error) {
+	ret := _mock.Called(ctx, tenantID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListUserIDsByTenant")
+	}
+
+	var r0 []uint
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]uint, error)); ok {
+		return returnFunc(ctx, tenantID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []uint); ok {
+		r0 = returnFunc(ctx, tenantID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uint)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, tenantID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMembershipRepository_ListUserIDsByTenant_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListUserIDsByTenant'
+type MockMembershipRepository_ListUserIDsByTenant_Call struct {
+	*mock.Call
+}
+
+// ListUserIDsByTenant is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tenantID string
+func (_e *MockMembershipRepository_Expecter) ListUserIDsByTenant(ctx interface{}, tenantID interface{}) *MockMembershipRepository_ListUserIDsByTenant_Call {
+	return &MockMembershipRepository_ListUserIDsByTenant_Call{Call: _e.mock.On("ListUserIDsByTenant", ctx, tenantID)}
+}
+
+func (_c *MockMembershipRepository_ListUserIDsByTenant_Call) Run(run func(ctx context.Context, tenantID string)) *MockMembershipRepository_ListUserIDsByTenant_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMembershipRepository_ListUserIDsByTenant_Call) Return(uints []uint, err error) *MockMembershipRepository_ListUserIDsByTenant_Call {
+	_c.Call.Return(uints, err)
+	return _c
+}
+
+func (_c *MockMembershipRepository_ListUserIDsByTenant_Call) RunAndReturn(run func(ctx context.Context, tenantID string) ([]uint, error)) *MockMembershipRepository_ListUserIDsByTenant_Call {
 	_c.Call.Return(run)
 	return _c
 }

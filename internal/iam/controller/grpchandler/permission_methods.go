@@ -46,6 +46,31 @@ func (s *IAMQueryServer) CheckPermission(
 	return &pbiamv1.CheckPermissionResponse{Allowed: allowed}, nil
 }
 
+func (s *IAMQueryServer) CheckPermissionForResources(
+	ctx context.Context,
+	req *pbiamv1.CheckPermissionForResourcesRequest,
+) (*pbiamv1.CheckPermissionForResourcesResponse, error) {
+	ctx, actorUserID, err := s.authorizedContext(ctx)
+	if err != nil {
+		return nil, status.Error(codes.Unauthenticated, err.Error())
+	}
+	userID, err := toUint(req.UserId)
+	if err != nil {
+		return nil, err
+	}
+	if userID != actorUserID {
+		return nil, status.Error(codes.PermissionDenied, "cannot check permission for another user")
+	}
+	allowed, err := s.queries.CheckPermissionForResources(ctx, req.TenantId, userID, req.Permission, req.Resources)
+	if err != nil {
+		if errors.Is(err, iamdomain.ErrInactiveMembership) || errors.Is(err, iamdomain.ErrMembershipNotFound) {
+			return &pbiamv1.CheckPermissionForResourcesResponse{}, nil
+		}
+		return nil, iamStatusError(err)
+	}
+	return &pbiamv1.CheckPermissionForResourcesResponse{AllowedResources: allowed}, nil
+}
+
 func (s *IAMQueryServer) CheckPlatformPermission(
 	ctx context.Context,
 	req *pbiamv1.CheckPlatformPermissionRequest,

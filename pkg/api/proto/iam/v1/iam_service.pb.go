@@ -25,7 +25,7 @@ var File_iam_v1_iam_service_proto protoreflect.FileDescriptor
 
 const file_iam_v1_iam_service_proto_rawDesc = "" +
 	"\n" +
-	"\x18iam/v1/iam_service.proto\x12\x03iam\x1a\x17iam/v1/iam_policy.proto\x1a\x1biam/v1/iam_simulation.proto\x1a\x17iam/v1/iam_tenant.proto\x1a\x1cgoogle/api/annotations.proto2\xff]\n" +
+	"\x18iam/v1/iam_service.proto\x12\x03iam\x1a\x17iam/v1/iam_policy.proto\x1a\x1biam/v1/iam_simulation.proto\x1a\x17iam/v1/iam_tenant.proto\x1a\x1cgoogle/api/annotations.proto2\xa2_\n" +
 	"\n" +
 	"IAMService\x12h\n" +
 	"\n" +
@@ -89,7 +89,8 @@ const file_iam_v1_iam_service_proto_rawDesc = "" +
 	"!GetPlatformUserPermissionBoundary\x12-.iam.GetPlatformUserPermissionBoundaryRequest\x1a..iam.GetPlatformUserPermissionBoundaryResponse\"H\x82\xd3\xe4\x93\x02B\x12@/auth/v1/iam/platform-users/{target_user_id}/permission-boundary\x12\xd5\x01\n" +
 	"$DeletePlatformUserPermissionBoundary\x120.iam.DeletePlatformUserPermissionBoundaryRequest\x1a1.iam.DeletePlatformUserPermissionBoundaryResponse\"H\x82\xd3\xe4\x93\x02B*@/auth/v1/iam/platform-users/{target_user_id}/permission-boundary\x12\x9d\x01\n" +
 	"\x12RemovePlatformRole\x12\x1e.iam.RemovePlatformRoleRequest\x1a\x1f.iam.RemovePlatformRoleResponse\"F\x82\xd3\xe4\x93\x02@*>/auth/v1/iam/platform-users/{target_user_id}/roles/{role_name}\x12\x84\x01\n" +
-	"\x11ListTenantMembers\x12\x1d.iam.ListTenantMembersRequest\x1a\x1e.iam.ListTenantMembersResponse\"0\x82\xd3\xe4\x93\x02*\x12(/auth/v1/iam/tenants/{tenant_id}/members\x12\x91\x01\n" +
+	"\x11ListTenantMembers\x12\x1d.iam.ListTenantMembersRequest\x1a\x1e.iam.ListTenantMembersResponse\"0\x82\xd3\xe4\x93\x02*\x12(/auth/v1/iam/tenants/{tenant_id}/members\x12\xa0\x01\n" +
+	"\x16UpdateTenantMemberRole\x12\".iam.UpdateTenantMemberRoleRequest\x1a#.iam.UpdateTenantMemberRoleResponse\"=\x82\xd3\xe4\x93\x027:\x01*22/auth/v1/iam/tenants/{tenant_id}/members/{user_id}\x12\x91\x01\n" +
 	"\x12RemoveTenantMember\x12\x1e.iam.RemoveTenantMemberRequest\x1a\x1f.iam.RemoveTenantMemberResponse\":\x82\xd3\xe4\x93\x024*2/auth/v1/iam/tenants/{tenant_id}/members/{user_id}\x12\xc0\x01\n" +
 	"\x19PutTenantUserInlinePolicy\x12%.iam.PutTenantUserInlinePolicyRequest\x1a&.iam.PutTenantUserInlinePolicyResponse\"T\x82\xd3\xe4\x93\x02N:\x01*\x1aI/auth/v1/iam/tenants/{tenant_id}/members/{user_id}/inline-policies/{name}\x12\xbd\x01\n" +
 	"\x19GetTenantUserInlinePolicy\x12%.iam.GetTenantUserInlinePolicyRequest\x1a&.iam.GetTenantUserInlinePolicyResponse\"Q\x82\xd3\xe4\x93\x02K\x12I/auth/v1/iam/tenants/{tenant_id}/members/{user_id}/inline-policies/{name}\x12\xbf\x01\n" +
@@ -107,7 +108,7 @@ const file_iam_v1_iam_service_proto_rawDesc = "" +
 	"\x19PutRolePermissionBoundary\x12%.iam.PutRolePermissionBoundaryRequest\x1a&.iam.PutRolePermissionBoundaryResponse\"=\x82\xd3\xe4\x93\x027:\x01*\x1a2/auth/v1/iam/roles/{role_name}/permission-boundary\x12\xa6\x01\n" +
 	"\x19GetRolePermissionBoundary\x12%.iam.GetRolePermissionBoundaryRequest\x1a&.iam.GetRolePermissionBoundaryResponse\":\x82\xd3\xe4\x93\x024\x122/auth/v1/iam/roles/{role_name}/permission-boundary\x12\xaf\x01\n" +
 	"\x1cDeleteRolePermissionBoundary\x12(.iam.DeleteRolePermissionBoundaryRequest\x1a).iam.DeleteRolePermissionBoundaryResponse\":\x82\xd3\xe4\x93\x024*2/auth/v1/iam/roles/{role_name}/permission-boundary\x12r\n" +
-	"\x0eSimulateAccess\x12\x1a.iam.SimulateAccessRequest\x1a\x1b.iam.SimulateAccessResponse\"'\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/auth/v1/iam/access:simulate2\xe6#\n" +
+	"\x0eSimulateAccess\x12\x1a.iam.SimulateAccessRequest\x1a\x1b.iam.SimulateAccessResponse\"'\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/auth/v1/iam/access:simulate2\xc9$\n" +
 	"\x11IAMCommandService\x12C\n" +
 	"\n" +
 	"AssumeRole\x12\x19.iam.IAMAssumeRoleRequest\x1a\x1a.iam.IAMAssumeRoleResponse\x12C\n" +
@@ -145,7 +146,8 @@ const file_iam_v1_iam_service_proto_rawDesc = "" +
 	"\x18AttachPlatformUserPolicy\x12$.iam.AttachPlatformUserPolicyRequest\x1a%.iam.AttachPlatformUserPolicyResponse\x12g\n" +
 	"\x18DetachPlatformUserPolicy\x12$.iam.DetachPlatformUserPolicyRequest\x1a%.iam.DetachPlatformUserPolicyResponse\x12\x82\x01\n" +
 	"!PutPlatformUserPermissionBoundary\x12-.iam.PutPlatformUserPermissionBoundaryRequest\x1a..iam.PutPlatformUserPermissionBoundaryResponse\x12\x8b\x01\n" +
-	"$DeletePlatformUserPermissionBoundary\x120.iam.DeletePlatformUserPermissionBoundaryRequest\x1a1.iam.DeletePlatformUserPermissionBoundaryResponse\x12U\n" +
+	"$DeletePlatformUserPermissionBoundary\x120.iam.DeletePlatformUserPermissionBoundaryRequest\x1a1.iam.DeletePlatformUserPermissionBoundaryResponse\x12a\n" +
+	"\x16UpdateTenantMemberRole\x12\".iam.UpdateTenantMemberRoleRequest\x1a#.iam.UpdateTenantMemberRoleResponse\x12U\n" +
 	"\x12RemoveTenantMember\x12\x1e.iam.RemoveTenantMemberRequest\x1a\x1f.iam.RemoveTenantMemberResponse\x12j\n" +
 	"\x19PutTenantUserInlinePolicy\x12%.iam.PutTenantUserInlinePolicyRequest\x1a&.iam.PutTenantUserInlinePolicyResponse\x12s\n" +
 	"\x1cDeleteTenantUserInlinePolicy\x12(.iam.DeleteTenantUserInlinePolicyRequest\x1a).iam.DeleteTenantUserInlinePolicyResponse\x12a\n" +
@@ -156,14 +158,15 @@ const file_iam_v1_iam_service_proto_rawDesc = "" +
 	"\x12PutRoleTrustPolicy\x12\x1e.iam.PutRoleTrustPolicyRequest\x1a\x1f.iam.PutRoleTrustPolicyResponse\x12^\n" +
 	"\x15DeleteRoleTrustPolicy\x12!.iam.DeleteRoleTrustPolicyRequest\x1a\".iam.DeleteRoleTrustPolicyResponse\x12j\n" +
 	"\x19PutRolePermissionBoundary\x12%.iam.PutRolePermissionBoundaryRequest\x1a&.iam.PutRolePermissionBoundaryResponse\x12s\n" +
-	"\x1cDeleteRolePermissionBoundary\x12(.iam.DeleteRolePermissionBoundaryRequest\x1a).iam.DeleteRolePermissionBoundaryResponse2\xb9\x17\n" +
+	"\x1cDeleteRolePermissionBoundary\x12(.iam.DeleteRolePermissionBoundaryRequest\x1a).iam.DeleteRolePermissionBoundaryResponse2\xab\x18\n" +
 	"\x0fIAMQueryService\x12R\n" +
 	"\x11ListOrganizations\x12\x1d.iam.ListOrganizationsRequest\x1a\x1e.iam.ListOrganizationsResponse\x12d\n" +
 	"\x17ListOrganizationMembers\x12#.iam.ListOrganizationMembersRequest\x1a$.iam.ListOrganizationMembersResponse\x12m\n" +
 	"\x1aListServiceControlPolicies\x12&.iam.ListServiceControlPoliciesRequest\x1a'.iam.ListServiceControlPoliciesResponse\x12R\n" +
 	"\x11ListTenantInvites\x12\x1d.iam.ListTenantInvitesRequest\x1a\x1e.iam.ListTenantInvitesResponse\x12X\n" +
 	"\x13GetTenantMembership\x12\x1f.iam.GetTenantMembershipRequest\x1a .iam.GetTenantMembershipResponse\x12L\n" +
-	"\x0fCheckPermission\x12\x1b.iam.CheckPermissionRequest\x1a\x1c.iam.CheckPermissionResponse\x12\\\n" +
+	"\x0fCheckPermission\x12\x1b.iam.CheckPermissionRequest\x1a\x1c.iam.CheckPermissionResponse\x12p\n" +
+	"\x1bCheckPermissionForResources\x12'.iam.CheckPermissionForResourcesRequest\x1a(.iam.CheckPermissionForResourcesResponse\x12\\\n" +
 	"\x17CheckPlatformPermission\x12#.iam.CheckPlatformPermissionRequest\x1a\x1c.iam.CheckPermissionResponse\x12L\n" +
 	"\x0fListUserTenants\x12\x1b.iam.ListUserTenantsRequest\x1a\x1c.iam.ListUserTenantsResponse\x12R\n" +
 	"\x11ListPlatformRoles\x12\x1d.iam.ListPlatformRolesRequest\x1a\x1e.iam.ListPlatformRolesResponse\x12U\n" +
@@ -253,103 +256,107 @@ var file_iam_v1_iam_service_proto_goTypes = []any{
 	(*DeletePlatformUserPermissionBoundaryRequest)(nil),  // 57: iam.DeletePlatformUserPermissionBoundaryRequest
 	(*RemovePlatformRoleRequest)(nil),                    // 58: iam.RemovePlatformRoleRequest
 	(*ListTenantMembersRequest)(nil),                     // 59: iam.ListTenantMembersRequest
-	(*RemoveTenantMemberRequest)(nil),                    // 60: iam.RemoveTenantMemberRequest
-	(*PutTenantUserInlinePolicyRequest)(nil),             // 61: iam.PutTenantUserInlinePolicyRequest
-	(*GetTenantUserInlinePolicyRequest)(nil),             // 62: iam.GetTenantUserInlinePolicyRequest
-	(*ListTenantUserInlinePoliciesRequest)(nil),          // 63: iam.ListTenantUserInlinePoliciesRequest
-	(*DeleteTenantUserInlinePolicyRequest)(nil),          // 64: iam.DeleteTenantUserInlinePolicyRequest
-	(*ListTenantUserPoliciesRequest)(nil),                // 65: iam.ListTenantUserPoliciesRequest
-	(*AttachTenantUserPolicyRequest)(nil),                // 66: iam.AttachTenantUserPolicyRequest
-	(*DetachTenantUserPolicyRequest)(nil),                // 67: iam.DetachTenantUserPolicyRequest
-	(*PutTenantUserPermissionBoundaryRequest)(nil),       // 68: iam.PutTenantUserPermissionBoundaryRequest
-	(*GetTenantUserPermissionBoundaryRequest)(nil),       // 69: iam.GetTenantUserPermissionBoundaryRequest
-	(*DeleteTenantUserPermissionBoundaryRequest)(nil),    // 70: iam.DeleteTenantUserPermissionBoundaryRequest
-	(*PutRoleTrustPolicyRequest)(nil),                    // 71: iam.PutRoleTrustPolicyRequest
-	(*GetRoleTrustPolicyRequest)(nil),                    // 72: iam.GetRoleTrustPolicyRequest
-	(*DeleteRoleTrustPolicyRequest)(nil),                 // 73: iam.DeleteRoleTrustPolicyRequest
-	(*PutRolePermissionBoundaryRequest)(nil),             // 74: iam.PutRolePermissionBoundaryRequest
-	(*GetRolePermissionBoundaryRequest)(nil),             // 75: iam.GetRolePermissionBoundaryRequest
-	(*DeleteRolePermissionBoundaryRequest)(nil),          // 76: iam.DeleteRolePermissionBoundaryRequest
-	(*SimulateAccessRequest)(nil),                        // 77: iam.SimulateAccessRequest
-	(*EnsureRootOrganizationRequest)(nil),                // 78: iam.EnsureRootOrganizationRequest
-	(*IAMAssumeRoleResponse)(nil),                        // 79: iam.IAMAssumeRoleResponse
-	(*CreateTenantResponse)(nil),                         // 80: iam.CreateTenantResponse
-	(*CreateOrganizationResponse)(nil),                   // 81: iam.CreateOrganizationResponse
-	(*ListOrganizationsResponse)(nil),                    // 82: iam.ListOrganizationsResponse
-	(*AddOrganizationMemberResponse)(nil),                // 83: iam.AddOrganizationMemberResponse
-	(*RemoveOrganizationMemberResponse)(nil),             // 84: iam.RemoveOrganizationMemberResponse
-	(*ListOrganizationMembersResponse)(nil),              // 85: iam.ListOrganizationMembersResponse
-	(*AttachTenantToOrganizationResponse)(nil),           // 86: iam.AttachTenantToOrganizationResponse
-	(*DetachTenantFromOrganizationResponse)(nil),         // 87: iam.DetachTenantFromOrganizationResponse
-	(*AttachServiceControlPolicyResponse)(nil),           // 88: iam.AttachServiceControlPolicyResponse
-	(*DetachServiceControlPolicyResponse)(nil),           // 89: iam.DetachServiceControlPolicyResponse
-	(*ListServiceControlPoliciesResponse)(nil),           // 90: iam.ListServiceControlPoliciesResponse
-	(*AddTenantMemberResponse)(nil),                      // 91: iam.AddTenantMemberResponse
-	(*AddTenantMemberByIdentityResponse)(nil),            // 92: iam.AddTenantMemberByIdentityResponse
-	(*CreateTenantInviteResponse)(nil),                   // 93: iam.CreateTenantInviteResponse
-	(*ListTenantInvitesResponse)(nil),                    // 94: iam.ListTenantInvitesResponse
-	(*RevokeTenantInviteResponse)(nil),                   // 95: iam.RevokeTenantInviteResponse
-	(*AcceptTenantInviteResponse)(nil),                   // 96: iam.AcceptTenantInviteResponse
-	(*GetTenantMembershipResponse)(nil),                  // 97: iam.GetTenantMembershipResponse
-	(*CheckPermissionResponse)(nil),                      // 98: iam.CheckPermissionResponse
-	(*ListUserTenantsResponse)(nil),                      // 99: iam.ListUserTenantsResponse
-	(*ListPlatformRolesResponse)(nil),                    // 100: iam.ListPlatformRolesResponse
-	(*ListDirectoryUsersResponse)(nil),                   // 101: iam.ListDirectoryUsersResponse
-	(*ListPermissionsResponse)(nil),                      // 102: iam.ListPermissionsResponse
-	(*AddPlatformRoleResponse)(nil),                      // 103: iam.AddPlatformRoleResponse
-	(*CreatePolicyResponse)(nil),                         // 104: iam.CreatePolicyResponse
-	(*CreatePolicyVersionResponse)(nil),                  // 105: iam.CreatePolicyVersionResponse
-	(*GetPolicyResponse)(nil),                            // 106: iam.GetPolicyResponse
-	(*ListPolicyVersionsResponse)(nil),                   // 107: iam.ListPolicyVersionsResponse
-	(*SetDefaultPolicyVersionResponse)(nil),              // 108: iam.SetDefaultPolicyVersionResponse
-	(*DeletePolicyVersionResponse)(nil),                  // 109: iam.DeletePolicyVersionResponse
-	(*ListPoliciesResponse)(nil),                         // 110: iam.ListPoliciesResponse
-	(*ListPolicyAttachmentsResponse)(nil),                // 111: iam.ListPolicyAttachmentsResponse
-	(*DeletePolicyResponse)(nil),                         // 112: iam.DeletePolicyResponse
-	(*CreateGroupResponse)(nil),                          // 113: iam.CreateGroupResponse
-	(*ListGroupsResponse)(nil),                           // 114: iam.ListGroupsResponse
-	(*DeleteGroupResponse)(nil),                          // 115: iam.DeleteGroupResponse
-	(*AddGroupMemberResponse)(nil),                       // 116: iam.AddGroupMemberResponse
-	(*ListGroupMembersResponse)(nil),                     // 117: iam.ListGroupMembersResponse
-	(*RemoveGroupMemberResponse)(nil),                    // 118: iam.RemoveGroupMemberResponse
-	(*AttachGroupPolicyResponse)(nil),                    // 119: iam.AttachGroupPolicyResponse
-	(*ListGroupPoliciesResponse)(nil),                    // 120: iam.ListGroupPoliciesResponse
-	(*DetachGroupPolicyResponse)(nil),                    // 121: iam.DetachGroupPolicyResponse
-	(*PutGroupInlinePolicyResponse)(nil),                 // 122: iam.PutGroupInlinePolicyResponse
-	(*GetGroupInlinePolicyResponse)(nil),                 // 123: iam.GetGroupInlinePolicyResponse
-	(*ListGroupInlinePoliciesResponse)(nil),              // 124: iam.ListGroupInlinePoliciesResponse
-	(*DeleteGroupInlinePolicyResponse)(nil),              // 125: iam.DeleteGroupInlinePolicyResponse
-	(*PutPlatformUserInlinePolicyResponse)(nil),          // 126: iam.PutPlatformUserInlinePolicyResponse
-	(*GetPlatformUserInlinePolicyResponse)(nil),          // 127: iam.GetPlatformUserInlinePolicyResponse
-	(*ListPlatformUserInlinePoliciesResponse)(nil),       // 128: iam.ListPlatformUserInlinePoliciesResponse
-	(*DeletePlatformUserInlinePolicyResponse)(nil),       // 129: iam.DeletePlatformUserInlinePolicyResponse
-	(*ListPlatformUserPoliciesResponse)(nil),             // 130: iam.ListPlatformUserPoliciesResponse
-	(*AttachPlatformUserPolicyResponse)(nil),             // 131: iam.AttachPlatformUserPolicyResponse
-	(*DetachPlatformUserPolicyResponse)(nil),             // 132: iam.DetachPlatformUserPolicyResponse
-	(*PutPlatformUserPermissionBoundaryResponse)(nil),    // 133: iam.PutPlatformUserPermissionBoundaryResponse
-	(*GetPlatformUserPermissionBoundaryResponse)(nil),    // 134: iam.GetPlatformUserPermissionBoundaryResponse
-	(*DeletePlatformUserPermissionBoundaryResponse)(nil), // 135: iam.DeletePlatformUserPermissionBoundaryResponse
-	(*RemovePlatformRoleResponse)(nil),                   // 136: iam.RemovePlatformRoleResponse
-	(*ListTenantMembersResponse)(nil),                    // 137: iam.ListTenantMembersResponse
-	(*RemoveTenantMemberResponse)(nil),                   // 138: iam.RemoveTenantMemberResponse
-	(*PutTenantUserInlinePolicyResponse)(nil),            // 139: iam.PutTenantUserInlinePolicyResponse
-	(*GetTenantUserInlinePolicyResponse)(nil),            // 140: iam.GetTenantUserInlinePolicyResponse
-	(*ListTenantUserInlinePoliciesResponse)(nil),         // 141: iam.ListTenantUserInlinePoliciesResponse
-	(*DeleteTenantUserInlinePolicyResponse)(nil),         // 142: iam.DeleteTenantUserInlinePolicyResponse
-	(*ListTenantUserPoliciesResponse)(nil),               // 143: iam.ListTenantUserPoliciesResponse
-	(*AttachTenantUserPolicyResponse)(nil),               // 144: iam.AttachTenantUserPolicyResponse
-	(*DetachTenantUserPolicyResponse)(nil),               // 145: iam.DetachTenantUserPolicyResponse
-	(*PutTenantUserPermissionBoundaryResponse)(nil),      // 146: iam.PutTenantUserPermissionBoundaryResponse
-	(*GetTenantUserPermissionBoundaryResponse)(nil),      // 147: iam.GetTenantUserPermissionBoundaryResponse
-	(*DeleteTenantUserPermissionBoundaryResponse)(nil),   // 148: iam.DeleteTenantUserPermissionBoundaryResponse
-	(*PutRoleTrustPolicyResponse)(nil),                   // 149: iam.PutRoleTrustPolicyResponse
-	(*GetRoleTrustPolicyResponse)(nil),                   // 150: iam.GetRoleTrustPolicyResponse
-	(*DeleteRoleTrustPolicyResponse)(nil),                // 151: iam.DeleteRoleTrustPolicyResponse
-	(*PutRolePermissionBoundaryResponse)(nil),            // 152: iam.PutRolePermissionBoundaryResponse
-	(*GetRolePermissionBoundaryResponse)(nil),            // 153: iam.GetRolePermissionBoundaryResponse
-	(*DeleteRolePermissionBoundaryResponse)(nil),         // 154: iam.DeleteRolePermissionBoundaryResponse
-	(*SimulateAccessResponse)(nil),                       // 155: iam.SimulateAccessResponse
-	(*EnsureRootOrganizationResponse)(nil),               // 156: iam.EnsureRootOrganizationResponse
+	(*UpdateTenantMemberRoleRequest)(nil),                // 60: iam.UpdateTenantMemberRoleRequest
+	(*RemoveTenantMemberRequest)(nil),                    // 61: iam.RemoveTenantMemberRequest
+	(*PutTenantUserInlinePolicyRequest)(nil),             // 62: iam.PutTenantUserInlinePolicyRequest
+	(*GetTenantUserInlinePolicyRequest)(nil),             // 63: iam.GetTenantUserInlinePolicyRequest
+	(*ListTenantUserInlinePoliciesRequest)(nil),          // 64: iam.ListTenantUserInlinePoliciesRequest
+	(*DeleteTenantUserInlinePolicyRequest)(nil),          // 65: iam.DeleteTenantUserInlinePolicyRequest
+	(*ListTenantUserPoliciesRequest)(nil),                // 66: iam.ListTenantUserPoliciesRequest
+	(*AttachTenantUserPolicyRequest)(nil),                // 67: iam.AttachTenantUserPolicyRequest
+	(*DetachTenantUserPolicyRequest)(nil),                // 68: iam.DetachTenantUserPolicyRequest
+	(*PutTenantUserPermissionBoundaryRequest)(nil),       // 69: iam.PutTenantUserPermissionBoundaryRequest
+	(*GetTenantUserPermissionBoundaryRequest)(nil),       // 70: iam.GetTenantUserPermissionBoundaryRequest
+	(*DeleteTenantUserPermissionBoundaryRequest)(nil),    // 71: iam.DeleteTenantUserPermissionBoundaryRequest
+	(*PutRoleTrustPolicyRequest)(nil),                    // 72: iam.PutRoleTrustPolicyRequest
+	(*GetRoleTrustPolicyRequest)(nil),                    // 73: iam.GetRoleTrustPolicyRequest
+	(*DeleteRoleTrustPolicyRequest)(nil),                 // 74: iam.DeleteRoleTrustPolicyRequest
+	(*PutRolePermissionBoundaryRequest)(nil),             // 75: iam.PutRolePermissionBoundaryRequest
+	(*GetRolePermissionBoundaryRequest)(nil),             // 76: iam.GetRolePermissionBoundaryRequest
+	(*DeleteRolePermissionBoundaryRequest)(nil),          // 77: iam.DeleteRolePermissionBoundaryRequest
+	(*SimulateAccessRequest)(nil),                        // 78: iam.SimulateAccessRequest
+	(*EnsureRootOrganizationRequest)(nil),                // 79: iam.EnsureRootOrganizationRequest
+	(*CheckPermissionForResourcesRequest)(nil),           // 80: iam.CheckPermissionForResourcesRequest
+	(*IAMAssumeRoleResponse)(nil),                        // 81: iam.IAMAssumeRoleResponse
+	(*CreateTenantResponse)(nil),                         // 82: iam.CreateTenantResponse
+	(*CreateOrganizationResponse)(nil),                   // 83: iam.CreateOrganizationResponse
+	(*ListOrganizationsResponse)(nil),                    // 84: iam.ListOrganizationsResponse
+	(*AddOrganizationMemberResponse)(nil),                // 85: iam.AddOrganizationMemberResponse
+	(*RemoveOrganizationMemberResponse)(nil),             // 86: iam.RemoveOrganizationMemberResponse
+	(*ListOrganizationMembersResponse)(nil),              // 87: iam.ListOrganizationMembersResponse
+	(*AttachTenantToOrganizationResponse)(nil),           // 88: iam.AttachTenantToOrganizationResponse
+	(*DetachTenantFromOrganizationResponse)(nil),         // 89: iam.DetachTenantFromOrganizationResponse
+	(*AttachServiceControlPolicyResponse)(nil),           // 90: iam.AttachServiceControlPolicyResponse
+	(*DetachServiceControlPolicyResponse)(nil),           // 91: iam.DetachServiceControlPolicyResponse
+	(*ListServiceControlPoliciesResponse)(nil),           // 92: iam.ListServiceControlPoliciesResponse
+	(*AddTenantMemberResponse)(nil),                      // 93: iam.AddTenantMemberResponse
+	(*AddTenantMemberByIdentityResponse)(nil),            // 94: iam.AddTenantMemberByIdentityResponse
+	(*CreateTenantInviteResponse)(nil),                   // 95: iam.CreateTenantInviteResponse
+	(*ListTenantInvitesResponse)(nil),                    // 96: iam.ListTenantInvitesResponse
+	(*RevokeTenantInviteResponse)(nil),                   // 97: iam.RevokeTenantInviteResponse
+	(*AcceptTenantInviteResponse)(nil),                   // 98: iam.AcceptTenantInviteResponse
+	(*GetTenantMembershipResponse)(nil),                  // 99: iam.GetTenantMembershipResponse
+	(*CheckPermissionResponse)(nil),                      // 100: iam.CheckPermissionResponse
+	(*ListUserTenantsResponse)(nil),                      // 101: iam.ListUserTenantsResponse
+	(*ListPlatformRolesResponse)(nil),                    // 102: iam.ListPlatformRolesResponse
+	(*ListDirectoryUsersResponse)(nil),                   // 103: iam.ListDirectoryUsersResponse
+	(*ListPermissionsResponse)(nil),                      // 104: iam.ListPermissionsResponse
+	(*AddPlatformRoleResponse)(nil),                      // 105: iam.AddPlatformRoleResponse
+	(*CreatePolicyResponse)(nil),                         // 106: iam.CreatePolicyResponse
+	(*CreatePolicyVersionResponse)(nil),                  // 107: iam.CreatePolicyVersionResponse
+	(*GetPolicyResponse)(nil),                            // 108: iam.GetPolicyResponse
+	(*ListPolicyVersionsResponse)(nil),                   // 109: iam.ListPolicyVersionsResponse
+	(*SetDefaultPolicyVersionResponse)(nil),              // 110: iam.SetDefaultPolicyVersionResponse
+	(*DeletePolicyVersionResponse)(nil),                  // 111: iam.DeletePolicyVersionResponse
+	(*ListPoliciesResponse)(nil),                         // 112: iam.ListPoliciesResponse
+	(*ListPolicyAttachmentsResponse)(nil),                // 113: iam.ListPolicyAttachmentsResponse
+	(*DeletePolicyResponse)(nil),                         // 114: iam.DeletePolicyResponse
+	(*CreateGroupResponse)(nil),                          // 115: iam.CreateGroupResponse
+	(*ListGroupsResponse)(nil),                           // 116: iam.ListGroupsResponse
+	(*DeleteGroupResponse)(nil),                          // 117: iam.DeleteGroupResponse
+	(*AddGroupMemberResponse)(nil),                       // 118: iam.AddGroupMemberResponse
+	(*ListGroupMembersResponse)(nil),                     // 119: iam.ListGroupMembersResponse
+	(*RemoveGroupMemberResponse)(nil),                    // 120: iam.RemoveGroupMemberResponse
+	(*AttachGroupPolicyResponse)(nil),                    // 121: iam.AttachGroupPolicyResponse
+	(*ListGroupPoliciesResponse)(nil),                    // 122: iam.ListGroupPoliciesResponse
+	(*DetachGroupPolicyResponse)(nil),                    // 123: iam.DetachGroupPolicyResponse
+	(*PutGroupInlinePolicyResponse)(nil),                 // 124: iam.PutGroupInlinePolicyResponse
+	(*GetGroupInlinePolicyResponse)(nil),                 // 125: iam.GetGroupInlinePolicyResponse
+	(*ListGroupInlinePoliciesResponse)(nil),              // 126: iam.ListGroupInlinePoliciesResponse
+	(*DeleteGroupInlinePolicyResponse)(nil),              // 127: iam.DeleteGroupInlinePolicyResponse
+	(*PutPlatformUserInlinePolicyResponse)(nil),          // 128: iam.PutPlatformUserInlinePolicyResponse
+	(*GetPlatformUserInlinePolicyResponse)(nil),          // 129: iam.GetPlatformUserInlinePolicyResponse
+	(*ListPlatformUserInlinePoliciesResponse)(nil),       // 130: iam.ListPlatformUserInlinePoliciesResponse
+	(*DeletePlatformUserInlinePolicyResponse)(nil),       // 131: iam.DeletePlatformUserInlinePolicyResponse
+	(*ListPlatformUserPoliciesResponse)(nil),             // 132: iam.ListPlatformUserPoliciesResponse
+	(*AttachPlatformUserPolicyResponse)(nil),             // 133: iam.AttachPlatformUserPolicyResponse
+	(*DetachPlatformUserPolicyResponse)(nil),             // 134: iam.DetachPlatformUserPolicyResponse
+	(*PutPlatformUserPermissionBoundaryResponse)(nil),    // 135: iam.PutPlatformUserPermissionBoundaryResponse
+	(*GetPlatformUserPermissionBoundaryResponse)(nil),    // 136: iam.GetPlatformUserPermissionBoundaryResponse
+	(*DeletePlatformUserPermissionBoundaryResponse)(nil), // 137: iam.DeletePlatformUserPermissionBoundaryResponse
+	(*RemovePlatformRoleResponse)(nil),                   // 138: iam.RemovePlatformRoleResponse
+	(*ListTenantMembersResponse)(nil),                    // 139: iam.ListTenantMembersResponse
+	(*UpdateTenantMemberRoleResponse)(nil),               // 140: iam.UpdateTenantMemberRoleResponse
+	(*RemoveTenantMemberResponse)(nil),                   // 141: iam.RemoveTenantMemberResponse
+	(*PutTenantUserInlinePolicyResponse)(nil),            // 142: iam.PutTenantUserInlinePolicyResponse
+	(*GetTenantUserInlinePolicyResponse)(nil),            // 143: iam.GetTenantUserInlinePolicyResponse
+	(*ListTenantUserInlinePoliciesResponse)(nil),         // 144: iam.ListTenantUserInlinePoliciesResponse
+	(*DeleteTenantUserInlinePolicyResponse)(nil),         // 145: iam.DeleteTenantUserInlinePolicyResponse
+	(*ListTenantUserPoliciesResponse)(nil),               // 146: iam.ListTenantUserPoliciesResponse
+	(*AttachTenantUserPolicyResponse)(nil),               // 147: iam.AttachTenantUserPolicyResponse
+	(*DetachTenantUserPolicyResponse)(nil),               // 148: iam.DetachTenantUserPolicyResponse
+	(*PutTenantUserPermissionBoundaryResponse)(nil),      // 149: iam.PutTenantUserPermissionBoundaryResponse
+	(*GetTenantUserPermissionBoundaryResponse)(nil),      // 150: iam.GetTenantUserPermissionBoundaryResponse
+	(*DeleteTenantUserPermissionBoundaryResponse)(nil),   // 151: iam.DeleteTenantUserPermissionBoundaryResponse
+	(*PutRoleTrustPolicyResponse)(nil),                   // 152: iam.PutRoleTrustPolicyResponse
+	(*GetRoleTrustPolicyResponse)(nil),                   // 153: iam.GetRoleTrustPolicyResponse
+	(*DeleteRoleTrustPolicyResponse)(nil),                // 154: iam.DeleteRoleTrustPolicyResponse
+	(*PutRolePermissionBoundaryResponse)(nil),            // 155: iam.PutRolePermissionBoundaryResponse
+	(*GetRolePermissionBoundaryResponse)(nil),            // 156: iam.GetRolePermissionBoundaryResponse
+	(*DeleteRolePermissionBoundaryResponse)(nil),         // 157: iam.DeleteRolePermissionBoundaryResponse
+	(*SimulateAccessResponse)(nil),                       // 158: iam.SimulateAccessResponse
+	(*EnsureRootOrganizationResponse)(nil),               // 159: iam.EnsureRootOrganizationResponse
+	(*CheckPermissionForResourcesResponse)(nil),          // 160: iam.CheckPermissionForResourcesResponse
 }
 var file_iam_v1_iam_service_proto_depIdxs = []int32{
 	0,   // 0: iam.IAMService.AssumeRole:input_type -> iam.IAMAssumeRoleRequest
@@ -412,262 +419,268 @@ var file_iam_v1_iam_service_proto_depIdxs = []int32{
 	57,  // 57: iam.IAMService.DeletePlatformUserPermissionBoundary:input_type -> iam.DeletePlatformUserPermissionBoundaryRequest
 	58,  // 58: iam.IAMService.RemovePlatformRole:input_type -> iam.RemovePlatformRoleRequest
 	59,  // 59: iam.IAMService.ListTenantMembers:input_type -> iam.ListTenantMembersRequest
-	60,  // 60: iam.IAMService.RemoveTenantMember:input_type -> iam.RemoveTenantMemberRequest
-	61,  // 61: iam.IAMService.PutTenantUserInlinePolicy:input_type -> iam.PutTenantUserInlinePolicyRequest
-	62,  // 62: iam.IAMService.GetTenantUserInlinePolicy:input_type -> iam.GetTenantUserInlinePolicyRequest
-	63,  // 63: iam.IAMService.ListTenantUserInlinePolicies:input_type -> iam.ListTenantUserInlinePoliciesRequest
-	64,  // 64: iam.IAMService.DeleteTenantUserInlinePolicy:input_type -> iam.DeleteTenantUserInlinePolicyRequest
-	65,  // 65: iam.IAMService.ListTenantUserPolicies:input_type -> iam.ListTenantUserPoliciesRequest
-	66,  // 66: iam.IAMService.AttachTenantUserPolicy:input_type -> iam.AttachTenantUserPolicyRequest
-	67,  // 67: iam.IAMService.DetachTenantUserPolicy:input_type -> iam.DetachTenantUserPolicyRequest
-	68,  // 68: iam.IAMService.PutTenantUserPermissionBoundary:input_type -> iam.PutTenantUserPermissionBoundaryRequest
-	69,  // 69: iam.IAMService.GetTenantUserPermissionBoundary:input_type -> iam.GetTenantUserPermissionBoundaryRequest
-	70,  // 70: iam.IAMService.DeleteTenantUserPermissionBoundary:input_type -> iam.DeleteTenantUserPermissionBoundaryRequest
-	71,  // 71: iam.IAMService.PutRoleTrustPolicy:input_type -> iam.PutRoleTrustPolicyRequest
-	72,  // 72: iam.IAMService.GetRoleTrustPolicy:input_type -> iam.GetRoleTrustPolicyRequest
-	73,  // 73: iam.IAMService.DeleteRoleTrustPolicy:input_type -> iam.DeleteRoleTrustPolicyRequest
-	74,  // 74: iam.IAMService.PutRolePermissionBoundary:input_type -> iam.PutRolePermissionBoundaryRequest
-	75,  // 75: iam.IAMService.GetRolePermissionBoundary:input_type -> iam.GetRolePermissionBoundaryRequest
-	76,  // 76: iam.IAMService.DeleteRolePermissionBoundary:input_type -> iam.DeleteRolePermissionBoundaryRequest
-	77,  // 77: iam.IAMService.SimulateAccess:input_type -> iam.SimulateAccessRequest
-	0,   // 78: iam.IAMCommandService.AssumeRole:input_type -> iam.IAMAssumeRoleRequest
-	1,   // 79: iam.IAMCommandService.CreateTenant:input_type -> iam.CreateTenantRequest
-	2,   // 80: iam.IAMCommandService.CreateOrganization:input_type -> iam.CreateOrganizationRequest
-	78,  // 81: iam.IAMCommandService.EnsureRootOrganization:input_type -> iam.EnsureRootOrganizationRequest
-	4,   // 82: iam.IAMCommandService.AddOrganizationMember:input_type -> iam.AddOrganizationMemberRequest
-	5,   // 83: iam.IAMCommandService.RemoveOrganizationMember:input_type -> iam.RemoveOrganizationMemberRequest
-	7,   // 84: iam.IAMCommandService.AttachTenantToOrganization:input_type -> iam.AttachTenantToOrganizationRequest
-	8,   // 85: iam.IAMCommandService.DetachTenantFromOrganization:input_type -> iam.DetachTenantFromOrganizationRequest
-	9,   // 86: iam.IAMCommandService.AttachServiceControlPolicy:input_type -> iam.AttachServiceControlPolicyRequest
-	10,  // 87: iam.IAMCommandService.DetachServiceControlPolicy:input_type -> iam.DetachServiceControlPolicyRequest
-	12,  // 88: iam.IAMCommandService.AddTenantMember:input_type -> iam.AddTenantMemberRequest
-	13,  // 89: iam.IAMCommandService.AddTenantMemberByIdentity:input_type -> iam.AddTenantMemberByIdentityRequest
-	14,  // 90: iam.IAMCommandService.CreateTenantInvite:input_type -> iam.CreateTenantInviteRequest
-	16,  // 91: iam.IAMCommandService.RevokeTenantInvite:input_type -> iam.RevokeTenantInviteRequest
-	17,  // 92: iam.IAMCommandService.AcceptTenantInvite:input_type -> iam.AcceptTenantInviteRequest
-	25,  // 93: iam.IAMCommandService.AddPlatformRole:input_type -> iam.AddPlatformRoleRequest
-	58,  // 94: iam.IAMCommandService.RemovePlatformRole:input_type -> iam.RemovePlatformRoleRequest
-	26,  // 95: iam.IAMCommandService.CreatePolicy:input_type -> iam.CreatePolicyRequest
-	27,  // 96: iam.IAMCommandService.CreatePolicyVersion:input_type -> iam.CreatePolicyVersionRequest
-	30,  // 97: iam.IAMCommandService.SetDefaultPolicyVersion:input_type -> iam.SetDefaultPolicyVersionRequest
-	31,  // 98: iam.IAMCommandService.DeletePolicyVersion:input_type -> iam.DeletePolicyVersionRequest
-	34,  // 99: iam.IAMCommandService.DeletePolicy:input_type -> iam.DeletePolicyRequest
-	35,  // 100: iam.IAMCommandService.CreateGroup:input_type -> iam.CreateGroupRequest
-	37,  // 101: iam.IAMCommandService.DeleteGroup:input_type -> iam.DeleteGroupRequest
-	38,  // 102: iam.IAMCommandService.AddGroupMember:input_type -> iam.AddGroupMemberRequest
-	40,  // 103: iam.IAMCommandService.RemoveGroupMember:input_type -> iam.RemoveGroupMemberRequest
-	41,  // 104: iam.IAMCommandService.AttachGroupPolicy:input_type -> iam.AttachGroupPolicyRequest
-	43,  // 105: iam.IAMCommandService.DetachGroupPolicy:input_type -> iam.DetachGroupPolicyRequest
-	44,  // 106: iam.IAMCommandService.PutGroupInlinePolicy:input_type -> iam.PutGroupInlinePolicyRequest
-	47,  // 107: iam.IAMCommandService.DeleteGroupInlinePolicy:input_type -> iam.DeleteGroupInlinePolicyRequest
-	48,  // 108: iam.IAMCommandService.PutPlatformUserInlinePolicy:input_type -> iam.PutPlatformUserInlinePolicyRequest
-	51,  // 109: iam.IAMCommandService.DeletePlatformUserInlinePolicy:input_type -> iam.DeletePlatformUserInlinePolicyRequest
-	53,  // 110: iam.IAMCommandService.AttachPlatformUserPolicy:input_type -> iam.AttachPlatformUserPolicyRequest
-	54,  // 111: iam.IAMCommandService.DetachPlatformUserPolicy:input_type -> iam.DetachPlatformUserPolicyRequest
-	55,  // 112: iam.IAMCommandService.PutPlatformUserPermissionBoundary:input_type -> iam.PutPlatformUserPermissionBoundaryRequest
-	57,  // 113: iam.IAMCommandService.DeletePlatformUserPermissionBoundary:input_type -> iam.DeletePlatformUserPermissionBoundaryRequest
-	60,  // 114: iam.IAMCommandService.RemoveTenantMember:input_type -> iam.RemoveTenantMemberRequest
-	61,  // 115: iam.IAMCommandService.PutTenantUserInlinePolicy:input_type -> iam.PutTenantUserInlinePolicyRequest
-	64,  // 116: iam.IAMCommandService.DeleteTenantUserInlinePolicy:input_type -> iam.DeleteTenantUserInlinePolicyRequest
-	66,  // 117: iam.IAMCommandService.AttachTenantUserPolicy:input_type -> iam.AttachTenantUserPolicyRequest
-	67,  // 118: iam.IAMCommandService.DetachTenantUserPolicy:input_type -> iam.DetachTenantUserPolicyRequest
-	68,  // 119: iam.IAMCommandService.PutTenantUserPermissionBoundary:input_type -> iam.PutTenantUserPermissionBoundaryRequest
-	70,  // 120: iam.IAMCommandService.DeleteTenantUserPermissionBoundary:input_type -> iam.DeleteTenantUserPermissionBoundaryRequest
-	71,  // 121: iam.IAMCommandService.PutRoleTrustPolicy:input_type -> iam.PutRoleTrustPolicyRequest
-	73,  // 122: iam.IAMCommandService.DeleteRoleTrustPolicy:input_type -> iam.DeleteRoleTrustPolicyRequest
-	74,  // 123: iam.IAMCommandService.PutRolePermissionBoundary:input_type -> iam.PutRolePermissionBoundaryRequest
-	76,  // 124: iam.IAMCommandService.DeleteRolePermissionBoundary:input_type -> iam.DeleteRolePermissionBoundaryRequest
-	3,   // 125: iam.IAMQueryService.ListOrganizations:input_type -> iam.ListOrganizationsRequest
-	6,   // 126: iam.IAMQueryService.ListOrganizationMembers:input_type -> iam.ListOrganizationMembersRequest
-	11,  // 127: iam.IAMQueryService.ListServiceControlPolicies:input_type -> iam.ListServiceControlPoliciesRequest
-	15,  // 128: iam.IAMQueryService.ListTenantInvites:input_type -> iam.ListTenantInvitesRequest
-	18,  // 129: iam.IAMQueryService.GetTenantMembership:input_type -> iam.GetTenantMembershipRequest
-	19,  // 130: iam.IAMQueryService.CheckPermission:input_type -> iam.CheckPermissionRequest
-	20,  // 131: iam.IAMQueryService.CheckPlatformPermission:input_type -> iam.CheckPlatformPermissionRequest
-	21,  // 132: iam.IAMQueryService.ListUserTenants:input_type -> iam.ListUserTenantsRequest
-	22,  // 133: iam.IAMQueryService.ListPlatformRoles:input_type -> iam.ListPlatformRolesRequest
-	23,  // 134: iam.IAMQueryService.ListDirectoryUsers:input_type -> iam.ListDirectoryUsersRequest
-	24,  // 135: iam.IAMQueryService.ListPermissions:input_type -> iam.ListPermissionsRequest
-	28,  // 136: iam.IAMQueryService.GetPolicy:input_type -> iam.GetPolicyRequest
-	29,  // 137: iam.IAMQueryService.ListPolicyVersions:input_type -> iam.ListPolicyVersionsRequest
-	32,  // 138: iam.IAMQueryService.ListPolicies:input_type -> iam.ListPoliciesRequest
-	33,  // 139: iam.IAMQueryService.ListPolicyAttachments:input_type -> iam.ListPolicyAttachmentsRequest
-	36,  // 140: iam.IAMQueryService.ListGroups:input_type -> iam.ListGroupsRequest
-	39,  // 141: iam.IAMQueryService.ListGroupMembers:input_type -> iam.ListGroupMembersRequest
-	42,  // 142: iam.IAMQueryService.ListGroupPolicies:input_type -> iam.ListGroupPoliciesRequest
-	45,  // 143: iam.IAMQueryService.GetGroupInlinePolicy:input_type -> iam.GetGroupInlinePolicyRequest
-	46,  // 144: iam.IAMQueryService.ListGroupInlinePolicies:input_type -> iam.ListGroupInlinePoliciesRequest
-	52,  // 145: iam.IAMQueryService.ListPlatformUserPolicies:input_type -> iam.ListPlatformUserPoliciesRequest
-	49,  // 146: iam.IAMQueryService.GetPlatformUserInlinePolicy:input_type -> iam.GetPlatformUserInlinePolicyRequest
-	50,  // 147: iam.IAMQueryService.ListPlatformUserInlinePolicies:input_type -> iam.ListPlatformUserInlinePoliciesRequest
-	56,  // 148: iam.IAMQueryService.GetPlatformUserPermissionBoundary:input_type -> iam.GetPlatformUserPermissionBoundaryRequest
-	59,  // 149: iam.IAMQueryService.ListTenantMembers:input_type -> iam.ListTenantMembersRequest
-	65,  // 150: iam.IAMQueryService.ListTenantUserPolicies:input_type -> iam.ListTenantUserPoliciesRequest
-	62,  // 151: iam.IAMQueryService.GetTenantUserInlinePolicy:input_type -> iam.GetTenantUserInlinePolicyRequest
-	63,  // 152: iam.IAMQueryService.ListTenantUserInlinePolicies:input_type -> iam.ListTenantUserInlinePoliciesRequest
-	69,  // 153: iam.IAMQueryService.GetTenantUserPermissionBoundary:input_type -> iam.GetTenantUserPermissionBoundaryRequest
-	72,  // 154: iam.IAMQueryService.GetRoleTrustPolicy:input_type -> iam.GetRoleTrustPolicyRequest
-	75,  // 155: iam.IAMQueryService.GetRolePermissionBoundary:input_type -> iam.GetRolePermissionBoundaryRequest
-	77,  // 156: iam.IAMQueryService.SimulateAccess:input_type -> iam.SimulateAccessRequest
-	79,  // 157: iam.IAMService.AssumeRole:output_type -> iam.IAMAssumeRoleResponse
-	80,  // 158: iam.IAMService.CreateTenant:output_type -> iam.CreateTenantResponse
-	81,  // 159: iam.IAMService.CreateOrganization:output_type -> iam.CreateOrganizationResponse
-	82,  // 160: iam.IAMService.ListOrganizations:output_type -> iam.ListOrganizationsResponse
-	83,  // 161: iam.IAMService.AddOrganizationMember:output_type -> iam.AddOrganizationMemberResponse
-	84,  // 162: iam.IAMService.RemoveOrganizationMember:output_type -> iam.RemoveOrganizationMemberResponse
-	85,  // 163: iam.IAMService.ListOrganizationMembers:output_type -> iam.ListOrganizationMembersResponse
-	86,  // 164: iam.IAMService.AttachTenantToOrganization:output_type -> iam.AttachTenantToOrganizationResponse
-	87,  // 165: iam.IAMService.DetachTenantFromOrganization:output_type -> iam.DetachTenantFromOrganizationResponse
-	88,  // 166: iam.IAMService.AttachServiceControlPolicy:output_type -> iam.AttachServiceControlPolicyResponse
-	89,  // 167: iam.IAMService.DetachServiceControlPolicy:output_type -> iam.DetachServiceControlPolicyResponse
-	90,  // 168: iam.IAMService.ListServiceControlPolicies:output_type -> iam.ListServiceControlPoliciesResponse
-	91,  // 169: iam.IAMService.AddTenantMember:output_type -> iam.AddTenantMemberResponse
-	92,  // 170: iam.IAMService.AddTenantMemberByIdentity:output_type -> iam.AddTenantMemberByIdentityResponse
-	93,  // 171: iam.IAMService.CreateTenantInvite:output_type -> iam.CreateTenantInviteResponse
-	94,  // 172: iam.IAMService.ListTenantInvites:output_type -> iam.ListTenantInvitesResponse
-	95,  // 173: iam.IAMService.RevokeTenantInvite:output_type -> iam.RevokeTenantInviteResponse
-	96,  // 174: iam.IAMService.AcceptTenantInvite:output_type -> iam.AcceptTenantInviteResponse
-	97,  // 175: iam.IAMService.GetTenantMembership:output_type -> iam.GetTenantMembershipResponse
-	98,  // 176: iam.IAMService.CheckPermission:output_type -> iam.CheckPermissionResponse
-	98,  // 177: iam.IAMService.CheckPlatformPermission:output_type -> iam.CheckPermissionResponse
-	99,  // 178: iam.IAMService.ListUserTenants:output_type -> iam.ListUserTenantsResponse
-	100, // 179: iam.IAMService.ListPlatformRoles:output_type -> iam.ListPlatformRolesResponse
-	101, // 180: iam.IAMService.ListDirectoryUsers:output_type -> iam.ListDirectoryUsersResponse
-	102, // 181: iam.IAMService.ListPermissions:output_type -> iam.ListPermissionsResponse
-	103, // 182: iam.IAMService.AddPlatformRole:output_type -> iam.AddPlatformRoleResponse
-	104, // 183: iam.IAMService.CreatePolicy:output_type -> iam.CreatePolicyResponse
-	105, // 184: iam.IAMService.CreatePolicyVersion:output_type -> iam.CreatePolicyVersionResponse
-	106, // 185: iam.IAMService.GetPolicy:output_type -> iam.GetPolicyResponse
-	107, // 186: iam.IAMService.ListPolicyVersions:output_type -> iam.ListPolicyVersionsResponse
-	108, // 187: iam.IAMService.SetDefaultPolicyVersion:output_type -> iam.SetDefaultPolicyVersionResponse
-	109, // 188: iam.IAMService.DeletePolicyVersion:output_type -> iam.DeletePolicyVersionResponse
-	110, // 189: iam.IAMService.ListPolicies:output_type -> iam.ListPoliciesResponse
-	111, // 190: iam.IAMService.ListPolicyAttachments:output_type -> iam.ListPolicyAttachmentsResponse
-	112, // 191: iam.IAMService.DeletePolicy:output_type -> iam.DeletePolicyResponse
-	113, // 192: iam.IAMService.CreateGroup:output_type -> iam.CreateGroupResponse
-	114, // 193: iam.IAMService.ListGroups:output_type -> iam.ListGroupsResponse
-	115, // 194: iam.IAMService.DeleteGroup:output_type -> iam.DeleteGroupResponse
-	116, // 195: iam.IAMService.AddGroupMember:output_type -> iam.AddGroupMemberResponse
-	117, // 196: iam.IAMService.ListGroupMembers:output_type -> iam.ListGroupMembersResponse
-	118, // 197: iam.IAMService.RemoveGroupMember:output_type -> iam.RemoveGroupMemberResponse
-	119, // 198: iam.IAMService.AttachGroupPolicy:output_type -> iam.AttachGroupPolicyResponse
-	120, // 199: iam.IAMService.ListGroupPolicies:output_type -> iam.ListGroupPoliciesResponse
-	121, // 200: iam.IAMService.DetachGroupPolicy:output_type -> iam.DetachGroupPolicyResponse
-	122, // 201: iam.IAMService.PutGroupInlinePolicy:output_type -> iam.PutGroupInlinePolicyResponse
-	123, // 202: iam.IAMService.GetGroupInlinePolicy:output_type -> iam.GetGroupInlinePolicyResponse
-	124, // 203: iam.IAMService.ListGroupInlinePolicies:output_type -> iam.ListGroupInlinePoliciesResponse
-	125, // 204: iam.IAMService.DeleteGroupInlinePolicy:output_type -> iam.DeleteGroupInlinePolicyResponse
-	126, // 205: iam.IAMService.PutPlatformUserInlinePolicy:output_type -> iam.PutPlatformUserInlinePolicyResponse
-	127, // 206: iam.IAMService.GetPlatformUserInlinePolicy:output_type -> iam.GetPlatformUserInlinePolicyResponse
-	128, // 207: iam.IAMService.ListPlatformUserInlinePolicies:output_type -> iam.ListPlatformUserInlinePoliciesResponse
-	129, // 208: iam.IAMService.DeletePlatformUserInlinePolicy:output_type -> iam.DeletePlatformUserInlinePolicyResponse
-	130, // 209: iam.IAMService.ListPlatformUserPolicies:output_type -> iam.ListPlatformUserPoliciesResponse
-	131, // 210: iam.IAMService.AttachPlatformUserPolicy:output_type -> iam.AttachPlatformUserPolicyResponse
-	132, // 211: iam.IAMService.DetachPlatformUserPolicy:output_type -> iam.DetachPlatformUserPolicyResponse
-	133, // 212: iam.IAMService.PutPlatformUserPermissionBoundary:output_type -> iam.PutPlatformUserPermissionBoundaryResponse
-	134, // 213: iam.IAMService.GetPlatformUserPermissionBoundary:output_type -> iam.GetPlatformUserPermissionBoundaryResponse
-	135, // 214: iam.IAMService.DeletePlatformUserPermissionBoundary:output_type -> iam.DeletePlatformUserPermissionBoundaryResponse
-	136, // 215: iam.IAMService.RemovePlatformRole:output_type -> iam.RemovePlatformRoleResponse
-	137, // 216: iam.IAMService.ListTenantMembers:output_type -> iam.ListTenantMembersResponse
-	138, // 217: iam.IAMService.RemoveTenantMember:output_type -> iam.RemoveTenantMemberResponse
-	139, // 218: iam.IAMService.PutTenantUserInlinePolicy:output_type -> iam.PutTenantUserInlinePolicyResponse
-	140, // 219: iam.IAMService.GetTenantUserInlinePolicy:output_type -> iam.GetTenantUserInlinePolicyResponse
-	141, // 220: iam.IAMService.ListTenantUserInlinePolicies:output_type -> iam.ListTenantUserInlinePoliciesResponse
-	142, // 221: iam.IAMService.DeleteTenantUserInlinePolicy:output_type -> iam.DeleteTenantUserInlinePolicyResponse
-	143, // 222: iam.IAMService.ListTenantUserPolicies:output_type -> iam.ListTenantUserPoliciesResponse
-	144, // 223: iam.IAMService.AttachTenantUserPolicy:output_type -> iam.AttachTenantUserPolicyResponse
-	145, // 224: iam.IAMService.DetachTenantUserPolicy:output_type -> iam.DetachTenantUserPolicyResponse
-	146, // 225: iam.IAMService.PutTenantUserPermissionBoundary:output_type -> iam.PutTenantUserPermissionBoundaryResponse
-	147, // 226: iam.IAMService.GetTenantUserPermissionBoundary:output_type -> iam.GetTenantUserPermissionBoundaryResponse
-	148, // 227: iam.IAMService.DeleteTenantUserPermissionBoundary:output_type -> iam.DeleteTenantUserPermissionBoundaryResponse
-	149, // 228: iam.IAMService.PutRoleTrustPolicy:output_type -> iam.PutRoleTrustPolicyResponse
-	150, // 229: iam.IAMService.GetRoleTrustPolicy:output_type -> iam.GetRoleTrustPolicyResponse
-	151, // 230: iam.IAMService.DeleteRoleTrustPolicy:output_type -> iam.DeleteRoleTrustPolicyResponse
-	152, // 231: iam.IAMService.PutRolePermissionBoundary:output_type -> iam.PutRolePermissionBoundaryResponse
-	153, // 232: iam.IAMService.GetRolePermissionBoundary:output_type -> iam.GetRolePermissionBoundaryResponse
-	154, // 233: iam.IAMService.DeleteRolePermissionBoundary:output_type -> iam.DeleteRolePermissionBoundaryResponse
-	155, // 234: iam.IAMService.SimulateAccess:output_type -> iam.SimulateAccessResponse
-	79,  // 235: iam.IAMCommandService.AssumeRole:output_type -> iam.IAMAssumeRoleResponse
-	80,  // 236: iam.IAMCommandService.CreateTenant:output_type -> iam.CreateTenantResponse
-	81,  // 237: iam.IAMCommandService.CreateOrganization:output_type -> iam.CreateOrganizationResponse
-	156, // 238: iam.IAMCommandService.EnsureRootOrganization:output_type -> iam.EnsureRootOrganizationResponse
-	83,  // 239: iam.IAMCommandService.AddOrganizationMember:output_type -> iam.AddOrganizationMemberResponse
-	84,  // 240: iam.IAMCommandService.RemoveOrganizationMember:output_type -> iam.RemoveOrganizationMemberResponse
-	86,  // 241: iam.IAMCommandService.AttachTenantToOrganization:output_type -> iam.AttachTenantToOrganizationResponse
-	87,  // 242: iam.IAMCommandService.DetachTenantFromOrganization:output_type -> iam.DetachTenantFromOrganizationResponse
-	88,  // 243: iam.IAMCommandService.AttachServiceControlPolicy:output_type -> iam.AttachServiceControlPolicyResponse
-	89,  // 244: iam.IAMCommandService.DetachServiceControlPolicy:output_type -> iam.DetachServiceControlPolicyResponse
-	91,  // 245: iam.IAMCommandService.AddTenantMember:output_type -> iam.AddTenantMemberResponse
-	92,  // 246: iam.IAMCommandService.AddTenantMemberByIdentity:output_type -> iam.AddTenantMemberByIdentityResponse
-	93,  // 247: iam.IAMCommandService.CreateTenantInvite:output_type -> iam.CreateTenantInviteResponse
-	95,  // 248: iam.IAMCommandService.RevokeTenantInvite:output_type -> iam.RevokeTenantInviteResponse
-	96,  // 249: iam.IAMCommandService.AcceptTenantInvite:output_type -> iam.AcceptTenantInviteResponse
-	103, // 250: iam.IAMCommandService.AddPlatformRole:output_type -> iam.AddPlatformRoleResponse
-	136, // 251: iam.IAMCommandService.RemovePlatformRole:output_type -> iam.RemovePlatformRoleResponse
-	104, // 252: iam.IAMCommandService.CreatePolicy:output_type -> iam.CreatePolicyResponse
-	105, // 253: iam.IAMCommandService.CreatePolicyVersion:output_type -> iam.CreatePolicyVersionResponse
-	108, // 254: iam.IAMCommandService.SetDefaultPolicyVersion:output_type -> iam.SetDefaultPolicyVersionResponse
-	109, // 255: iam.IAMCommandService.DeletePolicyVersion:output_type -> iam.DeletePolicyVersionResponse
-	112, // 256: iam.IAMCommandService.DeletePolicy:output_type -> iam.DeletePolicyResponse
-	113, // 257: iam.IAMCommandService.CreateGroup:output_type -> iam.CreateGroupResponse
-	115, // 258: iam.IAMCommandService.DeleteGroup:output_type -> iam.DeleteGroupResponse
-	116, // 259: iam.IAMCommandService.AddGroupMember:output_type -> iam.AddGroupMemberResponse
-	118, // 260: iam.IAMCommandService.RemoveGroupMember:output_type -> iam.RemoveGroupMemberResponse
-	119, // 261: iam.IAMCommandService.AttachGroupPolicy:output_type -> iam.AttachGroupPolicyResponse
-	121, // 262: iam.IAMCommandService.DetachGroupPolicy:output_type -> iam.DetachGroupPolicyResponse
-	122, // 263: iam.IAMCommandService.PutGroupInlinePolicy:output_type -> iam.PutGroupInlinePolicyResponse
-	125, // 264: iam.IAMCommandService.DeleteGroupInlinePolicy:output_type -> iam.DeleteGroupInlinePolicyResponse
-	126, // 265: iam.IAMCommandService.PutPlatformUserInlinePolicy:output_type -> iam.PutPlatformUserInlinePolicyResponse
-	129, // 266: iam.IAMCommandService.DeletePlatformUserInlinePolicy:output_type -> iam.DeletePlatformUserInlinePolicyResponse
-	131, // 267: iam.IAMCommandService.AttachPlatformUserPolicy:output_type -> iam.AttachPlatformUserPolicyResponse
-	132, // 268: iam.IAMCommandService.DetachPlatformUserPolicy:output_type -> iam.DetachPlatformUserPolicyResponse
-	133, // 269: iam.IAMCommandService.PutPlatformUserPermissionBoundary:output_type -> iam.PutPlatformUserPermissionBoundaryResponse
-	135, // 270: iam.IAMCommandService.DeletePlatformUserPermissionBoundary:output_type -> iam.DeletePlatformUserPermissionBoundaryResponse
-	138, // 271: iam.IAMCommandService.RemoveTenantMember:output_type -> iam.RemoveTenantMemberResponse
-	139, // 272: iam.IAMCommandService.PutTenantUserInlinePolicy:output_type -> iam.PutTenantUserInlinePolicyResponse
-	142, // 273: iam.IAMCommandService.DeleteTenantUserInlinePolicy:output_type -> iam.DeleteTenantUserInlinePolicyResponse
-	144, // 274: iam.IAMCommandService.AttachTenantUserPolicy:output_type -> iam.AttachTenantUserPolicyResponse
-	145, // 275: iam.IAMCommandService.DetachTenantUserPolicy:output_type -> iam.DetachTenantUserPolicyResponse
-	146, // 276: iam.IAMCommandService.PutTenantUserPermissionBoundary:output_type -> iam.PutTenantUserPermissionBoundaryResponse
-	148, // 277: iam.IAMCommandService.DeleteTenantUserPermissionBoundary:output_type -> iam.DeleteTenantUserPermissionBoundaryResponse
-	149, // 278: iam.IAMCommandService.PutRoleTrustPolicy:output_type -> iam.PutRoleTrustPolicyResponse
-	151, // 279: iam.IAMCommandService.DeleteRoleTrustPolicy:output_type -> iam.DeleteRoleTrustPolicyResponse
-	152, // 280: iam.IAMCommandService.PutRolePermissionBoundary:output_type -> iam.PutRolePermissionBoundaryResponse
-	154, // 281: iam.IAMCommandService.DeleteRolePermissionBoundary:output_type -> iam.DeleteRolePermissionBoundaryResponse
-	82,  // 282: iam.IAMQueryService.ListOrganizations:output_type -> iam.ListOrganizationsResponse
-	85,  // 283: iam.IAMQueryService.ListOrganizationMembers:output_type -> iam.ListOrganizationMembersResponse
-	90,  // 284: iam.IAMQueryService.ListServiceControlPolicies:output_type -> iam.ListServiceControlPoliciesResponse
-	94,  // 285: iam.IAMQueryService.ListTenantInvites:output_type -> iam.ListTenantInvitesResponse
-	97,  // 286: iam.IAMQueryService.GetTenantMembership:output_type -> iam.GetTenantMembershipResponse
-	98,  // 287: iam.IAMQueryService.CheckPermission:output_type -> iam.CheckPermissionResponse
-	98,  // 288: iam.IAMQueryService.CheckPlatformPermission:output_type -> iam.CheckPermissionResponse
-	99,  // 289: iam.IAMQueryService.ListUserTenants:output_type -> iam.ListUserTenantsResponse
-	100, // 290: iam.IAMQueryService.ListPlatformRoles:output_type -> iam.ListPlatformRolesResponse
-	101, // 291: iam.IAMQueryService.ListDirectoryUsers:output_type -> iam.ListDirectoryUsersResponse
-	102, // 292: iam.IAMQueryService.ListPermissions:output_type -> iam.ListPermissionsResponse
-	106, // 293: iam.IAMQueryService.GetPolicy:output_type -> iam.GetPolicyResponse
-	107, // 294: iam.IAMQueryService.ListPolicyVersions:output_type -> iam.ListPolicyVersionsResponse
-	110, // 295: iam.IAMQueryService.ListPolicies:output_type -> iam.ListPoliciesResponse
-	111, // 296: iam.IAMQueryService.ListPolicyAttachments:output_type -> iam.ListPolicyAttachmentsResponse
-	114, // 297: iam.IAMQueryService.ListGroups:output_type -> iam.ListGroupsResponse
-	117, // 298: iam.IAMQueryService.ListGroupMembers:output_type -> iam.ListGroupMembersResponse
-	120, // 299: iam.IAMQueryService.ListGroupPolicies:output_type -> iam.ListGroupPoliciesResponse
-	123, // 300: iam.IAMQueryService.GetGroupInlinePolicy:output_type -> iam.GetGroupInlinePolicyResponse
-	124, // 301: iam.IAMQueryService.ListGroupInlinePolicies:output_type -> iam.ListGroupInlinePoliciesResponse
-	130, // 302: iam.IAMQueryService.ListPlatformUserPolicies:output_type -> iam.ListPlatformUserPoliciesResponse
-	127, // 303: iam.IAMQueryService.GetPlatformUserInlinePolicy:output_type -> iam.GetPlatformUserInlinePolicyResponse
-	128, // 304: iam.IAMQueryService.ListPlatformUserInlinePolicies:output_type -> iam.ListPlatformUserInlinePoliciesResponse
-	134, // 305: iam.IAMQueryService.GetPlatformUserPermissionBoundary:output_type -> iam.GetPlatformUserPermissionBoundaryResponse
-	137, // 306: iam.IAMQueryService.ListTenantMembers:output_type -> iam.ListTenantMembersResponse
-	143, // 307: iam.IAMQueryService.ListTenantUserPolicies:output_type -> iam.ListTenantUserPoliciesResponse
-	140, // 308: iam.IAMQueryService.GetTenantUserInlinePolicy:output_type -> iam.GetTenantUserInlinePolicyResponse
-	141, // 309: iam.IAMQueryService.ListTenantUserInlinePolicies:output_type -> iam.ListTenantUserInlinePoliciesResponse
-	147, // 310: iam.IAMQueryService.GetTenantUserPermissionBoundary:output_type -> iam.GetTenantUserPermissionBoundaryResponse
-	150, // 311: iam.IAMQueryService.GetRoleTrustPolicy:output_type -> iam.GetRoleTrustPolicyResponse
-	153, // 312: iam.IAMQueryService.GetRolePermissionBoundary:output_type -> iam.GetRolePermissionBoundaryResponse
-	155, // 313: iam.IAMQueryService.SimulateAccess:output_type -> iam.SimulateAccessResponse
-	157, // [157:314] is the sub-list for method output_type
-	0,   // [0:157] is the sub-list for method input_type
+	60,  // 60: iam.IAMService.UpdateTenantMemberRole:input_type -> iam.UpdateTenantMemberRoleRequest
+	61,  // 61: iam.IAMService.RemoveTenantMember:input_type -> iam.RemoveTenantMemberRequest
+	62,  // 62: iam.IAMService.PutTenantUserInlinePolicy:input_type -> iam.PutTenantUserInlinePolicyRequest
+	63,  // 63: iam.IAMService.GetTenantUserInlinePolicy:input_type -> iam.GetTenantUserInlinePolicyRequest
+	64,  // 64: iam.IAMService.ListTenantUserInlinePolicies:input_type -> iam.ListTenantUserInlinePoliciesRequest
+	65,  // 65: iam.IAMService.DeleteTenantUserInlinePolicy:input_type -> iam.DeleteTenantUserInlinePolicyRequest
+	66,  // 66: iam.IAMService.ListTenantUserPolicies:input_type -> iam.ListTenantUserPoliciesRequest
+	67,  // 67: iam.IAMService.AttachTenantUserPolicy:input_type -> iam.AttachTenantUserPolicyRequest
+	68,  // 68: iam.IAMService.DetachTenantUserPolicy:input_type -> iam.DetachTenantUserPolicyRequest
+	69,  // 69: iam.IAMService.PutTenantUserPermissionBoundary:input_type -> iam.PutTenantUserPermissionBoundaryRequest
+	70,  // 70: iam.IAMService.GetTenantUserPermissionBoundary:input_type -> iam.GetTenantUserPermissionBoundaryRequest
+	71,  // 71: iam.IAMService.DeleteTenantUserPermissionBoundary:input_type -> iam.DeleteTenantUserPermissionBoundaryRequest
+	72,  // 72: iam.IAMService.PutRoleTrustPolicy:input_type -> iam.PutRoleTrustPolicyRequest
+	73,  // 73: iam.IAMService.GetRoleTrustPolicy:input_type -> iam.GetRoleTrustPolicyRequest
+	74,  // 74: iam.IAMService.DeleteRoleTrustPolicy:input_type -> iam.DeleteRoleTrustPolicyRequest
+	75,  // 75: iam.IAMService.PutRolePermissionBoundary:input_type -> iam.PutRolePermissionBoundaryRequest
+	76,  // 76: iam.IAMService.GetRolePermissionBoundary:input_type -> iam.GetRolePermissionBoundaryRequest
+	77,  // 77: iam.IAMService.DeleteRolePermissionBoundary:input_type -> iam.DeleteRolePermissionBoundaryRequest
+	78,  // 78: iam.IAMService.SimulateAccess:input_type -> iam.SimulateAccessRequest
+	0,   // 79: iam.IAMCommandService.AssumeRole:input_type -> iam.IAMAssumeRoleRequest
+	1,   // 80: iam.IAMCommandService.CreateTenant:input_type -> iam.CreateTenantRequest
+	2,   // 81: iam.IAMCommandService.CreateOrganization:input_type -> iam.CreateOrganizationRequest
+	79,  // 82: iam.IAMCommandService.EnsureRootOrganization:input_type -> iam.EnsureRootOrganizationRequest
+	4,   // 83: iam.IAMCommandService.AddOrganizationMember:input_type -> iam.AddOrganizationMemberRequest
+	5,   // 84: iam.IAMCommandService.RemoveOrganizationMember:input_type -> iam.RemoveOrganizationMemberRequest
+	7,   // 85: iam.IAMCommandService.AttachTenantToOrganization:input_type -> iam.AttachTenantToOrganizationRequest
+	8,   // 86: iam.IAMCommandService.DetachTenantFromOrganization:input_type -> iam.DetachTenantFromOrganizationRequest
+	9,   // 87: iam.IAMCommandService.AttachServiceControlPolicy:input_type -> iam.AttachServiceControlPolicyRequest
+	10,  // 88: iam.IAMCommandService.DetachServiceControlPolicy:input_type -> iam.DetachServiceControlPolicyRequest
+	12,  // 89: iam.IAMCommandService.AddTenantMember:input_type -> iam.AddTenantMemberRequest
+	13,  // 90: iam.IAMCommandService.AddTenantMemberByIdentity:input_type -> iam.AddTenantMemberByIdentityRequest
+	14,  // 91: iam.IAMCommandService.CreateTenantInvite:input_type -> iam.CreateTenantInviteRequest
+	16,  // 92: iam.IAMCommandService.RevokeTenantInvite:input_type -> iam.RevokeTenantInviteRequest
+	17,  // 93: iam.IAMCommandService.AcceptTenantInvite:input_type -> iam.AcceptTenantInviteRequest
+	25,  // 94: iam.IAMCommandService.AddPlatformRole:input_type -> iam.AddPlatformRoleRequest
+	58,  // 95: iam.IAMCommandService.RemovePlatformRole:input_type -> iam.RemovePlatformRoleRequest
+	26,  // 96: iam.IAMCommandService.CreatePolicy:input_type -> iam.CreatePolicyRequest
+	27,  // 97: iam.IAMCommandService.CreatePolicyVersion:input_type -> iam.CreatePolicyVersionRequest
+	30,  // 98: iam.IAMCommandService.SetDefaultPolicyVersion:input_type -> iam.SetDefaultPolicyVersionRequest
+	31,  // 99: iam.IAMCommandService.DeletePolicyVersion:input_type -> iam.DeletePolicyVersionRequest
+	34,  // 100: iam.IAMCommandService.DeletePolicy:input_type -> iam.DeletePolicyRequest
+	35,  // 101: iam.IAMCommandService.CreateGroup:input_type -> iam.CreateGroupRequest
+	37,  // 102: iam.IAMCommandService.DeleteGroup:input_type -> iam.DeleteGroupRequest
+	38,  // 103: iam.IAMCommandService.AddGroupMember:input_type -> iam.AddGroupMemberRequest
+	40,  // 104: iam.IAMCommandService.RemoveGroupMember:input_type -> iam.RemoveGroupMemberRequest
+	41,  // 105: iam.IAMCommandService.AttachGroupPolicy:input_type -> iam.AttachGroupPolicyRequest
+	43,  // 106: iam.IAMCommandService.DetachGroupPolicy:input_type -> iam.DetachGroupPolicyRequest
+	44,  // 107: iam.IAMCommandService.PutGroupInlinePolicy:input_type -> iam.PutGroupInlinePolicyRequest
+	47,  // 108: iam.IAMCommandService.DeleteGroupInlinePolicy:input_type -> iam.DeleteGroupInlinePolicyRequest
+	48,  // 109: iam.IAMCommandService.PutPlatformUserInlinePolicy:input_type -> iam.PutPlatformUserInlinePolicyRequest
+	51,  // 110: iam.IAMCommandService.DeletePlatformUserInlinePolicy:input_type -> iam.DeletePlatformUserInlinePolicyRequest
+	53,  // 111: iam.IAMCommandService.AttachPlatformUserPolicy:input_type -> iam.AttachPlatformUserPolicyRequest
+	54,  // 112: iam.IAMCommandService.DetachPlatformUserPolicy:input_type -> iam.DetachPlatformUserPolicyRequest
+	55,  // 113: iam.IAMCommandService.PutPlatformUserPermissionBoundary:input_type -> iam.PutPlatformUserPermissionBoundaryRequest
+	57,  // 114: iam.IAMCommandService.DeletePlatformUserPermissionBoundary:input_type -> iam.DeletePlatformUserPermissionBoundaryRequest
+	60,  // 115: iam.IAMCommandService.UpdateTenantMemberRole:input_type -> iam.UpdateTenantMemberRoleRequest
+	61,  // 116: iam.IAMCommandService.RemoveTenantMember:input_type -> iam.RemoveTenantMemberRequest
+	62,  // 117: iam.IAMCommandService.PutTenantUserInlinePolicy:input_type -> iam.PutTenantUserInlinePolicyRequest
+	65,  // 118: iam.IAMCommandService.DeleteTenantUserInlinePolicy:input_type -> iam.DeleteTenantUserInlinePolicyRequest
+	67,  // 119: iam.IAMCommandService.AttachTenantUserPolicy:input_type -> iam.AttachTenantUserPolicyRequest
+	68,  // 120: iam.IAMCommandService.DetachTenantUserPolicy:input_type -> iam.DetachTenantUserPolicyRequest
+	69,  // 121: iam.IAMCommandService.PutTenantUserPermissionBoundary:input_type -> iam.PutTenantUserPermissionBoundaryRequest
+	71,  // 122: iam.IAMCommandService.DeleteTenantUserPermissionBoundary:input_type -> iam.DeleteTenantUserPermissionBoundaryRequest
+	72,  // 123: iam.IAMCommandService.PutRoleTrustPolicy:input_type -> iam.PutRoleTrustPolicyRequest
+	74,  // 124: iam.IAMCommandService.DeleteRoleTrustPolicy:input_type -> iam.DeleteRoleTrustPolicyRequest
+	75,  // 125: iam.IAMCommandService.PutRolePermissionBoundary:input_type -> iam.PutRolePermissionBoundaryRequest
+	77,  // 126: iam.IAMCommandService.DeleteRolePermissionBoundary:input_type -> iam.DeleteRolePermissionBoundaryRequest
+	3,   // 127: iam.IAMQueryService.ListOrganizations:input_type -> iam.ListOrganizationsRequest
+	6,   // 128: iam.IAMQueryService.ListOrganizationMembers:input_type -> iam.ListOrganizationMembersRequest
+	11,  // 129: iam.IAMQueryService.ListServiceControlPolicies:input_type -> iam.ListServiceControlPoliciesRequest
+	15,  // 130: iam.IAMQueryService.ListTenantInvites:input_type -> iam.ListTenantInvitesRequest
+	18,  // 131: iam.IAMQueryService.GetTenantMembership:input_type -> iam.GetTenantMembershipRequest
+	19,  // 132: iam.IAMQueryService.CheckPermission:input_type -> iam.CheckPermissionRequest
+	80,  // 133: iam.IAMQueryService.CheckPermissionForResources:input_type -> iam.CheckPermissionForResourcesRequest
+	20,  // 134: iam.IAMQueryService.CheckPlatformPermission:input_type -> iam.CheckPlatformPermissionRequest
+	21,  // 135: iam.IAMQueryService.ListUserTenants:input_type -> iam.ListUserTenantsRequest
+	22,  // 136: iam.IAMQueryService.ListPlatformRoles:input_type -> iam.ListPlatformRolesRequest
+	23,  // 137: iam.IAMQueryService.ListDirectoryUsers:input_type -> iam.ListDirectoryUsersRequest
+	24,  // 138: iam.IAMQueryService.ListPermissions:input_type -> iam.ListPermissionsRequest
+	28,  // 139: iam.IAMQueryService.GetPolicy:input_type -> iam.GetPolicyRequest
+	29,  // 140: iam.IAMQueryService.ListPolicyVersions:input_type -> iam.ListPolicyVersionsRequest
+	32,  // 141: iam.IAMQueryService.ListPolicies:input_type -> iam.ListPoliciesRequest
+	33,  // 142: iam.IAMQueryService.ListPolicyAttachments:input_type -> iam.ListPolicyAttachmentsRequest
+	36,  // 143: iam.IAMQueryService.ListGroups:input_type -> iam.ListGroupsRequest
+	39,  // 144: iam.IAMQueryService.ListGroupMembers:input_type -> iam.ListGroupMembersRequest
+	42,  // 145: iam.IAMQueryService.ListGroupPolicies:input_type -> iam.ListGroupPoliciesRequest
+	45,  // 146: iam.IAMQueryService.GetGroupInlinePolicy:input_type -> iam.GetGroupInlinePolicyRequest
+	46,  // 147: iam.IAMQueryService.ListGroupInlinePolicies:input_type -> iam.ListGroupInlinePoliciesRequest
+	52,  // 148: iam.IAMQueryService.ListPlatformUserPolicies:input_type -> iam.ListPlatformUserPoliciesRequest
+	49,  // 149: iam.IAMQueryService.GetPlatformUserInlinePolicy:input_type -> iam.GetPlatformUserInlinePolicyRequest
+	50,  // 150: iam.IAMQueryService.ListPlatformUserInlinePolicies:input_type -> iam.ListPlatformUserInlinePoliciesRequest
+	56,  // 151: iam.IAMQueryService.GetPlatformUserPermissionBoundary:input_type -> iam.GetPlatformUserPermissionBoundaryRequest
+	59,  // 152: iam.IAMQueryService.ListTenantMembers:input_type -> iam.ListTenantMembersRequest
+	66,  // 153: iam.IAMQueryService.ListTenantUserPolicies:input_type -> iam.ListTenantUserPoliciesRequest
+	63,  // 154: iam.IAMQueryService.GetTenantUserInlinePolicy:input_type -> iam.GetTenantUserInlinePolicyRequest
+	64,  // 155: iam.IAMQueryService.ListTenantUserInlinePolicies:input_type -> iam.ListTenantUserInlinePoliciesRequest
+	70,  // 156: iam.IAMQueryService.GetTenantUserPermissionBoundary:input_type -> iam.GetTenantUserPermissionBoundaryRequest
+	73,  // 157: iam.IAMQueryService.GetRoleTrustPolicy:input_type -> iam.GetRoleTrustPolicyRequest
+	76,  // 158: iam.IAMQueryService.GetRolePermissionBoundary:input_type -> iam.GetRolePermissionBoundaryRequest
+	78,  // 159: iam.IAMQueryService.SimulateAccess:input_type -> iam.SimulateAccessRequest
+	81,  // 160: iam.IAMService.AssumeRole:output_type -> iam.IAMAssumeRoleResponse
+	82,  // 161: iam.IAMService.CreateTenant:output_type -> iam.CreateTenantResponse
+	83,  // 162: iam.IAMService.CreateOrganization:output_type -> iam.CreateOrganizationResponse
+	84,  // 163: iam.IAMService.ListOrganizations:output_type -> iam.ListOrganizationsResponse
+	85,  // 164: iam.IAMService.AddOrganizationMember:output_type -> iam.AddOrganizationMemberResponse
+	86,  // 165: iam.IAMService.RemoveOrganizationMember:output_type -> iam.RemoveOrganizationMemberResponse
+	87,  // 166: iam.IAMService.ListOrganizationMembers:output_type -> iam.ListOrganizationMembersResponse
+	88,  // 167: iam.IAMService.AttachTenantToOrganization:output_type -> iam.AttachTenantToOrganizationResponse
+	89,  // 168: iam.IAMService.DetachTenantFromOrganization:output_type -> iam.DetachTenantFromOrganizationResponse
+	90,  // 169: iam.IAMService.AttachServiceControlPolicy:output_type -> iam.AttachServiceControlPolicyResponse
+	91,  // 170: iam.IAMService.DetachServiceControlPolicy:output_type -> iam.DetachServiceControlPolicyResponse
+	92,  // 171: iam.IAMService.ListServiceControlPolicies:output_type -> iam.ListServiceControlPoliciesResponse
+	93,  // 172: iam.IAMService.AddTenantMember:output_type -> iam.AddTenantMemberResponse
+	94,  // 173: iam.IAMService.AddTenantMemberByIdentity:output_type -> iam.AddTenantMemberByIdentityResponse
+	95,  // 174: iam.IAMService.CreateTenantInvite:output_type -> iam.CreateTenantInviteResponse
+	96,  // 175: iam.IAMService.ListTenantInvites:output_type -> iam.ListTenantInvitesResponse
+	97,  // 176: iam.IAMService.RevokeTenantInvite:output_type -> iam.RevokeTenantInviteResponse
+	98,  // 177: iam.IAMService.AcceptTenantInvite:output_type -> iam.AcceptTenantInviteResponse
+	99,  // 178: iam.IAMService.GetTenantMembership:output_type -> iam.GetTenantMembershipResponse
+	100, // 179: iam.IAMService.CheckPermission:output_type -> iam.CheckPermissionResponse
+	100, // 180: iam.IAMService.CheckPlatformPermission:output_type -> iam.CheckPermissionResponse
+	101, // 181: iam.IAMService.ListUserTenants:output_type -> iam.ListUserTenantsResponse
+	102, // 182: iam.IAMService.ListPlatformRoles:output_type -> iam.ListPlatformRolesResponse
+	103, // 183: iam.IAMService.ListDirectoryUsers:output_type -> iam.ListDirectoryUsersResponse
+	104, // 184: iam.IAMService.ListPermissions:output_type -> iam.ListPermissionsResponse
+	105, // 185: iam.IAMService.AddPlatformRole:output_type -> iam.AddPlatformRoleResponse
+	106, // 186: iam.IAMService.CreatePolicy:output_type -> iam.CreatePolicyResponse
+	107, // 187: iam.IAMService.CreatePolicyVersion:output_type -> iam.CreatePolicyVersionResponse
+	108, // 188: iam.IAMService.GetPolicy:output_type -> iam.GetPolicyResponse
+	109, // 189: iam.IAMService.ListPolicyVersions:output_type -> iam.ListPolicyVersionsResponse
+	110, // 190: iam.IAMService.SetDefaultPolicyVersion:output_type -> iam.SetDefaultPolicyVersionResponse
+	111, // 191: iam.IAMService.DeletePolicyVersion:output_type -> iam.DeletePolicyVersionResponse
+	112, // 192: iam.IAMService.ListPolicies:output_type -> iam.ListPoliciesResponse
+	113, // 193: iam.IAMService.ListPolicyAttachments:output_type -> iam.ListPolicyAttachmentsResponse
+	114, // 194: iam.IAMService.DeletePolicy:output_type -> iam.DeletePolicyResponse
+	115, // 195: iam.IAMService.CreateGroup:output_type -> iam.CreateGroupResponse
+	116, // 196: iam.IAMService.ListGroups:output_type -> iam.ListGroupsResponse
+	117, // 197: iam.IAMService.DeleteGroup:output_type -> iam.DeleteGroupResponse
+	118, // 198: iam.IAMService.AddGroupMember:output_type -> iam.AddGroupMemberResponse
+	119, // 199: iam.IAMService.ListGroupMembers:output_type -> iam.ListGroupMembersResponse
+	120, // 200: iam.IAMService.RemoveGroupMember:output_type -> iam.RemoveGroupMemberResponse
+	121, // 201: iam.IAMService.AttachGroupPolicy:output_type -> iam.AttachGroupPolicyResponse
+	122, // 202: iam.IAMService.ListGroupPolicies:output_type -> iam.ListGroupPoliciesResponse
+	123, // 203: iam.IAMService.DetachGroupPolicy:output_type -> iam.DetachGroupPolicyResponse
+	124, // 204: iam.IAMService.PutGroupInlinePolicy:output_type -> iam.PutGroupInlinePolicyResponse
+	125, // 205: iam.IAMService.GetGroupInlinePolicy:output_type -> iam.GetGroupInlinePolicyResponse
+	126, // 206: iam.IAMService.ListGroupInlinePolicies:output_type -> iam.ListGroupInlinePoliciesResponse
+	127, // 207: iam.IAMService.DeleteGroupInlinePolicy:output_type -> iam.DeleteGroupInlinePolicyResponse
+	128, // 208: iam.IAMService.PutPlatformUserInlinePolicy:output_type -> iam.PutPlatformUserInlinePolicyResponse
+	129, // 209: iam.IAMService.GetPlatformUserInlinePolicy:output_type -> iam.GetPlatformUserInlinePolicyResponse
+	130, // 210: iam.IAMService.ListPlatformUserInlinePolicies:output_type -> iam.ListPlatformUserInlinePoliciesResponse
+	131, // 211: iam.IAMService.DeletePlatformUserInlinePolicy:output_type -> iam.DeletePlatformUserInlinePolicyResponse
+	132, // 212: iam.IAMService.ListPlatformUserPolicies:output_type -> iam.ListPlatformUserPoliciesResponse
+	133, // 213: iam.IAMService.AttachPlatformUserPolicy:output_type -> iam.AttachPlatformUserPolicyResponse
+	134, // 214: iam.IAMService.DetachPlatformUserPolicy:output_type -> iam.DetachPlatformUserPolicyResponse
+	135, // 215: iam.IAMService.PutPlatformUserPermissionBoundary:output_type -> iam.PutPlatformUserPermissionBoundaryResponse
+	136, // 216: iam.IAMService.GetPlatformUserPermissionBoundary:output_type -> iam.GetPlatformUserPermissionBoundaryResponse
+	137, // 217: iam.IAMService.DeletePlatformUserPermissionBoundary:output_type -> iam.DeletePlatformUserPermissionBoundaryResponse
+	138, // 218: iam.IAMService.RemovePlatformRole:output_type -> iam.RemovePlatformRoleResponse
+	139, // 219: iam.IAMService.ListTenantMembers:output_type -> iam.ListTenantMembersResponse
+	140, // 220: iam.IAMService.UpdateTenantMemberRole:output_type -> iam.UpdateTenantMemberRoleResponse
+	141, // 221: iam.IAMService.RemoveTenantMember:output_type -> iam.RemoveTenantMemberResponse
+	142, // 222: iam.IAMService.PutTenantUserInlinePolicy:output_type -> iam.PutTenantUserInlinePolicyResponse
+	143, // 223: iam.IAMService.GetTenantUserInlinePolicy:output_type -> iam.GetTenantUserInlinePolicyResponse
+	144, // 224: iam.IAMService.ListTenantUserInlinePolicies:output_type -> iam.ListTenantUserInlinePoliciesResponse
+	145, // 225: iam.IAMService.DeleteTenantUserInlinePolicy:output_type -> iam.DeleteTenantUserInlinePolicyResponse
+	146, // 226: iam.IAMService.ListTenantUserPolicies:output_type -> iam.ListTenantUserPoliciesResponse
+	147, // 227: iam.IAMService.AttachTenantUserPolicy:output_type -> iam.AttachTenantUserPolicyResponse
+	148, // 228: iam.IAMService.DetachTenantUserPolicy:output_type -> iam.DetachTenantUserPolicyResponse
+	149, // 229: iam.IAMService.PutTenantUserPermissionBoundary:output_type -> iam.PutTenantUserPermissionBoundaryResponse
+	150, // 230: iam.IAMService.GetTenantUserPermissionBoundary:output_type -> iam.GetTenantUserPermissionBoundaryResponse
+	151, // 231: iam.IAMService.DeleteTenantUserPermissionBoundary:output_type -> iam.DeleteTenantUserPermissionBoundaryResponse
+	152, // 232: iam.IAMService.PutRoleTrustPolicy:output_type -> iam.PutRoleTrustPolicyResponse
+	153, // 233: iam.IAMService.GetRoleTrustPolicy:output_type -> iam.GetRoleTrustPolicyResponse
+	154, // 234: iam.IAMService.DeleteRoleTrustPolicy:output_type -> iam.DeleteRoleTrustPolicyResponse
+	155, // 235: iam.IAMService.PutRolePermissionBoundary:output_type -> iam.PutRolePermissionBoundaryResponse
+	156, // 236: iam.IAMService.GetRolePermissionBoundary:output_type -> iam.GetRolePermissionBoundaryResponse
+	157, // 237: iam.IAMService.DeleteRolePermissionBoundary:output_type -> iam.DeleteRolePermissionBoundaryResponse
+	158, // 238: iam.IAMService.SimulateAccess:output_type -> iam.SimulateAccessResponse
+	81,  // 239: iam.IAMCommandService.AssumeRole:output_type -> iam.IAMAssumeRoleResponse
+	82,  // 240: iam.IAMCommandService.CreateTenant:output_type -> iam.CreateTenantResponse
+	83,  // 241: iam.IAMCommandService.CreateOrganization:output_type -> iam.CreateOrganizationResponse
+	159, // 242: iam.IAMCommandService.EnsureRootOrganization:output_type -> iam.EnsureRootOrganizationResponse
+	85,  // 243: iam.IAMCommandService.AddOrganizationMember:output_type -> iam.AddOrganizationMemberResponse
+	86,  // 244: iam.IAMCommandService.RemoveOrganizationMember:output_type -> iam.RemoveOrganizationMemberResponse
+	88,  // 245: iam.IAMCommandService.AttachTenantToOrganization:output_type -> iam.AttachTenantToOrganizationResponse
+	89,  // 246: iam.IAMCommandService.DetachTenantFromOrganization:output_type -> iam.DetachTenantFromOrganizationResponse
+	90,  // 247: iam.IAMCommandService.AttachServiceControlPolicy:output_type -> iam.AttachServiceControlPolicyResponse
+	91,  // 248: iam.IAMCommandService.DetachServiceControlPolicy:output_type -> iam.DetachServiceControlPolicyResponse
+	93,  // 249: iam.IAMCommandService.AddTenantMember:output_type -> iam.AddTenantMemberResponse
+	94,  // 250: iam.IAMCommandService.AddTenantMemberByIdentity:output_type -> iam.AddTenantMemberByIdentityResponse
+	95,  // 251: iam.IAMCommandService.CreateTenantInvite:output_type -> iam.CreateTenantInviteResponse
+	97,  // 252: iam.IAMCommandService.RevokeTenantInvite:output_type -> iam.RevokeTenantInviteResponse
+	98,  // 253: iam.IAMCommandService.AcceptTenantInvite:output_type -> iam.AcceptTenantInviteResponse
+	105, // 254: iam.IAMCommandService.AddPlatformRole:output_type -> iam.AddPlatformRoleResponse
+	138, // 255: iam.IAMCommandService.RemovePlatformRole:output_type -> iam.RemovePlatformRoleResponse
+	106, // 256: iam.IAMCommandService.CreatePolicy:output_type -> iam.CreatePolicyResponse
+	107, // 257: iam.IAMCommandService.CreatePolicyVersion:output_type -> iam.CreatePolicyVersionResponse
+	110, // 258: iam.IAMCommandService.SetDefaultPolicyVersion:output_type -> iam.SetDefaultPolicyVersionResponse
+	111, // 259: iam.IAMCommandService.DeletePolicyVersion:output_type -> iam.DeletePolicyVersionResponse
+	114, // 260: iam.IAMCommandService.DeletePolicy:output_type -> iam.DeletePolicyResponse
+	115, // 261: iam.IAMCommandService.CreateGroup:output_type -> iam.CreateGroupResponse
+	117, // 262: iam.IAMCommandService.DeleteGroup:output_type -> iam.DeleteGroupResponse
+	118, // 263: iam.IAMCommandService.AddGroupMember:output_type -> iam.AddGroupMemberResponse
+	120, // 264: iam.IAMCommandService.RemoveGroupMember:output_type -> iam.RemoveGroupMemberResponse
+	121, // 265: iam.IAMCommandService.AttachGroupPolicy:output_type -> iam.AttachGroupPolicyResponse
+	123, // 266: iam.IAMCommandService.DetachGroupPolicy:output_type -> iam.DetachGroupPolicyResponse
+	124, // 267: iam.IAMCommandService.PutGroupInlinePolicy:output_type -> iam.PutGroupInlinePolicyResponse
+	127, // 268: iam.IAMCommandService.DeleteGroupInlinePolicy:output_type -> iam.DeleteGroupInlinePolicyResponse
+	128, // 269: iam.IAMCommandService.PutPlatformUserInlinePolicy:output_type -> iam.PutPlatformUserInlinePolicyResponse
+	131, // 270: iam.IAMCommandService.DeletePlatformUserInlinePolicy:output_type -> iam.DeletePlatformUserInlinePolicyResponse
+	133, // 271: iam.IAMCommandService.AttachPlatformUserPolicy:output_type -> iam.AttachPlatformUserPolicyResponse
+	134, // 272: iam.IAMCommandService.DetachPlatformUserPolicy:output_type -> iam.DetachPlatformUserPolicyResponse
+	135, // 273: iam.IAMCommandService.PutPlatformUserPermissionBoundary:output_type -> iam.PutPlatformUserPermissionBoundaryResponse
+	137, // 274: iam.IAMCommandService.DeletePlatformUserPermissionBoundary:output_type -> iam.DeletePlatformUserPermissionBoundaryResponse
+	140, // 275: iam.IAMCommandService.UpdateTenantMemberRole:output_type -> iam.UpdateTenantMemberRoleResponse
+	141, // 276: iam.IAMCommandService.RemoveTenantMember:output_type -> iam.RemoveTenantMemberResponse
+	142, // 277: iam.IAMCommandService.PutTenantUserInlinePolicy:output_type -> iam.PutTenantUserInlinePolicyResponse
+	145, // 278: iam.IAMCommandService.DeleteTenantUserInlinePolicy:output_type -> iam.DeleteTenantUserInlinePolicyResponse
+	147, // 279: iam.IAMCommandService.AttachTenantUserPolicy:output_type -> iam.AttachTenantUserPolicyResponse
+	148, // 280: iam.IAMCommandService.DetachTenantUserPolicy:output_type -> iam.DetachTenantUserPolicyResponse
+	149, // 281: iam.IAMCommandService.PutTenantUserPermissionBoundary:output_type -> iam.PutTenantUserPermissionBoundaryResponse
+	151, // 282: iam.IAMCommandService.DeleteTenantUserPermissionBoundary:output_type -> iam.DeleteTenantUserPermissionBoundaryResponse
+	152, // 283: iam.IAMCommandService.PutRoleTrustPolicy:output_type -> iam.PutRoleTrustPolicyResponse
+	154, // 284: iam.IAMCommandService.DeleteRoleTrustPolicy:output_type -> iam.DeleteRoleTrustPolicyResponse
+	155, // 285: iam.IAMCommandService.PutRolePermissionBoundary:output_type -> iam.PutRolePermissionBoundaryResponse
+	157, // 286: iam.IAMCommandService.DeleteRolePermissionBoundary:output_type -> iam.DeleteRolePermissionBoundaryResponse
+	84,  // 287: iam.IAMQueryService.ListOrganizations:output_type -> iam.ListOrganizationsResponse
+	87,  // 288: iam.IAMQueryService.ListOrganizationMembers:output_type -> iam.ListOrganizationMembersResponse
+	92,  // 289: iam.IAMQueryService.ListServiceControlPolicies:output_type -> iam.ListServiceControlPoliciesResponse
+	96,  // 290: iam.IAMQueryService.ListTenantInvites:output_type -> iam.ListTenantInvitesResponse
+	99,  // 291: iam.IAMQueryService.GetTenantMembership:output_type -> iam.GetTenantMembershipResponse
+	100, // 292: iam.IAMQueryService.CheckPermission:output_type -> iam.CheckPermissionResponse
+	160, // 293: iam.IAMQueryService.CheckPermissionForResources:output_type -> iam.CheckPermissionForResourcesResponse
+	100, // 294: iam.IAMQueryService.CheckPlatformPermission:output_type -> iam.CheckPermissionResponse
+	101, // 295: iam.IAMQueryService.ListUserTenants:output_type -> iam.ListUserTenantsResponse
+	102, // 296: iam.IAMQueryService.ListPlatformRoles:output_type -> iam.ListPlatformRolesResponse
+	103, // 297: iam.IAMQueryService.ListDirectoryUsers:output_type -> iam.ListDirectoryUsersResponse
+	104, // 298: iam.IAMQueryService.ListPermissions:output_type -> iam.ListPermissionsResponse
+	108, // 299: iam.IAMQueryService.GetPolicy:output_type -> iam.GetPolicyResponse
+	109, // 300: iam.IAMQueryService.ListPolicyVersions:output_type -> iam.ListPolicyVersionsResponse
+	112, // 301: iam.IAMQueryService.ListPolicies:output_type -> iam.ListPoliciesResponse
+	113, // 302: iam.IAMQueryService.ListPolicyAttachments:output_type -> iam.ListPolicyAttachmentsResponse
+	116, // 303: iam.IAMQueryService.ListGroups:output_type -> iam.ListGroupsResponse
+	119, // 304: iam.IAMQueryService.ListGroupMembers:output_type -> iam.ListGroupMembersResponse
+	122, // 305: iam.IAMQueryService.ListGroupPolicies:output_type -> iam.ListGroupPoliciesResponse
+	125, // 306: iam.IAMQueryService.GetGroupInlinePolicy:output_type -> iam.GetGroupInlinePolicyResponse
+	126, // 307: iam.IAMQueryService.ListGroupInlinePolicies:output_type -> iam.ListGroupInlinePoliciesResponse
+	132, // 308: iam.IAMQueryService.ListPlatformUserPolicies:output_type -> iam.ListPlatformUserPoliciesResponse
+	129, // 309: iam.IAMQueryService.GetPlatformUserInlinePolicy:output_type -> iam.GetPlatformUserInlinePolicyResponse
+	130, // 310: iam.IAMQueryService.ListPlatformUserInlinePolicies:output_type -> iam.ListPlatformUserInlinePoliciesResponse
+	136, // 311: iam.IAMQueryService.GetPlatformUserPermissionBoundary:output_type -> iam.GetPlatformUserPermissionBoundaryResponse
+	139, // 312: iam.IAMQueryService.ListTenantMembers:output_type -> iam.ListTenantMembersResponse
+	146, // 313: iam.IAMQueryService.ListTenantUserPolicies:output_type -> iam.ListTenantUserPoliciesResponse
+	143, // 314: iam.IAMQueryService.GetTenantUserInlinePolicy:output_type -> iam.GetTenantUserInlinePolicyResponse
+	144, // 315: iam.IAMQueryService.ListTenantUserInlinePolicies:output_type -> iam.ListTenantUserInlinePoliciesResponse
+	150, // 316: iam.IAMQueryService.GetTenantUserPermissionBoundary:output_type -> iam.GetTenantUserPermissionBoundaryResponse
+	153, // 317: iam.IAMQueryService.GetRoleTrustPolicy:output_type -> iam.GetRoleTrustPolicyResponse
+	156, // 318: iam.IAMQueryService.GetRolePermissionBoundary:output_type -> iam.GetRolePermissionBoundaryResponse
+	158, // 319: iam.IAMQueryService.SimulateAccess:output_type -> iam.SimulateAccessResponse
+	160, // [160:320] is the sub-list for method output_type
+	0,   // [0:160] is the sub-list for method input_type
 	0,   // [0:0] is the sub-list for extension type_name
 	0,   // [0:0] is the sub-list for extension extendee
 	0,   // [0:0] is the sub-list for field type_name

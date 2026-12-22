@@ -870,13 +870,37 @@ func configureMembershipRepoMocks(membershipRepo *outputportmocks.MockMembership
 		}).
 		Maybe()
 	membershipRepo.EXPECT().
-		Delete(mock.Anything, mock.Anything, mock.Anything).
-		RunAndReturn(func(ctx context.Context, tenantID string, userID uint) error {
-			key := membershipKey(tenantID, userID)
-			if _, ok := state.memberships.items[key]; !ok {
-				return entity.ErrMembershipNotFound
+		Change(mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		RunAndReturn(func(
+			ctx context.Context,
+			tenantID string,
+			userID uint,
+			decide func(entity.MembershipState) (entity.MembershipChange, error),
+		) error {
+			if _, ok := state.tenants[tenantID]; !ok {
+				return entity.ErrTenantNotFound
 			}
-			delete(state.memberships.items, key)
+			current := entity.MembershipState{RootUserID: state.rootUserID}
+			for _, item := range state.memberships.items {
+				switch {
+				case item.TenantID != tenantID:
+				case item.UserID == userID:
+					current.Current = &item
+				case item.RoleName == entity.RoleTenantOwner && item.Status == entity.MembershipStatusActive:
+					current.OtherOwners++
+				}
+			}
+			change, err := decide(current)
+			if err != nil {
+				return err
+			}
+			key := membershipKey(tenantID, userID)
+			if change.Membership != nil {
+				state.memberships.items[key] = *change.Membership
+			} else {
+				delete(state.memberships.items, key)
+			}
+			state.outboxRecords = append(state.outboxRecords, change.Event)
 			return nil
 		}).
 		Maybe()

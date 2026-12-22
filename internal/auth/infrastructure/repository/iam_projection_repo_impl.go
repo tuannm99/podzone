@@ -65,6 +65,20 @@ func (r *IAMProjectionRepositoryImpl) UpsertTenantMembership(
 	return err
 }
 
+func (r *IAMProjectionRepositoryImpl) DeleteTenantMembership(
+	ctx context.Context,
+	tenantID string,
+	userID uint,
+) error {
+	_, err := r.db.ExecContext(
+		ctx,
+		`DELETE FROM iam_tenant_memberships_projection WHERE tenant_id = $1 AND user_id = $2`,
+		tenantID,
+		userID,
+	)
+	return err
+}
+
 func (r *IAMProjectionRepositoryImpl) GetTenantMembership(
 	ctx context.Context,
 	tenantID string,

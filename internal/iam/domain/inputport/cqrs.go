@@ -36,6 +36,9 @@ type DirectoryQueryUsecase interface {
 type TenantCommandUsecase interface {
 	CreateTenant(ctx context.Context, ownerUserID uint, cmd entity.CreateTenantCmd) (*entity.Tenant, error)
 	AddMember(ctx context.Context, tenantID string, userID uint, roleName string) error
+	// AddNewMember is AddMember, but refuses somebody who is already a member.
+	AddNewMember(ctx context.Context, tenantID string, userID uint, roleName string) error
+	UpdateMemberRole(ctx context.Context, tenantID string, userID uint, roleName string) (*entity.Membership, error)
 	PutTenantUserInlinePolicy(ctx context.Context, input entity.PutTenantUserInlinePolicyInput) error
 	DeleteTenantUserInlinePolicy(ctx context.Context, tenantID string, userID uint, name string) error
 	AttachTenantUserPolicy(ctx context.Context, tenantID string, userID uint, policyName string) error
@@ -88,7 +91,7 @@ type TenantQueryUsecase interface {
 		ctx context.Context,
 		tenantID string,
 		query collection.Query,
-	) (collection.Page[entity.Membership], error)
+	) (entity.MemberPage, error)
 }
 
 type OrganizationCommandUsecase interface {
@@ -247,6 +250,15 @@ type AuthzQueryUsecase interface {
 		permission string,
 		resource string,
 	) (bool, error)
+	// CheckPermissionForResources returns the resources that
+	// CheckPermissionForResource would allow, in the order given.
+	CheckPermissionForResources(
+		ctx context.Context,
+		tenantID string,
+		userID uint,
+		permission string,
+		resources []string,
+	) ([]string, error)
 	RequirePermission(ctx context.Context, tenantID string, userID uint, permission string) error
 	SimulateAccess(ctx context.Context, input entity.SimulateAccessInput) (*entity.SimulateAccessResult, error)
 }

@@ -14,12 +14,26 @@ func (s *interactor) appendOutboxRecord(ctx context.Context, now time.Time, reco
 	if s.outbox == nil {
 		return nil
 	}
+	return s.outbox.Append(ctx, nil, pendingOutboxRecord(now, record))
+}
+
+func pendingOutboxRecord(now time.Time, record messaging.OutboxRecord) messaging.OutboxRecord {
 	record.Status = "pending"
 	record.Attempts = 0
 	record.NextAttemptAt = now
 	record.CreatedAt = now
 	record.UpdatedAt = now
-	return s.outbox.Append(ctx, nil, record)
+	return record
+}
+
+func newMemberEvent(
+	now time.Time,
+	eventType string,
+	tenantID string,
+	payload map[string]any,
+) (messaging.OutboxRecord, error) {
+	record, err := newIAMEventOutboxRecord(now, eventType, tenantID, tenantID, tenantID, payload)
+	return pendingOutboxRecord(now, record), err
 }
 
 func newIAMEventOutboxRecord(

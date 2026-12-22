@@ -140,7 +140,7 @@ func (s *IAMCommandServer) AddTenantMemberByIdentity(
 		return nil, iamStatusError(iamdomain.ErrEmailNotVerified)
 	}
 
-	if err := s.commands.AddMember(ctx, req.TenantId, user.ID, req.RoleName); err != nil {
+	if err := s.commands.AddNewMember(ctx, req.TenantId, user.ID, req.RoleName); err != nil {
 		return nil, iamStatusError(err)
 	}
 	s.recordAudit(
@@ -161,6 +161,40 @@ func (s *IAMCommandServer) AddTenantMemberByIdentity(
 		UserId:      uint64(user.ID),
 		CreatedUser: createdUser,
 	}, nil
+}
+
+func (s *IAMCommandServer) UpdateTenantMemberRole(
+	ctx context.Context,
+	req *pbiamv1.UpdateTenantMemberRoleRequest,
+) (*pbiamv1.UpdateTenantMemberRoleResponse, error) {
+	ctx, actorUserID, err := s.authorizedContext(ctx)
+	if err != nil {
+		return nil, status.Error(codes.Unauthenticated, err.Error())
+	}
+	if err := s.queries.RequirePermission(ctx, req.TenantId, actorUserID, "tenant:manage_members"); err != nil {
+		return nil, iamStatusError(err)
+	}
+	userID, err := toUint(req.UserId)
+	if err != nil {
+		return nil, err
+	}
+	membership, err := s.commands.UpdateMemberRole(ctx, req.TenantId, userID, req.RoleName)
+	if err != nil {
+		return nil, iamStatusError(err)
+	}
+	s.recordAudit(
+		ctx,
+		actorUserID,
+		"tenant.member.role_changed",
+		"tenant_member",
+		fmt.Sprintf("%s:%d", req.TenantId, userID),
+		req.TenantId,
+		map[string]any{
+			"user_id":   userID,
+			"role_name": membership.RoleName,
+		},
+	)
+	return &pbiamv1.UpdateTenantMemberRoleResponse{Membership: iammapper.ToPBMembership(membership)}, nil
 }
 
 func (s *IAMCommandServer) CreateTenantInvite(
@@ -573,9 +607,15 @@ func (s *IAMQueryServer) ListTenantMembers(
 		item := page.Items[i]
 		out = append(out, iammapper.ToPBMembership(&item))
 	}
+	users := make([]*pbiamv1.DirectoryUser, 0, len(page.Users))
+	for _, user := range page.Users {
+		users = append(users, iammapper.ToPBDirectoryUser(user))
+	}
 	return &pbiamv1.ListTenantMembersResponse{
 		Memberships: out,
-		PageInfo:    iammapper.ToPBPageInfo(page),
+		PageInfo:    iammapper.ToPBPageInfo(page.Page),
+		Users:       users,
+		RootUserId:  uint64(page.RootUserID),
 	}, nil
 }
 
