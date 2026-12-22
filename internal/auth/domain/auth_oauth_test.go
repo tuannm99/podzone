@@ -158,7 +158,8 @@ func TestHandleOAuthCallback_CreateUserError(t *testing.T) {
 	uuc, tuc, _, ur, sr := initMock()
 	ext := &outputmocks.MockGoogleOauthExternal{}
 	ext.On("GetConfig").Return(makeOAuthCfg(ts.URL))
-	ext.On("FetchUserInfo", "tok123").Return(&outputport.GoogleUserInfo{Sub: "1", Email: "e@x.io", EmailVerified: true}, nil)
+	ext.On("FetchUserInfo", "tok123").
+		Return(&outputport.GoogleUserInfo{Sub: "1", Email: "e@x.io", EmailVerified: true}, nil)
 
 	uuc.On("CreateNewAfterAuthCallback", mock.MatchedBy(func(e entity.User) bool { return e.Email == "e@x.io" })).
 		Return((*entity.User)(nil), fmt.Errorf("persist fail"))
@@ -181,7 +182,8 @@ func TestHandleOAuthCallback_PersistExchangeError(t *testing.T) {
 	uuc, tuc, _, ur, sr := initMock()
 	ext := &outputmocks.MockGoogleOauthExternal{}
 	ext.On("GetConfig").Return(makeOAuthCfg(ts.URL))
-	ext.On("FetchUserInfo", "tok123").Return(&outputport.GoogleUserInfo{Sub: "1", Email: "a@b.com", EmailVerified: true}, nil)
+	ext.On("FetchUserInfo", "tok123").
+		Return(&outputport.GoogleUserInfo{Sub: "1", Email: "a@b.com", EmailVerified: true}, nil)
 
 	user := entity.User{Id: 1, Email: "a@b.com"}
 	uuc.On("CreateNewAfterAuthCallback", mock.MatchedBy(func(e entity.User) bool { return e.Email == "a@b.com" })).
