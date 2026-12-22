@@ -190,7 +190,8 @@ sẵn sàng sau khoảng 10 giây.
 | RS16 | Chuyển sang workspace mình không thuộc về trả 500 | P3 | Đã sửa, trả 403 |
 | RS17 | Bảng nhiều cột tràn khỏi khung, che nút thao tác | P3 | Đã sửa, bảng cuộn ngang |
 | RS18 | Admin không từ chối được yêu cầu: chỉ `pending_approval` từ chối được, nhưng không có gì đưa store tới trạng thái đó | P2 | Đã sửa, từ chối được cả `requested`; chưa chạy lại trên trình duyệt |
-| RS19 | Thành viên mở được store nhưng danh sách Stores trong Backoffice rỗng, vì vẫn lọc theo `owner_id` | P2 | Chờ duyệt [PZEP-0024](../09-pzep/PZEP-0024-workspace-members-and-store-list.md) |
+| RS19 | Thành viên mở được store nhưng danh sách Stores trong Backoffice rỗng, vì vẫn lọc theo `owner_id` | P2 | Đã sửa theo [PZEP-0024](../09-pzep/PZEP-0024-workspace-members-and-store-list.md) |
+| RS20 | Gateway bỏ qua bộ lọc của mọi danh sách REST mà không báo lỗi | P2 | Đã sửa |
 
 ## Thứ tự làm
 

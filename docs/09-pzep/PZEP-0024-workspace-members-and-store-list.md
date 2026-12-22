@@ -1,7 +1,10 @@
 # PZEP-0024: Workspace members and the stores they can see
 
 ## Status
-Review — waiting for the owner's approval.
+Implemented — approved on 2026-12-22. Not run on `make docker-dev` yet.
+
+Decided with the approval: only `tenant_owner` manages members; `tenant_admin`
+does not.
 
 ## Date
 2026-12-22
@@ -123,7 +126,9 @@ read none gets an empty list. If IAM does not answer, the list fails.
 
 ## Affected Components
 - Frontend: `frontend-v2/src/app/features/members` (new), shell menu, store chooser
-- Gateway: generated routes only
+- Gateway: generated routes, and REST collection filters. The gateway dropped
+  `collection.filters[N]` without an error, so no REST list could be filtered;
+  the role filter needs it. The fix applies to every REST list.
 - Backend: `internal/iam`, `internal/auth` (projection),
   `internal/backoffice` (store list)
 - Worker: auth's existing IAM projection consumer handles one more event
@@ -184,6 +189,7 @@ decides on each request.
 - `FailedPrecondition` (400): last owner, workspace creator, or unverified email.
 - `NotFound` (404): not a member.
 - `PermissionDenied` (403): no `tenant:manage_members`.
+- `Unavailable` (503): auth did not answer for names and emails.
 
 ## Data Ownership
 - IAM owns memberships and decisions, auth owns names and emails, Backoffice owns

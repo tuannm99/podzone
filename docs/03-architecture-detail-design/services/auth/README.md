@@ -84,7 +84,7 @@ exposed over HTTP via `grpcgateway`.
 | `GetUserByIdentity`, `EnsureUserByEmail`, `GetUserByID`, `ListUsers` | Other services (e.g. IAM directory lookups) | |
 
 Kafka inbound: `internal/auth/controller/eventhandler/iamprojection`
-consumes `tenant.created` and `tenant.member.added` from IAM, writes to
+consumes `tenant.created`, `tenant.member.added` and `tenant.member.removed` from IAM, writes to
 the projection tables above. Unknown event types on the topic are a
 no-op, not an error — see `pkg/messaging.ErrHandlerNotFound` handling in
 that package.

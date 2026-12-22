@@ -8,7 +8,7 @@ or agent task docs before assigning implementation.
 
 ## Problem Notes
 
-- [Recovery status and next steps, 2026-12-22](./recovery-status-2026-12-22.md) — **read first**: whole-project status (RS1-RS19) and work order, with the result of running the backbone on the real services.
+- [Recovery status and next steps, 2026-12-22](./recovery-status-2026-12-22.md) — **read first**: whole-project status (RS1-RS20) and work order, with the result of running the backbone on the real services.
 - [Frontend issues, 2026-07-08](./fe-2026-07-08.md) — scoped to `internal/ui-podzone/src`, a path that no longer exists (frontend moved to `frontend/apps/*/src`). Re-check each item's file path before treating it as current.
 - [Frontend issues, 2026-07-09](./fe-2026-07-09.md) — same stale-path caveat as above.
 - [Frontend issues, 2026-07-09b](./fe-2026-07-09b.md) — uses `src/modules/backoffice/...` paths; current path is `frontend/apps/backoffice/src/...`. Re-check before treating as current.

@@ -27,7 +27,7 @@ flowchart TB
     end
 
     subgraph events["controller/eventhandler/iamprojection"]
-        Projection["Kafka consumer: tenant.created, tenant.member.added"]
+        Projection["Kafka consumer: tenant.created, tenant.member.added, tenant.member.removed"]
     end
 
     AuthServer --> Credentials
@@ -93,7 +93,7 @@ Error mapping (`authStatusError` in `auth_server.go`): `ErrUserNotFound` →
 `ErrSessionNotFound`/`ErrSessionRevoked`/`ErrRefreshTokenInvalid`/
 `ErrRefreshTokenExpired` → `Unauthenticated`; everything else → `Internal`.
 
-Kafka inbound (not gRPC): `tenant.created`, `tenant.member.added` from
+Kafka inbound (not gRPC): `tenant.created`, `tenant.member.added`, `tenant.member.removed` from
 IAM — see [IAM service API design](../iam/api-design.md) "IAM Event
 Projected into Auth" for the producer-side sequence (this doc doesn't
 duplicate it).
@@ -265,6 +265,6 @@ as `OAUTH_REDIRECT_URL`.
   calls `GetSession` for authz (`internal/partner/controller/grpchandler/authz.go`);
   IAM and other services may call `GetUserByIdentity`/`EnsureUserByEmail`/
   `GetUserByID`/`ListUsers` for directory resolution.
-- IAM (indirectly, via Kafka): `tenant.created`/`tenant.member.added`
+- IAM (indirectly, via Kafka): `tenant.created`/`tenant.member.added`/`tenant.member.removed`
   events consumed by `cmd/auth-worker` to maintain the local projection —
   see [IAM API design](../iam/api-design.md).

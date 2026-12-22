@@ -56,9 +56,9 @@ actually intended for new callers. Grouped by domain area:
 |---|---|---|
 | Tenant/org lifecycle | `CreateTenant`, `CreateOrganization`, `EnsureRootOrganization`, `AttachTenantToOrganization`, `DetachTenantFromOrganization` | `onboarding` (tenant creation), platform admin UI |
 | Organization membership | `AddOrganizationMember`, `RemoveOrganizationMember`, `ListOrganizationMembers` | `frontend/apps/iam` organizations section |
-| Tenant membership | `AddTenantMember`, `AddTenantMemberByIdentity`, `RemoveTenantMember`, `ListTenantMembers`, `GetTenantMembership` | `onboarding`, `frontend/apps/iam` |
+| Tenant membership | `AddTenantMember`, `AddTenantMemberByIdentity`, `UpdateTenantMemberRole`, `RemoveTenantMember`, `ListTenantMembers`, `GetTenantMembership` | `onboarding`, `frontend/apps/iam` |
 | Tenant invites | `CreateTenantInvite`, `RevokeTenantInvite`, `AcceptTenantInvite`, `ListTenantInvites` | `frontend/apps/shell` invite-accept flow, `frontend/apps/iam` |
-| Permission decision | `CheckPermission`, `CheckPermissionForResource`, `CheckPlatformPermission`, `SimulateAccess` | Every backend service's inbound guard (`backoffice`, `partner`, `onboarding`), `frontend/apps/iam` trust-simulation page |
+| Permission decision | `CheckPermission`, `CheckPermissionForResources`, `CheckPlatformPermission`, `SimulateAccess` | Every backend service's inbound guard (`backoffice`, `partner`, `onboarding`), `frontend/apps/iam` trust-simulation page |
 | Managed policy engine | `CreatePolicy`, `CreatePolicyVersion`, `SetDefaultPolicyVersion`, `DeletePolicyVersion`, `DeletePolicy`, `GetPolicy`, `ListPolicies`, `ListPolicyVersions`, `ListPolicyAttachments` | `frontend/apps/iam` policies section |
 | Policy attachment (by principal) | `AttachTenantUserPolicy`/`Detach...`, `AttachPlatformUserPolicy`/`Detach...`, `AttachGroupPolicy`/`Detach...` | `frontend/apps/iam` |
 | Inline policies (4 parallel families: platform user, tenant user, group, and role-adjacent) | `Put/Get/List/Delete{Platform,TenantUser,Group}InlinePolicy` | `frontend/apps/iam` |
@@ -67,6 +67,22 @@ actually intended for new callers. Grouped by domain area:
 | Role / role trust | `AddPlatformRole`, `RemovePlatformRole`, `ListPlatformRoles`, `PutRoleTrustPolicy`, `GetRoleTrustPolicy`, `DeleteRoleTrustPolicy`, `AssumeRole` | Platform admin, cross-account-style role assumption |
 | Service control policies (org-level) | `AttachServiceControlPolicy`, `DetachServiceControlPolicy`, `ListServiceControlPolicies` | Platform admin |
 | Directory | `ListDirectoryUsers`, `ListUserTenants`, `ListPermissions` | `frontend/apps/iam` directory section |
+
+Every path that writes a tenant membership applies the same rules: the role is one
+of the four workspace roles (`InvalidArgument`), and the last active owner and the
+root of the workspace's organization keep the owner role (`FailedPrecondition`).
+The check, the membership and its outbox event share one transaction under a lock
+on the tenant row. Removal also deletes the person's policy attachments, inline
+policies, permission boundary and group memberships of that tenant.
+`AddTenantMemberByIdentity` refuses an existing member (`AlreadyExists`);
+`UpdateTenantMemberRole` changes the role.
+
+`ListTenantMembers` also returns the `users` behind the page and `root_user_id`.
+Names, emails and the search over them come from auth's `ListUsers`; without an
+answer the list fails with `Unavailable`.
+
+`CheckPermissionForResources` (query service only, no HTTP) decides one permission
+for up to 500 resources with the evaluator of `CheckPermission`.
 
 With `iam.require_verified_email` on, `AddTenantMemberByIdentity` by email and
 `AcceptTenantInvite` answer `FailedPrecondition` for an account that has not

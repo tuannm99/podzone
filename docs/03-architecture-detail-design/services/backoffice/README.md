@@ -62,7 +62,7 @@ GraphQL-only (no REST/gRPC inbound). Schema:
 
 | Operation | Type | Notes |
 |---|---|---|
-| `stores(collection)` | Query | Paginated store list |
+| `stores(collection)` | Query | Paginated list of the stores IAM lets the caller read |
 | `store(id)` | Query | Single store |
 | `createStore(input)` | Mutation | |
 | `activateStore(id)` | Mutation | |
