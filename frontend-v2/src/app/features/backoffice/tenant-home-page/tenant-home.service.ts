@@ -5,25 +5,24 @@ import { ActivatedRoute } from '@angular/router';
 import { StoreStorageService } from '../../../core/storage/store-storage.service';
 import { BackofficeGraphqlService } from '../backoffice-graphql.service';
 
-type ProductSetupSnapshot = {
-  drafts: { id: string }[];
-  candidates: { id: string; status: string }[];
-};
+type ProductCounts = Record<'active' | 'draft', { pageInfo: { total: number } }>;
 
-const SNAPSHOT_QUERY = `
-  query ProductSetupSnapshot {
-    productSetupSnapshot {
-      drafts { id }
-      candidates { id status }
-    }
+const COUNTS_QUERY = `
+  query ProductCounts($active: CollectionInput, $draft: CollectionInput) {
+    active: products(collection: $active) { pageInfo { total } }
+    draft: products(collection: $draft) { pageInfo { total } }
   }
 `;
 
+const withStatus = (status: string) => ({
+  pageSize: 1,
+  filters: [{ field: 'status', operator: 'EQ', values: [status] }],
+});
+
 // Route-scoped: owns the one protected read this page makes, per
 // agent/ANGULAR_STYLE_GUIDE.md's "one feature service owns remote reads"
-// convention. Deliberately queries a subset of the fields frontend/'s
-// SolidJS home page did - this page shows two counts, not the full ported
-// dashboard (see PZEP-0011 Non-Goals).
+// convention. The page shows two counts, not the dashboard of frontend/ (see
+// PZEP-0011 Non-Goals).
 @Injectable()
 export class TenantHomeService {
   private readonly graphql = inject(BackofficeGraphqlService);
@@ -43,20 +42,23 @@ export class TenantHomeService {
     return requested || this.storeStorage.getStoreId(this.tenantId());
   });
 
-  readonly snapshot = resource({
+  readonly counts = resource({
     params: () => {
       const tenantId = this.tenantId();
       const storeId = this.storeId();
       return tenantId && storeId ? { tenantId, storeId } : undefined;
     },
     loader: async ({ params }) => {
-      const result = await this.graphql.query<{ productSetupSnapshot: ProductSetupSnapshot }>(
-        SNAPSHOT_QUERY,
-        undefined,
+      const result = await this.graphql.query<ProductCounts>(
+        COUNTS_QUERY,
+        { active: withStatus('active'), draft: withStatus('draft') },
         params,
       );
       if (!result.success) throw new Error(result.message);
-      return result.data.productSetupSnapshot;
+      return {
+        active: result.data.active.pageInfo.total,
+        draft: result.data.draft.pageInfo.total,
+      };
     },
   });
 }

@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { Card } from '../../../shared/ui/card/card.component';
 import { CollectionFilters } from '../../../shared/ui/collection-filters/collection-filters.component';
@@ -14,7 +15,6 @@ import { RoutedOrderListService } from './routed-order-list.service';
 import { routedOrderFieldSpec, type RoutedOrder } from './routed-order-list.types';
 
 const COLUMNS: DataTableColumn<RoutedOrder>[] = [
-  { key: 'productTitle', header: 'Product', cell: (row) => row.productTitle, sortable: true },
   { key: 'partner', header: 'Partner', cell: (row) => row.partner },
   { key: 'customerName', header: 'Customer', cell: (row) => row.customerName },
   { key: 'status', header: 'Status', cell: (row) => row.status, sortable: true },
@@ -27,7 +27,7 @@ const COLUMNS: DataTableColumn<RoutedOrder>[] = [
 // is driven by app-data-table's clickable column headers.
 @Component({
   selector: 'app-routed-order-list-page',
-  imports: [Card, CollectionToolbar, CollectionFilters, ColumnPicker, DataTable],
+  imports: [Card, CollectionToolbar, CollectionFilters, ColumnPicker, DataTable, RouterLink],
   providers: [RoutedOrderListService],
   templateUrl: './routed-order-list-page.component.html',
   styleUrl: './routed-order-list-page.component.scss',
@@ -36,7 +36,17 @@ export class RoutedOrderListPage {
   protected readonly orders = inject(RoutedOrderListService);
 
   protected readonly fieldSpec = routedOrderFieldSpec;
-  protected readonly columns = COLUMNS;
+  // The work of one partner. The product links to the whole order.
+  private readonly productCell = viewChild<TemplateRef<{ $implicit: RoutedOrder }>>('productCell');
+  protected readonly columns = computed<DataTableColumn<RoutedOrder>[]>(() => [
+    {
+      key: 'productTitle',
+      header: 'Product',
+      cellTemplate: this.productCell(),
+      sortable: true,
+    },
+    ...COLUMNS,
+  ]);
 
   protected readonly sortDirection = computed<'asc' | 'desc'>(() =>
     this.orders.query().sortDirection === 'SORT_DIRECTION_ASC' ? 'asc' : 'desc',

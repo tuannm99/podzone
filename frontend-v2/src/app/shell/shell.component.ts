@@ -27,7 +27,9 @@ export class Shell {
     return [
       { label: 'Home', href: `/t/${tenantId}/backoffice`, exact: true },
       { label: 'Stores', href: `/t/${tenantId}/backoffice/stores`, exact: true },
-      { label: 'Orders', href: `/t/${tenantId}/backoffice/orders`, exact: true },
+      { label: 'Products', href: `/t/${tenantId}/backoffice/products` },
+      { label: 'Orders', href: `/t/${tenantId}/backoffice/orders` },
+      { label: 'Fulfillment', href: `/t/${tenantId}/backoffice/fulfillment`, exact: true },
       { label: 'Members', href: `/t/${tenantId}/members`, exact: true },
     ];
   });
@@ -46,7 +48,10 @@ export class Shell {
 
   protected readonly headerTitle = computed(() => {
     const url = this.currentUrl();
-    const active = this.platformNavItems().find((item) => url.startsWith(item.href));
+    // The longest match: every Backoffice page is below Home.
+    const active = this.platformNavItems()
+      .filter((item) => url.startsWith(item.href))
+      .sort((a, b) => b.href.length - a.href.length)[0];
     return active?.label ?? 'Backoffice';
   });
 

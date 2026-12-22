@@ -20,6 +20,7 @@ const ROUTED_ORDERS_QUERY = `
     routedOrders(collection: $collection) {
       items {
         id
+        customerOrderId
         productTitle
         partner
         customerName

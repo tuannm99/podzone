@@ -1,6 +1,6 @@
 <app-card class="routed-order-list-page__card">
   <div class="routed-order-list-page__header">
-    <h1 class="routed-order-list-page__title">Orders</h1>
+    <h1 class="routed-order-list-page__title">Fulfillment</h1>
   </div>
 
   <div class="routed-order-list-page__controls">
@@ -18,18 +18,27 @@
 
     <app-column-picker
       class="routed-order-list-page__column-picker"
-      [columns]="columns"
+      [columns]="columns()"
       [hidden]="hiddenColumns()"
       (toggle)="onToggleColumn($event)"
     />
   </div>
 
+  <ng-template #productCell let-row>
+    <a
+      class="routed-order-list-page__link"
+      [routerLink]="['../orders', row.customerOrderId]"
+      [queryParams]="{ storeId: orders.storeId() }"
+      >{{ row.productTitle }}</a
+    >
+  </ng-template>
+
   <app-data-table
-    [columns]="columns"
+    [columns]="columns()"
     [rows]="orders.rows()"
     [loading]="orders.page.isLoading()"
     [error]="orders.page.error()?.message ?? ''"
-    emptyTitle="No routed orders"
+    emptyTitle="No fulfillment orders"
     emptyCopy="No orders match the current search and filters."
     [totalCount]="orders.total()"
     [pageSize]="orders.query().pageSize"

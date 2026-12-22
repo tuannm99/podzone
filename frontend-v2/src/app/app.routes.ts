@@ -10,6 +10,11 @@ import { VerifyEmailPage } from './features/auth/verify-email-page/verify-email-
 import { TenantHomePage } from './features/backoffice/tenant-home-page/tenant-home-page.component';
 import { StoreListPage } from './features/backoffice/store-list-page/store-list-page.component';
 import { RoutedOrderListPage } from './features/backoffice/routed-order-list-page/routed-order-list-page.component';
+import { NewOrderPage } from './features/backoffice/new-order-page/new-order-page.component';
+import { OrderListPage } from './features/backoffice/order-list-page/order-list-page.component';
+import { OrderPage } from './features/backoffice/order-page/order-page.component';
+import { ProductListPage } from './features/backoffice/product-list-page/product-list-page.component';
+import { ProductPage } from './features/backoffice/product-page/product-page.component';
 import { MembersPage } from './features/members/members-page.component';
 import { Shell } from './shell/shell.component';
 import { authGuard } from './core/auth/auth.guard';
@@ -50,8 +55,15 @@ export const routes: Routes = [
       { path: 'backoffice', component: TenantHomePage },
       // First declarative-collection screen — see ADR-0008/PZEP-0012.
       { path: 'backoffice/stores', component: StoreListPage },
-      // Second declarative-collection screen — see PZEP-0014.
-      { path: 'backoffice/orders', component: RoutedOrderListPage },
+      // Products and orders — see PZEP-0025.
+      { path: 'backoffice/products', component: ProductListPage },
+      { path: 'backoffice/products/new', component: ProductPage },
+      { path: 'backoffice/products/:productId', component: ProductPage },
+      { path: 'backoffice/orders', component: OrderListPage },
+      { path: 'backoffice/orders/new', component: NewOrderPage },
+      { path: 'backoffice/orders/:orderId', component: OrderPage },
+      // The work of each partner, a declarative-collection screen — see PZEP-0014.
+      { path: 'backoffice/fulfillment', component: RoutedOrderListPage },
       // Who is in the workspace — see PZEP-0024.
       { path: 'members', component: MembersPage },
     ],

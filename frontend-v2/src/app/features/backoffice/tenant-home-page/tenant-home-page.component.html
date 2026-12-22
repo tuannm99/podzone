@@ -7,19 +7,19 @@
     <app-badge tone="neutral">Tenant {{ tenantId().slice(0, 8) }}</app-badge>
   </div>
 
-  @if (home.snapshot.isLoading()) {
-    <app-loading-block label="Loading store snapshot..." />
-  } @else if (home.snapshot.error()) {
-    <app-error-alert>{{ home.snapshot.error()?.message }}</app-error-alert>
-  } @else if (home.snapshot.value(); as snapshot) {
+  @if (home.counts.isLoading()) {
+    <app-loading-block label="Loading products…" />
+  } @else if (home.counts.error()) {
+    <app-error-alert>{{ home.counts.error()?.message }}</app-error-alert>
+  } @else if (home.counts.value(); as counts) {
     <div class="tenant-home-page__metrics">
       <div class="tenant-home-page__metric">
-        <p class="tenant-home-page__metric-value">{{ snapshot.drafts.length }}</p>
-        <p class="tenant-home-page__metric-label">Product setup drafts</p>
+        <p class="tenant-home-page__metric-value">{{ counts.active }}</p>
+        <p class="tenant-home-page__metric-label">Active products</p>
       </div>
       <div class="tenant-home-page__metric">
-        <p class="tenant-home-page__metric-value">{{ snapshot.candidates.length }}</p>
-        <p class="tenant-home-page__metric-label">Catalog candidates</p>
+        <p class="tenant-home-page__metric-value">{{ counts.draft }}</p>
+        <p class="tenant-home-page__metric-label">Draft products</p>
       </div>
     </div>
   } @else {

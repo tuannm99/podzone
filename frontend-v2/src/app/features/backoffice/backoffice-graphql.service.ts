@@ -19,6 +19,7 @@ type GraphQLErrorItem = {
     code?: string;
     permission?: string;
     resource?: string;
+    field?: string;
   };
 };
 
@@ -27,7 +28,14 @@ type GraphQLPayload<T> = {
   errors?: GraphQLErrorItem[];
 };
 
-export type GraphQLResult<T> = { success: true; data: T } | { success: false; message: string };
+export type GraphQLFailure = {
+  success: false;
+  message: string;
+  // The input field that the server refused, such as `variants.0.sku`.
+  field?: string;
+};
+
+export type GraphQLResult<T> = { success: true; data: T } | GraphQLFailure;
 
 function graphQLErrorMessage(error?: GraphQLErrorItem): string {
   if (!error) return 'GraphQL request failed';
@@ -106,7 +114,12 @@ export class BackofficeGraphqlService {
       }
 
       if (payload.errors && payload.errors.length > 0) {
-        return { success: false, message: graphQLErrorMessage(payload.errors[0]) };
+        const field = payload.errors[0].extensions?.field;
+        return {
+          success: false,
+          message: graphQLErrorMessage(payload.errors[0]),
+          ...(field ? { field } : {}),
+        };
       }
       if (!payload.data) {
         return { success: false, message: 'GraphQL request returned no data' };
