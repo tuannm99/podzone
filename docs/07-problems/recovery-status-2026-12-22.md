@@ -142,6 +142,8 @@ dev sau khi RS5 pass, để lỗi nếu có không bị lẫn nguyên nhân.
 
 ## Thứ tự làm
 
+Plan chi tiết: [Sprint 2](../04-sprints/sprint-02-backbone-on-frontend-v2.md).
+
 1. **CI xanh (RS3).** Làm trước để các bước sau có lưới an toàn. Sau khi merge
    phải bật lại workflow trong tab Actions.
 2. **RS1 + RS2 + RS4** trong một PZEP: "vào workspace trên `frontend-v2`".
