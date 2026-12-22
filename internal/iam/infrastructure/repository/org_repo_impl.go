@@ -429,7 +429,8 @@ func (r *OrganizationRepositoryImpl) ListServiceControlPolicyStatements(
 ) ([]entity.PolicyStatement, error) {
 	var rows []policyStatementModel
 	if err := r.db.SelectContext(ctx, &rows,
-		`SELECT ps.id, ps.policy_id, p.name AS policy_name, ps.effect, ps.action_pattern, ps.resource_pattern, ps.conditions_json, ps.created_at
+		`SELECT ps.id, ps.policy_id, p.name AS policy_name, ps.effect, ps.action_pattern, ps.resource_pattern,
+			ps.conditions_json, ps.created_at
 		 FROM iam_org_service_control_policies osp
 		 JOIN iam_policies p ON p.id = osp.policy_id
 		 JOIN iam_policy_statements ps ON ps.policy_id = p.id

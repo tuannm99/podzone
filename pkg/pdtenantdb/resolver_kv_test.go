@@ -126,7 +126,10 @@ func TestKVPlacementResolver_SchemaModeMissingSchemaName(t *testing.T) {
 	r := pdtenantdb.NewKVPlacementResolver(kv)
 
 	key := "podzone/tenants/no-schema/placement"
-	kv.EXPECT().Get(mock.Anything, key).Return([]byte(`{"cluster_name":"pg-01","mode":"schema","db_name":"backoffice"}`), nil).Once()
+	kv.EXPECT().
+		Get(mock.Anything, key).
+		Return([]byte(`{"cluster_name":"pg-01","mode":"schema","db_name":"backoffice"}`), nil).
+		Once()
 
 	_, err := r.Resolve(context.Background(), "no-schema")
 	require.Error(t, err)

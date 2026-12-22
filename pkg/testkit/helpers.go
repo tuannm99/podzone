@@ -3,12 +3,15 @@ package testkit
 import (
 	"context"
 	"fmt"
+	"net/netip"
 	"os"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/network"
 	"github.com/testcontainers/testcontainers-go"
 )
 
@@ -49,6 +52,31 @@ func registerCleanup(t *testing.T, c testcontainers.Container) {
 	_ = c
 }
 
+// Docker may publish a container port on different random host ports for IPv4
+// and IPv6, while testcontainers reports only one of them. Dialing "localhost"
+// tries ::1 first, so with several containers running it can reach the wrong
+// one ("connection reset by peer", "EOF"). Publish and dial on IPv4 only.
+
+func publishOnIPv4(containerPort string) func(*container.HostConfig) {
+	return func(hc *container.HostConfig) {
+		hc.PortBindings = network.PortMap{
+			network.MustParsePort(containerPort): {{HostIP: netip.IPv4Unspecified()}},
+		}
+	}
+}
+
+func ipv4Host(ctx context.Context, c testcontainers.Container) (string, error) {
+	host, err := c.Host(ctx)
+	return preferIPv4(host), err
+}
+
+func preferIPv4(host string) string {
+	if host == "localhost" {
+		return "127.0.0.1"
+	}
+	return host
+}
+
 func isDockerUnavailable(err error) bool {
 	if err == nil {
 		return false
@@ -60,7 +88,8 @@ func isDockerUnavailable(err error) bool {
 		strings.Contains(msg, "connection refused") ||
 		strings.Contains(msg, "is the docker daemon running") ||
 		strings.Contains(msg, "operation not permitted") ||
-		strings.Contains(msg, "xdg_runtime_dir")
+		strings.Contains(msg, "xdg_runtime_dir") ||
+		strings.Contains(msg, "docker not found")
 }
 
 func isContainerRunning(c testcontainers.Container) bool {

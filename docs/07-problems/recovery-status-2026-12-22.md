@@ -19,7 +19,7 @@ rồi mới tới Wave 7 hay tính năng mới.
 |---|---|---|---|
 | RS1 | User mới không tạo được workspace trên `frontend-v2` | P0 | FE, cần PZEP ngắn |
 | RS2 | URL tenant và tenant trong JWT có thể lệch nhau | P1 | FE, cần PZEP (gộp với RS1) |
-| RS3 | CI đỏ kéo dài, workflow đang bị tắt, không chạy `frontend-v2` | P1 | Sửa trực tiếp |
+| RS3 | CI đỏ kéo dài, workflow đang bị tắt, không chạy `frontend-v2` | P1 | Đã sửa trên branch, chờ CI xác nhận |
 | RS4 | `frontend-v2` chỉ có 1 test | P1 | Đi kèm RS1/RS2 |
 | RS5 | Chưa có QA end-to-end trên trình duyệt | P1 | Kiểm chứng |
 | RS6 | Đăng nhập Google không quay về được `frontend-v2` | P2 | FE + config, cần PZEP |
@@ -70,32 +70,30 @@ Trong 100 lần chạy gần nhất, các lần chạy theo lịch đều fail. 
 workflow `CI` và `CodeQL` (`disabled_inactivity`). Lần chạy cuối là
 2026-10-03, có 3 job fail:
 
-1. **Test, không ổn định.** Package fail thay đổi theo lần chạy:
-   `pkg/pdsql` + `pkg/pdelasticsearch` ở lần cuối, `backoffice/migrations` +
-   `pkg/pdelasticsearch` ở một lần khác. Lỗi là `connection reset by peer` và
-   `EOF`. `pkg/testkit` chỉ chờ cổng mở (`wait.ForListeningPort`), chưa chờ
-   dịch vụ trả lời; riêng `testkit.PostgresDB` có retry. Nguyên nhân khả dĩ
-   nhất là test chạy trước khi container sẵn sàng. **Chưa tái hiện được**
-   (không tải được image). Thử sửa: chờ bằng truy vấn SQL cho Postgres và
-   bằng HTTP cho Elasticsearch.
-2. **Lint, 74 lỗi.** 67 `lll`, 4 `testifylint`, 2 `unparam`,
-   1 `staticcheck`. Nhiều `lll` nằm ở resolver do gqlgen sinh chữ ký hàm và ở
-   câu SQL, nên cần chọn giữa exclude theo đường dẫn và xuống dòng.
-3. **govulncheck, 15 lỗ hổng.** 13 có bản vá:
-   - Go `1.26.5` → `1.26.6` (cả `go.mod` và `ci.yml`)
-   - `google.golang.org/grpc` → `v1.83.1`
-   - `golang.org/x/crypto` → `v0.56.0`
-   - `github.com/moby/go-archive` → `v0.3.0`
-   - `go.opentelemetry.io/otel` → `v1.41.0`
-   - `go.mongodb.org/mongo-driver` → `v1.17.7`
+1. **Test, không ổn định.** Package fail thay đổi theo lần chạy, lỗi là
+   `connection reset by peer` và `EOF` khi nối tới `[::1]`.
+2. **Lint, 74 lỗi**, trong đó 67 là `lll`.
+3. **govulncheck, 15 lỗ hổng**, trong đó 2 của `docker/docker` không có bản vá.
 
-   2 lỗi của `github.com/docker/docker` chưa có bản vá, nên job vẫn đỏ sau
-   khi nâng bản. Cần chốt cách chấp nhận có ghi lý do.
+Ngoài ra `ci.yml` không chạy `frontend-v2`.
 
-Ngoài ra `ci.yml` không nhắc tới `frontend-v2`, chỉ build `frontend/` đã đóng
-băng. Cần thêm job `format:check`, `build`, `test`. Khi máy không có Docker,
-test phải skip nhưng lại fail, vì `isDockerUnavailable` không nhận ra lỗi
-`rootless Docker not found`.
+**Đã sửa trên branch (2026-12-22), chờ xác nhận bằng một lần chạy CI thật:**
+
+- Test: `pkg/testkit` chỉ publish và kết nối container qua IPv4. Nguyên nhân
+  khả dĩ nhất: Docker có thể cấp cổng ngẫu nhiên khác nhau cho IPv4 và IPv6,
+  còn `localhost` được thử `::1` trước, nên khi nhiều package chạy song song
+  thì có thể nối nhầm container. **Chưa tái hiện được** (máy kiểm tra không có
+  IPv6). Giả thuyết ban đầu, container chưa sẵn sàng, không tái hiện được khi
+  thử với code cũ. Postgres giờ chờ tới khi chạy được một câu truy vấn. Máy
+  không có Docker thì test skip thay vì fail.
+- Lint: 0 lỗi. `lll` chỉ được bỏ qua cho `*.resolvers.go` do gqlgen ghi lại.
+- govulncheck: 0 lỗ hổng ảnh hưởng tới code. Go lên `1.26.12`, nâng các
+  dependency liên quan. Testcontainers bản mới không còn dùng `docker/docker`,
+  nên không cần ngoại lệ nào.
+- CI: thêm job `FE v2 — format, build, test` và nút chạy tay
+  (`workflow_dispatch`); phiên bản Go lấy từ `go.mod`.
+
+Còn lại: bật lại workflow `CI` và `CodeQL` trong tab Actions.
 
 ### RS4: Test cho `frontend-v2`
 
@@ -155,16 +153,17 @@ dev sau khi RS5 pass, để lỗi nếu có không bị lẫn nguyên nhân.
 Chưa nên làm lúc này: PZEP-0003 (tách IAM SDK) và mở rộng catalog, partner,
 order, settlement. Các việc này không giúp backbone chạy được.
 
-## Cần chủ dự án quyết định
+## Quyết định của chủ dự án (2026-12-22)
 
-- Lint `lll`: exclude resolver/SQL, hay sửa từng dòng? Đề xuất: exclude
-  resolver, sửa phần còn lại.
-- 2 lỗ hổng `docker/docker` chưa có bản vá: có chấp nhận tạm không?
-- Đăng nhập Google: làm ngay hay ẩn nút? Đề xuất: ẩn nút tới khi backbone pass.
+- Lint `lll`: bỏ qua cho resolver, sửa phần còn lại.
+- Lỗ hổng `docker/docker`: được chấp nhận tạm, nhưng không còn cần thiết (xem RS3).
+- Đăng nhập Google: ẩn nút tới khi backbone pass (làm cùng RS6).
 
 ## Đã kiểm tra và chưa kiểm tra
 
 - `frontend-v2` tại commit này: `format:check`, `build`, `test` đều pass.
 - `go test` không có Docker: các fail đã thấy đều do test cần container.
 - RS1, RS2, RS6, RS7, RS8 kết luận từ đọc code, chưa chạy trên trình duyệt.
-- Chưa chạy: Docker dev stack, cluster K8s, test cần container.
+- Sau khi sửa RS3: test cần Postgres và Redis pass với image dựng cục bộ
+  (Postgres 16, không phải image `postgres:15` chính thức).
+- Chưa chạy: Docker dev stack, cluster K8s, test cần MongoDB và Elasticsearch.

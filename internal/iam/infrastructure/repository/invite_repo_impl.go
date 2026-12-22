@@ -71,7 +71,8 @@ func (r *InviteRepositoryImpl) GetByTokenHash(ctx context.Context, tokenHash str
 	var out inviteModel
 	if err := r.db.GetContext(ctx, &out, `
 		SELECT ti.id, ti.tenant_id, ti.email, ti.role_id, r.name AS role_name, ti.status, ti.invited_by_user_id,
-		       ti.accepted_by_user_id, ti.token_hash, ti.created_at, ti.updated_at, ti.expires_at, ti.accepted_at, ti.revoked_at
+		       ti.accepted_by_user_id, ti.token_hash, ti.created_at, ti.updated_at, ti.expires_at, ti.accepted_at,
+		       ti.revoked_at
 		FROM tenant_invites ti
 		JOIN iam_roles r ON r.id = ti.role_id
 		WHERE ti.token_hash = $1

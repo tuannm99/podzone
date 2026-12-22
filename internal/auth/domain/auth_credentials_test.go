@@ -84,7 +84,7 @@ func TestSwitchActiveTenant_Success(t *testing.T) {
 		JWTKey:         "app-key",
 		AppRedirectURL: "https://app.example.com/after-auth",
 	}
-	uc, state, _, _ := newStatefulAuthUC(
+	uc, state := newStatefulAuthUC(
 		t,
 		cfg,
 		uuc,
@@ -131,7 +131,7 @@ func TestSwitchActiveTenant_InactiveMembership(t *testing.T) {
 		JWTKey:         "app-key",
 		AppRedirectURL: "https://app.example.com/after-auth",
 	}
-	uc, _, _, _ := newStatefulAuthUC(
+	uc, _ := newStatefulAuthUC(
 		t,
 		cfg,
 		uuc,
@@ -155,7 +155,7 @@ func TestLogout(t *testing.T) {
 		JWTKey:         "app-key",
 		AppRedirectURL: "https://app.example.com/after-auth",
 	}
-	uc, state, _, _ := newStatefulAuthUC(
+	uc, state := newStatefulAuthUC(
 		t,
 		cfg,
 		&inputmocks.MockUserUsecase{},
@@ -196,7 +196,7 @@ func TestRefreshAccessToken_Success(t *testing.T) {
 		Email:    "neo@mx.io",
 		Username: "neo",
 	}, nil)
-	uc, state, _, _ := newStatefulAuthUC(
+	uc, state := newStatefulAuthUC(
 		t,
 		cfg,
 		&inputmocks.MockUserUsecase{},

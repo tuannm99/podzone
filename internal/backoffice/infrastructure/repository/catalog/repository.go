@@ -107,8 +107,14 @@ func (r *Repository) CreateDraft(
 ) (*catalogctx.ProductSetupDraft, error) {
 	query, args, err := psql.
 		Insert("product_setup_drafts").
-		Columns("id", "store_id", "name", "partner", "base_cost", "retail_price", "status", "notes", "created_at", "updated_at").
-		Values(draft.ID, draft.StoreID, draft.Name, draft.Partner, draft.BaseCost, draft.RetailPrice, draft.Status, draft.Notes, draft.CreatedAt, draft.UpdatedAt).
+		Columns(
+			"id", "store_id", "name", "partner", "base_cost", "retail_price", "status", "notes", "created_at",
+			"updated_at",
+		).
+		Values(
+			draft.ID, draft.StoreID, draft.Name, draft.Partner, draft.BaseCost, draft.RetailPrice, draft.Status,
+			draft.Notes, draft.CreatedAt, draft.UpdatedAt,
+		).
 		ToSql()
 	if err != nil {
 		return nil, err
@@ -200,8 +206,15 @@ func (r *Repository) CreateCandidate(
 
 	query, args, err := psql.
 		Insert("product_setup_candidates").
-		Columns("id", "store_id", "draft_id", "title", "sku", "partner", "base_cost", "retail_price", "estimated_margin", "status", "channel", "variants_json", "artwork_checklist_json", "merchandising_notes", "updated_at").
-		Values(candidate.ID, candidate.StoreID, candidate.DraftID, candidate.Title, candidate.SKU, candidate.Partner, candidate.BaseCost, candidate.RetailPrice, candidate.EstimatedMargin, candidate.Status, candidate.Channel, string(variantsJSON), string(checklistJSON), candidate.MerchandisingNotes, candidate.UpdatedAt).
+		Columns(
+			"id", "store_id", "draft_id", "title", "sku", "partner", "base_cost", "retail_price", "estimated_margin",
+			"status", "channel", "variants_json", "artwork_checklist_json", "merchandising_notes", "updated_at",
+		).
+		Values(
+			candidate.ID, candidate.StoreID, candidate.DraftID, candidate.Title, candidate.SKU, candidate.Partner,
+			candidate.BaseCost, candidate.RetailPrice, candidate.EstimatedMargin, candidate.Status, candidate.Channel,
+			string(variantsJSON), string(checklistJSON), candidate.MerchandisingNotes, candidate.UpdatedAt,
+		).
 		ToSql()
 	if err != nil {
 		return nil, err

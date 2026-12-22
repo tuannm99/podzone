@@ -138,8 +138,8 @@ func TestOrderRoutingRepositoryPersistsTenantScopedOrders(t *testing.T) {
 	require.True(t, got.ShipmentSlaDueAt.Equal(shipmentSLA))
 	require.NotNil(t, got.IssueSlaDueAt)
 	require.True(t, got.IssueSlaDueAt.Equal(issueSLA))
-	require.Equal(t, "", got.RoutingBlockCode)
-	require.Equal(t, "", got.RoutingBlockReason)
+	require.Empty(t, got.RoutingBlockCode)
+	require.Empty(t, got.RoutingBlockReason)
 	require.NotNil(t, got.ShippedAt)
 	require.True(t, got.ShippedAt.Equal(shippedAt))
 	require.NotNil(t, got.DeliveredAt)
@@ -207,7 +207,11 @@ func TestOrderRoutingRepositoryPersistsTenantScopedOrders(t *testing.T) {
 
 	err = manager.WithTenantTx(ctxA, "tenant-orders-a", &sql.TxOptions{}, func(tx *sqlx.Tx) error {
 		var versions []string
-		if err := tx.SelectContext(ctxA, &versions, `SELECT version FROM backoffice_schema_migrations ORDER BY version`); err != nil {
+		if err := tx.SelectContext(
+			ctxA,
+			&versions,
+			`SELECT version FROM backoffice_schema_migrations ORDER BY version`,
+		); err != nil {
 			return err
 		}
 		if len(versions) == 0 {
@@ -315,7 +319,11 @@ func TestOrderRoutingRepositoryBackfillsLegacyActivityLogOnLegacyMigration(t *te
 			"0008_add_order_activity_log",
 		}
 		for _, version := range versions {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO backoffice_schema_migrations (version) VALUES ($1)`, version); err != nil {
+			if _, err := tx.ExecContext(
+				ctx,
+				`INSERT INTO backoffice_schema_migrations (version) VALUES ($1)`,
+				version,
+			); err != nil {
 				return err
 			}
 		}
@@ -333,7 +341,10 @@ func TestOrderRoutingRepositoryBackfillsLegacyActivityLogOnLegacyMigration(t *te
 			return err
 		}
 
-		activityLogJSON := `[{"type":"system","actor":"system","message":"Order created for Legacy Tee","details":[{"key":"status","value":"queued"}],"createdAt":"2026-05-14T07:00:00Z"},{"type":"shipment_note","actor":"user:88","message":"Label printed","details":[{"key":"shipment_status","value":"label_ready"}],"createdAt":"2026-05-14T08:00:00Z"}]`
+		activityLogJSON := `[{"type":"system","actor":"system","message":"Order created for Legacy Tee",
+			"details":[{"key":"status","value":"queued"}],"createdAt":"2026-05-14T07:00:00Z"},{"type":"shipment_note",
+			"actor":"user:88","message":"Label printed","details":[{"key":"shipment_status","value":"label_ready"}],
+			"createdAt":"2026-05-14T08:00:00Z"}]`
 		_, err := tx.ExecContext(ctx, `
 			INSERT INTO routed_orders (
 				id, candidate_id, product_title, partner, quantity, total, customer_name, status,
@@ -408,14 +419,23 @@ func TestOrderRoutingRepositoryBackfillsLegacyActivityLogOnLegacyMigration(t *te
 
 	err = manager.WithTenantTx(ctx, "tenant-orders-legacy", &sql.TxOptions{}, func(tx *sqlx.Tx) error {
 		var versions []string
-		if err := tx.SelectContext(ctx, &versions, `SELECT version FROM backoffice_schema_migrations ORDER BY version`); err != nil {
+		if err := tx.SelectContext(
+			ctx,
+			&versions,
+			`SELECT version FROM backoffice_schema_migrations ORDER BY version`,
+		); err != nil {
 			return err
 		}
 		require.Contains(t, versions, "0009_create_routed_order_activities")
 		require.Contains(t, versions, "0010_drop_routed_order_activity_log_cache")
 
 		var count int
-		if err := tx.GetContext(ctx, &count, `SELECT COUNT(*) FROM routed_order_activities WHERE order_id = $1`, "ord-legacy-1"); err != nil {
+		if err := tx.GetContext(
+			ctx,
+			&count,
+			`SELECT COUNT(*) FROM routed_order_activities WHERE order_id = $1`,
+			"ord-legacy-1",
+		); err != nil {
 			return err
 		}
 		require.Equal(t, 2, count)

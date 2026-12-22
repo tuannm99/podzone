@@ -20,7 +20,7 @@ func (u *authInteractorImpl) AssumeSessionPolicy(
 	if len(statements) == 0 {
 		return nil, entity.ErrInvalidSessionPolicy
 	}
-	session, user, now, err := u.loadOwnedActiveSession(ctx, userID, accessToken)
+	session, user, now, err := u.loadOwnedActiveSession(userID, accessToken)
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +50,7 @@ func (u *authInteractorImpl) ClearSessionPolicy(
 	if userID == 0 {
 		return nil, entity.ErrInvalidUserID
 	}
-	session, user, now, err := u.loadOwnedActiveSession(ctx, userID, accessToken)
+	session, user, now, err := u.loadOwnedActiveSession(userID, accessToken)
 	if err != nil {
 		return nil, err
 	}

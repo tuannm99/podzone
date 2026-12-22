@@ -543,8 +543,25 @@ func (r *OrderRoutingRepositoryImpl) Create(
 	}
 	query, args, err := psql.
 		Insert("routed_orders").
-		Columns("id", "store_id", "candidate_id", "product_title", "partner", "quantity", "total", "customer_name", "status", "timeline_json", "exception_type", "exception_status", "shipment_status", "shipment_carrier", "shipment_tracking_number", "shipment_tracking_url", "shipment_notes", "operator_assignee", "shipment_sla_due_at", "issue_sla_due_at", "routing_block_code", "routing_block_reason", "base_cost_snapshot", "fulfillment_cost", "shipping_cost", "issue_cost", "issue_resolution", "issue_notes", "realized_margin", "settlement_status", "settlement_notes", "shipped_at", "delivered_at", "created_at", "updated_at").
-		Values(order.ID, order.StoreID, order.CandidateID, order.ProductTitle, order.Partner, order.Quantity, order.Total, order.CustomerName, order.Status, string(timelineJSON), order.ExceptionType, order.ExceptionStatus, order.ShipmentStatus, order.ShipmentCarrier, order.ShipmentTrackingNumber, order.ShipmentTrackingURL, order.ShipmentNotes, order.OperatorAssignee, order.ShipmentSlaDueAt, order.IssueSlaDueAt, order.RoutingBlockCode, order.RoutingBlockReason, order.BaseCostSnapshot, order.FulfillmentCost, order.ShippingCost, order.IssueCost, order.IssueResolution, order.IssueNotes, order.RealizedMargin, order.SettlementStatus, order.SettlementNotes, order.ShippedAt, order.DeliveredAt, order.CreatedAt, order.UpdatedAt).
+		Columns(
+			"id", "store_id", "candidate_id", "product_title", "partner", "quantity", "total", "customer_name", "status",
+			"timeline_json", "exception_type", "exception_status", "shipment_status", "shipment_carrier",
+			"shipment_tracking_number", "shipment_tracking_url", "shipment_notes", "operator_assignee",
+			"shipment_sla_due_at", "issue_sla_due_at", "routing_block_code", "routing_block_reason",
+			"base_cost_snapshot", "fulfillment_cost", "shipping_cost", "issue_cost", "issue_resolution", "issue_notes",
+			"realized_margin", "settlement_status", "settlement_notes", "shipped_at", "delivered_at", "created_at",
+			"updated_at",
+		).
+		Values(
+			order.ID, order.StoreID, order.CandidateID, order.ProductTitle, order.Partner, order.Quantity, order.Total,
+			order.CustomerName, order.Status, string(timelineJSON), order.ExceptionType, order.ExceptionStatus,
+			order.ShipmentStatus, order.ShipmentCarrier, order.ShipmentTrackingNumber, order.ShipmentTrackingURL,
+			order.ShipmentNotes, order.OperatorAssignee, order.ShipmentSlaDueAt, order.IssueSlaDueAt,
+			order.RoutingBlockCode, order.RoutingBlockReason, order.BaseCostSnapshot, order.FulfillmentCost,
+			order.ShippingCost, order.IssueCost, order.IssueResolution, order.IssueNotes, order.RealizedMargin,
+			order.SettlementStatus, order.SettlementNotes, order.ShippedAt, order.DeliveredAt, order.CreatedAt,
+			order.UpdatedAt,
+		).
 		ToSql()
 	if err != nil {
 		return nil, err
@@ -604,7 +621,16 @@ func (r *OrderRoutingRepositoryImpl) Create(
 		if _, err = tx.ExecContext(ctx, query, args...); err != nil {
 			return err
 		}
-		return insertOrderActivities(ctx, tx, order.StoreID, order.ID, order.ProductTitle, order.Partner, order.OperatorAssignee, order.ActivityLog)
+		return insertOrderActivities(
+			ctx,
+			tx,
+			order.StoreID,
+			order.ID,
+			order.ProductTitle,
+			order.Partner,
+			order.OperatorAssignee,
+			order.ActivityLog,
+		)
 	}); err != nil {
 		return nil, err
 	}
@@ -685,7 +711,12 @@ func (r *OrderRoutingRepositoryImpl) Update(
 	}
 	if err := r.withTenantTx(ctx, func(tx *sqlx.Tx) error {
 		var existingActivityCount int
-		if err := tx.GetContext(ctx, &existingActivityCount, `SELECT COUNT(*) FROM routed_order_activities WHERE order_id = $1`, order.ID); err != nil {
+		if err := tx.GetContext(
+			ctx,
+			&existingActivityCount,
+			`SELECT COUNT(*) FROM routed_order_activities WHERE order_id = $1`,
+			order.ID,
+		); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return fmt.Errorf("routed order not found")
 			}
@@ -715,7 +746,16 @@ func (r *OrderRoutingRepositoryImpl) Update(
 			return err
 		}
 		if len(order.ActivityLog) > existingActivityCount {
-			return insertOrderActivities(ctx, tx, order.StoreID, order.ID, order.ProductTitle, order.Partner, order.OperatorAssignee, order.ActivityLog[existingActivityCount:])
+			return insertOrderActivities(
+				ctx,
+				tx,
+				order.StoreID,
+				order.ID,
+				order.ProductTitle,
+				order.Partner,
+				order.OperatorAssignee,
+				order.ActivityLog[existingActivityCount:],
+			)
 		}
 		return nil
 	}); err != nil {
@@ -840,7 +880,8 @@ func insertOrderActivities(
 		}
 		if _, err := tx.ExecContext(
 			ctx,
-			`INSERT INTO routed_order_activities (store_id, order_id, product_title, partner, operator_assignee, activity_type, actor, message, details_json, created_at)
+			`INSERT INTO routed_order_activities (store_id, order_id, product_title, partner, operator_assignee,
+				activity_type, actor, message, details_json, created_at)
 			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
 			storeID,
 			orderID,

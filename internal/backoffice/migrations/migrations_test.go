@@ -84,7 +84,11 @@ func TestApplyTxConcurrentForFreshTenant(t *testing.T) {
 
 	err := manager.WithTenantTx(ctx, tenantID, &sql.TxOptions{}, func(tx *sqlx.Tx) error {
 		var versions []string
-		if err := tx.SelectContext(ctx, &versions, `SELECT version FROM backoffice_schema_migrations ORDER BY version`); err != nil {
+		if err := tx.SelectContext(
+			ctx,
+			&versions,
+			`SELECT version FROM backoffice_schema_migrations ORDER BY version`,
+		); err != nil {
 			return err
 		}
 

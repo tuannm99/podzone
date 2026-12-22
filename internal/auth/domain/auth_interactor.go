@@ -106,7 +106,6 @@ func (u *authInteractorImpl) newSessionAuthResult(
 }
 
 func (u *authInteractorImpl) loadOwnedActiveSession(
-	ctx context.Context,
 	userID uint,
 	accessToken string,
 ) (*entity.Session, *entity.User, time.Time, error) {

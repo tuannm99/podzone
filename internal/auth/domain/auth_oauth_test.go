@@ -63,10 +63,18 @@ func TestHandleOAuthCallback_HappyPath(t *testing.T) {
 	}
 	ext.On("FetchUserInfo", "tok123").Return(ginfo, nil)
 
-	uuc.On("CreateNewAfterAuthCallback", mock.MatchedBy(func(e entity.User) bool { return e.Email == "jdoe@example.com" })).
+	uuc.On(
+		"CreateNewAfterAuthCallback",
+		mock.MatchedBy(func(e entity.User) bool { return e.Email == "jdoe@example.com" }),
+	).
 		Return(&entity.User{Id: 7, Email: "jdoe@example.com"}, nil)
 
-	tuc.On("CreateJwtTokenForSession", mock.MatchedBy(func(e entity.User) bool { return e.Email == "jdoe@example.com" }), "", mock.AnythingOfType("string")).
+	tuc.On(
+		"CreateJwtTokenForSession",
+		mock.MatchedBy(func(e entity.User) bool { return e.Email == "jdoe@example.com" }),
+		"",
+		mock.AnythingOfType("string"),
+	).
 		Return("jwt-ok", nil)
 
 	state := "ST"
@@ -194,7 +202,8 @@ func TestHandleOAuthCallback_PersistExchangeError(t *testing.T) {
 
 func TestExchangeOAuthLogin_Success(t *testing.T) {
 	uuc, tuc, ext, ur, sr := initMock()
-	payload := `{"jwt_token":"jwt-oauth","refresh_token":"refresh-oauth","user_info":{"id":7,"email":"neo@mx.io","username":"neo"}}`
+	payload := `{"jwt_token":"jwt-oauth","refresh_token":"refresh-oauth","user_info":{"id":7,"email":"neo@mx.io",
+		"username":"neo"}}`
 	sr.On("Get", "oauth:google:exchange:code-1").Return(payload, nil)
 	sr.On("Del", "oauth:google:exchange:code-1").Return(nil)
 

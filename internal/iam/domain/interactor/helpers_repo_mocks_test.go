@@ -16,7 +16,11 @@ import (
 func configurePolicyRepoMocks(policyRepo *outputportmocks.MockPolicyRepository, state *iamTestState) {
 	policyRepo.EXPECT().
 		CreatePolicy(mock.Anything, mock.Anything, mock.Anything).
-		RunAndReturn(func(ctx context.Context, policy entity.Policy, statements []entity.PolicyStatement) (*entity.Policy, []entity.PolicyStatement, error) {
+		RunAndReturn(func(
+			ctx context.Context,
+			policy entity.Policy,
+			statements []entity.PolicyStatement,
+		) (*entity.Policy, []entity.PolicyStatement, error) {
 			policy.ID = state.nextPolicyID
 			state.nextPolicyID++
 			policy.DefaultVersion = "v1"
@@ -46,7 +50,13 @@ func configurePolicyRepoMocks(policyRepo *outputportmocks.MockPolicyRepository, 
 		Maybe()
 	policyRepo.EXPECT().
 		CreatePolicyVersion(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
-		RunAndReturn(func(ctx context.Context, policyID uint64, policyName string, statements []entity.PolicyStatement, setAsDefault bool) (*entity.PolicyVersion, []entity.PolicyStatement, error) {
+		RunAndReturn(func(
+			ctx context.Context,
+			policyID uint64,
+			policyName string,
+			statements []entity.PolicyStatement,
+			setAsDefault bool,
+		) (*entity.PolicyVersion, []entity.PolicyStatement, error) {
 			versions := state.policyVersions[policyID]
 			versionLabel := fmt.Sprintf("v%d", len(versions)+1)
 			version := entity.PolicyVersion{

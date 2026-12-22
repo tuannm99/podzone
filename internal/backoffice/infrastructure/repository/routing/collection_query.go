@@ -21,7 +21,15 @@ import (
 var routedOrderSpec = sqlspec.Spec{
 	Entity:      "routed order",
 	DefaultSort: "createdAt",
-	SearchOrder: []string{"id", "productTitle", "partner", "customerName", "status", "operatorAssignee", "settlementStatus"},
+	SearchOrder: []string{
+		"id",
+		"productTitle",
+		"partner",
+		"customerName",
+		"status",
+		"operatorAssignee",
+		"settlementStatus",
+	},
 	Fields: map[string]sqlspec.Field{
 		"id":               {Column: "id", Kind: sqlspec.KindText},
 		"productTitle":     {Column: "product_title", Kind: sqlspec.KindText},
