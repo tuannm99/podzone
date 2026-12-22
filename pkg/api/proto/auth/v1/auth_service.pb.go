@@ -25,7 +25,7 @@ var File_auth_v1_auth_service_proto protoreflect.FileDescriptor
 
 const file_auth_v1_auth_service_proto_rawDesc = "" +
 	"\n" +
-	"\x1aauth/v1/auth_service.proto\x12\x04auth\x1a\x12auth/v1/auth.proto\x1a\x1aauth/v1/auth_session.proto\x1a\x1cgoogle/api/annotations.proto2\xa0\x10\n" +
+	"\x1aauth/v1/auth_service.proto\x12\x04auth\x1a\x12auth/v1/auth.proto\x1a\x1aauth/v1/auth_session.proto\x1a\x1cgoogle/api/annotations.proto2\xfe\x0f\n" +
 	"\vAuthService\x12a\n" +
 	"\vGoogleLogin\x12\x18.auth.GoogleLoginRequest\x1a\x19.auth.GoogleLoginResponse\"\x1d\x82\xd3\xe4\x93\x02\x17\x12\x15/auth/v1/google/login\x12m\n" +
 	"\x0eGoogleCallback\x12\x1b.auth.GoogleCallbackRequest\x1a\x1c.auth.GoogleCallbackResponse\" \x82\xd3\xe4\x93\x02\x1a\x12\x18/auth/v1/google/callback\x12q\n" +
@@ -46,8 +46,8 @@ const file_auth_v1_auth_service_proto_rawDesc = "" +
 	"\rRevokeSession\x12\x1a.auth.RevokeSessionRequest\x1a\x1b.auth.RevokeSessionResponse\"&\x82\xd3\xe4\x93\x02 *\x1e/auth/v1/sessions/{session_id}\x12e\n" +
 	"\rListAuditLogs\x12\x1a.auth.ListAuditLogsRequest\x1a\x1b.auth.ListAuditLogsResponse\"\x1b\x82\xd3\xe4\x93\x02\x15\x12\x13/auth/v1/audit-logs\x12T\n" +
 	"\x11GetUserByIdentity\x12\x1e.auth.GetUserByIdentityRequest\x1a\x1f.auth.GetUserByIdentityResponse\x12T\n" +
-	"\x11EnsureUserByEmail\x12\x1e.auth.EnsureUserByEmailRequest\x1a\x1f.auth.EnsureUserByEmailResponse\x12d\n" +
-	"\vGetUserByID\x12\x18.auth.GetUserByIDRequest\x1a\x19.auth.GetUserByIDResponse\" \x82\xd3\xe4\x93\x02\x1a\x12\x18/auth/v1/users/{user_id}\x12<\n" +
+	"\x11EnsureUserByEmail\x12\x1e.auth.EnsureUserByEmailRequest\x1a\x1f.auth.EnsureUserByEmailResponse\x12B\n" +
+	"\vGetUserByID\x12\x18.auth.GetUserByIDRequest\x1a\x19.auth.GetUserByIDResponse\x12<\n" +
 	"\tListUsers\x12\x16.auth.ListUsersRequest\x1a\x17.auth.ListUsersResponseB<Z:github.com/tuannm99/podzone/pkg/api/proto/auth/v1;pbauthv1b\x06proto3"
 
 var file_auth_v1_auth_service_proto_goTypes = []any{

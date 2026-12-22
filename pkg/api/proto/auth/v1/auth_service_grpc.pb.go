@@ -65,10 +65,11 @@ type AuthServiceClient interface {
 	RevokeSession(ctx context.Context, in *RevokeSessionRequest, opts ...grpc.CallOption) (*RevokeSessionResponse, error)
 	ListAuditLogs(ctx context.Context, in *ListAuditLogsRequest, opts ...grpc.CallOption) (*ListAuditLogsResponse, error)
 	// Internal: no HTTP mapping, because the caller is not authenticated here.
-	// IAM authorizes its own callers before using these two.
+	// IAM authorizes its own callers before using these user lookups.
 	GetUserByIdentity(ctx context.Context, in *GetUserByIdentityRequest, opts ...grpc.CallOption) (*GetUserByIdentityResponse, error)
 	// Internal, see GetUserByIdentity. Matches the email only, never a username.
 	EnsureUserByEmail(ctx context.Context, in *EnsureUserByEmailRequest, opts ...grpc.CallOption) (*EnsureUserByEmailResponse, error)
+	// Internal, see GetUserByIdentity.
 	GetUserByID(ctx context.Context, in *GetUserByIDRequest, opts ...grpc.CallOption) (*GetUserByIDResponse, error)
 	// Internal directory query. Public IAM management APIs authorize callers
 	// before proxying directory results.
@@ -307,10 +308,11 @@ type AuthServiceServer interface {
 	RevokeSession(context.Context, *RevokeSessionRequest) (*RevokeSessionResponse, error)
 	ListAuditLogs(context.Context, *ListAuditLogsRequest) (*ListAuditLogsResponse, error)
 	// Internal: no HTTP mapping, because the caller is not authenticated here.
-	// IAM authorizes its own callers before using these two.
+	// IAM authorizes its own callers before using these user lookups.
 	GetUserByIdentity(context.Context, *GetUserByIdentityRequest) (*GetUserByIdentityResponse, error)
 	// Internal, see GetUserByIdentity. Matches the email only, never a username.
 	EnsureUserByEmail(context.Context, *EnsureUserByEmailRequest) (*EnsureUserByEmailResponse, error)
+	// Internal, see GetUserByIdentity.
 	GetUserByID(context.Context, *GetUserByIDRequest) (*GetUserByIDResponse, error)
 	// Internal directory query. Public IAM management APIs authorize callers
 	// before proxying directory results.

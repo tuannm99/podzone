@@ -118,17 +118,14 @@ service AuthService {
   }
 
   // Internal: no HTTP mapping, because the caller is not authenticated here.
-  // IAM authorizes its own callers before using these two.
+  // IAM authorizes its own callers before using these user lookups.
   rpc GetUserByIdentity(GetUserByIdentityRequest) returns (GetUserByIdentityResponse);
 
   // Internal, see GetUserByIdentity. Matches the email only, never a username.
   rpc EnsureUserByEmail(EnsureUserByEmailRequest) returns (EnsureUserByEmailResponse);
 
-  rpc GetUserByID(GetUserByIDRequest) returns (GetUserByIDResponse) {
-    option (google.api.http) = {
-      get: "/auth/v1/users/{user_id}"
-    };
-  }
+  // Internal, see GetUserByIdentity.
+  rpc GetUserByID(GetUserByIDRequest) returns (GetUserByIDResponse);
 
   // Internal directory query. Public IAM management APIs authorize callers
   // before proxying directory results.

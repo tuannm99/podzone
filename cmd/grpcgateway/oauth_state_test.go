@@ -59,6 +59,7 @@ func TestUserLookupsAreNotExposedOverHTTP(t *testing.T) {
 	for _, target := range []string{
 		"GET /auth/v1/users:by-identity?identity=owner",
 		"POST /auth/v1/users:ensure-by-email",
+		"GET /auth/v1/users/1",
 	} {
 		method, path, _ := strings.Cut(target, " ")
 		rec := httptest.NewRecorder()

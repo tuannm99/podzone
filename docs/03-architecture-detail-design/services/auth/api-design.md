@@ -76,7 +76,7 @@ below). 19 RPCs.
 | `ListAuditLogs` | `GET /auth/v1/audit-logs` | `page_size` (legacy), `collection` | `logs, page_info` | — |
 | `GetUserByIdentity` | internal only, no HTTP annotation | `identity` | `user_info` | `NotFound` |
 | `EnsureUserByEmail` | internal only, no HTTP annotation | `email` (matches the email only, never a username) | `user_info, created` | — |
-| `GetUserByID` | `GET /auth/v1/users/{user_id}` | `user_id` | `user_info` | `NotFound` |
+| `GetUserByID` | internal only, no HTTP annotation | `user_id` | `user_info` | `NotFound` |
 | `ListUsers` | internal only, no HTTP annotation | `collection` | `users, page_info` | — (see proto comment: "Internal directory query. Public IAM management APIs authorize callers before proxying directory results.") |
 
 Error mapping (`authStatusError` in `auth_server.go`): `ErrUserNotFound` →
