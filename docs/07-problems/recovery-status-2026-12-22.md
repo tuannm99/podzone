@@ -170,7 +170,8 @@ vậy, vì username rỗng phải là duy nhất.
 
 Đã sửa: tài khoản mời có username riêng (`invited_<uuid>`), và người có email đó
 nhận tài khoản khi đăng nhập Google lần đầu. Người không dùng Google vẫn cần luồng
-đặt mật khẩu qua email (chưa làm).
+đặt mật khẩu qua email, thiết kế ở
+[PZEP-0023](../09-pzep/PZEP-0023-email-verification-and-password-setup.md) (chờ duyệt).
 
 ## Thứ tự làm
 
