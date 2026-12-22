@@ -153,7 +153,8 @@ chạy nền ngừng tự làm mới để không giành phiên của tab đang 
 
 ## Cập nhật sau PZEP-0021
 
-RS1, RS2, RS4, RS7, RS11, RS12 đã sửa trong PR #5; RS6 mới ẩn nút Google. Đã chạy trên
+RS1, RS2, RS4, RS7, RS11, RS12 đã sửa trong PR #5; RS6 mới ẩn nút Google, thiết kế ở
+[PZEP-0022](../09-pzep/PZEP-0022-google-sign-in-on-frontend-v2.md) (chờ duyệt). Đã chạy trên
 trình duyệt với API giả lập, chưa chạy với backend thật.
 
 ## Thứ tự làm
