@@ -39,7 +39,9 @@
           type="password"
           [value]="password()"
           (valueChange)="password.set($event)"
-          placeholder="Create a password"
+          placeholder="At least 8 characters"
+          [error]="!!passwordProblem()"
+          [errorText]="passwordProblem()"
         />
         <app-input-field
           label="Confirm password"

@@ -24,6 +24,8 @@ export type AuthResult =
   | { success: true; data: AuthResponseData; message: string }
   | { success: false; data: null; message: string };
 
+export type ActionResult = { success: boolean; message: string };
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
@@ -35,6 +37,8 @@ export class AuthService {
   private readonly _currentUser = signal<StoredUser | null>(this.tokenStorage.getUser());
   readonly currentUser = this._currentUser.asReadonly();
   readonly isAuthenticated = computed(() => this._currentUser() !== null);
+  // Only an explicit false: sessions stored before this field existed lack it.
+  readonly needsEmailVerification = computed(() => this._currentUser()?.emailVerified === false);
   // Google accounts have a generated username, so the full name comes first.
   readonly displayName = computed(() => {
     const user = this._currentUser();
@@ -93,6 +97,34 @@ export class AuthService {
     } catch (error) {
       return this.toFailure(error, 'Google sign-in failed');
     }
+  }
+
+  sendVerificationEmail(): Promise<ActionResult> {
+    return this.act('email:send-verification', {});
+  }
+
+  async verifyEmail(token: string): Promise<ActionResult> {
+    const result = await this.act('email:verify', { token });
+    const user = this._currentUser();
+    if (result.success && user) {
+      const verified = { ...user, emailVerified: true };
+      this.tokenStorage.setUser(verified);
+      this._currentUser.set(verified);
+    }
+    return result;
+  }
+
+  /** Succeeds whether or not the email has an account. */
+  forgotPassword(email: string): Promise<ActionResult> {
+    return this.act('password:forgot', { email });
+  }
+
+  resetPassword(payload: {
+    token: string;
+    password: string;
+    username?: string;
+  }): Promise<ActionResult> {
+    return this.act('password:reset', payload);
   }
 
   async ensureActiveTenant(tenantId: string): Promise<AuthResult> {
@@ -160,6 +192,15 @@ export class AuthService {
       this.tenantStorage.clearTenantId();
       this._currentUser.set(null);
       void this.router.navigateByUrl('/login');
+    }
+  }
+
+  private async act(path: string, body: object): Promise<ActionResult> {
+    try {
+      await firstValueFrom(this.http.post(`${environment.apiBaseUrl}/auth/v1/${path}`, body));
+      return { success: true, message: '' };
+    } catch (error) {
+      return { success: false, message: httpErrorMessage(error, 'The request failed') };
     }
   }
 

@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { passwordProblem } from '../../../core/auth/password';
 import { Button } from '../../../shared/ui/button/button.component';
 import { Card } from '../../../shared/ui/card/card.component';
 import { ErrorAlert } from '../../../shared/ui/error-alert/error-alert.component';
@@ -25,6 +26,10 @@ export class RegisterPage {
   error = signal('');
   submitting = signal(false);
 
+  protected passwordProblem = computed(() =>
+    this.password() ? passwordProblem(this.password()) : '',
+  );
+
   protected confirmPasswordMismatch = computed(
     () => this.confirmPassword().length > 0 && this.confirmPassword() !== this.password(),
   );
@@ -34,6 +39,7 @@ export class RegisterPage {
       !!this.username().trim() &&
       !!this.email().trim() &&
       !!this.password() &&
+      !this.passwordProblem() &&
       !!this.confirmPassword() &&
       !this.confirmPasswordMismatch(),
   );

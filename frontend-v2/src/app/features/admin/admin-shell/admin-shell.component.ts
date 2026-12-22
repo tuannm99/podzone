@@ -3,6 +3,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink, RouterOutlet } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { VerifyEmailBanner } from '../../auth/verify-email-banner/verify-email-banner.component';
 import { Button } from '../../../shared/ui/button/button.component';
 import { NavList, type NavListItem } from '../../../shared/ui/nav-list/nav-list.component';
 
@@ -21,7 +22,7 @@ const NAV_ITEMS: NavListItem[] = [
 // app.
 @Component({
   selector: 'app-admin-shell',
-  imports: [RouterOutlet, RouterLink, NavList, MatIconModule, Button],
+  imports: [RouterOutlet, RouterLink, NavList, MatIconModule, Button, VerifyEmailBanner],
   templateUrl: './admin-shell.component.html',
   styleUrl: './admin-shell.component.scss',
 })

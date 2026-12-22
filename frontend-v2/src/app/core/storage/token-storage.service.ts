@@ -9,6 +9,7 @@ export type StoredUser = {
   username?: string;
   fullName?: string;
   email?: string;
+  emailVerified?: boolean;
   [key: string]: unknown;
 };
 

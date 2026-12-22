@@ -16,6 +16,8 @@
     </app-button>
   </div>
 
+  <app-verify-email-banner />
+
   @if (workspace.canCreateWorkspace()) {
     <app-workspace-create-form
       [submitting]="workspace.creating()"

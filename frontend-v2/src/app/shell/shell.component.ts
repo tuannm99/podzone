@@ -4,12 +4,13 @@ import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { AuthService } from '../core/auth/auth.service';
+import { VerifyEmailBanner } from '../features/auth/verify-email-banner/verify-email-banner.component';
 import { Button } from '../shared/ui/button/button.component';
 import { NavList, type NavListItem } from '../shared/ui/nav-list/nav-list.component';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, NavList, MatIconModule, Button],
+  imports: [RouterOutlet, RouterLink, NavList, MatIconModule, Button, VerifyEmailBanner],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
 })

@@ -6,6 +6,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { Button } from '../../../shared/ui/button/button.component';
 import { Card } from '../../../shared/ui/card/card.component';
 import { ToasterService } from '../../../shared/services/toaster.service';
+import { VerifyEmailBanner } from '../../auth/verify-email-banner/verify-email-banner.component';
 import { OnboardingWorkspaceService } from '../workspace/onboarding-workspace.service';
 import { WorkspaceChooser } from '../workspace/workspace-chooser/workspace-chooser.component';
 import { WorkspaceCreateForm } from '../workspace/workspace-create-form/workspace-create-form.component';
@@ -13,7 +14,7 @@ import type { CreateWorkspaceInput } from '../workspace/workspace.types';
 
 @Component({
   selector: 'app-admin-home-page',
-  imports: [Card, WorkspaceChooser, WorkspaceCreateForm, Button, MatIconModule],
+  imports: [Card, WorkspaceChooser, WorkspaceCreateForm, Button, MatIconModule, VerifyEmailBanner],
   providers: [OnboardingWorkspaceService],
   templateUrl: './admin-home-page.component.html',
   styleUrl: './admin-home-page.component.scss',

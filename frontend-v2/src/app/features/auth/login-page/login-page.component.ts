@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
@@ -30,6 +31,11 @@ export class LoginPage {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
+  // Set by the page that asked for the sign-in. It is not in the URL, so a link
+  // from outside cannot choose where to go.
+  private readonly returnTo =
+    (inject(Location).getState() as { returnTo?: string } | null)?.returnTo ?? '/';
+
   username = signal('');
   password = signal('');
   error = signal(googleErrorMessage(inject(ActivatedRoute).snapshot.queryParamMap.get('error')));
@@ -53,7 +59,7 @@ export class LoginPage {
         this.error.set(result.message);
         return;
       }
-      await this.router.navigateByUrl('/');
+      await this.router.navigateByUrl(this.returnTo);
     } finally {
       this.submitting.set(false);
     }

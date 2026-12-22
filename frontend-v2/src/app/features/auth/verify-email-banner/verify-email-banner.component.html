@@ -1,0 +1,10 @@
+@if (visible()) {
+  <div class="verify-email-banner">
+    <p class="verify-email-banner__text">
+      Confirm <strong>{{ currentUser()?.email }}</strong> so that other workspaces can add you.
+    </p>
+    <app-button variant="stroked" [loading]="sending()" (buttonClick)="send()"
+      >Send link</app-button
+    >
+  </div>
+}

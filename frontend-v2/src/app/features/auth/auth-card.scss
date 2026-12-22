@@ -1,0 +1,41 @@
+// Layout of the small auth pages that people open from a mail.
+.auth-card {
+  margin: 0 auto;
+  display: grid;
+  min-height: calc(100vh - 2rem);
+  max-width: 32rem;
+  align-items: center;
+  padding: 2rem 1rem;
+}
+
+.auth-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.auth-card__title {
+  margin: 0;
+  font: var(--mat-sys-headline-small);
+}
+
+.auth-card__text {
+  margin: 0;
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.auth-card__link {
+  font: var(--mat-sys-body-medium);
+  font-weight: 600;
+  color: var(--mat-sys-on-surface);
+}
+
+button.auth-card__link {
+  border: none;
+  background: none;
+  padding: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
