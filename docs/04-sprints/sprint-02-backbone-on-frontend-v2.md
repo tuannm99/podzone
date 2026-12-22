@@ -3,7 +3,8 @@
 Parent index: [04 Sprint Planning](./README.md).
 
 Trạng thái: chủ dự án duyệt 2026-12-22. Giai đoạn 2 đã code xong trong PR #5;
-giai đoạn 1 chờ bật lại workflow CI, giai đoạn 3 chưa bắt đầu.
+giai đoạn 1 chờ bật lại workflow CI, giai đoạn 3 đã chạy với service thật, còn
+chạy trên Docker dev.
 
 ## Mục tiêu
 
@@ -64,6 +65,11 @@ Chạy `make docker-dev`, mở `http://localhost:3004`, lưu ảnh chụp và k�
 
 Kịch bản 3 cần một script seed cho dev để đưa request vào từng trạng thái.
 Kịch bản 2 cần user có hai workspace, tạo bằng seed hoặc platform admin.
+
+**Kết quả 2026-12-22:** cả 6 kịch bản đạt với service thật nhưng không qua Docker;
+môi trường, các lỗi đã sửa và phần còn lại ở
+[Recovery status](../07-problems/recovery-status-2026-12-22.md). Còn chạy lại trên
+`make docker-dev` trước khi đánh dấu R5 xong.
 
 Lỗi tìm được: ghi vào `docs/07-problems`, sửa thành task riêng, rồi chạy lại
 kịch bản đó. Khi cả 6 pass, cập nhật `STATUS_CURRENT.md`,

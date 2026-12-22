@@ -174,6 +174,24 @@ email có link để chọn username và mật khẩu, theo
 [PZEP-0023](../09-pzep/PZEP-0023-email-verification-and-password-setup.md). Còn
 thử trên Docker dev.
 
+## Chạy thử với service thật (2026-12-22)
+
+Chạy 8 service Go cùng cấu hình Docker dev, với Postgres 16, PgBouncer, Redis,
+MongoDB 9.0, Kafka 4.1.2, và `frontend-v2` bản build trên Chromium. Không có Docker, CDC, `catalog`
+và APISIX (thay bằng một proxy chuyển tiếp). Cả 6 kịch bản của
+[Sprint 2](../04-sprints/sprint-02-backbone-on-frontend-v2.md) đạt sau khi sửa các
+lỗi dưới đây. User mới đi từ đăng ký tới Backoffice không cần sửa DB hay KV; store
+sẵn sàng sau khoảng 10 giây.
+
+| ID | Vấn đề | Mức | Trạng thái |
+|---|---|---|---|
+| RS14 | Platform admin không xem và không duyệt được yêu cầu store: migration 0024 và 0030 không thêm quyền vào policy | P1 | Đã sửa, migration IAM 0031 |
+| RS15 | Token hết hạn trong Backoffice báo lỗi thay vì tự làm mới, vì lỗi GraphQL trả HTTP 200 | P1 | Đã sửa |
+| RS16 | Chuyển sang workspace mình không thuộc về trả 500 | P3 | Đã sửa, trả 403 |
+| RS17 | Bảng nhiều cột tràn khỏi khung, che nút thao tác | P3 | Đã sửa, bảng cuộn ngang |
+| RS18 | Admin không từ chối được yêu cầu: chỉ `pending_approval` từ chối được, nhưng không có gì đưa store tới trạng thái đó | P2 | Cần quyết định |
+| RS19 | Thành viên mở được store nhưng danh sách Stores trong Backoffice rỗng, vì vẫn lọc theo `owner_id` | P2 | Chờ IAM liệt kê theo quyền, xem [PZEP-0018](../09-pzep/PZEP-0018-store-authorization-iam-single-authority.md) |
+
 ## Thứ tự làm
 
 Plan chi tiết: [Sprint 2](../04-sprints/sprint-02-backbone-on-frontend-v2.md).
