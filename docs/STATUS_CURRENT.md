@@ -6,6 +6,10 @@ snapshot, not a spec — link out to the owning doc for detail.
 
 Last updated: 2026-07-11 (ADR/PZEP practice added).
 
+> **Stale.** Everything below predates `frontend-v2` and PZEP-0002 onwards. For
+> the current status and work order, see
+> [Recovery status, 2026-12-22](./07-problems/recovery-status-2026-12-22.md).
+
 ## Read First
 
 - [Documentation Index](./README.md) — canonical doc chain and start-here links.
