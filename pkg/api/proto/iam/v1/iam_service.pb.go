@@ -25,7 +25,7 @@ var File_iam_v1_iam_service_proto protoreflect.FileDescriptor
 
 const file_iam_v1_iam_service_proto_rawDesc = "" +
 	"\n" +
-	"\x18iam/v1/iam_service.proto\x12\x03iam\x1a\x17iam/v1/iam_policy.proto\x1a\x1biam/v1/iam_simulation.proto\x1a\x17iam/v1/iam_tenant.proto\x1a\x1cgoogle/api/annotations.proto2\xa2_\n" +
+	"\x18iam/v1/iam_service.proto\x12\x03iam\x1a\x17iam/v1/iam_policy.proto\x1a\x1biam/v1/iam_simulation.proto\x1a\x17iam/v1/iam_tenant.proto\x1a\x1cgoogle/api/annotations.proto2\xec^\n" +
 	"\n" +
 	"IAMService\x12h\n" +
 	"\n" +
@@ -40,8 +40,8 @@ const file_iam_v1_iam_service_proto_rawDesc = "" +
 	"\x1cDetachTenantFromOrganization\x12(.iam.DetachTenantFromOrganizationRequest\x1a).iam.DetachTenantFromOrganizationResponse\"?\x82\xd3\xe4\x93\x029*7/auth/v1/iam/organizations/{org_id}/tenants/{tenant_id}\x12\xb6\x01\n" +
 	"\x1aAttachServiceControlPolicy\x12&.iam.AttachServiceControlPolicyRequest\x1a'.iam.AttachServiceControlPolicyResponse\"G\x82\xd3\xe4\x93\x02A:\x01*\"</auth/v1/iam/organizations/{org_id}/service-control-policies\x12\xc1\x01\n" +
 	"\x1aDetachServiceControlPolicy\x12&.iam.DetachServiceControlPolicyRequest\x1a'.iam.DetachServiceControlPolicyResponse\"R\x82\xd3\xe4\x93\x02L*J/auth/v1/iam/organizations/{org_id}/service-control-policies/{policy_name}\x12\xb3\x01\n" +
-	"\x1aListServiceControlPolicies\x12&.iam.ListServiceControlPoliciesRequest\x1a'.iam.ListServiceControlPoliciesResponse\"D\x82\xd3\xe4\x93\x02>\x12</auth/v1/iam/organizations/{org_id}/service-control-policies\x12\x81\x01\n" +
-	"\x0fAddTenantMember\x12\x1b.iam.AddTenantMemberRequest\x1a\x1c.iam.AddTenantMemberResponse\"3\x82\xd3\xe4\x93\x02-:\x01*\"(/auth/v1/iam/tenants/{tenant_id}/members\x12\xa7\x01\n" +
+	"\x1aListServiceControlPolicies\x12&.iam.ListServiceControlPoliciesRequest\x1a'.iam.ListServiceControlPoliciesResponse\"D\x82\xd3\xe4\x93\x02>\x12</auth/v1/iam/organizations/{org_id}/service-control-policies\x12L\n" +
+	"\x0fAddTenantMember\x12\x1b.iam.AddTenantMemberRequest\x1a\x1c.iam.AddTenantMemberResponse\x12\xa7\x01\n" +
 	"\x19AddTenantMemberByIdentity\x12%.iam.AddTenantMemberByIdentityRequest\x1a&.iam.AddTenantMemberByIdentityResponse\";\x82\xd3\xe4\x93\x025:\x01*\"0/auth/v1/iam/tenants/{tenant_id}/members:resolve\x12\x8a\x01\n" +
 	"\x12CreateTenantInvite\x12\x1e.iam.CreateTenantInviteRequest\x1a\x1f.iam.CreateTenantInviteResponse\"3\x82\xd3\xe4\x93\x02-:\x01*\"(/auth/v1/iam/tenants/{tenant_id}/invites\x12\x84\x01\n" +
 	"\x11ListTenantInvites\x12\x1d.iam.ListTenantInvitesRequest\x1a\x1e.iam.ListTenantInvitesResponse\"0\x82\xd3\xe4\x93\x02*\x12(/auth/v1/iam/tenants/{tenant_id}/invites\x12\x7f\n" +

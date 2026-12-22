@@ -81,6 +81,10 @@ policies, permission boundary and group memberships of that tenant.
 Names, emails and the search over them come from auth's `ListUsers`; without an
 answer the list fails with `Unavailable`.
 
+Nobody can look people up by guessing ids: `AddTenantMember` takes a user id and has
+no HTTP route, and `AddOrganizationMember` needs `platform:manage_roles` besides
+`organization:manage_members`.
+
 `ListDirectoryUsers` returns every user for the `platform` scope only. For a
 tenant or an organization it returns that scope's members.
 

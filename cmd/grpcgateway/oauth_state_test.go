@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	pbauthv1 "github.com/tuannm99/podzone/pkg/api/proto/auth/v1"
+	pbiamv1 "github.com/tuannm99/podzone/pkg/api/proto/iam/v1"
 	"github.com/tuannm99/podzone/pkg/pdlog"
 )
 
@@ -41,6 +42,9 @@ func newOAuthGateway(t *testing.T, redirectURI string) (http.Handler, *fakeAuthS
 	}.Encode()}
 	mux := runtime.NewServeMux(NewRedirectResponseModifier(pdlog.NopLogger{}), NewOAuthStateMiddleware())
 	require.NoError(t, pbauthv1.RegisterAuthServiceHandlerServer(context.Background(), mux, srv))
+	require.NoError(t, pbiamv1.RegisterIAMServiceHandlerServer(
+		context.Background(), mux, pbiamv1.UnimplementedIAMServiceServer{},
+	))
 	return mux, srv
 }
 
@@ -60,7 +64,6 @@ func TestInternalLookupsAreNotExposedOverHTTP(t *testing.T) {
 		"GET /auth/v1/users:by-identity?identity=owner",
 		"POST /auth/v1/users:ensure-by-email",
 		"GET /auth/v1/users/1",
-		"GET /auth/v1/iam/tenants/t1/members/1",
 	} {
 		method, path, _ := strings.Cut(target, " ")
 		rec := httptest.NewRecorder()
@@ -68,10 +71,19 @@ func TestInternalLookupsAreNotExposedOverHTTP(t *testing.T) {
 		require.Equal(t, http.StatusNotFound, rec.Code, target)
 	}
 
-	// The path still exists for DELETE.
-	rec := httptest.NewRecorder()
-	gateway.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/v1/sessions/s1", nil))
-	require.Equal(t, http.StatusNotImplemented, rec.Code)
+	// These paths still exist for other methods.
+	for _, target := range []string{
+		"GET /auth/v1/sessions/s1",
+		"GET /auth/v1/iam/tenants/t1/members/1",
+		"POST /auth/v1/iam/tenants/t1/members",
+	} {
+		method, path, _ := strings.Cut(target, " ")
+		rec := httptest.NewRecorder()
+		gateway.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader("{}")))
+		require.Equal(t, http.StatusNotImplemented, rec.Code, target)
+		// The fake IAM also answers 501, but with "method ... not implemented".
+		require.NotContains(t, rec.Body.String(), "method ", target)
+	}
 }
 
 func TestGoogleLogin_SetsStateCookie(t *testing.T) {

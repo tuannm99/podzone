@@ -119,6 +119,7 @@ type IAMServiceClient interface {
 	AttachServiceControlPolicy(ctx context.Context, in *AttachServiceControlPolicyRequest, opts ...grpc.CallOption) (*AttachServiceControlPolicyResponse, error)
 	DetachServiceControlPolicy(ctx context.Context, in *DetachServiceControlPolicyRequest, opts ...grpc.CallOption) (*DetachServiceControlPolicyResponse, error)
 	ListServiceControlPolicies(ctx context.Context, in *ListServiceControlPoliciesRequest, opts ...grpc.CallOption) (*ListServiceControlPoliciesResponse, error)
+	// No HTTP route: people are added by email or username, never by a guessed id.
 	AddTenantMember(ctx context.Context, in *AddTenantMemberRequest, opts ...grpc.CallOption) (*AddTenantMemberResponse, error)
 	AddTenantMemberByIdentity(ctx context.Context, in *AddTenantMemberByIdentityRequest, opts ...grpc.CallOption) (*AddTenantMemberByIdentityResponse, error)
 	CreateTenantInvite(ctx context.Context, in *CreateTenantInviteRequest, opts ...grpc.CallOption) (*CreateTenantInviteResponse, error)
@@ -1006,6 +1007,7 @@ type IAMServiceServer interface {
 	AttachServiceControlPolicy(context.Context, *AttachServiceControlPolicyRequest) (*AttachServiceControlPolicyResponse, error)
 	DetachServiceControlPolicy(context.Context, *DetachServiceControlPolicyRequest) (*DetachServiceControlPolicyResponse, error)
 	ListServiceControlPolicies(context.Context, *ListServiceControlPoliciesRequest) (*ListServiceControlPoliciesResponse, error)
+	// No HTTP route: people are added by email or username, never by a guessed id.
 	AddTenantMember(context.Context, *AddTenantMemberRequest) (*AddTenantMemberResponse, error)
 	AddTenantMemberByIdentity(context.Context, *AddTenantMemberByIdentityRequest) (*AddTenantMemberByIdentityResponse, error)
 	CreateTenantInvite(context.Context, *CreateTenantInviteRequest) (*CreateTenantInviteResponse, error)

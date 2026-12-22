@@ -90,12 +90,8 @@ service IAMService {
     };
   }
 
-  rpc AddTenantMember(AddTenantMemberRequest) returns (AddTenantMemberResponse) {
-    option (google.api.http) = {
-      post: "/auth/v1/iam/tenants/{tenant_id}/members"
-      body: "*"
-    };
-  }
+  // No HTTP route: people are added by email or username, never by a guessed id.
+  rpc AddTenantMember(AddTenantMemberRequest) returns (AddTenantMemberResponse);
 
   rpc AddTenantMemberByIdentity(AddTenantMemberByIdentityRequest) returns (AddTenantMemberByIdentityResponse) {
     option (google.api.http) = {

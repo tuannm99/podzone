@@ -256,6 +256,11 @@ func (s *IAMCommandServer) AddOrganizationMember(
 	); err != nil {
 		return nil, iamStatusError(err)
 	}
+	// The caller names the person by id, so only somebody who may list every user
+	// may do this. It comes on top of the permission in the organization.
+	if err := s.queries.RequirePlatformPermission(ctx, actorUserID, "platform:manage_roles"); err != nil {
+		return nil, iamStatusError(err)
+	}
 	userID, err := toUint(req.UserId)
 	if err != nil {
 		return nil, err

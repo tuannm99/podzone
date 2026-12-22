@@ -2849,42 +2849,6 @@
         "tags": [
           "IAMService"
         ]
-      },
-      "post": {
-        "operationId": "IAMService_AddTenantMember",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/iamAddTenantMemberResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "tenantId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/iamIAMServiceAddTenantMemberBody"
-            }
-          }
-        ],
-        "tags": [
-          "IAMService"
-        ]
       }
     },
     "/auth/v1/iam/tenants/{tenantId}/members/{userId}": {
@@ -4303,18 +4267,6 @@
       "type": "object",
       "properties": {
         "actorUserId": {
-          "type": "string",
-          "format": "uint64"
-        },
-        "roleName": {
-          "type": "string"
-        }
-      }
-    },
-    "iamIAMServiceAddTenantMemberBody": {
-      "type": "object",
-      "properties": {
-        "userId": {
           "type": "string",
           "format": "uint64"
         },
