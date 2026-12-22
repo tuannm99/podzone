@@ -1,6 +1,4 @@
 import { Component, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
 
 import type { CollectionFilter } from '../../../shared/services/collection-types';
 import { CollectionFilters } from '../../../shared/ui/collection-filters/collection-filters.component';
@@ -31,11 +29,7 @@ import { storeFieldSpec, type StoreInfo } from './store-list.types';
   styleUrl: './store-list-page.component.scss',
 })
 export class StoreListPage {
-  private readonly route = inject(ActivatedRoute);
   protected readonly stores = inject(StoreListService);
-
-  private readonly paramMap = toSignal(this.route.paramMap, { requireSync: true });
-  protected readonly tenantId = computed(() => this.paramMap().get('tenantId') ?? '');
 
   protected readonly fieldSpec = storeFieldSpec;
 
@@ -58,10 +52,6 @@ export class StoreListPage {
   // (matches app-data-table's previous hiddenColumns note, now owned here
   // since app-column-picker lives in this page's controls row).
   protected hiddenColumns = signal<ReadonlySet<string>>(new Set());
-
-  constructor() {
-    this.stores.setTenantId(this.tenantId());
-  }
 
   protected onSearch(search: string) {
     this.stores.updateQuery({ search });

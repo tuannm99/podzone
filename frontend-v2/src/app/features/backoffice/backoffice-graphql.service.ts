@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
+import { AuthService } from '../../core/auth/auth.service';
 import { httpErrorMessage } from '../../core/http/http-error';
 
 // Ported from frontend/packages/shared/services/backofficeGraphql.ts. Lives
@@ -42,9 +43,16 @@ function graphQLErrorMessage(error?: GraphQLErrorItem): string {
   return error.message || 'GraphQL request failed';
 }
 
+// Conservative on purpose: anything that is not plainly a query counts as a
+// mutation, so it is never resent automatically.
+function isReadOperation(document: string): boolean {
+  return /^\s*(query\b|\{)/.test(document);
+}
+
 @Injectable({ providedIn: 'root' })
 export class BackofficeGraphqlService {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
 
   // storeId is optional: some backoffice queries (e.g. `stores`, the
   // tenant-level store list) are tenant-scoped only and must omit
@@ -65,13 +73,22 @@ export class BackofficeGraphqlService {
     if (storeId) headers['X-Store-ID'] = storeId;
 
     try {
-      const payload = await firstValueFrom(
-        this.http.post<GraphQLPayload<T>>(
-          environment.graphqlApiUrl,
-          { query, variables },
-          { headers },
-        ),
-      );
+      let payload = await this.post<T>(query, variables, headers);
+
+      // Another tab moved the shared session to a different workspace. Move it
+      // back to this page's workspace and resend, for reads only.
+      if (payload.errors?.[0]?.extensions?.code === 'TENANT_MISMATCH') {
+        if (!isReadOperation(query)) {
+          return {
+            success: false,
+            message:
+              'The active workspace was changed in another tab, so nothing was saved. Reload this page and try again.',
+          };
+        }
+        const switched = await this.auth.ensureActiveTenant(tenantId);
+        if (!switched.success) return { success: false, message: switched.message };
+        payload = await this.post<T>(query, variables, headers);
+      }
 
       if (payload.errors && payload.errors.length > 0) {
         return { success: false, message: graphQLErrorMessage(payload.errors[0]) };
@@ -83,5 +100,18 @@ export class BackofficeGraphqlService {
     } catch (error) {
       return { success: false, message: httpErrorMessage(error, 'GraphQL request failed') };
     }
+  }
+  private post<T>(
+    query: string,
+    variables: Record<string, unknown> | undefined,
+    headers: Record<string, string>,
+  ): Promise<GraphQLPayload<T>> {
+    return firstValueFrom(
+      this.http.post<GraphQLPayload<T>>(
+        environment.graphqlApiUrl,
+        { query, variables },
+        { headers },
+      ),
+    );
   }
 }

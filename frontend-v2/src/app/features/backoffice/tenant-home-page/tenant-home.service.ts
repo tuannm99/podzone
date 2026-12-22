@@ -1,5 +1,8 @@
-import { Injectable, inject, resource, signal } from '@angular/core';
+import { Injectable, computed, inject, resource } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 
+import { StoreStorageService } from '../../../core/storage/store-storage.service';
 import { BackofficeGraphqlService } from '../backoffice-graphql.service';
 
 type ProductSetupSnapshot = {
@@ -25,13 +28,25 @@ const SNAPSHOT_QUERY = `
 export class TenantHomeService {
   private readonly graphql = inject(BackofficeGraphqlService);
 
-  private readonly _tenantId = signal('');
-  private readonly _storeId = signal('');
+  private readonly route = inject(ActivatedRoute);
+  private readonly storeStorage = inject(StoreStorageService);
+
+  private readonly paramMap = toSignal(this.route.paramMap, { requireSync: true });
+  private readonly queryParamMap = toSignal(this.route.queryParamMap, { requireSync: true });
+
+  readonly tenantId = computed(() => this.paramMap().get('tenantId') ?? '');
+  // Query param wins (fresh handoff from the store chooser); falls back to the
+  // persisted active store for direct/reload navigation - mirrors frontend/'s
+  // TenantWorkspaceProvider `initialStoreID` pattern.
+  readonly storeId = computed(() => {
+    const requested = this.queryParamMap().get('storeId') ?? '';
+    return requested || this.storeStorage.getStoreId(this.tenantId());
+  });
 
   readonly snapshot = resource({
     params: () => {
-      const tenantId = this._tenantId();
-      const storeId = this._storeId();
+      const tenantId = this.tenantId();
+      const storeId = this.storeId();
       return tenantId && storeId ? { tenantId, storeId } : undefined;
     },
     loader: async ({ params }) => {
@@ -44,9 +59,4 @@ export class TenantHomeService {
       return result.data.productSetupSnapshot;
     },
   });
-
-  setScope(tenantId: string, storeId: string): void {
-    this._tenantId.set(tenantId);
-    this._storeId.set(storeId);
-  }
 }

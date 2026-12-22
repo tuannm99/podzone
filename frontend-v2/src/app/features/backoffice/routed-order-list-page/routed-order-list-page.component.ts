@@ -1,6 +1,4 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
 
 import { Card } from '../../../shared/ui/card/card.component';
 import { CollectionFilters } from '../../../shared/ui/collection-filters/collection-filters.component';
@@ -35,11 +33,7 @@ const COLUMNS: DataTableColumn<RoutedOrder>[] = [
   styleUrl: './routed-order-list-page.component.scss',
 })
 export class RoutedOrderListPage {
-  private readonly route = inject(ActivatedRoute);
   protected readonly orders = inject(RoutedOrderListService);
-
-  private readonly paramMap = toSignal(this.route.paramMap, { requireSync: true });
-  protected readonly tenantId = computed(() => this.paramMap().get('tenantId') ?? '');
 
   protected readonly fieldSpec = routedOrderFieldSpec;
   protected readonly columns = COLUMNS;
@@ -50,10 +44,6 @@ export class RoutedOrderListPage {
 
   // Display preference, not collection state - deliberately not URL-synced.
   protected hiddenColumns = signal<ReadonlySet<string>>(new Set());
-
-  constructor() {
-    this.orders.setTenantId(this.tenantId());
-  }
 
   protected onSearch(search: string) {
     this.orders.updateQuery({ search });

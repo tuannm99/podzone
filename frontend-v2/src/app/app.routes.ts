@@ -8,6 +8,7 @@ import { StoreListPage } from './features/backoffice/store-list-page/store-list-
 import { RoutedOrderListPage } from './features/backoffice/routed-order-list-page/routed-order-list-page.component';
 import { Shell } from './shell/shell.component';
 import { authGuard } from './core/auth/auth.guard';
+import { tenantGuard } from './core/auth/tenant.guard';
 import { platformAdminGuard } from './core/auth/platform-admin.guard';
 import { AdminShell } from './features/admin/admin-shell/admin-shell.component';
 import { OnboardingReviewPage } from './features/admin/onboarding-review-page/onboarding-review-page.component';
@@ -24,11 +25,15 @@ export const routes: Routes = [
   { path: 'login', component: LoginPage },
   { path: 'register', component: RegisterPage },
   { path: '', component: AdminHomePage, canActivate: [authGuard] },
-  { path: 't/:tenantId/stores', component: StoreChooserPage, canActivate: [authGuard] },
+  {
+    path: 't/:tenantId/stores',
+    component: StoreChooserPage,
+    canActivate: [authGuard, tenantGuard],
+  },
   {
     path: 't/:tenantId',
     component: Shell,
-    canActivate: [authGuard],
+    canActivate: [authGuard, tenantGuard],
     children: [
       // Minimal Backoffice shell — see PZEP-0011.
       { path: 'backoffice', component: TenantHomePage },

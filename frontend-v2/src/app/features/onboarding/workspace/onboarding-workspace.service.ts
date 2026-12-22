@@ -34,7 +34,9 @@ export class OnboardingWorkspaceService {
   });
 
   readonly activeMemberships = computed(() =>
-    (this.memberships.value() ?? []).filter((membership) => membership.status === 'active'),
+    (this.memberships.hasValue() ? this.memberships.value() : []).filter(
+      (membership) => membership.status === 'active',
+    ),
   );
 
   readonly selectedTenantId = computed(() => this.tenantStorage.getTenantId());

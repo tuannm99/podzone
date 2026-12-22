@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, resource, signal } from '@angular/core';
+import { Injectable, computed, inject, resource } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -60,7 +60,11 @@ export class StoreListService {
   private readonly graphql = inject(BackofficeGraphqlService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly tenantId = signal('');
+
+  private readonly paramMap = toSignal(this.route.paramMap, { requireSync: true });
+  // Derived from the URL, not copied once: Angular reuses the page when only
+  // the workspace in the URL changes.
+  private readonly tenantId = computed(() => this.paramMap().get('tenantId') ?? '');
 
   private readonly queryParams = toSignal(this.route.queryParamMap, { requireSync: true });
 
@@ -99,9 +103,9 @@ export class StoreListService {
     },
   });
 
-  setTenantId(tenantId: string): void {
-    this.tenantId.set(tenantId);
-  }
+  // `value()` throws while the resource is in its error state.
+  readonly rows = computed(() => (this.page.hasValue() ? this.page.value().items : []));
+  readonly total = computed(() => (this.page.hasValue() ? this.page.value().pageInfo.total : 0));
 
   // Page/search/filter/sort changes reset page to 1; page changes (the
   // caller passes `page` explicitly) preserve the requested page - matches

@@ -1,5 +1,7 @@
 import { HttpClient } from '@angular/common/http';
-import { DestroyRef, Injectable, inject, resource, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, resource, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
@@ -28,7 +30,9 @@ export class OnboardingStoreService {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly _tenantId = signal('');
+  private readonly paramMap = toSignal(inject(ActivatedRoute).paramMap, { requireSync: true });
+  readonly tenantId = computed(() => this.paramMap().get('tenantId') ?? '');
+
   private readonly _creating = signal(false);
   private readonly _retryingId = signal('');
 
@@ -36,7 +40,7 @@ export class OnboardingStoreService {
   readonly retryingId = this._retryingId.asReadonly();
 
   readonly requests = resource({
-    params: () => (this._tenantId() ? { tenantId: this._tenantId() } : undefined),
+    params: () => (this.tenantId() ? { tenantId: this.tenantId() } : undefined),
     loader: async ({ params }) => {
       const result = await this.listStoreRequests(params.tenantId);
       if (!result.success) throw new Error(result.message);
@@ -44,15 +48,18 @@ export class OnboardingStoreService {
     },
   });
 
+  // `value()` throws while the resource is in its error state.
+  readonly stores = computed(() => (this.requests.hasValue() ? this.requests.value() : []));
+
   // Recomputed on every `requests` reload (including the 10s poll below),
   // matching Solid's createStoreReadinessViewModel.ts. `request.status`
   // alone is not authoritative for whether a store can be opened - see
   // `isReadyToOpen` in store.types.ts.
   readonly readiness = resource({
     params: () => {
-      const tenantId = this._tenantId();
-      const requests = this.requests.value();
-      if (!tenantId || !requests || requests.length === 0) return undefined;
+      const tenantId = this.tenantId();
+      const requests = this.stores();
+      if (!tenantId || requests.length === 0) return undefined;
       return { tenantId, ids: requests.map((request) => request.id) };
     },
     loader: async ({ params }) => {
@@ -66,10 +73,13 @@ export class OnboardingStoreService {
     },
   });
 
+  readonly readinessByRequest = computed(() =>
+    this.readiness.hasValue() ? this.readiness.value() : {},
+  );
+
   constructor() {
     const timer = setInterval(() => {
-      const requests = this.requests.value();
-      const hasActiveProvisioning = (requests ?? []).some((request) =>
+      const hasActiveProvisioning = this.stores().some((request) =>
         activeProvisioningStatuses.includes(request.status),
       );
       if (hasActiveProvisioning && !this.requests.isLoading()) {
@@ -79,12 +89,8 @@ export class OnboardingStoreService {
     this.destroyRef.onDestroy(() => clearInterval(timer));
   }
 
-  setTenantId(tenantId: string): void {
-    this._tenantId.set(tenantId);
-  }
-
   async createStore(name: string): Promise<ActionResult> {
-    const tenantId = this._tenantId();
+    const tenantId = this.tenantId();
     const trimmedName = name.trim();
     if (!tenantId || !trimmedName) {
       return { success: false, message: 'Store name is required' };
@@ -109,7 +115,7 @@ export class OnboardingStoreService {
   }
 
   async retryStore(requestId: string): Promise<ActionResult> {
-    const tenantId = this._tenantId();
+    const tenantId = this.tenantId();
     if (!tenantId) {
       return { success: false, message: 'No active workspace' };
     }

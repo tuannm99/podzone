@@ -26,12 +26,12 @@
 
   <app-data-table
     [columns]="columns"
-    [rows]="orders.page.value()?.items ?? []"
+    [rows]="orders.rows()"
     [loading]="orders.page.isLoading()"
     [error]="orders.page.error()?.message ?? ''"
     emptyTitle="No routed orders"
     emptyCopy="No orders match the current search and filters."
-    [totalCount]="orders.page.value()?.pageInfo?.total ?? 0"
+    [totalCount]="orders.total()"
     [pageSize]="orders.query().pageSize"
     [pageIndex]="orders.query().page - 1"
     [sortActive]="orders.query().sortBy || 'createdAt'"
