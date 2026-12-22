@@ -223,6 +223,35 @@ func TestApproveStoreRequest_TransitionsToQueued(t *testing.T) {
 	require.NotNil(t, updated.ApprovedAt)
 }
 
+func TestRejectStoreRequest(t *testing.T) {
+	for status, allowed := range map[storeentity.RequestStatus]bool{
+		storeentity.RequestStatusRequested:       true,
+		storeentity.RequestStatusPendingApproval: true,
+		storeentity.RequestStatusQueued:          false,
+		storeentity.RequestStatusProvisioning:    false,
+		storeentity.RequestStatusReady:           false,
+	} {
+		t.Run(string(status), func(t *testing.T) {
+			svc, repo := setupStoreInteractor(t)
+			request := storeentity.StoreRequest{ID: primitive.NewObjectID(), Status: status}
+			repo.EXPECT().FindByID(mock.Anything, request.ID.Hex()).Return(&request, nil).Once()
+			if allowed {
+				repo.EXPECT().
+					UpdateStatus(mock.Anything, request.ID.Hex(), storeentity.RequestStatusRejected).
+					Return(nil).
+					Once()
+			}
+
+			err := svc.RejectStoreRequest(toolkit.WithUserID(context.Background(), "1"), request.ID.Hex())
+			if allowed {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorIs(t, err, ErrInvalidStatus)
+		})
+	}
+}
+
 func TestRetryStoreRequest_QueuesRetryableRequest(t *testing.T) {
 	for _, status := range []storeentity.RequestStatus{
 		storeentity.RequestStatusFailed,

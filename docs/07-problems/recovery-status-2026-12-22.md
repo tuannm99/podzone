@@ -189,7 +189,7 @@ sẵn sàng sau khoảng 10 giây.
 | RS15 | Token hết hạn trong Backoffice báo lỗi thay vì tự làm mới, vì lỗi GraphQL trả HTTP 200 | P1 | Đã sửa |
 | RS16 | Chuyển sang workspace mình không thuộc về trả 500 | P3 | Đã sửa, trả 403 |
 | RS17 | Bảng nhiều cột tràn khỏi khung, che nút thao tác | P3 | Đã sửa, bảng cuộn ngang |
-| RS18 | Admin không từ chối được yêu cầu: chỉ `pending_approval` từ chối được, nhưng không có gì đưa store tới trạng thái đó | P2 | Cần quyết định |
+| RS18 | Admin không từ chối được yêu cầu: chỉ `pending_approval` từ chối được, nhưng không có gì đưa store tới trạng thái đó | P2 | Đã sửa, từ chối được cả `requested`; chưa chạy lại trên trình duyệt |
 | RS19 | Thành viên mở được store nhưng danh sách Stores trong Backoffice rỗng, vì vẫn lọc theo `owner_id` | P2 | Chờ IAM liệt kê theo quyền, xem [PZEP-0018](../09-pzep/PZEP-0018-store-authorization-iam-single-authority.md) |
 
 ## Thứ tự làm

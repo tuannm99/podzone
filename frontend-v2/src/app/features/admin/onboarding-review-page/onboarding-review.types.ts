@@ -37,15 +37,15 @@ export function toAdminStoreRequest(wire: StoreRequest): AdminStoreRequest {
 }
 
 // Mirrors internal/onboarding/domain/store.isValidStatusTransition exactly
-// (Approve: requested|pending_approval -> queued; Reject: pending_approval
-// -> rejected only) - client-side gating is UX only, the backend is the
+// (Approve: requested|pending_approval -> queued; Reject: the same two
+// -> rejected) - client-side gating is UX only, the backend is the
 // actual authority and re-validates on every call.
 export function canApprove(status: AdminStoreRequest['status']): boolean {
   return status === 'requested' || status === 'pending_approval';
 }
 
 export function canReject(status: AdminStoreRequest['status']): boolean {
-  return status === 'pending_approval';
+  return status === 'requested' || status === 'pending_approval';
 }
 
 export const adminStoreRequestFieldSpec: CollectionFieldSpec<AdminStoreRequest>[] = [

@@ -348,7 +348,9 @@ func isValidStatusTransition(current, next storeinputport.RequestStatus) bool {
 	case "":
 		return next == storeinputport.RequestStatusRequested || next == storeinputport.RequestStatusPendingApproval
 	case storeinputport.RequestStatusRequested:
-		return next == storeinputport.RequestStatusPendingApproval || next == storeinputport.RequestStatusQueued
+		return next == storeinputport.RequestStatusPendingApproval ||
+			next == storeinputport.RequestStatusQueued ||
+			next == storeinputport.RequestStatusRejected
 	case storeinputport.RequestStatusPendingApproval:
 		return next == storeinputport.RequestStatusQueued || next == storeinputport.RequestStatusRejected
 	case storeinputport.RequestStatusQueued:
