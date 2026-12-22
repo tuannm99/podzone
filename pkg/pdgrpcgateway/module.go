@@ -18,5 +18,6 @@ type GatewayMuxParams struct {
 }
 
 func newGatewayMux(p GatewayMuxParams) *runtime.ServeMux {
-	return runtime.NewServeMux(p.Opts...)
+	opts := append([]runtime.ServeMuxOption{runtime.SetQueryParameterParser(&collectionQueryParser{})}, p.Opts...)
+	return runtime.NewServeMux(opts...)
 }
