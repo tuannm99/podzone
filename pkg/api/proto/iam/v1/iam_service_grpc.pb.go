@@ -124,6 +124,7 @@ type IAMServiceClient interface {
 	ListTenantInvites(ctx context.Context, in *ListTenantInvitesRequest, opts ...grpc.CallOption) (*ListTenantInvitesResponse, error)
 	RevokeTenantInvite(ctx context.Context, in *RevokeTenantInviteRequest, opts ...grpc.CallOption) (*RevokeTenantInviteResponse, error)
 	AcceptTenantInvite(ctx context.Context, in *AcceptTenantInviteRequest, opts ...grpc.CallOption) (*AcceptTenantInviteResponse, error)
+	// Internal: no HTTP mapping, because the caller is not authenticated here.
 	GetTenantMembership(ctx context.Context, in *GetTenantMembershipRequest, opts ...grpc.CallOption) (*GetTenantMembershipResponse, error)
 	CheckPermission(ctx context.Context, in *CheckPermissionRequest, opts ...grpc.CallOption) (*CheckPermissionResponse, error)
 	CheckPlatformPermission(ctx context.Context, in *CheckPlatformPermissionRequest, opts ...grpc.CallOption) (*CheckPermissionResponse, error)
@@ -999,6 +1000,7 @@ type IAMServiceServer interface {
 	ListTenantInvites(context.Context, *ListTenantInvitesRequest) (*ListTenantInvitesResponse, error)
 	RevokeTenantInvite(context.Context, *RevokeTenantInviteRequest) (*RevokeTenantInviteResponse, error)
 	AcceptTenantInvite(context.Context, *AcceptTenantInviteRequest) (*AcceptTenantInviteResponse, error)
+	// Internal: no HTTP mapping, because the caller is not authenticated here.
 	GetTenantMembership(context.Context, *GetTenantMembershipRequest) (*GetTenantMembershipResponse, error)
 	CheckPermission(context.Context, *CheckPermissionRequest) (*CheckPermissionResponse, error)
 	CheckPlatformPermission(context.Context, *CheckPlatformPermissionRequest) (*CheckPermissionResponse, error)

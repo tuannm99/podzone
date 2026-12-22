@@ -93,11 +93,8 @@ service AuthService {
     };
   }
 
-  rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {
-    option (google.api.http) = {
-      get: "/auth/v1/sessions/{session_id}"
-    };
-  }
+  // Internal, see GetUserByIdentity.
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse);
 
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
     option (google.api.http) = {

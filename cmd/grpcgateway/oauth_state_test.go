@@ -54,18 +54,24 @@ func loginCookie(t *testing.T, gateway http.Handler) *http.Cookie {
 	return cookies[0]
 }
 
-func TestUserLookupsAreNotExposedOverHTTP(t *testing.T) {
+func TestInternalLookupsAreNotExposedOverHTTP(t *testing.T) {
 	gateway, _ := newOAuthGateway(t, "http://localhost/cb")
 	for _, target := range []string{
 		"GET /auth/v1/users:by-identity?identity=owner",
 		"POST /auth/v1/users:ensure-by-email",
 		"GET /auth/v1/users/1",
+		"GET /auth/v1/iam/tenants/t1/members/1",
 	} {
 		method, path, _ := strings.Cut(target, " ")
 		rec := httptest.NewRecorder()
 		gateway.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader("{}")))
 		require.Equal(t, http.StatusNotFound, rec.Code, target)
 	}
+
+	// The path still exists for DELETE.
+	rec := httptest.NewRecorder()
+	gateway.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/v1/sessions/s1", nil))
+	require.Equal(t, http.StatusNotImplemented, rec.Code)
 }
 
 func TestGoogleLogin_SetsStateCookie(t *testing.T) {

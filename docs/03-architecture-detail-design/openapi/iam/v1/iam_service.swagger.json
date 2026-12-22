@@ -2888,41 +2888,6 @@
       }
     },
     "/auth/v1/iam/tenants/{tenantId}/members/{userId}": {
-      "get": {
-        "operationId": "IAMService_GetTenantMembership",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/iamGetTenantMembershipResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "tenantId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "userId",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uint64"
-          }
-        ],
-        "tags": [
-          "IAMService"
-        ]
-      },
       "delete": {
         "operationId": "IAMService_RemoveTenantMember",
         "responses": {

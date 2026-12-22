@@ -70,7 +70,7 @@ below). 19 RPCs.
 | `ClearSessionPolicy` | `POST /auth/v1/sessions:clear-policy` | `access_token` | `jwt_token, session` | — |
 | `AssumeRole` | `POST /auth/v1/sessions:assume-role` | `access_token, role_name, tenant_id, session_policy, external_id, session_name, source_identity, duration_seconds, service_principal, session_tags` | `jwt_token, session` | `InvalidArgument`, propagates IAM `RoleAssumer` errors |
 | `ClearAssumedRole` | `POST /auth/v1/sessions:clear-assumed-role` | `access_token` | `jwt_token, session` | `InvalidArgument` (`ErrInvalidUserID`) |
-| `GetSession` | `GET /auth/v1/sessions/{session_id}` | `session_id` | `session` | `NotFound` |
+| `GetSession` | internal only, no HTTP annotation | `session_id` | `session` | `NotFound` |
 | `ListSessions` | `GET /auth/v1/sessions` | `collection` (pagination) | `sessions, page_info` | — |
 | `RevokeSession` | `DELETE /auth/v1/sessions/{session_id}` | `session_id` | `{}` | `NotFound` |
 | `ListAuditLogs` | `GET /auth/v1/audit-logs` | `page_size` (legacy), `collection` | `logs, page_info` | — |

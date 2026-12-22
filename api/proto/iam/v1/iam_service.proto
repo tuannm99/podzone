@@ -130,11 +130,8 @@ service IAMService {
     };
   }
 
-  rpc GetTenantMembership(GetTenantMembershipRequest) returns (GetTenantMembershipResponse) {
-    option (google.api.http) = {
-      get: "/auth/v1/iam/tenants/{tenant_id}/members/{user_id}"
-    };
-  }
+  // Internal: no HTTP mapping, because the caller is not authenticated here.
+  rpc GetTenantMembership(GetTenantMembershipRequest) returns (GetTenantMembershipResponse);
 
   rpc CheckPermission(CheckPermissionRequest) returns (CheckPermissionResponse) {
     option (google.api.http) = {

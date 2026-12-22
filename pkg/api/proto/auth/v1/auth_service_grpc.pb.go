@@ -60,6 +60,7 @@ type AuthServiceClient interface {
 	ClearSessionPolicy(ctx context.Context, in *ClearSessionPolicyRequest, opts ...grpc.CallOption) (*ClearSessionPolicyResponse, error)
 	AssumeRole(ctx context.Context, in *AssumeRoleRequest, opts ...grpc.CallOption) (*AssumeRoleResponse, error)
 	ClearAssumedRole(ctx context.Context, in *ClearAssumedRoleRequest, opts ...grpc.CallOption) (*ClearAssumedRoleResponse, error)
+	// Internal, see GetUserByIdentity.
 	GetSession(ctx context.Context, in *GetSessionRequest, opts ...grpc.CallOption) (*GetSessionResponse, error)
 	ListSessions(ctx context.Context, in *ListSessionsRequest, opts ...grpc.CallOption) (*ListSessionsResponse, error)
 	RevokeSession(ctx context.Context, in *RevokeSessionRequest, opts ...grpc.CallOption) (*RevokeSessionResponse, error)
@@ -303,6 +304,7 @@ type AuthServiceServer interface {
 	ClearSessionPolicy(context.Context, *ClearSessionPolicyRequest) (*ClearSessionPolicyResponse, error)
 	AssumeRole(context.Context, *AssumeRoleRequest) (*AssumeRoleResponse, error)
 	ClearAssumedRole(context.Context, *ClearAssumedRoleRequest) (*ClearAssumedRoleResponse, error)
+	// Internal, see GetUserByIdentity.
 	GetSession(context.Context, *GetSessionRequest) (*GetSessionResponse, error)
 	ListSessions(context.Context, *ListSessionsRequest) (*ListSessionsResponse, error)
 	RevokeSession(context.Context, *RevokeSessionRequest) (*RevokeSessionResponse, error)

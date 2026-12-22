@@ -407,34 +407,6 @@
       }
     },
     "/auth/v1/sessions/{sessionId}": {
-      "get": {
-        "operationId": "AuthService_GetSession",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/authGetSessionResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "sessionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "tags": [
-          "AuthService"
-        ]
-      },
       "delete": {
         "operationId": "AuthService_RevokeSession",
         "responses": {

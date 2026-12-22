@@ -25,7 +25,7 @@ var File_iam_v1_iam_service_proto protoreflect.FileDescriptor
 
 const file_iam_v1_iam_service_proto_rawDesc = "" +
 	"\n" +
-	"\x18iam/v1/iam_service.proto\x12\x03iam\x1a\x17iam/v1/iam_policy.proto\x1a\x1biam/v1/iam_simulation.proto\x1a\x17iam/v1/iam_tenant.proto\x1a\x1cgoogle/api/annotations.proto2\xbc^\n" +
+	"\x18iam/v1/iam_service.proto\x12\x03iam\x1a\x17iam/v1/iam_policy.proto\x1a\x1biam/v1/iam_simulation.proto\x1a\x17iam/v1/iam_tenant.proto\x1a\x1cgoogle/api/annotations.proto2\xff]\n" +
 	"\n" +
 	"IAMService\x12h\n" +
 	"\n" +
@@ -46,8 +46,8 @@ const file_iam_v1_iam_service_proto_rawDesc = "" +
 	"\x12CreateTenantInvite\x12\x1e.iam.CreateTenantInviteRequest\x1a\x1f.iam.CreateTenantInviteResponse\"3\x82\xd3\xe4\x93\x02-:\x01*\"(/auth/v1/iam/tenants/{tenant_id}/invites\x12\x84\x01\n" +
 	"\x11ListTenantInvites\x12\x1d.iam.ListTenantInvitesRequest\x1a\x1e.iam.ListTenantInvitesResponse\"0\x82\xd3\xe4\x93\x02*\x12(/auth/v1/iam/tenants/{tenant_id}/invites\x12\x7f\n" +
 	"\x12RevokeTenantInvite\x12\x1e.iam.RevokeTenantInviteRequest\x1a\x1f.iam.RevokeTenantInviteResponse\"(\x82\xd3\xe4\x93\x02\"* /auth/v1/iam/invites/{invite_id}\x12}\n" +
-	"\x12AcceptTenantInvite\x12\x1e.iam.AcceptTenantInviteRequest\x1a\x1f.iam.AcceptTenantInviteResponse\"&\x82\xd3\xe4\x93\x02 :\x01*\"\x1b/auth/v1/iam/invites:accept\x12\x94\x01\n" +
-	"\x13GetTenantMembership\x12\x1f.iam.GetTenantMembershipRequest\x1a .iam.GetTenantMembershipResponse\":\x82\xd3\xe4\x93\x024\x122/auth/v1/iam/tenants/{tenant_id}/members/{user_id}\x12w\n" +
+	"\x12AcceptTenantInvite\x12\x1e.iam.AcceptTenantInviteRequest\x1a\x1f.iam.AcceptTenantInviteResponse\"&\x82\xd3\xe4\x93\x02 :\x01*\"\x1b/auth/v1/iam/invites:accept\x12X\n" +
+	"\x13GetTenantMembership\x12\x1f.iam.GetTenantMembershipRequest\x1a .iam.GetTenantMembershipResponse\x12w\n" +
 	"\x0fCheckPermission\x12\x1b.iam.CheckPermissionRequest\x1a\x1c.iam.CheckPermissionResponse\")\x82\xd3\xe4\x93\x02#:\x01*\"\x1e/auth/v1/iam/permissions:check\x12\x90\x01\n" +
 	"\x17CheckPlatformPermission\x12#.iam.CheckPlatformPermissionRequest\x1a\x1c.iam.CheckPermissionResponse\"2\x82\xd3\xe4\x93\x02,:\x01*\"'/auth/v1/iam/platform-permissions:check\x12z\n" +
 	"\x0fListUserTenants\x12\x1b.iam.ListUserTenantsRequest\x1a\x1c.iam.ListUserTenantsResponse\",\x82\xd3\xe4\x93\x02&\x12$/auth/v1/iam/users/{user_id}/tenants\x12\x8e\x01\n" +
