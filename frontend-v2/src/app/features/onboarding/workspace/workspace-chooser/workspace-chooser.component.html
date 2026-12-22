@@ -3,7 +3,10 @@
 } @else if (error()) {
   <app-error-alert>{{ error() }}</app-error-alert>
 } @else if (memberships().length === 0) {
-  <app-empty-block title="No workspaces yet" copy="You don't belong to any workspace yet." />
+  <app-empty-block
+    title="No active workspace"
+    copy="Your workspace memberships are inactive. Ask a workspace owner to restore your access."
+  />
 } @else {
   <app-list-group [items]="items()" />
 }
