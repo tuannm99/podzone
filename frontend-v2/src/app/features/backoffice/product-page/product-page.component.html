@@ -16,294 +16,315 @@
     </div>
   </app-card>
 } @else {
-  <form class="page" (submit)="onSave($event)">
-    <div class="page__header">
-      <div class="page__actions">
-        <h1 class="page__title">{{ product()?.title ?? 'New product' }}</h1>
-        @if (product(); as current) {
-          <app-badge [tone]="statuses[current.status].tone">{{
-            statuses[current.status].label
-          }}</app-badge>
-        }
-      </div>
-      @if (products.canEdit()) {
+  <ng-template #details>
+    <form class="page product-page__tab" (submit)="onSave($event)">
+      <div class="page__header">
         <div class="page__actions">
+          <h1 class="page__title">{{ product()?.title ?? 'New product' }}</h1>
           @if (product(); as current) {
-            @if (dirty()) {
-              <app-button variant="stroked" [disabled]="products.saving()" (buttonClick)="discard()"
-                >Discard changes</app-button
-              >
-            } @else {
-              @if (current.status !== 'archived') {
+            <app-badge [tone]="statuses[current.status].tone">{{
+              statuses[current.status].label
+            }}</app-badge>
+          }
+        </div>
+        @if (products.canEdit()) {
+          <div class="page__actions">
+            @if (product(); as current) {
+              @if (dirty()) {
                 <app-button
                   variant="stroked"
                   [disabled]="products.saving()"
-                  (buttonClick)="onStatus('archived')"
-                  >Archive</app-button
+                  (buttonClick)="discard()"
+                  >Discard changes</app-button
                 >
-              }
-              @if (current.status === 'archived') {
-                <app-button
-                  variant="stroked"
-                  [disabled]="products.saving()"
-                  (buttonClick)="onStatus('draft')"
-                  >Back to draft</app-button
-                >
-              } @else if (current.status === 'draft') {
-                <app-button
-                  variant="stroked"
-                  [disabled]="products.saving()"
-                  (buttonClick)="onStatus('active')"
-                  >Activate</app-button
-                >
+              } @else {
+                @if (current.status !== 'archived') {
+                  <app-button
+                    variant="stroked"
+                    [disabled]="products.saving()"
+                    (buttonClick)="onStatus('archived')"
+                    >Archive</app-button
+                  >
+                }
+                @if (current.status === 'archived') {
+                  <app-button
+                    variant="stroked"
+                    [disabled]="products.saving()"
+                    (buttonClick)="onStatus('draft')"
+                    >Back to draft</app-button
+                  >
+                } @else if (current.status === 'draft') {
+                  <app-button
+                    variant="stroked"
+                    [disabled]="products.saving()"
+                    (buttonClick)="onStatus('active')"
+                    >Activate</app-button
+                  >
+                }
               }
             }
-          }
-          <app-button
-            type="submit"
-            [loading]="products.saving()"
-            [disabled]="!dirty() || !!missing()"
-            >Save</app-button
-          >
-        </div>
-      }
-    </div>
-
-    @if (failure(); as error) {
-      <app-error-alert>{{ error.message }}</app-error-alert>
-    } @else if (products.canEdit() && dirty() && missing()) {
-      <p class="page__note">{{ missing() }}</p>
-    }
-
-    <app-card>
-      <div class="page__section">
-        <h2 class="page__section-title">Details</h2>
-        <div class="page__fields">
-          <app-input-field
-            label="Title"
-            [value]="draft().title"
-            [disabled]="readOnly()"
-            [error]="!!fieldError('title')"
-            [errorText]="fieldError('title')"
-            (valueChange)="edit({ title: $event })"
-          />
-          <app-input-field
-            label="Product type"
-            placeholder="t-shirt, hoodie, mug, poster…"
-            [value]="draft().productType"
-            [disabled]="readOnly()"
-            [error]="!!fieldError('productType')"
-            [errorText]="fieldError('productType')"
-            (valueChange)="edit({ productType: $event })"
-          />
-          <label class="page__field">
-            Currency
-            <select
-              class="page__control"
-              [disabled]="readOnly()"
-              (change)="edit({ currency: $any($event.target).value })"
+            <app-button
+              type="submit"
+              [loading]="products.saving()"
+              [disabled]="!dirty() || !!missing()"
+              >Save</app-button
             >
-              @for (currency of currencies; track currency) {
-                <option [value]="currency" [selected]="currency === draft().currency">
-                  {{ currency }}
-                </option>
-              }
-            </select>
-          </label>
-          @if (partnerOptions(); as partners) {
+          </div>
+        }
+      </div>
+
+      @if (failure(); as error) {
+        <app-error-alert>{{ error.message }}</app-error-alert>
+      } @else if (products.canEdit() && dirty() && missing()) {
+        <p class="page__note">{{ missing() }}</p>
+      }
+
+      <app-card>
+        <div class="page__section">
+          <h2 class="page__section-title">Details</h2>
+          <div class="page__fields">
+            <app-input-field
+              label="Title"
+              [value]="draft().title"
+              [disabled]="readOnly()"
+              [error]="!!fieldError('title')"
+              [errorText]="fieldError('title')"
+              (valueChange)="edit({ title: $event })"
+            />
+            <app-input-field
+              label="Product type"
+              placeholder="t-shirt, hoodie, mug, poster…"
+              [value]="draft().productType"
+              [disabled]="readOnly()"
+              [error]="!!fieldError('productType')"
+              [errorText]="fieldError('productType')"
+              (valueChange)="edit({ productType: $event })"
+            />
             <label class="page__field">
-              Preferred partner
+              Currency
               <select
                 class="page__control"
                 [disabled]="readOnly()"
-                (change)="edit({ preferredPartnerId: $any($event.target).value })"
+                (change)="edit({ currency: $any($event.target).value })"
               >
-                <option value="" [selected]="!draft().preferredPartnerId">None</option>
-                @for (partner of partners; track partner.id) {
-                  <option
-                    [value]="partner.id"
-                    [selected]="partner.id === draft().preferredPartnerId"
-                  >
-                    {{ partner.name }}
+                @for (currency of currencies; track currency) {
+                  <option [value]="currency" [selected]="currency === draft().currency">
+                    {{ currency }}
                   </option>
                 }
               </select>
             </label>
-          }
-          <label class="page__field page__field-wide">
-            Description
-            <textarea
-              class="page__control"
-              rows="4"
-              [value]="draft().description"
-              [disabled]="readOnly()"
-              (input)="edit({ description: $any($event.target).value })"
-            ></textarea>
-          </label>
-        </div>
-      </div>
-    </app-card>
-
-    <app-card>
-      <div class="page__section">
-        <h2 class="page__section-title">Variants</h2>
-
-        @if (products.canEdit()) {
-          <div class="page__section product-page__combinations">
-            <p class="page__note">
-              Separate several with commas. Every color is combined with every size.
-            </p>
-            <div class="page__fields">
-              <app-input-field
-                label="Colors"
-                placeholder="Black, White"
-                [value]="combinations().colors"
-                [disabled]="readOnly()"
-                (valueChange)="editCombinations({ colors: $event })"
-              />
-              <app-input-field
-                label="Sizes"
-                placeholder="S, M, L"
-                [value]="combinations().sizes"
-                [disabled]="readOnly()"
-                (valueChange)="editCombinations({ sizes: $event })"
-              />
-              <app-input-field
-                label="Base cost for new variants"
-                [value]="combinations().baseCost"
-                [disabled]="readOnly()"
-                (valueChange)="editCombinations({ baseCost: $event })"
-              />
-              <app-input-field
-                label="Price for new variants"
-                [value]="combinations().retailPrice"
-                [disabled]="readOnly()"
-                (valueChange)="editCombinations({ retailPrice: $event })"
-              />
-            </div>
-            <div>
-              <app-button
-                variant="stroked"
-                [disabled]="readOnly()"
-                (buttonClick)="addCombinations()"
-                >Add variants</app-button
-              >
-            </div>
-          </div>
-        }
-
-        @if (draft().variants.length === 0) {
-          <app-empty-block
-            title="No variants"
-            copy="A product needs a variant with a price before it can be active."
-          />
-        } @else {
-          <div class="page__scroll">
-            <table class="page__table product-page__variants">
-              <thead>
-                <tr>
-                  <th>Color</th>
-                  <th>Size</th>
-                  <th>SKU</th>
-                  <th>Base cost</th>
-                  <th>Price</th>
-                  <th>Status</th>
-                  @if (products.canEdit()) {
-                    <th></th>
+            @if (partnerOptions(); as partners) {
+              <label class="page__field">
+                Preferred partner
+                <select
+                  class="page__control"
+                  [disabled]="readOnly()"
+                  (change)="edit({ preferredPartnerId: $any($event.target).value })"
+                >
+                  <option value="" [selected]="!draft().preferredPartnerId">None</option>
+                  @for (partner of partners; track partner.id) {
+                    <option
+                      [value]="partner.id"
+                      [selected]="partner.id === draft().preferredPartnerId"
+                    >
+                      {{ partner.name }}
+                    </option>
                   }
-                </tr>
-              </thead>
-              <tbody>
-                @for (variant of draft().variants; track variant.key; let index = $index) {
-                  <tr [class.product-page__archived]="variant.archived">
-                    <td>
-                      <input
-                        class="page__control"
-                        [attr.aria-label]="'Color of variant ' + (index + 1)"
-                        [value]="variant.color"
-                        [disabled]="readOnly()"
-                        (input)="editVariant(variant.key, { color: $any($event.target).value })"
-                      />
-                    </td>
-                    <td>
-                      <input
-                        class="page__control"
-                        [attr.aria-label]="'Size of variant ' + (index + 1)"
-                        [value]="variant.size"
-                        [disabled]="readOnly()"
-                        (input)="editVariant(variant.key, { size: $any($event.target).value })"
-                      />
-                    </td>
-                    <td>
-                      <input
-                        class="page__control product-page__sku"
-                        [attr.aria-label]="'SKU of variant ' + (index + 1)"
-                        [attr.aria-invalid]="!!fieldError('variants.' + index + '.sku')"
-                        [value]="variant.sku"
-                        [disabled]="readOnly()"
-                        (input)="editVariant(variant.key, { sku: $any($event.target).value })"
-                      />
-                    </td>
-                    <td>
-                      <input
-                        class="page__control"
-                        inputmode="decimal"
-                        placeholder="Unknown"
-                        [attr.aria-label]="'Base cost of variant ' + (index + 1)"
-                        [attr.aria-invalid]="!!fieldError('variants.' + index + '.baseCost')"
-                        [value]="variant.baseCost"
-                        [disabled]="readOnly()"
-                        (input)="editVariant(variant.key, { baseCost: $any($event.target).value })"
-                      />
-                    </td>
-                    <td>
-                      <input
-                        class="page__control"
-                        inputmode="decimal"
-                        [attr.aria-label]="'Price of variant ' + (index + 1)"
-                        [attr.aria-invalid]="!!fieldError('variants.' + index + '.retailPrice')"
-                        [value]="variant.retailPrice"
-                        [disabled]="readOnly()"
-                        (input)="
-                          editVariant(variant.key, { retailPrice: $any($event.target).value })
-                        "
-                      />
-                    </td>
-                    <td>{{ variant.archived ? 'Archived' : 'Active' }}</td>
+                </select>
+              </label>
+            }
+            <label class="page__field page__field-wide">
+              Description
+              <textarea
+                class="page__control"
+                rows="4"
+                [value]="draft().description"
+                [disabled]="readOnly()"
+                (input)="edit({ description: $any($event.target).value })"
+              ></textarea>
+            </label>
+          </div>
+        </div>
+      </app-card>
+
+      <app-card>
+        <div class="page__section">
+          <h2 class="page__section-title">Variants</h2>
+
+          @if (products.canEdit()) {
+            <div class="page__section product-page__combinations">
+              <p class="page__note">
+                Separate several with commas. Every color is combined with every size.
+              </p>
+              <div class="page__fields">
+                <app-input-field
+                  label="Colors"
+                  placeholder="Black, White"
+                  [value]="combinations().colors"
+                  [disabled]="readOnly()"
+                  (valueChange)="editCombinations({ colors: $event })"
+                />
+                <app-input-field
+                  label="Sizes"
+                  placeholder="S, M, L"
+                  [value]="combinations().sizes"
+                  [disabled]="readOnly()"
+                  (valueChange)="editCombinations({ sizes: $event })"
+                />
+                <app-input-field
+                  label="Base cost for new variants"
+                  [value]="combinations().baseCost"
+                  [disabled]="readOnly()"
+                  (valueChange)="editCombinations({ baseCost: $event })"
+                />
+                <app-input-field
+                  label="Price for new variants"
+                  [value]="combinations().retailPrice"
+                  [disabled]="readOnly()"
+                  (valueChange)="editCombinations({ retailPrice: $event })"
+                />
+              </div>
+              <div>
+                <app-button
+                  variant="stroked"
+                  [disabled]="readOnly()"
+                  (buttonClick)="addCombinations()"
+                  >Add variants</app-button
+                >
+              </div>
+            </div>
+          }
+
+          @if (draft().variants.length === 0) {
+            <app-empty-block
+              title="No variants"
+              copy="A product needs a variant with a price before it can be active."
+            />
+          } @else {
+            <div class="page__scroll">
+              <table class="page__table product-page__variants">
+                <thead>
+                  <tr>
+                    <th>Color</th>
+                    <th>Size</th>
+                    <th>SKU</th>
+                    <th>Base cost</th>
+                    <th>Price</th>
+                    <th>Status</th>
                     @if (products.canEdit()) {
-                      <td>
-                        <div class="product-page__row-actions">
-                          @if (variant.id) {
-                            <app-button
-                              variant="stroked"
-                              [disabled]="readOnly()"
-                              [ariaLabel]="
-                                (variant.archived ? 'Restore ' : 'Archive ') + variant.sku
-                              "
-                              (buttonClick)="
-                                editVariant(variant.key, { archived: !variant.archived })
-                              "
-                              >{{ variant.archived ? 'Restore' : 'Archive' }}</app-button
-                            >
-                          }
-                          <app-button
-                            variant="stroked"
-                            color="warn"
-                            [disabled]="readOnly()"
-                            [ariaLabel]="'Remove ' + variant.sku"
-                            (buttonClick)="removeVariant(variant.key)"
-                            >Remove</app-button
-                          >
-                        </div>
-                      </td>
+                      <th></th>
                     }
                   </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
-      </div>
-    </app-card>
-  </form>
+                </thead>
+                <tbody>
+                  @for (variant of draft().variants; track variant.key; let index = $index) {
+                    <tr [class.product-page__archived]="variant.archived">
+                      <td>
+                        <input
+                          class="page__control"
+                          [attr.aria-label]="'Color of variant ' + (index + 1)"
+                          [value]="variant.color"
+                          [disabled]="readOnly()"
+                          (input)="editVariant(variant.key, { color: $any($event.target).value })"
+                        />
+                      </td>
+                      <td>
+                        <input
+                          class="page__control"
+                          [attr.aria-label]="'Size of variant ' + (index + 1)"
+                          [value]="variant.size"
+                          [disabled]="readOnly()"
+                          (input)="editVariant(variant.key, { size: $any($event.target).value })"
+                        />
+                      </td>
+                      <td>
+                        <input
+                          class="page__control product-page__sku"
+                          [attr.aria-label]="'SKU of variant ' + (index + 1)"
+                          [attr.aria-invalid]="!!fieldError('variants.' + index + '.sku')"
+                          [value]="variant.sku"
+                          [disabled]="readOnly()"
+                          (input)="editVariant(variant.key, { sku: $any($event.target).value })"
+                        />
+                      </td>
+                      <td>
+                        <input
+                          class="page__control"
+                          inputmode="decimal"
+                          placeholder="Unknown"
+                          [attr.aria-label]="'Base cost of variant ' + (index + 1)"
+                          [attr.aria-invalid]="!!fieldError('variants.' + index + '.baseCost')"
+                          [value]="variant.baseCost"
+                          [disabled]="readOnly()"
+                          (input)="
+                            editVariant(variant.key, { baseCost: $any($event.target).value })
+                          "
+                        />
+                      </td>
+                      <td>
+                        <input
+                          class="page__control"
+                          inputmode="decimal"
+                          [attr.aria-label]="'Price of variant ' + (index + 1)"
+                          [attr.aria-invalid]="!!fieldError('variants.' + index + '.retailPrice')"
+                          [value]="variant.retailPrice"
+                          [disabled]="readOnly()"
+                          (input)="
+                            editVariant(variant.key, { retailPrice: $any($event.target).value })
+                          "
+                        />
+                      </td>
+                      <td>{{ variant.archived ? 'Archived' : 'Active' }}</td>
+                      @if (products.canEdit()) {
+                        <td>
+                          <div class="product-page__row-actions">
+                            @if (variant.id) {
+                              <app-button
+                                variant="stroked"
+                                [disabled]="readOnly()"
+                                [ariaLabel]="
+                                  (variant.archived ? 'Restore ' : 'Archive ') + variant.sku
+                                "
+                                (buttonClick)="
+                                  editVariant(variant.key, { archived: !variant.archived })
+                                "
+                                >{{ variant.archived ? 'Restore' : 'Archive' }}</app-button
+                              >
+                            }
+                            <app-button
+                              variant="stroked"
+                              color="warn"
+                              [disabled]="readOnly()"
+                              [ariaLabel]="'Remove ' + variant.sku"
+                              (buttonClick)="removeVariant(variant.key)"
+                              >Remove</app-button
+                            >
+                          </div>
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      </app-card>
+    </form>
+  </ng-template>
+  @if (product(); as current) {
+    <app-tabs [tabs]="tabs" [activeValue]="tab()" (activeValueChange)="showTab($event)">
+      @if (tab() === 'design') {
+        <div class="page product-page__tab">
+          <h1 class="page__title">{{ current.title }}</h1>
+          <app-design-panel [unsavedProduct]="dirty()" />
+        </div>
+      } @else {
+        <ng-container [ngTemplateOutlet]="details" />
+      }
+    </app-tabs>
+  } @else {
+    <ng-container [ngTemplateOutlet]="details" />
+  }
 }

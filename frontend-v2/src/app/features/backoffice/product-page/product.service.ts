@@ -31,6 +31,11 @@ const SET_STATUS = `
     product: setProductStatus(id: $id, status: $status) { ${PRODUCT_FIELDS} }
   }
 `;
+const APPROVE_DESIGN = `
+  mutation ApproveProductDesign($id: ID!, $revisionId: ID!) {
+    product: approveProductDesign(productId: $id, revisionId: $revisionId) { ${PRODUCT_FIELDS} }
+  }
+`;
 
 export type PartnerOption = { id: string; name: string };
 
@@ -101,6 +106,10 @@ export class ProductService {
 
   setStatus(status: ProductStatus): Promise<GraphQLResult<{ product: Product }>> {
     return this.change(SET_STATUS, { id: this.productId(), status });
+  }
+
+  approveDesign(revisionId: string): Promise<GraphQLResult<{ product: Product }>> {
+    return this.change(APPROVE_DESIGN, { id: this.productId(), revisionId });
   }
 
   private async change(

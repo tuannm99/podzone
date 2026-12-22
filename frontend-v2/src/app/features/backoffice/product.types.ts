@@ -23,6 +23,7 @@ export type Product = {
   preferredPartnerId: string | null;
   currency: string;
   status: ProductStatus;
+  approvedDesignRevisionId: string | null;
   variants: ProductVariant[];
   createdAt: string;
   updatedAt: string;
@@ -30,6 +31,7 @@ export type Product = {
 
 export const PRODUCT_FIELDS = `
   id version title description productType preferredPartnerId currency status createdAt updatedAt
+  approvedDesignRevisionId
   variants {
     id sku color size archived
     baseCost { amount currency }

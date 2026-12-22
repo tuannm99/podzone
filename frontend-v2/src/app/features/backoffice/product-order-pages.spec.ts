@@ -28,6 +28,7 @@ const PRODUCT = {
   preferredPartnerId: null,
   currency: 'USD',
   status: 'active',
+  approvedDesignRevisionId: null,
   variants: [
     {
       id: 'v1',
@@ -96,6 +97,7 @@ const ORDER = {
     id: `l${index}`,
     productId: 'p1',
     fulfillmentOrderId,
+    designRevisionId: null,
     quantity: 1,
     title: ['Vintage Tee', 'Mug'][index],
     sku: 'SKU',
@@ -311,7 +313,7 @@ describe('product and order pages', () => {
     await answer('query Product(', { product: PRODUCT });
     expect(input('Title').disabled).toBe(true);
     expect(input('SKU of variant 1').disabled).toBe(true);
-    expect(root().querySelectorAll('button').length).toBe(0);
+    expect(root().querySelectorAll('form button').length).toBe(0);
   });
 
   it('creates an order and repeats a lost request with the same id', async () => {

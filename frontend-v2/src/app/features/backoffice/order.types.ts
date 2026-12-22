@@ -29,6 +29,8 @@ export type OrderLine = {
   productId: string;
   fulfillmentOrderId: string;
   quantity: number;
+  // What the partner prints. Null when the product had no approved design.
+  designRevisionId: string | null;
   title: string;
   sku: string;
   color: string;

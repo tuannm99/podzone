@@ -1,0 +1,365 @@
+@if (designs.saved.error()) {
+  <app-card>
+    <div class="page">
+      <app-error-alert>{{ designs.saved.error()?.message }}</app-error-alert>
+      <div>
+        <app-button variant="stroked" (buttonClick)="designs.saved.reload()">Try again</app-button>
+      </div>
+    </div>
+  </app-card>
+} @else if (!designs.saved.hasValue()) {
+  <app-loading-block label="Loading design…" />
+} @else if (!designs.template()) {
+  <app-card>
+    <app-empty-block
+      title="No product templates"
+      copy="Ask the operator of Podzone to import a template before you place a design."
+    />
+  </app-card>
+} @else {
+  @let template = designs.template()!;
+  <div class="page">
+    @if (failure()) {
+      <app-error-alert>{{ failure() }}</app-error-alert>
+    }
+
+    <div class="design-panel">
+      <app-card>
+        <div class="page__section">
+          <div class="page__header">
+            <div class="page__actions" role="group" aria-label="Side">
+              @for (item of template.sides; track item.name) {
+                <button
+                  type="button"
+                  class="design-panel__choice"
+                  [attr.aria-pressed]="item.name === side()"
+                  (click)="side.set(item.name)"
+                >
+                  {{ humanize(item.name) }}
+                </button>
+              }
+            </div>
+            <div class="page__actions" role="group" aria-label="Color">
+              @for (item of template.colors; track item.name) {
+                <button
+                  type="button"
+                  class="design-panel__color"
+                  [style.background-color]="item.hex"
+                  [attr.aria-label]="item.name"
+                  [attr.aria-pressed]="item.name === colorName()"
+                  [title]="item.name"
+                  (click)="colorName.set(item.name)"
+                ></button>
+              }
+            </div>
+          </div>
+          @if (templateSide(); as current) {
+            @if (color(); as shown) {
+              <app-design-stage
+                [side]="current"
+                [color]="shown"
+                [design]="placed()?.design"
+                [placement]="placed()?.placement"
+                [disabled]="readOnly()"
+                (placementChange)="designs.move($event)"
+              />
+            }
+          }
+          <p class="page__note">
+            The dashed line is the print area. The generated mockup also follows the folds of the
+            fabric.
+          </p>
+        </div>
+      </app-card>
+
+      <app-card>
+        <div class="page__section">
+          @if (designs.templates().length > 1) {
+            <label class="page__field">
+              Product template
+              <select
+                class="page__control"
+                [disabled]="readOnly()"
+                (change)="designs.chooseTemplate($any($event.target).value)"
+              >
+                @for (item of designs.templates(); track item.id) {
+                  <option [value]="item.id" [selected]="item.id === template.id">
+                    {{ item.name }}
+                  </option>
+                }
+              </select>
+            </label>
+          }
+
+          <h2 class="page__section-title">{{ humanize(side()) }}</h2>
+          @if (placed(); as current) {
+            <p class="page__note design-panel__name">{{ current.design.name }}</p>
+            <div class="page__fields">
+              @for (item of fields; track item.field) {
+                <label class="page__field">
+                  {{ item.label }}
+                  <input
+                    class="page__control"
+                    type="number"
+                    step="0.1"
+                    [value]="current.placement[item.field]"
+                    [disabled]="readOnly()"
+                    (change)="editField(item.field, $any($event.target).value)"
+                  />
+                </label>
+              }
+            </div>
+            @if (designs.canEdit()) {
+              <div class="page__actions">
+                <app-button variant="stroked" [disabled]="readOnly()" (buttonClick)="onCenter()"
+                  >Center</app-button
+                >
+                <app-button variant="stroked" [disabled]="readOnly()" (buttonClick)="onFit()"
+                  >Fit</app-button
+                >
+                <app-button
+                  variant="stroked"
+                  color="warn"
+                  [disabled]="readOnly()"
+                  (buttonClick)="designs.clear(side())"
+                  >Remove from this side</app-button
+                >
+              </div>
+            }
+            @if (quality(); as print) {
+              @if (print.coverage === 'outside') {
+                <app-error-alert>The design is outside the print area.</app-error-alert>
+              } @else if (print.coverage === 'cut') {
+                <p class="page__note" role="status">
+                  The design is larger than the print area. What is outside will not be printed.
+                </p>
+              }
+              @if (print.dpi < designs.minDpi()) {
+                <app-error-alert
+                  >{{ print.dpi }} DPI is too low to print. Make the design smaller or upload a
+                  larger file. It needs {{ designs.minDpi() }} DPI.</app-error-alert
+                >
+              } @else if (print.dpi < designs.warnDpi()) {
+                <p class="page__note" role="status">
+                  {{ print.dpi }} DPI. The print may look soft; {{ designs.warnDpi() }} DPI or more
+                  is better.
+                </p>
+              } @else {
+                <p class="page__note">{{ print.dpi }} DPI. Good for printing.</p>
+              }
+            }
+          } @else {
+            <p class="page__note">Nothing is printed on this side.</p>
+          }
+        </div>
+
+        @if (designs.canEdit()) {
+          <div class="page__section design-panel__designs">
+            <div class="page__header">
+              <h2 class="page__section-title">Designs of this store</h2>
+              <app-button
+                variant="stroked"
+                [loading]="designs.busy() === 'upload'"
+                [disabled]="readOnly()"
+                (buttonClick)="file.click()"
+                >Upload PNG</app-button
+              >
+              <input
+                #file
+                type="file"
+                accept="image/png"
+                hidden
+                aria-label="Design file"
+                (change)="onFile($event)"
+              />
+            </div>
+            @if (designs.busy() === 'upload') {
+              <app-loading-inline label="Uploading and checking the file…" />
+            }
+            <app-collection-toolbar
+              searchPlaceholder="Search designs"
+              [search]="designs.designQuery().search ?? ''"
+              (searchChange)="designs.searchDesigns($event)"
+            />
+            @if (designs.designs.error()) {
+              <app-error-alert>{{ designs.designs.error()?.message }}</app-error-alert>
+              <div>
+                <app-button variant="stroked" (buttonClick)="designs.designs.reload()"
+                  >Try again</app-button
+                >
+              </div>
+            } @else if (!designs.designs.hasValue()) {
+              <app-loading-inline label="Loading designs…" />
+            } @else {
+              @let page = designs.designs.value();
+              @if (page.items.length === 0) {
+                <p class="page__note">
+                  {{
+                    designs.designQuery().search
+                      ? 'No design has this name.'
+                      : 'Upload a PNG with a transparent background, at most 50 MB.'
+                  }}
+                </p>
+              } @else {
+                <ul class="design-panel__list">
+                  @for (item of page.items; track item.id) {
+                    <li>
+                      <button
+                        type="button"
+                        class="design-panel__design"
+                        [disabled]="readOnly() || item.status !== 'ready'"
+                        [attr.aria-pressed]="item.id === placed()?.design?.id"
+                        [title]="item.error || item.name"
+                        (click)="designs.place(side(), item)"
+                      >
+                        @if (item.previewUrl) {
+                          <img [src]="item.previewUrl" alt="" loading="lazy" />
+                        } @else {
+                          <span class="design-panel__status">{{ humanize(item.status) }}</span>
+                        }
+                        <span class="design-panel__name">{{ item.name }}</span>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              }
+              @if (page.pageInfo.totalPages > 1) {
+                <nav class="page__actions" aria-label="Pages of designs">
+                  <app-button
+                    variant="stroked"
+                    [disabled]="!page.pageInfo.hasPrevious"
+                    (buttonClick)="designs.showDesignPage(page.pageInfo.page - 1)"
+                    >Previous</app-button
+                  >
+                  <span class="page__note"
+                    >{{ page.pageInfo.page }} of {{ page.pageInfo.totalPages }}</span
+                  >
+                  <app-button
+                    variant="stroked"
+                    [disabled]="!page.pageInfo.hasNext"
+                    (buttonClick)="designs.showDesignPage(page.pageInfo.page + 1)"
+                    >Next</app-button
+                  >
+                </nav>
+              }
+            }
+          </div>
+        }
+      </app-card>
+    </div>
+
+    <app-card>
+      <div class="page__section">
+        <div class="page__header">
+          <div class="page__actions">
+            <h2 class="page__section-title">Images</h2>
+            @if (approved()) {
+              <app-badge tone="success">Approved</app-badge>
+            }
+          </div>
+          @if (designs.canEdit()) {
+            <div class="page__actions">
+              <app-button
+                variant="stroked"
+                [loading]="designs.busy() === 'generate'"
+                [disabled]="readOnly() || !!cannotGenerate() || designs.pending() > 0"
+                (buttonClick)="onGenerate()"
+                >{{
+                  renders().failed > 0 && !designs.dirty() ? 'Try again' : 'Generate'
+                }}</app-button
+              >
+              @if (!approved()) {
+                <app-button
+                  [loading]="designs.busy() === 'approve'"
+                  [disabled]="readOnly() || !!cannotApprove()"
+                  (buttonClick)="onApprove()"
+                  >Approve</app-button
+                >
+              }
+            </div>
+          }
+        </div>
+
+        @if (designs.approvedId() && !approved()) {
+          <p class="page__note">
+            New orders still print the design that was approved before. Approve this one to change
+            that.
+          </p>
+        } @else if (!designs.approvedId()) {
+          <p class="page__note">
+            No design is approved yet, so new orders of this product have no print file.
+          </p>
+        }
+        @if (designs.colors().missing.length > 0) {
+          <app-error-alert
+            >{{ template.name }} has no photo in {{ designs.colors().missing.join(', ') }}. Change
+            the color of these variants or archive them before you approve.</app-error-alert
+          >
+        }
+        @if (designs.canEdit() && !approved() && isPlaced()) {
+          <p class="page__note">{{ cannotGenerate() || cannotApprove() }}</p>
+        }
+        @if (designs.pending() > 0) {
+          <app-loading-inline
+            [label]="
+              'Making images: ' +
+              (renders().total - designs.pending()) +
+              ' of ' +
+              renders().total +
+              ' ready…'
+            "
+          />
+        }
+
+        @if (renders().total === 0) {
+          <app-empty-block
+            title="No images yet"
+            copy="Generate makes a mockup in every color of the product and one print file for each side."
+          />
+        } @else {
+          @if (designs.dirty()) {
+            <p class="page__note">These images show the placement before your last changes.</p>
+          }
+          <ul class="design-panel__mockups">
+            @for (render of renders().mockups; track render.side + render.color) {
+              <li class="design-panel__mockup">
+                @if (render.url) {
+                  <a [href]="render.url" rel="noopener">
+                    <img
+                      [src]="render.url"
+                      [alt]="'Mockup of the ' + render.side + ' in ' + render.color"
+                    />
+                  </a>
+                } @else {
+                  <div class="design-panel__waiting">
+                    <app-badge [tone]="tones[render.status]">{{
+                      humanize(render.status)
+                    }}</app-badge>
+                    @if (render.error) {
+                      <span class="page__error">{{ render.error }}</span>
+                    }
+                  </div>
+                }
+                <span>{{ render.color }}, {{ render.side }}</span>
+              </li>
+            }
+          </ul>
+          <div class="page__actions">
+            @for (render of renders().prints; track render.side) {
+              @if (render.status === 'done') {
+                <app-button variant="stroked" (buttonClick)="onDownload(render.side)"
+                  >Print file: {{ render.side }}</app-button
+                >
+              } @else {
+                <span class="page__note"
+                  >Print file {{ render.side }}: {{ humanize(render.status) }}
+                  {{ render.error }}</span
+                >
+              }
+            }
+          </div>
+        }
+      </div>
+    </app-card>
+  </div>
+}

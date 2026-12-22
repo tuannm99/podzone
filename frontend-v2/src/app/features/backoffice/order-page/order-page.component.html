@@ -92,12 +92,16 @@
     <app-card>
       <div class="page__section">
         <h2 class="page__section-title">Products</h2>
+        @if (downloadFailure()) {
+          <app-error-alert>{{ downloadFailure() }}</app-error-alert>
+        }
         <div class="page__scroll">
           <table class="page__table">
             <thead>
               <tr>
                 <th>Product</th>
                 <th>SKU</th>
+                <th>Print files</th>
                 <th class="page__number">Quantity</th>
                 <th class="page__number">Price</th>
                 <th class="page__number">Discount</th>
@@ -117,6 +121,25 @@
                     {{ variantOptions(line) }}
                   </td>
                   <td>{{ line.sku || '—' }}</td>
+                  <td>
+                    @if (!line.designRevisionId) {
+                      <span class="page__note">No print file</span>
+                    } @else if (orders.printSides.error()) {
+                      <span class="page__error">{{ orders.printSides.error()?.message }}</span>
+                    } @else {
+                      <div class="page__actions">
+                        @for (side of printSides()[line.designRevisionId]; track side) {
+                          <app-button
+                            variant="stroked"
+                            [disabled]="orders.downloading()"
+                            [ariaLabel]="'Download the print file of ' + line.title + ', ' + side"
+                            (buttonClick)="onDownload(line.designRevisionId, side)"
+                            >{{ humanize(side) }}</app-button
+                          >
+                        }
+                      </div>
+                    }
+                  </td>
                   <td class="page__number">{{ line.quantity }}</td>
                   <td class="page__number">{{ formatMoney(line.unitPrice) }}</td>
                   <td class="page__number">{{ formatMoney(line.discount) }}</td>

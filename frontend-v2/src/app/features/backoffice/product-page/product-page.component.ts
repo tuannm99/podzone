@@ -1,5 +1,7 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { ToasterService } from '../../../shared/services/toaster.service';
 import { Badge } from '../../../shared/ui/badge/badge.component';
@@ -9,7 +11,9 @@ import { EmptyBlock } from '../../../shared/ui/empty-block/empty-block.component
 import { ErrorAlert } from '../../../shared/ui/error-alert/error-alert.component';
 import { InputField } from '../../../shared/ui/input-field/input-field.component';
 import { LoadingBlock } from '../../../shared/ui/loading-block/loading-block.component';
+import { Tabs } from '../../../shared/ui/tabs/tabs.component';
 import type { GraphQLFailure } from '../backoffice-graphql.service';
+import { DesignPanel } from '../design/design-panel.component';
 import { CURRENCIES, toMinorUnits } from '../money';
 import {
   PRODUCT_STATUS,
@@ -23,9 +27,25 @@ import { ProductService } from './product.service';
 
 const NEW_COMBINATIONS = { colors: '', sizes: '', baseCost: '', retailPrice: '' };
 
+const TABS = [
+  { label: 'Details', value: 'details' },
+  { label: 'Design', value: 'design' },
+];
+
 @Component({
   selector: 'app-product-page',
-  imports: [Badge, Button, Card, EmptyBlock, ErrorAlert, InputField, LoadingBlock],
+  imports: [
+    Badge,
+    Button,
+    Card,
+    DesignPanel,
+    EmptyBlock,
+    ErrorAlert,
+    InputField,
+    LoadingBlock,
+    NgTemplateOutlet,
+    Tabs,
+  ],
   providers: [ProductService],
   templateUrl: './product-page.component.html',
   styleUrls: ['../page.scss', './product-page.component.scss'],
@@ -34,6 +54,15 @@ export class ProductPage {
   protected readonly products = inject(ProductService);
   private readonly router = inject(Router);
   private readonly toaster = inject(ToasterService);
+
+  private readonly queryParams = toSignal(inject(ActivatedRoute).queryParamMap, {
+    requireSync: true,
+  });
+
+  protected readonly tabs = TABS;
+  protected readonly tab = computed(() =>
+    this.queryParams().get('tab') === 'design' ? 'design' : 'details',
+  );
 
   protected readonly currencies = CURRENCIES;
   protected readonly statuses = PRODUCT_STATUS;
@@ -75,6 +104,13 @@ export class ProductPage {
     }
     return '';
   });
+
+  protected showTab(tab: string) {
+    void this.router.navigate([], {
+      queryParams: { tab: tab === 'design' ? tab : null },
+      queryParamsHandling: 'merge',
+    });
+  }
 
   protected edit(patch: Partial<ProductDraft>) {
     this.draft.update((current) => ({ ...current, ...patch }));

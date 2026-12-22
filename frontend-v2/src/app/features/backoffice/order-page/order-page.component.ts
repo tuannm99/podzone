@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { Badge, type BadgeTone } from '../../../shared/ui/badge/badge.component';
@@ -44,6 +44,15 @@ export class OrderPage {
   protected readonly order = computed(() =>
     this.orders.order.hasValue() ? this.orders.order.value() : undefined,
   );
+
+  protected readonly printSides = computed(() =>
+    this.orders.printSides.hasValue() ? this.orders.printSides.value() : {},
+  );
+  protected readonly downloadFailure = signal('');
+
+  protected async onDownload(revisionId: string, side: string) {
+    this.downloadFailure.set(await this.orders.downloadPrintFile(revisionId, side));
+  }
 
   protected readonly parts = computed(() => {
     const order = this.order();
