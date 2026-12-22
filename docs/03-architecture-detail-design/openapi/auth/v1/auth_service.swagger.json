@@ -622,68 +622,6 @@
           "AuthService"
         ]
       }
-    },
-    "/auth/v1/users:by-identity": {
-      "get": {
-        "operationId": "AuthService_GetUserByIdentity",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/authGetUserByIdentityResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "tags": [
-          "AuthService"
-        ]
-      }
-    },
-    "/auth/v1/users:ensure-by-email": {
-      "post": {
-        "operationId": "AuthService_EnsureUserByEmail",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/authEnsureUserByEmailResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/authEnsureUserByEmailRequest"
-            }
-          }
-        ],
-        "tags": [
-          "AuthService"
-        ]
-      }
     }
   },
   "definitions": {
@@ -835,14 +773,6 @@
         },
         "session": {
           "$ref": "#/definitions/authSession"
-        }
-      }
-    },
-    "authEnsureUserByEmailRequest": {
-      "type": "object",
-      "properties": {
-        "email": {
-          "type": "string"
         }
       }
     },

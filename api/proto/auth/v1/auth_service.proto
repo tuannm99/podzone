@@ -117,18 +117,12 @@ service AuthService {
     };
   }
 
-  rpc GetUserByIdentity(GetUserByIdentityRequest) returns (GetUserByIdentityResponse) {
-    option (google.api.http) = {
-      get: "/auth/v1/users:by-identity"
-    };
-  }
+  // Internal: no HTTP mapping, because the caller is not authenticated here.
+  // IAM authorizes its own callers before using these two.
+  rpc GetUserByIdentity(GetUserByIdentityRequest) returns (GetUserByIdentityResponse);
 
-  rpc EnsureUserByEmail(EnsureUserByEmailRequest) returns (EnsureUserByEmailResponse) {
-    option (google.api.http) = {
-      post: "/auth/v1/users:ensure-by-email"
-      body: "*"
-    };
-  }
+  // Internal, see GetUserByIdentity. Matches the email only, never a username.
+  rpc EnsureUserByEmail(EnsureUserByEmailRequest) returns (EnsureUserByEmailResponse);
 
   rpc GetUserByID(GetUserByIDRequest) returns (GetUserByIDResponse) {
     option (google.api.http) = {

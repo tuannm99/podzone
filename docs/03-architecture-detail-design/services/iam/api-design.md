@@ -68,6 +68,10 @@ actually intended for new callers. Grouped by domain area:
 | Service control policies (org-level) | `AttachServiceControlPolicy`, `DetachServiceControlPolicy`, `ListServiceControlPolicies` | Platform admin |
 | Directory | `ListDirectoryUsers`, `ListUserTenants`, `ListPermissions` | `frontend/apps/iam` directory section |
 
+`AddTenantMemberByIdentity` treats an identity with an `@` as an email and matches
+emails only, creating an unclaimed account when there is none. Any other identity
+must be an existing account.
+
 Errors: standard gRPC status codes: `NotFound` (unknown tenant/policy/role
 ID), `InvalidArgument` (malformed input, e.g. `AssumeRole` with tenant ID
 on a platform-scope role), `PermissionDenied` (`AssumeRole` trust

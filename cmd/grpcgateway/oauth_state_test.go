@@ -54,6 +54,19 @@ func loginCookie(t *testing.T, gateway http.Handler) *http.Cookie {
 	return cookies[0]
 }
 
+func TestUserLookupsAreNotExposedOverHTTP(t *testing.T) {
+	gateway, _ := newOAuthGateway(t, "http://localhost/cb")
+	for _, target := range []string{
+		"GET /auth/v1/users:by-identity?identity=owner",
+		"POST /auth/v1/users:ensure-by-email",
+	} {
+		method, path, _ := strings.Cut(target, " ")
+		rec := httptest.NewRecorder()
+		gateway.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader("{}")))
+		require.Equal(t, http.StatusNotFound, rec.Code, target)
+	}
+}
+
 func TestGoogleLogin_SetsStateCookie(t *testing.T) {
 	gateway, _ := newOAuthGateway(t, "http://localhost:8080/auth/v1/google/callback")
 	cookie := loginCookie(t, gateway)

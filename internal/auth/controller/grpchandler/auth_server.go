@@ -95,6 +95,8 @@ func authStatusError(err error) error {
 	case errors.Is(err, entity.ErrUserAlreadyExists),
 		errors.Is(err, entity.ErrUsernameExisted),
 		errors.Is(err, entity.ErrEmailExisted),
+		errors.Is(err, entity.ErrInvalidUsername),
+		errors.Is(err, entity.ErrInvalidEmail),
 		errors.Is(err, entity.ErrInvalidSessionPolicy),
 		errors.Is(err, entity.ErrInvalidUserID):
 		return status.Error(codes.InvalidArgument, err.Error())

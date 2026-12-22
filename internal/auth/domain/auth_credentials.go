@@ -32,6 +32,14 @@ func (u *authInteractorImpl) Login(ctx context.Context, username, password strin
 }
 
 func (u *authInteractorImpl) Register(ctx context.Context, req inputport.RegisterCmd) (*inputport.AuthResult, error) {
+	// Usernames and emails must stay distinguishable: people are looked up by
+	// either one, for example when they are added to a workspace.
+	if strings.Contains(req.Username, "@") {
+		return nil, entity.ErrInvalidUsername
+	}
+	if !strings.Contains(req.Email, "@") {
+		return nil, entity.ErrInvalidEmail
+	}
 	if entity.IsReservedUsername(req.Username) {
 		return nil, entity.ErrUsernameExisted
 	}

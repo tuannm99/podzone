@@ -117,19 +117,20 @@ func (s *IAMCommandServer) AddTenantMemberByIdentity(
 		return nil, status.Error(codes.Internal, "user directory is not configured")
 	}
 
+	// An email must never match somebody else's username, so it does not go
+	// through the username-or-email lookup.
+	var user *iamdomain.User
 	createdUser := false
-	user, err := s.userDirectory.GetByIdentity(ctx, identity)
+	if strings.Contains(identity, "@") {
+		user, createdUser, err = s.userDirectory.EnsureByEmail(ctx, identity)
+	} else {
+		user, err = s.userDirectory.GetByIdentity(ctx, identity)
+	}
+	if errors.Is(err, iamdomain.ErrUserNotFound) {
+		return nil, status.Error(codes.NotFound, err.Error())
+	}
 	if err != nil {
-		if strings.Contains(identity, "@") && errors.Is(err, iamdomain.ErrUserNotFound) {
-			user, createdUser, err = s.userDirectory.EnsureByEmail(ctx, identity)
-			if err != nil {
-				return nil, status.Error(codes.Internal, err.Error())
-			}
-		} else if errors.Is(err, iamdomain.ErrUserNotFound) {
-			return nil, status.Error(codes.NotFound, err.Error())
-		} else {
-			return nil, status.Error(codes.Internal, err.Error())
-		}
+		return nil, status.Error(codes.Internal, err.Error())
 	}
 	if user == nil || user.ID == 0 {
 		return nil, status.Error(codes.NotFound, "user not found")

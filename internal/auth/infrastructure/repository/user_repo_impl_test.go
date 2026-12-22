@@ -208,6 +208,33 @@ func TestUserRepository_ClaimInvited_RefusesAccountsWithAnOwner(t *testing.T) {
 	}
 }
 
+func TestUserRepository_EmailIsNotTakenOverByAUsername(t *testing.T) {
+	repo, db := setupRepo(t)
+	insertUser(t, db, entity.User{Username: "bob@x.io", Email: "other@x.io"})
+	insertUser(t, db, entity.User{Username: "someone", Email: "alice"})
+
+	_, err := repo.GetByEmail("bob@x.io")
+	require.ErrorIs(t, err, entity.ErrUserNotFound)
+
+	bob, err := repo.CreateByEmailIfNotExisted("bob@x.io")
+	require.NoError(t, err)
+	require.Equal(t, "bob@x.io", bob.Email)
+	found, err := repo.GetByUsernameOrEmail("bob@x.io")
+	require.NoError(t, err)
+	require.Equal(t, bob.Id, found.Id)
+
+	alice := insertUser(t, db, entity.User{Username: "alice", Email: "alice@x.io"})
+	found, err = repo.GetByUsernameOrEmail("alice")
+	require.NoError(t, err)
+	require.Equal(t, alice, found.Id)
+
+	// An older account whose username is an email can still be found by it.
+	old := insertUser(t, db, entity.User{Username: "old@x.io", Email: "new@x.io"})
+	found, err = repo.GetByUsernameOrEmail("old@x.io")
+	require.NoError(t, err)
+	require.Equal(t, old, found.Id)
+}
+
 func TestUserRepository_ListSearchesAndPaginates(t *testing.T) {
 	repo, db := setupRepo(t)
 

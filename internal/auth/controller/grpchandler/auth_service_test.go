@@ -129,7 +129,7 @@ func TestGetUserByIdentity_OK(t *testing.T) {
 
 func TestEnsureUserByEmail_OK(t *testing.T) {
 	srv, _, _, _, userRepo := newAuthServer(t)
-	userRepo.EXPECT().GetByUsernameOrEmail("neo@mx.io").Return(nil, entity.ErrUserNotFound)
+	userRepo.EXPECT().GetByEmail("neo@mx.io").Return(nil, entity.ErrUserNotFound)
 	userRepo.EXPECT().CreateByEmailIfNotExisted("neo@mx.io").Return(&entity.User{
 		Id:    9,
 		Email: "neo@mx.io",

@@ -64,7 +64,10 @@ type AuthServiceClient interface {
 	ListSessions(ctx context.Context, in *ListSessionsRequest, opts ...grpc.CallOption) (*ListSessionsResponse, error)
 	RevokeSession(ctx context.Context, in *RevokeSessionRequest, opts ...grpc.CallOption) (*RevokeSessionResponse, error)
 	ListAuditLogs(ctx context.Context, in *ListAuditLogsRequest, opts ...grpc.CallOption) (*ListAuditLogsResponse, error)
+	// Internal: no HTTP mapping, because the caller is not authenticated here.
+	// IAM authorizes its own callers before using these two.
 	GetUserByIdentity(ctx context.Context, in *GetUserByIdentityRequest, opts ...grpc.CallOption) (*GetUserByIdentityResponse, error)
+	// Internal, see GetUserByIdentity. Matches the email only, never a username.
 	EnsureUserByEmail(ctx context.Context, in *EnsureUserByEmailRequest, opts ...grpc.CallOption) (*EnsureUserByEmailResponse, error)
 	GetUserByID(ctx context.Context, in *GetUserByIDRequest, opts ...grpc.CallOption) (*GetUserByIDResponse, error)
 	// Internal directory query. Public IAM management APIs authorize callers
@@ -303,7 +306,10 @@ type AuthServiceServer interface {
 	ListSessions(context.Context, *ListSessionsRequest) (*ListSessionsResponse, error)
 	RevokeSession(context.Context, *RevokeSessionRequest) (*RevokeSessionResponse, error)
 	ListAuditLogs(context.Context, *ListAuditLogsRequest) (*ListAuditLogsResponse, error)
+	// Internal: no HTTP mapping, because the caller is not authenticated here.
+	// IAM authorizes its own callers before using these two.
 	GetUserByIdentity(context.Context, *GetUserByIdentityRequest) (*GetUserByIdentityResponse, error)
+	// Internal, see GetUserByIdentity. Matches the email only, never a username.
 	EnsureUserByEmail(context.Context, *EnsureUserByEmailRequest) (*EnsureUserByEmailResponse, error)
 	GetUserByID(context.Context, *GetUserByIDRequest) (*GetUserByIDResponse, error)
 	// Internal directory query. Public IAM management APIs authorize callers

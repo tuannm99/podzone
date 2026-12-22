@@ -294,3 +294,22 @@ func TestRegister_RefusesReservedUsername(t *testing.T) {
 		require.ErrorIs(t, err, entity.ErrUsernameExisted)
 	}
 }
+
+func TestRegister_RefusesAmbiguousIdentity(t *testing.T) {
+	cases := map[string]struct {
+		cmd  inputport.RegisterCmd
+		want error
+	}{
+		"username is an email": {
+			inputport.RegisterCmd{Username: "bob@x.io", Password: "pw", Email: "e@x.io"}, entity.ErrInvalidUsername,
+		},
+		"email is a name": {inputport.RegisterCmd{Username: "neo", Password: "pw", Email: "bob"}, entity.ErrInvalidEmail},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			uuc, tuc, ext, ur, sr := initMock()
+			_, err := newUC(t, uuc, tuc, ext, ur, sr).Register(context.Background(), tc.cmd)
+			require.ErrorIs(t, err, tc.want)
+		})
+	}
+}

@@ -69,6 +69,8 @@ var (
 	ErrUserNotFound      = errors.New("user not found")
 	ErrWrongPassword     = errors.New("wrong password")
 	ErrUserAlreadyExists = errors.New("user already exists")
+	ErrInvalidUsername   = errors.New("username must not contain '@'")
+	ErrInvalidEmail      = errors.New("email must contain '@'")
 
 	ErrOAuthSessionExpired  = errors.New("oauth sign-in session is missing or expired")
 	ErrOAuthEmailUnverified = errors.New("oauth provider does not report a verified email")

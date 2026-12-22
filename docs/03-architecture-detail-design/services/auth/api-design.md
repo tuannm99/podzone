@@ -59,7 +59,7 @@ below). 19 RPCs.
 | RPC | HTTP | Request | Response | Errors |
 |---|---|---|---|---|
 | `Login` | `POST /auth/v1/login` | `username, password` | `jwt_token, user_info, refresh_token` | `Unauthenticated` (wrong password/not found) |
-| `Register` | `POST /auth/v1/register` | `username, password, email` | same as `Login` | `InvalidArgument` (duplicate username/email). Usernames starting with `google_` or `invited_` are reserved |
+| `Register` | `POST /auth/v1/register` | `username, password, email` | same as `Login` | `InvalidArgument` (duplicate username/email). Usernames starting with `google_` or `invited_` are reserved, a username must not contain `@`, and an email must |
 | `GoogleLogin` | `GET /auth/v1/google/login` | `redirect_after_login` | `redirect_url` | — |
 | `GoogleCallback` | `GET /auth/v1/google/callback` | `state, code` | `exchange_code, redirect_url, user_info` | None in normal operation: a failure redirects to `APP_REDIRECT_URL?error=<code>`, see below |
 | `ExchangeGoogleLogin` | `POST /auth/v1/google/exchange` | `exchange_code` | same as `Login` | `Unauthenticated`/`Internal` |
@@ -74,15 +74,16 @@ below). 19 RPCs.
 | `ListSessions` | `GET /auth/v1/sessions` | `collection` (pagination) | `sessions, page_info` | — |
 | `RevokeSession` | `DELETE /auth/v1/sessions/{session_id}` | `session_id` | `{}` | `NotFound` |
 | `ListAuditLogs` | `GET /auth/v1/audit-logs` | `page_size` (legacy), `collection` | `logs, page_info` | — |
-| `GetUserByIdentity` | `GET /auth/v1/users:by-identity` | `identity` | `user_info` | `NotFound` |
-| `EnsureUserByEmail` | `POST /auth/v1/users:ensure-by-email` | `email` | `user_info, created` | — |
+| `GetUserByIdentity` | internal only, no HTTP annotation | `identity` | `user_info` | `NotFound` |
+| `EnsureUserByEmail` | internal only, no HTTP annotation | `email` (matches the email only, never a username) | `user_info, created` | — |
 | `GetUserByID` | `GET /auth/v1/users/{user_id}` | `user_id` | `user_info` | `NotFound` |
 | `ListUsers` | internal only, no HTTP annotation | `collection` | `users, page_info` | — (see proto comment: "Internal directory query. Public IAM management APIs authorize callers before proxying directory results.") |
 
 Error mapping (`authStatusError` in `auth_server.go`): `ErrUserNotFound` →
 `NotFound`; `ErrWrongPassword` → `Unauthenticated`;
 `ErrUserAlreadyExists`/`ErrUsernameExisted`/`ErrEmailExisted`/
-`ErrInvalidSessionPolicy`/`ErrInvalidUserID` → `InvalidArgument`;
+`ErrInvalidUsername`/`ErrInvalidEmail`/`ErrInvalidSessionPolicy`/
+`ErrInvalidUserID` → `InvalidArgument`;
 `ErrSessionNotFound`/`ErrSessionRevoked`/`ErrRefreshTokenInvalid`/
 `ErrRefreshTokenExpired` → `Unauthenticated`; everything else → `Internal`.
 

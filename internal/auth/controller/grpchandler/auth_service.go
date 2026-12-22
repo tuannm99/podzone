@@ -107,7 +107,7 @@ func (s *AuthServer) Register(ctx context.Context, req *pbauthv1.RegisterRequest
 	}
 	registerResp, err := s.authUC.Register(ctx, *registerCmd)
 	if err != nil {
-		return nil, err
+		return nil, authStatusError(err)
 	}
 	resp, err := authmapper.ToPBRegisterResponse(registerResp)
 	if err != nil {
@@ -383,7 +383,7 @@ func (s *AuthServer) EnsureUserByEmail(
 	ctx context.Context,
 	req *pbauthv1.EnsureUserByEmailRequest,
 ) (*pbauthv1.EnsureUserByEmailResponse, error) {
-	user, err := s.userRepo.GetByUsernameOrEmail(req.Email)
+	user, err := s.userRepo.GetByEmail(req.Email)
 	created := false
 	if err != nil {
 		if err != entity.ErrUserNotFound {

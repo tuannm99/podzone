@@ -110,10 +110,20 @@ func hashIfSet(plain string) (string, error) {
 
 // GetByUsernameOrEmail implements outputport.UserRepository.
 func (u *UserRepositoryImpl) GetByUsernameOrEmail(identity string) (*entity.User, error) {
-	return u.getOne(sq.Or{
-		sq.Eq{"email": identity},
-		sq.Eq{"username": identity},
-	})
+	first, second := u.GetByUsername, u.GetByEmail
+	if strings.Contains(identity, "@") {
+		first, second = second, first
+	}
+	user, err := first(identity)
+	if errors.Is(err, entity.ErrUserNotFound) {
+		return second(identity)
+	}
+	return user, err
+}
+
+// GetByEmail implements outputport.UserRepository.
+func (u *UserRepositoryImpl) GetByEmail(email string) (*entity.User, error) {
+	return u.getOne(sq.Eq{"email": email})
 }
 
 // GetByUsername implements outputport.UserRepository.
@@ -316,7 +326,7 @@ func (u *UserRepositoryImpl) CreateByEmailIfNotExisted(email string) (*entity.Us
 	if err := u.db.QueryRowxContext(ctx, query, args...).StructScan(&out); err == nil {
 		return out.ToEntity()
 	}
-	return u.GetByUsernameOrEmail(email)
+	return u.GetByEmail(email)
 }
 
 // ClaimInvited implements outputport.UserRepository. The conditions are part of
