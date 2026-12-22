@@ -2,7 +2,8 @@
 
 Parent index: [04 Sprint Planning](./README.md).
 
-Trạng thái: đề xuất 2026-12-22, chờ chủ dự án duyệt.
+Trạng thái: chủ dự án duyệt 2026-12-22. Giai đoạn 2 đã code xong trong PR #5;
+giai đoạn 1 chờ bật lại workflow CI, giai đoạn 3 chưa bắt đầu.
 
 ## Mục tiêu
 

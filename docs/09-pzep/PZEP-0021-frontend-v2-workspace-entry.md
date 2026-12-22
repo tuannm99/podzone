@@ -1,12 +1,14 @@
 # PZEP-0021: frontend-v2 workspace entry — create first workspace, keep URL and session tenant in sync
 
 ## Status
-Draft — needs owner approval before implementation.
+Implementing — approved by the owner on 2026-12-22. All tasks are implemented;
+QA scenarios 1 and 2 on Docker dev are still to run.
 
 ## Date
 2026-12-22
 
 ## Related Commit
+https://github.com/tuannm99/podzone/pull/5
 
 ## Requirement Sources
 - Business: recovery backbone, `docs/06-recovery/recovery-plan.md`
@@ -219,6 +221,11 @@ protos, migrations or `frontend/`; new dependencies.
 | AC-7: a mutation is not resent automatically after a mismatch | TASK-0003 | Unit |
 | AC-8: Retry appears only where the backend accepts it | TASK-0005 | Unit |
 
-## Open Questions
-- Should the user edit the slug? Proposed: yes, prefilled from the name, because
-  slugs are unique across the platform and a conflict must be fixable.
+## Resolved Questions
+- The user can edit the slug. It is prefilled from the name, because slugs are
+  unique across the platform and a conflict must be fixable.
+
+## Known Limits
+- The store chooser calls onboarding, not Backoffice. If another tab switches
+  workspace while it is open, onboarding rejects its requests and the page shows
+  an error until it is reloaded. No wrong data is shown. Tracked as RS12.

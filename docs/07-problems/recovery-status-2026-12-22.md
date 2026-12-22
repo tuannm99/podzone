@@ -140,6 +140,23 @@ dev sau khi RS5 pass, để lỗi nếu có không bị lẫn nguyên nhân.
 
 `STATUS_CURRENT.md` dừng ở 2026-07-11 và còn ghi R0/R1.
 
+### RS11: Trang admin không hiện lỗi tải dữ liệu (P2)
+
+Trong Angular 22, `resource.value()` throw khi request lỗi, nên template
+`value()?.items ?? []` hỏng trước khi kịp hiện thông báo. Đã sửa ở trang
+workspace, store và Backoffice. Còn ba trang admin: policies, organizations,
+onboarding review. Cách sửa: kiểm tra `hasValue()` trước.
+
+### RS12: Trang chọn store khi tab khác đổi workspace (P3)
+
+Onboarding trả 403, trang báo lỗi tới khi tải lại. Không lộ dữ liệu nhầm. Nên
+quyết định cách xử lý sau khi QA kịch bản 2.
+
+## Cập nhật sau PZEP-0021
+
+RS1, RS2, RS4, RS7 đã sửa trong PR #5; RS6 mới ẩn nút Google. Đã chạy trên
+trình duyệt với API giả lập, chưa chạy với backend thật.
+
 ## Thứ tự làm
 
 Plan chi tiết: [Sprint 2](../04-sprints/sprint-02-backbone-on-frontend-v2.md).
