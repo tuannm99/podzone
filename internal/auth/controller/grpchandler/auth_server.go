@@ -111,6 +111,9 @@ func authStatusError(err error) error {
 		errors.Is(err, entity.ErrRefreshTokenInvalid),
 		errors.Is(err, entity.ErrRefreshTokenExpired):
 		return status.Error(codes.Unauthenticated, err.Error())
+	case errors.Is(err, entity.ErrMembershipNotFound),
+		errors.Is(err, entity.ErrInactiveMembership):
+		return status.Error(codes.PermissionDenied, err.Error())
 	case errors.Is(err, entity.ErrTooManyEmails):
 		return status.Error(codes.ResourceExhausted, err.Error())
 	case errors.Is(err, entity.ErrMailUnavailable):

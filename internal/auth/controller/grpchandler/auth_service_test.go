@@ -64,6 +64,18 @@ func TestLogin_Errors(t *testing.T) {
 	}
 }
 
+func TestSwitchActiveTenant_NotAnActiveMember(t *testing.T) {
+	for _, cause := range []error{entity.ErrMembershipNotFound, entity.ErrInactiveMembership} {
+		srv, authUC, _, _, _ := newAuthServer(t)
+		authUC.EXPECT().SwitchActiveTenant(mock.Anything, uint(7), "tenant-1", "token").Return(nil, cause)
+
+		_, err := srv.SwitchActiveTenant(authContextForUser(t, 7), &pbauthv1.SwitchActiveTenantRequest{
+			UserId: 7, TenantId: "tenant-1", AccessToken: "token",
+		})
+		require.Equal(t, codes.PermissionDenied, status.Code(err))
+	}
+}
+
 func TestSwitchActiveTenant_OK(t *testing.T) {
 	srv, authUC, _, auditRepo, _ := newAuthServer(t)
 	expectAuditMaybe(auditRepo)

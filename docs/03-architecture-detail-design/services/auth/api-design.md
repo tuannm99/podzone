@@ -69,7 +69,7 @@ below). 19 RPCs.
 | `ExchangeGoogleLogin` | `POST /auth/v1/google/exchange` | `exchange_code` | same as `Login` | `Unauthenticated`/`Internal` |
 | `RefreshToken` | `POST /auth/v1/refresh` | `refresh_token` | same as `Login` | `Unauthenticated` (`ErrRefreshTokenInvalid`/`ErrRefreshTokenExpired`/`ErrSessionRevoked`) |
 | `Logout` | `POST /auth/v1/logout` | `token` | `success, redirect_url` | — |
-| `SwitchActiveTenant` | `POST /auth/v1/iam/tenants:switch` | `user_id, tenant_id, access_token` | `jwt_token, user_info, refresh_token` | `InvalidArgument` (`ErrInvalidUserID`), `Unauthenticated` (`ErrSessionRevoked`) |
+| `SwitchActiveTenant` | `POST /auth/v1/iam/tenants:switch` | `user_id, tenant_id, access_token` | `jwt_token, user_info, refresh_token` | `InvalidArgument` (`ErrInvalidUserID`), `Unauthenticated` (`ErrSessionRevoked`), `PermissionDenied` (not an active member) |
 | `AssumeSessionPolicy` | `POST /auth/v1/sessions:assume-policy` | `access_token, statements` | `jwt_token, session` | `InvalidArgument` (`ErrInvalidSessionPolicy`) |
 | `ClearSessionPolicy` | `POST /auth/v1/sessions:clear-policy` | `access_token` | `jwt_token, session` | — |
 | `AssumeRole` | `POST /auth/v1/sessions:assume-role` | `access_token, role_name, tenant_id, session_policy, external_id, session_name, source_identity, duration_seconds, service_principal, session_tags` | `jwt_token, session` | `InvalidArgument`, propagates IAM `RoleAssumer` errors |
@@ -88,6 +88,7 @@ Error mapping (`authStatusError` in `auth_server.go`): `ErrUserNotFound` →
 `ErrUserAlreadyExists`/`ErrUsernameExisted`/`ErrEmailExisted`/
 `ErrInvalidUsername`/`ErrInvalidEmail`/`ErrInvalidSessionPolicy`/
 `ErrInvalidUserID`/`ErrInvalidPassword`/`ErrEmailTokenInvalid` → `InvalidArgument`;
+`ErrMembershipNotFound`/`ErrInactiveMembership` → `PermissionDenied`;
 `ErrTooManyEmails` → `ResourceExhausted`; `ErrMailUnavailable` → `Unavailable`;
 `ErrSessionNotFound`/`ErrSessionRevoked`/`ErrRefreshTokenInvalid`/
 `ErrRefreshTokenExpired` → `Unauthenticated`; everything else → `Internal`.
