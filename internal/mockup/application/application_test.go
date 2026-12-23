@@ -161,11 +161,24 @@ func squarePNG(t *testing.T, size int, fill color.Color) []byte {
 	return out.Bytes()
 }
 
+// sampleFolder has the T-shirt.
 func sampleFolder(t *testing.T) string {
 	t.Helper()
-	folder := t.TempDir()
-	require.NoError(t, application.WriteSample(folder))
-	return folder
+	folders, err := application.WriteSamples(t.TempDir(), render.SampleProducts()[:1])
+	require.NoError(t, err)
+	return folders[0]
+}
+
+func TestEverySampleCanBeImported(t *testing.T) {
+	f := setup(t)
+	folders, err := application.WriteSamples(t.TempDir(), render.SampleProducts())
+	require.NoError(t, err)
+	for _, folder := range folders {
+		template, created, err := f.importer.Import(t.Context(), folder)
+		require.NoError(t, err, folder)
+		assert.True(t, created, folder)
+		assert.NotEmpty(t, template.Colors)
+	}
 }
 
 func TestFromUploadToApproval(t *testing.T) {

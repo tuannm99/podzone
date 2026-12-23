@@ -3,6 +3,7 @@ package application
 import (
 	"encoding/json"
 	"image"
+	"math"
 	"os"
 	"path/filepath"
 
@@ -10,18 +11,35 @@ import (
 	"github.com/tuannm99/podzone/internal/mockup/render"
 )
 
-// WriteSample draws the T-shirt of this project into a folder that Import accepts.
-func WriteSample(folder string) error {
+// WriteSamples draws the products, each into a folder of its own that Import accepts. It
+// returns the folders.
+func WriteSamples(folder string, products []render.SampleProduct) ([]string, error) {
+	folders := make([]string, 0, len(products))
+	for _, product := range products {
+		target := filepath.Join(folder, product.Key)
+		if err := os.MkdirAll(target, 0o750); err != nil {
+			return nil, err
+		}
+		if err := writeSample(target, product); err != nil {
+			return nil, err
+		}
+		folders = append(folders, target)
+	}
+	return folders, nil
+}
+
+func writeSample(folder string, product render.SampleProduct) error {
 	manifest := Manifest{
-		Key:         "sample-t-shirt",
-		Name:        "T-shirt (drawn)",
-		ProductType: "T-Shirt",
+		Key:         product.Key,
+		Name:        product.Name,
+		ProductType: product.ProductType,
 		Source:      "Drawn by the Podzone project; see internal/mockup/render/sample.go",
 		License:     "Part of the Podzone project",
 	}
 	darkBases := map[string]string{}
-	for _, name := range []string{"front", "back"} {
-		drawn := render.DrawSampleSide(MockupSize, name == "back")
+	for _, side := range product.Sides {
+		name := side.Name
+		drawn := side.Draw(MockupSize)
 		darkBases[name] = name + "-dark.png"
 		for file, layer := range map[string]image.Image{
 			name + "-base.png":         drawn.Base,
@@ -38,29 +56,31 @@ func WriteSample(folder string) error {
 				return err
 			}
 		}
-		// 12 x 16 inches, the usual full print of a T-shirt.
 		manifest.Sides = append(manifest.Sides, ManifestSide{
 			Name: name, Base: name + "-base.png", Mask: name + "-mask.png", Shading: name + "-shading.png",
-			Displacement: name + "-displacement.png", DisplacementPx: 7,
+			Displacement: name + "-displacement.png", DisplacementPx: side.Displacement * MockupSize / 1000,
 			PrintArea: ManifestPrintArea{
-				Corners: [4]domain.Point{
-					{X: 700, Y: 480}, {X: 1300, Y: 480}, {X: 1300, Y: 1280}, {X: 700, Y: 1280},
-				},
-				WidthMM: 304.8, HeightMM: 406.4,
+				Corners: inPixels(side.Area), WidthMM: side.WidthMM, HeightMM: side.HeightMM,
 			},
 		})
 	}
-	manifest.Colors = []ManifestColor{
-		{Name: "White", Hex: "#ffffff"},
-		{Name: "Black", Hex: "#1e1e21", Bases: darkBases},
-		{Name: "Grey", Hex: "#a7a9ac"},
-		{Name: "Navy", Hex: "#27324f"},
-		{Name: "Red", Hex: "#b3202c"},
-		{Name: "Green", Hex: "#2f6b45"},
+	for _, color := range product.Colors {
+		entry := ManifestColor{Name: color.Name, Hex: color.Hex}
+		if color.Dark {
+			entry.Bases = darkBases
+		}
+		manifest.Colors = append(manifest.Colors, entry)
 	}
 	encoded, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
 		return err
 	}
 	return os.WriteFile(filepath.Join(folder, ManifestName), encoded, 0o600)
+}
+
+func inPixels(area [4]domain.Point) [4]domain.Point {
+	for index, corner := range area {
+		area[index] = domain.Point{X: math.Round(corner.X * MockupSize), Y: math.Round(corner.Y * MockupSize)}
+	}
+	return area
 }

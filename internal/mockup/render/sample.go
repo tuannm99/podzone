@@ -8,7 +8,7 @@ import (
 	"golang.org/x/image/vector"
 )
 
-// SampleSide is one side of the T-shirt that this project draws itself. It is for
+// SampleSide is one side of a product that this project draws itself. It is for
 // development and tests; merchants need photos.
 type SampleSide struct {
 	Base         *image.RGBA
@@ -18,7 +18,29 @@ type SampleSide struct {
 	Displacement *image.RGBA
 }
 
-// The shirt is drawn in a square with sides of 1.
+// Everything is drawn in a square with sides of 1.
+type (
+	outline func(path *vector.Rasterizer, s float32)
+	// surface gives the light at a point, and how far the design moves there, in steps of
+	// the displacement layer: 127 is all of it.
+	surface func(x, y float64) (light, shiftX, shiftY float64)
+
+	// part is darker than the rest of the product, such as a collar or a pocket.
+	part struct {
+		shape  outline
+		darker float64
+	}
+
+	// drawing is one side of a product.
+	drawing struct {
+		shape outline
+		parts []part
+		look  surface
+		// wall is behind the product. The zero value is a light gray.
+		wall color.RGBA
+	}
+)
+
 var (
 	sampleBackground = color.RGBA{R: 0xf3, G: 0xf4, B: 0xf6, A: 0xff}
 	sampleDark       = [3]float64{30, 30, 33}
@@ -34,8 +56,7 @@ var (
 	}
 )
 
-// DrawSampleSide draws the front or back in a square of size pixels.
-func DrawSampleSide(size int, back bool) SampleSide {
+func (d drawing) draw(size int) SampleSide {
 	bounds := image.Rect(0, 0, size, size)
 	out := SampleSide{
 		Base:         image.NewRGBA(bounds),
@@ -44,43 +65,53 @@ func DrawSampleSide(size int, back bool) SampleSide {
 		Shading:      image.NewGray(bounds),
 		Displacement: image.NewRGBA(bounds),
 	}
-	neckDepth := 0.175
-	if back {
-		neckDepth = 0.125
+	shape := fillShape(size, d.shape)
+	parts := make([]*image.Alpha, 0, len(d.parts))
+	for _, part := range d.parts {
+		parts = append(parts, fillShape(size, part.shape))
 	}
-	shape := fillShape(size, shirtPath(neckDepth))
-	collar := fillShape(size, func(path *vector.Rasterizer, s float32) {
-		neckRing(path, s, neckDepth)
-	})
-	for y := range size {
-		for x := range size {
-			px, py := (float64(x)+0.5)/float64(size), (float64(y)+0.5)/float64(size)
-			slopeX, slopeY := foldSlope(px, py)
-			light := 0.95 - 0.055*slopeX - 0.035*slopeY - 0.10*math.Pow(math.Abs(px-0.5)*2, 3)
-			light = min(1, max(0.6, light))
-			shirt := float64(shape.AlphaAt(x, y).A) / 255
-			ring := float64(collar.AlphaAt(x, y).A) / 255
+	wall := d.wall
+	if wall.A == 0 {
+		wall = sampleBackground
+	}
+	background := [3]float64{float64(wall.R), float64(wall.G), float64(wall.B)}
+	inRows(size, func(from, to int) {
+		for y := from; y < to; y++ {
+			for x := range size {
+				light, shiftX, shiftY := d.look(
+					(float64(x)+0.5)/float64(size), (float64(y)+0.5)/float64(size),
+				)
+				light = min(1, max(0.6, light))
+				covered := float64(shape.AlphaAt(x, y).A) / 255
 
-			out.Mask.SetGray(x, y, color.Gray{Y: toByte(shirt * 255)})
-			out.Shading.SetGray(x, y, color.Gray{Y: toByte(light * 255)})
-			out.Displacement.SetRGBA(x, y, color.RGBA{
-				R: toByte(128 + 100*math.Tanh(slopeX)), G: toByte(128 + 100*math.Tanh(slopeY)), B: 128, A: 255,
-			})
-			fabric := light * (1 - 0.10*ring)
-			background := [3]float64{
-				float64(sampleBackground.R), float64(sampleBackground.G), float64(sampleBackground.B),
+				out.Mask.SetGray(x, y, color.Gray{Y: toByte(covered * 255)})
+				out.Shading.SetGray(x, y, color.Gray{Y: toByte(light * 255)})
+				out.Displacement.SetRGBA(x, y, color.RGBA{
+					R: toByte(128 + shiftX), G: toByte(128 + shiftY), B: 128, A: 255,
+				})
+				fabric := light
+				for index, part := range d.parts {
+					fabric *= 1 - part.darker*float64(parts[index].AlphaAt(x, y).A)/255
+				}
+				var white, dark [3]uint8
+				for channel, behind := range background {
+					white[channel] = toByte(behind*(1-covered) + 252*fabric*covered)
+					glow := sampleDark[channel] + 150*(fabric-0.85)
+					dark[channel] = toByte(behind*(1-covered) + max(8, glow)*covered)
+				}
+				out.Base.SetRGBA(x, y, color.RGBA{R: white[0], G: white[1], B: white[2], A: 255})
+				out.DarkBase.SetRGBA(x, y, color.RGBA{R: dark[0], G: dark[1], B: dark[2], A: 255})
 			}
-			var white, dark [3]uint8
-			for channel, behind := range background {
-				white[channel] = toByte(behind*(1-shirt) + 252*fabric*shirt)
-				glow := sampleDark[channel] + 150*(fabric-0.85)
-				dark[channel] = toByte(behind*(1-shirt) + max(8, glow)*shirt)
-			}
-			out.Base.SetRGBA(x, y, color.RGBA{R: white[0], G: white[1], B: white[2], A: 255})
-			out.DarkBase.SetRGBA(x, y, color.RGBA{R: dark[0], G: dark[1], B: dark[2], A: 255})
 		}
-	}
+	})
 	return out
+}
+
+// cloth has folds, and gets darker to the sides.
+func cloth(x, y float64) (light, shiftX, shiftY float64) {
+	slopeX, slopeY := foldSlope(x, y)
+	light = 0.95 - 0.055*slopeX - 0.035*slopeY - 0.10*math.Pow(math.Abs(x-0.5)*2, 3)
+	return light, 100 * math.Tanh(slopeX), 100 * math.Tanh(slopeY)
 }
 
 // foldSlope is the slope of the fabric, about -1 to 1.
@@ -98,7 +129,7 @@ func foldSlope(x, y float64) (float64, float64) {
 	return slopeX, slopeY
 }
 
-func fillShape(size int, path func(*vector.Rasterizer, float32)) *image.Alpha {
+func fillShape(size int, path outline) *image.Alpha {
 	rasterizer := vector.NewRasterizer(size, size)
 	path(rasterizer, float32(size))
 	out := image.NewAlpha(image.Rect(0, 0, size, size))
@@ -106,7 +137,7 @@ func fillShape(size int, path func(*vector.Rasterizer, float32)) *image.Alpha {
 	return out
 }
 
-func shirtPath(neckDepth float64) func(*vector.Rasterizer, float32) {
+func shirtPath(neckDepth float64) outline {
 	neck := float32(neckDepth)
 	return func(path *vector.Rasterizer, s float32) {
 		path.MoveTo(0.40*s, 0.095*s)
@@ -126,11 +157,13 @@ func shirtPath(neckDepth float64) func(*vector.Rasterizer, float32) {
 	}
 }
 
-func neckRing(path *vector.Rasterizer, s float32, neckDepth float64) {
+func neckRing(neckDepth float64) outline {
 	inner, outer := float32(neckDepth), float32(neckDepth)+0.035
-	path.MoveTo(0.40*s, 0.095*s)
-	path.CubeTo(0.42*s, inner*s, 0.58*s, inner*s, 0.60*s, 0.095*s)
-	path.LineTo(0.622*s, 0.102*s)
-	path.CubeTo(0.60*s, outer*s, 0.40*s, outer*s, 0.378*s, 0.102*s)
-	path.ClosePath()
+	return func(path *vector.Rasterizer, s float32) {
+		path.MoveTo(0.40*s, 0.095*s)
+		path.CubeTo(0.42*s, inner*s, 0.58*s, inner*s, 0.60*s, 0.095*s)
+		path.LineTo(0.622*s, 0.102*s)
+		path.CubeTo(0.60*s, outer*s, 0.40*s, outer*s, 0.378*s, 0.102*s)
+		path.ClosePath()
+	}
 }

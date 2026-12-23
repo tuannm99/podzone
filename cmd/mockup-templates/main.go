@@ -14,13 +14,14 @@ import (
 	"github.com/tuannm99/podzone/internal/mockup"
 	"github.com/tuannm99/podzone/internal/mockup/application"
 	"github.com/tuannm99/podzone/internal/mockup/infrastructure/objectstore"
+	"github.com/tuannm99/podzone/internal/mockup/render"
 	"github.com/tuannm99/podzone/pkg/pdconfig"
 	"github.com/tuannm99/podzone/pkg/pdlog"
 )
 
 const usage = `usage:
-  mockup-templates draw-sample <folder>   draw the T-shirt for development
-  mockup-templates import <folder>        store the template of a folder
+  mockup-templates draw-samples <folder>  draw the products for development, each in a folder of its own
+  mockup-templates import <folder>...     store the template of each folder
   mockup-templates create-bucket          create the storage bucket when it is missing
 `
 
@@ -33,22 +34,22 @@ func main() {
 
 func run(ctx context.Context, args []string) error {
 	switch {
-	case len(args) == 2 && args[0] == "draw-sample":
-		if err := os.MkdirAll(args[1], 0o750); err != nil {
-			return err
-		}
-		return application.WriteSample(args[1])
-	case len(args) == 2 && args[0] == "import":
+	case len(args) == 2 && args[0] == "draw-samples":
+		_, err := application.WriteSamples(args[1], render.SampleProducts())
+		return err
+	case len(args) >= 2 && args[0] == "import":
 		return withServices(ctx, func(importer *application.Importer, _ *objectstore.Store) error {
-			template, created, err := importer.Import(ctx, args[1])
-			if err != nil {
-				return err
+			for _, folder := range args[1:] {
+				template, created, err := importer.Import(ctx, folder)
+				if err != nil {
+					return fmt.Errorf("%s: %w", folder, err)
+				}
+				result := "is unchanged"
+				if created {
+					result = "was imported"
+				}
+				fmt.Printf("%s version %d %s\n", template.Key, template.Version, result)
 			}
-			result := "is unchanged"
-			if created {
-				result = "was imported"
-			}
-			fmt.Printf("%s version %d %s\n", template.Key, template.Version, result)
 			return nil
 		})
 	case len(args) == 1 && args[0] == "create-bucket":

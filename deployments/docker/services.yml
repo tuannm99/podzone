@@ -11,7 +11,8 @@ x-go-dev-common: &go-dev-common
   environment:
     GOMODCACHE: /go/pkg/mod
     GOCACHE: /root/.cache/go-build
-  mem_limit: 512m
+  # The first build of a new clone compiles every library and needs more than 512 MB.
+  mem_limit: 1g
   cpus: 1.0
 
 # Profiles
@@ -163,7 +164,7 @@ services:
     # ports:
     #   - '50054:50054'
 
-  # Creates the bucket and the tables, and imports the T-shirt that we draw ourselves.
+  # Creates the bucket and the tables, and imports the products that we draw ourselves.
   mockup-setup:
     <<: *go-dev-common
     container_name: podzone-mockup-setup-dev
@@ -174,8 +175,8 @@ services:
       - |
         go build -o ./bin/mockup-templates ./cmd/mockup-templates
         ./bin/mockup-templates create-bucket
-        ./bin/mockup-templates draw-sample /tmp/sample-t-shirt
-        ./bin/mockup-templates import /tmp/sample-t-shirt
+        ./bin/mockup-templates draw-samples /tmp/samples
+        ./bin/mockup-templates import /tmp/samples/*
     environment:
       GOMODCACHE: /go/pkg/mod
       GOCACHE: /root/.cache/go-build
@@ -185,7 +186,6 @@ services:
         condition: service_healthy
       seaweedfs:
         condition: service_healthy
-    mem_limit: 1g
 
   mockup-service:
     <<: *go-dev-common
@@ -206,8 +206,6 @@ services:
         condition: service_started
     # ports:
     #   - '50055:50055'
-    # The build of the storage library needs about 450 MB.
-    mem_limit: 1g
 
   mockup-worker:
     <<: *go-dev-common
@@ -296,6 +294,8 @@ services:
     profiles: [backoffice, iam, onboarding, full]
     command: ['sh', '/workspace/scripts/dev/bootstrap_dev_stack.sh']
     environment:
+      # The first store waits for the first build of the services.
+      WAIT_SECONDS: ${WAIT_SECONDS:-600}
       TENANT_ID: ${TENANT_ID:-tenant-dev}
       TENANT_NAME: ${TENANT_NAME:-Demo POD Tenant}
       TENANT_SLUG: ${TENANT_SLUG:-tenant-dev}
@@ -538,7 +538,8 @@ services:
       # the container's musl/Alpine toolchain and the host's glibc one.
       - podzone_frontend_v2_dist:/app/dist
       - podzone_frontend_v2_angular_cache:/app/.angular
-    mem_limit: 768m
+    # Bundling the shared packages at the first start needs more than 768 MB.
+    mem_limit: 2g
     cpus: 1.5
     depends_on:
       grpc-gateway:

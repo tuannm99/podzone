@@ -108,12 +108,14 @@ CONFIG_PATH=deployments/docker/config/mockup.yml go run ./cmd/mockup-templates i
 The same content again changes nothing. Other content with the same key becomes a new
 version, and revisions keep the version they were made with.
 
-`draw-sample <folder>` draws the T-shirt that Docker dev uses. It is a drawing, not a
-photo, and only for development.
+`draw-samples <folder>` draws the products that Docker dev uses, each in a folder of its
+own: T-shirt, sweatshirt, hoodie, tote bag, mug and poster. They are drawings, not photos,
+and only for development. The print on the mug wraps around it: `displacement` moves it
+by up to 50 pixels. `import` takes several folders.
 
 ## Setup
 
-Docker dev creates the bucket and imports the sample with the one-time container
+Docker dev creates the bucket and imports the samples with the one-time container
 `mockup-setup`. Postgres creates databases only when its volume is new. With an older
 volume, run this once:
 
