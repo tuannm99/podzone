@@ -42,6 +42,7 @@ type (
 	RoutingPartnerOption             = routingctx.RoutingPartnerOption
 	RecommendRoutedOrderPartnerQuery = routingctx.RecommendRoutedOrderPartnerQuery
 	BulkUpdateRoutedOrdersCmd        = operations.BulkUpdateRoutedOrdersCmd
+	AdvanceRoutedOrderCmd            = operations.AdvanceRoutedOrderCmd
 	ForceRerouteBlockedOrderCmd      = routingctx.ForceRerouteBlockedOrderCmd
 	OpenOrderExceptionCmd            = exceptionctx.OpenOrderExceptionCmd
 	UpdateOrderExceptionStatusCmd    = operations.UpdateOrderExceptionStatusCmd

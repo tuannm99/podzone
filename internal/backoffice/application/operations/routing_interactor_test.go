@@ -347,7 +347,9 @@ func TestAdvanceRoutedOrderBlocksWhenExceptionActive(t *testing.T) {
 		ExceptionStatus: RoutedOrderExceptionStatusOpen,
 	})
 
-	_, err := interactor.AdvanceRoutedOrder(testRoutingContext(), testRoutingStoreID, "ord-blocked")
+	_, err := interactor.AdvanceRoutedOrder(testRoutingContext(), AdvanceRoutedOrderCmd{
+		StoreID: testRoutingStoreID, OrderID: "ord-blocked",
+	})
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "resolve the active exception")
 }
@@ -363,7 +365,9 @@ func TestAdvanceRoutedOrderBlocksWhenRoutingBlocked(t *testing.T) {
 		RoutingBlockReason: "all eligible partners have negative expected margin",
 	})
 
-	_, err := interactor.AdvanceRoutedOrder(testRoutingContext(), testRoutingStoreID, "ord-routing-blocked")
+	_, err := interactor.AdvanceRoutedOrder(testRoutingContext(), AdvanceRoutedOrderCmd{
+		StoreID: testRoutingStoreID, OrderID: "ord-routing-blocked",
+	})
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "resolve the routing block")
 }
@@ -379,7 +383,9 @@ func TestAdvanceRoutedOrderTransitionsQueuedToProduction(t *testing.T) {
 		Timeline: []string{"created"},
 	})
 
-	order, err := interactor.AdvanceRoutedOrder(testRoutingContext(), testRoutingStoreID, "ord-advance")
+	order, err := interactor.AdvanceRoutedOrder(testRoutingContext(), AdvanceRoutedOrderCmd{
+		StoreID: testRoutingStoreID, OrderID: "ord-advance",
+	})
 	require.NoError(t, err)
 	require.Equal(t, RoutedOrderStatusInProduction, order.Status)
 	require.Contains(t, order.Timeline[len(order.Timeline)-1], "POD production")
@@ -466,6 +472,7 @@ func TestUpdateOrderShipmentMarksDelivered(t *testing.T) {
 	order, err := interactor.UpdateOrderShipment(testRoutingContext(), UpdateOrderShipmentCmd{
 		OrderID:        "ord-delivered",
 		ShipmentStatus: RoutedOrderShipmentStatusDelivered,
+		Carrier:        "DHL",
 		Notes:          "Delivered to customer",
 	})
 	require.NoError(t, err)

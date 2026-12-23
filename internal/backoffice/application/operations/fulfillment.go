@@ -2,7 +2,6 @@ package operations
 
 import (
 	"context"
-	"strings"
 
 	fulfillmentctx "github.com/tuannm99/podzone/internal/backoffice/domain/fulfillment"
 	routingctx "github.com/tuannm99/podzone/internal/backoffice/domain/routing"
@@ -35,7 +34,7 @@ func (i *FulfillmentInteractor) UpdateOrderShipment(
 	if err != nil {
 		return nil, err
 	}
-	order, err := i.orders.GetByID(ctx, storeID, strings.TrimSpace(cmd.OrderID))
+	order, err := loadOrder(ctx, i.orders, storeID, cmd.OrderID, cmd.Version)
 	if err != nil {
 		return nil, err
 	}

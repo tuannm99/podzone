@@ -258,6 +258,9 @@ func newAggregate(rawID string) (ddd.AggregateBase, error) {
 	return ddd.NewAggregateBase(id, 0)
 }
 
+// IsStatus tells whether a settlement can have the status.
+func IsStatus(raw string) bool { return normalizeStatus(raw) != "" }
+
 func normalizeStatus(raw string) string {
 	switch strings.TrimSpace(raw) {
 	case StatusPending, StatusReconciled, StatusPaid, StatusDisputed:

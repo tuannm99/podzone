@@ -54,6 +54,8 @@ type CreateStoreInput struct {
 type ForceRerouteBlockedOrderInput struct {
 	OrderID          string `json:"orderId"`
 	PreferredPartner string `json:"preferredPartner"`
+	// The version the change is based on. Fails with CONFLICT if the order has another one.
+	Version *int `json:"version,omitempty"`
 }
 
 // An exact amount, such as `12.50` and `USD`. A field without a value is unknown.
@@ -68,6 +70,8 @@ type Mutation struct {
 type OpenOrderExceptionInput struct {
 	OrderID       string `json:"orderId"`
 	ExceptionType string `json:"exceptionType"`
+	// The version the change is based on. Fails with CONFLICT if the order has another one.
+	Version *int `json:"version,omitempty"`
 }
 
 // What one buyer ordered.
@@ -217,7 +221,9 @@ type Query struct {
 // The work of one partner for a customer order. Amounts are text for people, and
 // "TBD" when unknown.
 type RoutedOrder struct {
-	ID                     string                 `json:"id"`
+	ID string `json:"id"`
+	// Increases with every change. See `version` in the inputs.
+	Version                int                    `json:"version"`
 	CustomerOrderID        string                 `json:"customerOrderId"`
 	CandidateID            string                 `json:"candidateId"`
 	Lines                  []*OrderLine           `json:"lines"`
@@ -378,6 +384,8 @@ type StorePage struct {
 type UpdateOrderExceptionStatusInput struct {
 	OrderID string `json:"orderId"`
 	Status  string `json:"status"`
+	// The version the change is based on. Fails with CONFLICT if the order has another one.
+	Version *int `json:"version,omitempty"`
 }
 
 type UpdateOrderIssueHandlingInput struct {
@@ -385,6 +393,8 @@ type UpdateOrderIssueHandlingInput struct {
 	IssueCost       string `json:"issueCost"`
 	IssueResolution string `json:"issueResolution"`
 	Notes           string `json:"notes"`
+	// The version the change is based on. Fails with CONFLICT if the order has another one.
+	Version *int `json:"version,omitempty"`
 }
 
 type UpdateOrderQueueControlInput struct {
@@ -392,6 +402,8 @@ type UpdateOrderQueueControlInput struct {
 	OperatorAssignee string     `json:"operatorAssignee"`
 	ShipmentSLADueAt *time.Time `json:"shipmentSlaDueAt,omitempty"`
 	IssueSLADueAt    *time.Time `json:"issueSlaDueAt,omitempty"`
+	// The version the change is based on. Fails with CONFLICT if the order has another one.
+	Version *int `json:"version,omitempty"`
 }
 
 type UpdateOrderSettlementInput struct {
@@ -400,8 +412,11 @@ type UpdateOrderSettlementInput struct {
 	ShippingCost     string `json:"shippingCost"`
 	SettlementStatus string `json:"settlementStatus"`
 	Notes            string `json:"notes"`
+	// The version the change is based on. Fails with CONFLICT if the order has another one.
+	Version *int `json:"version,omitempty"`
 }
 
+// Replaces the whole shipment. Empty text clears a field.
 type UpdateOrderShipmentInput struct {
 	OrderID        string `json:"orderId"`
 	ShipmentStatus string `json:"shipmentStatus"`
@@ -409,6 +424,8 @@ type UpdateOrderShipmentInput struct {
 	TrackingNumber string `json:"trackingNumber"`
 	TrackingURL    string `json:"trackingUrl"`
 	Notes          string `json:"notes"`
+	// The version the change is based on. Fails with CONFLICT if the order has another one.
+	Version *int `json:"version,omitempty"`
 }
 
 type CollectionFilterOperator string

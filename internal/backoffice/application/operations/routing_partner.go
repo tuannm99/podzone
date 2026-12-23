@@ -75,7 +75,7 @@ func (i *RoutingInteractor) ForceRerouteBlockedOrder(
 	if err != nil {
 		return nil, err
 	}
-	order, err := i.orders.GetByID(ctx, storeID, strings.TrimSpace(cmd.OrderID))
+	order, err := loadOrder(ctx, i.orders, storeID, cmd.OrderID, cmd.Version)
 	if err != nil {
 		return nil, err
 	}

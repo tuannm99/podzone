@@ -148,6 +148,24 @@ If a product changed between reading and writing, the write is refused.
 `updateProduct` sends the `version` it read and all variants. A newer version in the
 database gives `CONFLICT`. Removing a variant that was ordered is refused.
 
+### Work on a fulfillment order
+
+`RoutedOrder.version` goes up with every change. The inputs that change one routed order,
+and `advanceRoutedOrder`, take it as an optional `version`. If the order has another
+version, the call gives `CONFLICT` and changes nothing. Without `version`, the last change
+wins. `bulkUpdateRoutedOrders` has no version.
+
+- `updateOrderShipment` stores carrier, tracking number and link as given; empty clears
+  them. "In transit" and "delivered" need a carrier and mark the order as shipped. A
+  shipped order cannot go back to "awaiting label" or "label ready". The link must start
+  with `http://` or `https://`.
+- A new exception is refused while one is open or escalated.
+- `settlementStatus` is one of `pending`, `reconciled`, `paid` and `disputed`.
+
+A wrong value gives `BAD_USER_INPUT` with `field`, a step that the state does not allow
+gives `FAILED_PRECONDITION`. Rules and screens:
+[PZEP-0027](../../../09-pzep/PZEP-0027-fulfillment-operations.md).
+
 ### Open Order Exception → Update Exception Status
 
 ```mermaid

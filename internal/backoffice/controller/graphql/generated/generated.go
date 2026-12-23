@@ -54,7 +54,7 @@ type ComplexityRoot struct {
 
 	Mutation struct {
 		ActivateStore              func(childComplexity int, id string) int
-		AdvanceRoutedOrder         func(childComplexity int, id string) int
+		AdvanceRoutedOrder         func(childComplexity int, id string, version *int) int
 		ApproveProductDesign       func(childComplexity int, productID string, revisionID string) int
 		BulkUpdateRoutedOrders     func(childComplexity int, input model.BulkUpdateRoutedOrdersInput) int
 		CreateOrder                func(childComplexity int, input model.CreateOrderInput) int
@@ -224,6 +224,7 @@ type ComplexityRoot struct {
 		Timeline               func(childComplexity int) int
 		Total                  func(childComplexity int) int
 		UpdatedAt              func(childComplexity int) int
+		Version                func(childComplexity int) int
 	}
 
 	RoutedOrderActivity struct {
@@ -321,7 +322,7 @@ type MutationResolver interface {
 	ApproveProductDesign(ctx context.Context, productID string, revisionID string) (*model.Product, error)
 	CreateOrder(ctx context.Context, input model.CreateOrderInput) (*model.Order, error)
 	ForceRerouteBlockedOrder(ctx context.Context, input model.ForceRerouteBlockedOrderInput) (*model.RoutedOrder, error)
-	AdvanceRoutedOrder(ctx context.Context, id string) (*model.RoutedOrder, error)
+	AdvanceRoutedOrder(ctx context.Context, id string, version *int) (*model.RoutedOrder, error)
 	OpenOrderException(ctx context.Context, input model.OpenOrderExceptionInput) (*model.RoutedOrder, error)
 	UpdateOrderExceptionStatus(ctx context.Context, input model.UpdateOrderExceptionStatusInput) (*model.RoutedOrder, error)
 	UpdateOrderShipment(ctx context.Context, input model.UpdateOrderShipmentInput) (*model.RoutedOrder, error)
@@ -398,7 +399,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.complexity.Mutation.AdvanceRoutedOrder(childComplexity, args["id"].(string)), true
+		return e.complexity.Mutation.AdvanceRoutedOrder(childComplexity, args["id"].(string), args["version"].(*int)), true
 	case "Mutation.approveProductDesign":
 		if e.complexity.Mutation.ApproveProductDesign == nil {
 			break
@@ -1346,6 +1347,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.RoutedOrder.UpdatedAt(childComplexity), true
+	case "RoutedOrder.version":
+		if e.complexity.RoutedOrder.Version == nil {
+			break
+		}
+
+		return e.complexity.RoutedOrder.Version(childComplexity), true
 
 	case "RoutedOrderActivity.actor":
 		if e.complexity.RoutedOrderActivity.Actor == nil {
@@ -2134,6 +2141,8 @@ The work of one partner for a customer order. Amounts are text for people, and
 """
 type RoutedOrder {
   id: ID!
+  "Increases with every change. See ` + "`" + `version` + "`" + ` in the inputs."
+  version: Int!
   customerOrderId: ID!
   candidateId: ID! @deprecated(reason: "Use lines.")
   lines: [OrderLine!]!
@@ -2180,18 +2189,25 @@ input RoutedOrderRecommendationInput {
 input OpenOrderExceptionInput {
   orderId: ID!
   exceptionType: String!
+  "The version the change is based on. Fails with CONFLICT if the order has another one."
+  version: Int
 }
 
 input ForceRerouteBlockedOrderInput {
   orderId: ID!
   preferredPartner: String!
+  "The version the change is based on. Fails with CONFLICT if the order has another one."
+  version: Int
 }
 
 input UpdateOrderExceptionStatusInput {
   orderId: ID!
   status: String!
+  "The version the change is based on. Fails with CONFLICT if the order has another one."
+  version: Int
 }
 
+"Replaces the whole shipment. Empty text clears a field."
 input UpdateOrderShipmentInput {
   orderId: ID!
   shipmentStatus: String!
@@ -2199,6 +2215,8 @@ input UpdateOrderShipmentInput {
   trackingNumber: String!
   trackingUrl: String!
   notes: String!
+  "The version the change is based on. Fails with CONFLICT if the order has another one."
+  version: Int
 }
 
 input UpdateOrderSettlementInput {
@@ -2207,6 +2225,8 @@ input UpdateOrderSettlementInput {
   shippingCost: String!
   settlementStatus: String!
   notes: String!
+  "The version the change is based on. Fails with CONFLICT if the order has another one."
+  version: Int
 }
 
 input UpdateOrderIssueHandlingInput {
@@ -2214,6 +2234,8 @@ input UpdateOrderIssueHandlingInput {
   issueCost: String!
   issueResolution: String!
   notes: String!
+  "The version the change is based on. Fails with CONFLICT if the order has another one."
+  version: Int
 }
 
 input UpdateOrderQueueControlInput {
@@ -2221,6 +2243,8 @@ input UpdateOrderQueueControlInput {
   operatorAssignee: String!
   shipmentSlaDueAt: Time
   issueSlaDueAt: Time
+  "The version the change is based on. Fails with CONFLICT if the order has another one."
+  version: Int
 }
 
 input BulkUpdateRoutedOrdersInput {
@@ -2254,7 +2278,8 @@ extend type Query {
 
 extend type Mutation {
   forceRerouteBlockedOrder(input: ForceRerouteBlockedOrderInput!): RoutedOrder!
-  advanceRoutedOrder(id: ID!): RoutedOrder!
+  "Fails with CONFLICT if ` + "`" + `version` + "`" + ` is given and the order has another one."
+  advanceRoutedOrder(id: ID!, version: Int): RoutedOrder!
   openOrderException(input: OpenOrderExceptionInput!): RoutedOrder!
   updateOrderExceptionStatus(
     input: UpdateOrderExceptionStatusInput!
@@ -2324,6 +2349,11 @@ func (ec *executionContext) field_Mutation_advanceRoutedOrder_args(ctx context.C
 		return nil, err
 	}
 	args["id"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "version", ec.unmarshalOInt2ᚖint)
+	if err != nil {
+		return nil, err
+	}
+	args["version"] = arg1
 	return args, nil
 }
 
@@ -3106,6 +3136,8 @@ func (ec *executionContext) fieldContext_Mutation_forceRerouteBlockedOrder(ctx c
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "version":
+				return ec.fieldContext_RoutedOrder_version(ctx, field)
 			case "customerOrderId":
 				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
@@ -3204,7 +3236,7 @@ func (ec *executionContext) _Mutation_advanceRoutedOrder(ctx context.Context, fi
 		ec.fieldContext_Mutation_advanceRoutedOrder,
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.resolvers.Mutation().AdvanceRoutedOrder(ctx, fc.Args["id"].(string))
+			return ec.resolvers.Mutation().AdvanceRoutedOrder(ctx, fc.Args["id"].(string), fc.Args["version"].(*int))
 		},
 		nil,
 		ec.marshalNRoutedOrder2ᚖgithubᚗcomᚋtuannm99ᚋpodzoneᚋinternalᚋbackofficeᚋcontrollerᚋgraphqlᚋgeneratedᚋmodelᚐRoutedOrder,
@@ -3223,6 +3255,8 @@ func (ec *executionContext) fieldContext_Mutation_advanceRoutedOrder(ctx context
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "version":
+				return ec.fieldContext_RoutedOrder_version(ctx, field)
 			case "customerOrderId":
 				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
@@ -3340,6 +3374,8 @@ func (ec *executionContext) fieldContext_Mutation_openOrderException(ctx context
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "version":
+				return ec.fieldContext_RoutedOrder_version(ctx, field)
 			case "customerOrderId":
 				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
@@ -3457,6 +3493,8 @@ func (ec *executionContext) fieldContext_Mutation_updateOrderExceptionStatus(ctx
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "version":
+				return ec.fieldContext_RoutedOrder_version(ctx, field)
 			case "customerOrderId":
 				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
@@ -3574,6 +3612,8 @@ func (ec *executionContext) fieldContext_Mutation_updateOrderShipment(ctx contex
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "version":
+				return ec.fieldContext_RoutedOrder_version(ctx, field)
 			case "customerOrderId":
 				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
@@ -3691,6 +3731,8 @@ func (ec *executionContext) fieldContext_Mutation_updateOrderSettlement(ctx cont
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "version":
+				return ec.fieldContext_RoutedOrder_version(ctx, field)
 			case "customerOrderId":
 				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
@@ -3808,6 +3850,8 @@ func (ec *executionContext) fieldContext_Mutation_updateOrderIssueHandling(ctx c
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "version":
+				return ec.fieldContext_RoutedOrder_version(ctx, field)
 			case "customerOrderId":
 				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
@@ -3925,6 +3969,8 @@ func (ec *executionContext) fieldContext_Mutation_updateOrderQueueControl(ctx co
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "version":
+				return ec.fieldContext_RoutedOrder_version(ctx, field)
 			case "customerOrderId":
 				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
@@ -4042,6 +4088,8 @@ func (ec *executionContext) fieldContext_Mutation_bulkUpdateRoutedOrders(ctx con
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "version":
+				return ec.fieldContext_RoutedOrder_version(ctx, field)
 			case "customerOrderId":
 				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
@@ -4881,6 +4929,8 @@ func (ec *executionContext) fieldContext_Order_fulfillmentOrders(_ context.Conte
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "version":
+				return ec.fieldContext_RoutedOrder_version(ctx, field)
 			case "customerOrderId":
 				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
@@ -7432,6 +7482,35 @@ func (ec *executionContext) fieldContext_RoutedOrder_id(_ context.Context, field
 	return fc, nil
 }
 
+func (ec *executionContext) _RoutedOrder_version(ctx context.Context, field graphql.CollectedField, obj *model.RoutedOrder) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RoutedOrder_version,
+		func(ctx context.Context) (any, error) {
+			return obj.Version, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RoutedOrder_version(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RoutedOrder",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _RoutedOrder_customerOrderId(ctx context.Context, field graphql.CollectedField, obj *model.RoutedOrder) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -9011,6 +9090,8 @@ func (ec *executionContext) fieldContext_RoutedOrderPage_items(_ context.Context
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_RoutedOrder_id(ctx, field)
+			case "version":
+				return ec.fieldContext_RoutedOrder_version(ctx, field)
 			case "customerOrderId":
 				return ec.fieldContext_RoutedOrder_customerOrderId(ctx, field)
 			case "candidateId":
@@ -12034,7 +12115,7 @@ func (ec *executionContext) unmarshalInputForceRerouteBlockedOrderInput(ctx cont
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"orderId", "preferredPartner"}
+	fieldsInOrder := [...]string{"orderId", "preferredPartner", "version"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -12055,6 +12136,13 @@ func (ec *executionContext) unmarshalInputForceRerouteBlockedOrderInput(ctx cont
 				return it, err
 			}
 			it.PreferredPartner = data
+		case "version":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("version"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Version = data
 		}
 	}
 
@@ -12068,7 +12156,7 @@ func (ec *executionContext) unmarshalInputOpenOrderExceptionInput(ctx context.Co
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"orderId", "exceptionType"}
+	fieldsInOrder := [...]string{"orderId", "exceptionType", "version"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -12089,6 +12177,13 @@ func (ec *executionContext) unmarshalInputOpenOrderExceptionInput(ctx context.Co
 				return it, err
 			}
 			it.ExceptionType = data
+		case "version":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("version"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Version = data
 		}
 	}
 
@@ -12473,7 +12568,7 @@ func (ec *executionContext) unmarshalInputUpdateOrderExceptionStatusInput(ctx co
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"orderId", "status"}
+	fieldsInOrder := [...]string{"orderId", "status", "version"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -12494,6 +12589,13 @@ func (ec *executionContext) unmarshalInputUpdateOrderExceptionStatusInput(ctx co
 				return it, err
 			}
 			it.Status = data
+		case "version":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("version"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Version = data
 		}
 	}
 
@@ -12507,7 +12609,7 @@ func (ec *executionContext) unmarshalInputUpdateOrderIssueHandlingInput(ctx cont
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"orderId", "issueCost", "issueResolution", "notes"}
+	fieldsInOrder := [...]string{"orderId", "issueCost", "issueResolution", "notes", "version"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -12542,6 +12644,13 @@ func (ec *executionContext) unmarshalInputUpdateOrderIssueHandlingInput(ctx cont
 				return it, err
 			}
 			it.Notes = data
+		case "version":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("version"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Version = data
 		}
 	}
 
@@ -12555,7 +12664,7 @@ func (ec *executionContext) unmarshalInputUpdateOrderQueueControlInput(ctx conte
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"orderId", "operatorAssignee", "shipmentSlaDueAt", "issueSlaDueAt"}
+	fieldsInOrder := [...]string{"orderId", "operatorAssignee", "shipmentSlaDueAt", "issueSlaDueAt", "version"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -12590,6 +12699,13 @@ func (ec *executionContext) unmarshalInputUpdateOrderQueueControlInput(ctx conte
 				return it, err
 			}
 			it.IssueSLADueAt = data
+		case "version":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("version"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Version = data
 		}
 	}
 
@@ -12603,7 +12719,7 @@ func (ec *executionContext) unmarshalInputUpdateOrderSettlementInput(ctx context
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"orderId", "fulfillmentCost", "shippingCost", "settlementStatus", "notes"}
+	fieldsInOrder := [...]string{"orderId", "fulfillmentCost", "shippingCost", "settlementStatus", "notes", "version"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -12645,6 +12761,13 @@ func (ec *executionContext) unmarshalInputUpdateOrderSettlementInput(ctx context
 				return it, err
 			}
 			it.Notes = data
+		case "version":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("version"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Version = data
 		}
 	}
 
@@ -12658,7 +12781,7 @@ func (ec *executionContext) unmarshalInputUpdateOrderShipmentInput(ctx context.C
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"orderId", "shipmentStatus", "carrier", "trackingNumber", "trackingUrl", "notes"}
+	fieldsInOrder := [...]string{"orderId", "shipmentStatus", "carrier", "trackingNumber", "trackingUrl", "notes", "version"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -12707,6 +12830,13 @@ func (ec *executionContext) unmarshalInputUpdateOrderShipmentInput(ctx context.C
 				return it, err
 			}
 			it.Notes = data
+		case "version":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("version"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Version = data
 		}
 	}
 
@@ -13820,6 +13950,11 @@ func (ec *executionContext) _RoutedOrder(ctx context.Context, sel ast.SelectionS
 			out.Values[i] = graphql.MarshalString("RoutedOrder")
 		case "id":
 			out.Values[i] = ec._RoutedOrder_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "version":
+			out.Values[i] = ec._RoutedOrder_version(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"context"
 	"strings"
 	"time"
 
@@ -11,6 +12,24 @@ import (
 	settlemententity "github.com/tuannm99/podzone/internal/backoffice/domain/settlement"
 	"github.com/tuannm99/podzone/pkg/ddd"
 )
+
+// loadOrder refuses an order that has another version than the one the caller saw.
+func loadOrder(
+	ctx context.Context,
+	orders routingctx.OrderRoutingRepository,
+	storeID string,
+	orderID string,
+	version *ddd.Version,
+) (*routingctx.RoutedOrder, error) {
+	order, err := orders.GetByID(ctx, storeID, strings.TrimSpace(orderID))
+	if err != nil {
+		return nil, err
+	}
+	if version != nil && *version != order.AggregateVersion {
+		return nil, ddd.ErrVersionConflict
+	}
+	return order, nil
+}
 
 func advanceRoutedOrder(
 	o *routingctx.RoutedOrder,

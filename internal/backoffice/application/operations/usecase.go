@@ -13,6 +13,7 @@ import (
 
 type (
 	CreateOrderCmd                = orderctx.CreateOrderCmd
+	AdvanceRoutedOrderCmd         = orderctx.AdvanceFulfillmentOrderCmd
 	OpenOrderExceptionCmd         = exceptionctx.OpenOrderExceptionCmd
 	UpdateOrderExceptionStatusCmd = exceptionctx.UpdateOrderExceptionStatusCmd
 	UpdateOrderShipmentCmd        = fulfillmentctx.UpdateOrderShipmentCmd
@@ -40,7 +41,7 @@ type OrderRoutingUsecase interface {
 		ctx context.Context,
 		query routingctx.RoutedOrderActivityFeedQuery,
 	) (*routingctx.RoutedOrderActivityFeedPage, error)
-	AdvanceRoutedOrder(ctx context.Context, storeID, orderID string) (*routingctx.RoutedOrder, error)
+	AdvanceRoutedOrder(ctx context.Context, cmd AdvanceRoutedOrderCmd) (*routingctx.RoutedOrder, error)
 	OpenOrderException(ctx context.Context, cmd OpenOrderExceptionCmd) (*routingctx.RoutedOrder, error)
 	UpdateOrderExceptionStatus(
 		ctx context.Context,

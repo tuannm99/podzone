@@ -22,6 +22,7 @@ func (r *mutationResolver) ForceRerouteBlockedOrder(ctx context.Context, input m
 	order, err := r.OrderRoutingUsecase.ForceRerouteBlockedOrder(ctx, routingctx.ForceRerouteBlockedOrderCmd{
 		StoreID:          storeID,
 		OrderID:          input.OrderID,
+		Version:          expectedVersion(input.Version),
 		PreferredPartner: input.PreferredPartner,
 	})
 	if err != nil {
@@ -31,12 +32,16 @@ func (r *mutationResolver) ForceRerouteBlockedOrder(ctx context.Context, input m
 }
 
 // AdvanceRoutedOrder is the resolver for the advanceRoutedOrder field.
-func (r *mutationResolver) AdvanceRoutedOrder(ctx context.Context, id string) (*model.RoutedOrder, error) {
+func (r *mutationResolver) AdvanceRoutedOrder(ctx context.Context, id string, version *int) (*model.RoutedOrder, error) {
 	storeID, err := requiredStoreID(ctx)
 	if err != nil {
 		return nil, err
 	}
-	order, err := r.OrderRoutingUsecase.AdvanceRoutedOrder(ctx, storeID, id)
+	order, err := r.OrderRoutingUsecase.AdvanceRoutedOrder(ctx, backofficeoperations.AdvanceRoutedOrderCmd{
+		StoreID: storeID,
+		OrderID: id,
+		Version: expectedVersion(version),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -52,6 +57,7 @@ func (r *mutationResolver) OpenOrderException(ctx context.Context, input model.O
 	order, err := r.OrderRoutingUsecase.OpenOrderException(ctx, backofficeoperations.OpenOrderExceptionCmd{
 		StoreID:       storeID,
 		OrderID:       input.OrderID,
+		Version:       expectedVersion(input.Version),
 		ExceptionType: input.ExceptionType,
 	})
 	if err != nil {
@@ -69,6 +75,7 @@ func (r *mutationResolver) UpdateOrderExceptionStatus(ctx context.Context, input
 	order, err := r.OrderRoutingUsecase.UpdateOrderExceptionStatus(ctx, backofficeoperations.UpdateOrderExceptionStatusCmd{
 		StoreID: storeID,
 		OrderID: input.OrderID,
+		Version: expectedVersion(input.Version),
 		Status:  input.Status,
 	})
 	if err != nil {
@@ -86,6 +93,7 @@ func (r *mutationResolver) UpdateOrderShipment(ctx context.Context, input model.
 	order, err := r.OrderRoutingUsecase.UpdateOrderShipment(ctx, backofficeoperations.UpdateOrderShipmentCmd{
 		StoreID:        storeID,
 		OrderID:        input.OrderID,
+		Version:        expectedVersion(input.Version),
 		ShipmentStatus: input.ShipmentStatus,
 		Carrier:        input.Carrier,
 		TrackingNumber: input.TrackingNumber,
@@ -107,6 +115,7 @@ func (r *mutationResolver) UpdateOrderSettlement(ctx context.Context, input mode
 	order, err := r.OrderRoutingUsecase.UpdateOrderSettlement(ctx, backofficeoperations.UpdateOrderSettlementCmd{
 		StoreID:          storeID,
 		OrderID:          input.OrderID,
+		Version:          expectedVersion(input.Version),
 		FulfillmentCost:  input.FulfillmentCost,
 		ShippingCost:     input.ShippingCost,
 		SettlementStatus: input.SettlementStatus,
@@ -127,6 +136,7 @@ func (r *mutationResolver) UpdateOrderIssueHandling(ctx context.Context, input m
 	order, err := r.OrderRoutingUsecase.UpdateOrderIssueHandling(ctx, backofficeoperations.UpdateOrderIssueHandlingCmd{
 		StoreID:         storeID,
 		OrderID:         input.OrderID,
+		Version:         expectedVersion(input.Version),
 		IssueCost:       input.IssueCost,
 		IssueResolution: input.IssueResolution,
 		Notes:           input.Notes,
@@ -146,6 +156,7 @@ func (r *mutationResolver) UpdateOrderQueueControl(ctx context.Context, input mo
 	order, err := r.OrderRoutingUsecase.UpdateOrderQueueControl(ctx, backofficeoperations.UpdateOrderQueueControlCmd{
 		StoreID:          storeID,
 		OrderID:          input.OrderID,
+		Version:          expectedVersion(input.Version),
 		OperatorAssignee: input.OperatorAssignee,
 		ShipmentSlaDueAt: input.ShipmentSLADueAt,
 		IssueSlaDueAt:    input.IssueSLADueAt,

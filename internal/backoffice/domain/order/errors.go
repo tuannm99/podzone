@@ -1,6 +1,9 @@
 package order
 
-import "github.com/tuannm99/podzone/pkg/ddd"
+import (
+	"github.com/tuannm99/podzone/internal/backoffice/domain/shared"
+	"github.com/tuannm99/podzone/pkg/ddd"
+)
 
 var (
 	ErrOrderIDRequired      = ddd.NewDomainError("ORDER_ID_REQUIRED", "fulfillment order id is required")
@@ -14,19 +17,16 @@ var (
 		"ORDER_ROUTING_REASON_REQUIRED",
 		"routing block reason is required when partner is empty",
 	)
-	ErrActiveException = ddd.NewDomainError(
-		"ORDER_ACTIVE_EXCEPTION",
-		"resolve the active exception before advancing the routed order",
-	)
-	ErrRoutingBlocked = ddd.NewDomainError(
-		"ORDER_ROUTING_BLOCKED",
-		"resolve the routing block before advancing the routed order",
-	)
-	ErrStatusInvalid           = ddd.NewDomainError("ORDER_STATUS_INVALID", "invalid fulfillment order status")
-	ErrSettlementStatusInvalid = ddd.NewDomainError(
-		"ORDER_SETTLEMENT_STATUS_INVALID",
-		"invalid settlement status",
-	)
+	ErrStatusInvalid = ddd.NewDomainError("ORDER_STATUS_INVALID", "invalid fulfillment order status")
+
+	ErrActiveException = &shared.PreconditionError{
+		Message: "resolve the active exception before advancing the routed order",
+	}
+	ErrRoutingBlocked = &shared.PreconditionError{
+		Message: "resolve the routing block before advancing the routed order",
+	}
+	ErrSettlementStatusInvalid = shared.NewFieldError("settlementStatus", "invalid settlement status")
+
 	ErrNotRoutingBlocked = ddd.NewDomainError(
 		"ORDER_NOT_ROUTING_BLOCKED",
 		"fulfillment order is not routing blocked",

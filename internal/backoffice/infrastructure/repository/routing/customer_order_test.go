@@ -141,12 +141,14 @@ func TestOrderSplitIntoFulfillmentOrdersThatShipSeparately(t *testing.T) {
 	var group sync.WaitGroup
 	errs := make([]error, 2)
 	for index, id := range []string{posters.ID, shirts.ID} {
-		group.Go(func() { _, errs[index] = f.orders.AdvanceRoutedOrder(f.ctx, "", id) })
+		group.Go(func() {
+			_, errs[index] = f.orders.AdvanceRoutedOrder(f.ctx, operations.AdvanceRoutedOrderCmd{OrderID: id})
+		})
 	}
 	group.Wait()
 	require.NoError(t, errs[0])
 	require.NoError(t, errs[1])
-	_, err = f.orders.AdvanceRoutedOrder(f.ctx, "", shirts.ID)
+	_, err = f.orders.AdvanceRoutedOrder(f.ctx, operations.AdvanceRoutedOrderCmd{OrderID: shirts.ID})
 	require.NoError(t, err)
 
 	order, err = f.orders.GetOrder(f.ctx, "", created.ID)

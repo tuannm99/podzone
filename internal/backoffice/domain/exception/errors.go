@@ -1,17 +1,17 @@
 package exception
 
-import "github.com/tuannm99/podzone/pkg/ddd"
+import (
+	"github.com/tuannm99/podzone/internal/backoffice/domain/shared"
+	"github.com/tuannm99/podzone/pkg/ddd"
+)
 
 var (
 	ErrOrderIDRequired = ddd.NewDomainError("EXCEPTION_ORDER_ID_REQUIRED", "order id is required")
-	ErrStatusInvalid   = ddd.NewDomainError("EXCEPTION_STATUS_INVALID", "invalid exception status")
-	ErrTypeInvalid     = ddd.NewDomainError("EXCEPTION_TYPE_INVALID", "invalid exception type")
-	ErrNoActiveType    = ddd.NewDomainError(
-		"EXCEPTION_TYPE_MISSING",
-		"routed order has no active exception type",
-	)
-	ErrResolvedCannotReopen = ddd.NewDomainError(
-		"EXCEPTION_RESOLVED",
-		"resolved exception cannot be reopened by status update",
-	)
+
+	ErrStatusInvalid = shared.NewFieldError("status", "invalid exception status")
+	ErrTypeInvalid   = shared.NewFieldError("exceptionType", "invalid exception type")
+
+	ErrNoActiveType         = &shared.PreconditionError{Message: "the order has no issue"}
+	ErrAlreadyActive        = &shared.PreconditionError{Message: "the order has an issue that is not resolved"}
+	ErrResolvedCannotReopen = &shared.PreconditionError{Message: "a resolved issue cannot be reopened; report a new one"}
 )

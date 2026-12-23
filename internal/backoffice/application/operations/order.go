@@ -2,11 +2,12 @@ package operations
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	orderctx "github.com/tuannm99/podzone/internal/backoffice/domain/order"
 	routingctx "github.com/tuannm99/podzone/internal/backoffice/domain/routing"
+	settlementctx "github.com/tuannm99/podzone/internal/backoffice/domain/settlement"
+	"github.com/tuannm99/podzone/internal/backoffice/domain/shared"
 	"github.com/tuannm99/podzone/pkg/collection"
 	"github.com/tuannm99/podzone/pkg/ddd"
 )
@@ -44,7 +45,7 @@ func (i *OrderInteractor) AdvanceFulfillmentOrder(
 	if err != nil {
 		return nil, err
 	}
-	order, err := i.orders.GetByID(ctx, storeID, strings.TrimSpace(cmd.OrderID))
+	order, err := loadOrder(ctx, i.orders, storeID, cmd.OrderID, cmd.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +76,7 @@ func (i *OrderInteractor) UpdateOrderQueueControl(
 	if err != nil {
 		return nil, err
 	}
-	order, err := i.orders.GetByID(ctx, storeID, strings.TrimSpace(cmd.OrderID))
+	order, err := loadOrder(ctx, i.orders, storeID, cmd.OrderID, cmd.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -111,10 +112,13 @@ func (i *OrderInteractor) BulkUpdateOrders(
 		return nil, err
 	}
 	if len(cmd.OrderIDs) == 0 {
-		return nil, fmt.Errorf("at least one routed order id is required")
+		return nil, shared.NewFieldError("orderIds", "at least one routed order id is required")
 	}
 	if cmd.OperatorAssignee == nil && cmd.ShipmentSlaDueAt == nil && cmd.SettlementStatus == nil {
-		return nil, fmt.Errorf("at least one bulk update field is required")
+		return nil, shared.NewFieldError("input", "at least one bulk update field is required")
+	}
+	if cmd.SettlementStatus != nil && !settlementctx.IsStatus(*cmd.SettlementStatus) {
+		return nil, orderctx.ErrSettlementStatusInvalid
 	}
 
 	updated := make([]routingctx.RoutedOrder, 0, len(cmd.OrderIDs))

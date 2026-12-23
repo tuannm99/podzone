@@ -90,6 +90,8 @@ The work of one partner for a customer order. Amounts are text for people, and
 """
 type RoutedOrder {
   id: ID!
+  "Increases with every change. See `version` in the inputs."
+  version: Int!
   customerOrderId: ID!
   candidateId: ID! @deprecated(reason: "Use lines.")
   lines: [OrderLine!]!
@@ -136,18 +138,25 @@ input RoutedOrderRecommendationInput {
 input OpenOrderExceptionInput {
   orderId: ID!
   exceptionType: String!
+  "The version the change is based on. Fails with CONFLICT if the order has another one."
+  version: Int
 }
 
 input ForceRerouteBlockedOrderInput {
   orderId: ID!
   preferredPartner: String!
+  "The version the change is based on. Fails with CONFLICT if the order has another one."
+  version: Int
 }
 
 input UpdateOrderExceptionStatusInput {
   orderId: ID!
   status: String!
+  "The version the change is based on. Fails with CONFLICT if the order has another one."
+  version: Int
 }
 
+"Replaces the whole shipment. Empty text clears a field."
 input UpdateOrderShipmentInput {
   orderId: ID!
   shipmentStatus: String!
@@ -155,6 +164,8 @@ input UpdateOrderShipmentInput {
   trackingNumber: String!
   trackingUrl: String!
   notes: String!
+  "The version the change is based on. Fails with CONFLICT if the order has another one."
+  version: Int
 }
 
 input UpdateOrderSettlementInput {
@@ -163,6 +174,8 @@ input UpdateOrderSettlementInput {
   shippingCost: String!
   settlementStatus: String!
   notes: String!
+  "The version the change is based on. Fails with CONFLICT if the order has another one."
+  version: Int
 }
 
 input UpdateOrderIssueHandlingInput {
@@ -170,6 +183,8 @@ input UpdateOrderIssueHandlingInput {
   issueCost: String!
   issueResolution: String!
   notes: String!
+  "The version the change is based on. Fails with CONFLICT if the order has another one."
+  version: Int
 }
 
 input UpdateOrderQueueControlInput {
@@ -177,6 +192,8 @@ input UpdateOrderQueueControlInput {
   operatorAssignee: String!
   shipmentSlaDueAt: Time
   issueSlaDueAt: Time
+  "The version the change is based on. Fails with CONFLICT if the order has another one."
+  version: Int
 }
 
 input BulkUpdateRoutedOrdersInput {
@@ -210,7 +227,8 @@ extend type Query {
 
 extend type Mutation {
   forceRerouteBlockedOrder(input: ForceRerouteBlockedOrderInput!): RoutedOrder!
-  advanceRoutedOrder(id: ID!): RoutedOrder!
+  "Fails with CONFLICT if `version` is given and the order has another one."
+  advanceRoutedOrder(id: ID!, version: Int): RoutedOrder!
   openOrderException(input: OpenOrderExceptionInput!): RoutedOrder!
   updateOrderExceptionStatus(
     input: UpdateOrderExceptionStatusInput!

@@ -79,10 +79,13 @@ GraphQL-only (no REST/gRPC inbound). Schema:
 | `routedOrderActivities(input)` | Query | Paginated activity feed |
 | `routedOrderRecommendation(input)` | Query | How lines for a country would be routed |
 | `forceRerouteBlockedOrder(input)` | Mutation | |
-| `advanceRoutedOrder(id)` | Mutation | |
+| `advanceRoutedOrder(id, version)` | Mutation | Starts production, then marks as shipped |
 | `openOrderException(input)` / `updateOrderExceptionStatus(input)` | Mutation | |
 | `updateOrderShipment(input)` / `updateOrderSettlement(input)` / `updateOrderIssueHandling(input)` / `updateOrderQueueControl(input)` | Mutation | |
 | `bulkUpdateRoutedOrders(input)` | Mutation | |
+
+Every change of one routed order takes an optional `version`, see
+[Work on a fulfillment order](./api-design.md#work-on-a-fulfillment-order).
 
 Permission mapping per field lives in `tenant_middleware.go`
 (`permissionForField`) — see Security below.

@@ -41,8 +41,8 @@ func (_m *MockOrderRoutingUsecase) EXPECT() *MockOrderRoutingUsecase_Expecter {
 }
 
 // AdvanceRoutedOrder provides a mock function for the type MockOrderRoutingUsecase
-func (_mock *MockOrderRoutingUsecase) AdvanceRoutedOrder(ctx context.Context, storeID string, orderID string) (*routing.RoutedOrder, error) {
-	ret := _mock.Called(ctx, storeID, orderID)
+func (_mock *MockOrderRoutingUsecase) AdvanceRoutedOrder(ctx context.Context, cmd operations.AdvanceRoutedOrderCmd) (*routing.RoutedOrder, error) {
+	ret := _mock.Called(ctx, cmd)
 
 	if len(ret) == 0 {
 		panic("no return value specified for AdvanceRoutedOrder")
@@ -50,18 +50,18 @@ func (_mock *MockOrderRoutingUsecase) AdvanceRoutedOrder(ctx context.Context, st
 
 	var r0 *routing.RoutedOrder
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*routing.RoutedOrder, error)); ok {
-		return returnFunc(ctx, storeID, orderID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, operations.AdvanceRoutedOrderCmd) (*routing.RoutedOrder, error)); ok {
+		return returnFunc(ctx, cmd)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *routing.RoutedOrder); ok {
-		r0 = returnFunc(ctx, storeID, orderID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, operations.AdvanceRoutedOrderCmd) *routing.RoutedOrder); ok {
+		r0 = returnFunc(ctx, cmd)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*routing.RoutedOrder)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
-		r1 = returnFunc(ctx, storeID, orderID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, operations.AdvanceRoutedOrderCmd) error); ok {
+		r1 = returnFunc(ctx, cmd)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -75,30 +75,24 @@ type MockOrderRoutingUsecase_AdvanceRoutedOrder_Call struct {
 
 // AdvanceRoutedOrder is a helper method to define mock.On call
 //   - ctx context.Context
-//   - storeID string
-//   - orderID string
-func (_e *MockOrderRoutingUsecase_Expecter) AdvanceRoutedOrder(ctx interface{}, storeID interface{}, orderID interface{}) *MockOrderRoutingUsecase_AdvanceRoutedOrder_Call {
-	return &MockOrderRoutingUsecase_AdvanceRoutedOrder_Call{Call: _e.mock.On("AdvanceRoutedOrder", ctx, storeID, orderID)}
+//   - cmd operations.AdvanceRoutedOrderCmd
+func (_e *MockOrderRoutingUsecase_Expecter) AdvanceRoutedOrder(ctx interface{}, cmd interface{}) *MockOrderRoutingUsecase_AdvanceRoutedOrder_Call {
+	return &MockOrderRoutingUsecase_AdvanceRoutedOrder_Call{Call: _e.mock.On("AdvanceRoutedOrder", ctx, cmd)}
 }
 
-func (_c *MockOrderRoutingUsecase_AdvanceRoutedOrder_Call) Run(run func(ctx context.Context, storeID string, orderID string)) *MockOrderRoutingUsecase_AdvanceRoutedOrder_Call {
+func (_c *MockOrderRoutingUsecase_AdvanceRoutedOrder_Call) Run(run func(ctx context.Context, cmd operations.AdvanceRoutedOrderCmd)) *MockOrderRoutingUsecase_AdvanceRoutedOrder_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 string
+		var arg1 operations.AdvanceRoutedOrderCmd
 		if args[1] != nil {
-			arg1 = args[1].(string)
-		}
-		var arg2 string
-		if args[2] != nil {
-			arg2 = args[2].(string)
+			arg1 = args[1].(operations.AdvanceRoutedOrderCmd)
 		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
@@ -109,7 +103,7 @@ func (_c *MockOrderRoutingUsecase_AdvanceRoutedOrder_Call) Return(routedOrder *r
 	return _c
 }
 
-func (_c *MockOrderRoutingUsecase_AdvanceRoutedOrder_Call) RunAndReturn(run func(ctx context.Context, storeID string, orderID string) (*routing.RoutedOrder, error)) *MockOrderRoutingUsecase_AdvanceRoutedOrder_Call {
+func (_c *MockOrderRoutingUsecase_AdvanceRoutedOrder_Call) RunAndReturn(run func(ctx context.Context, cmd operations.AdvanceRoutedOrderCmd) (*routing.RoutedOrder, error)) *MockOrderRoutingUsecase_AdvanceRoutedOrder_Call {
 	_c.Call.Return(run)
 	return _c
 }

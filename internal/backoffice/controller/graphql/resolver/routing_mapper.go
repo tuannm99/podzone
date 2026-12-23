@@ -9,6 +9,7 @@ import (
 	orderctx "github.com/tuannm99/podzone/internal/backoffice/domain/order"
 	routingentity "github.com/tuannm99/podzone/internal/backoffice/domain/routing"
 	"github.com/tuannm99/podzone/internal/backoffice/runtime/scope"
+	"github.com/tuannm99/podzone/pkg/ddd"
 )
 
 func toGraphQLRoutedOrder(order routingentity.RoutedOrder) *model.RoutedOrder {
@@ -31,6 +32,7 @@ func toGraphQLRoutedOrder(order routingentity.RoutedOrder) *model.RoutedOrder {
 	}
 	return &model.RoutedOrder{
 		ID:                     order.ID,
+		Version:                int(order.AggregateVersion),
 		CustomerOrderID:        order.CustomerOrderID,
 		CandidateID:            firstProductID(order.Lines),
 		Lines:                  toGraphQLOrderLines(order.Lines),
@@ -214,4 +216,13 @@ func requiredStoreID(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("store scope is required")
 	}
 	return storeID, nil
+}
+
+func expectedVersion(version *int) *ddd.Version {
+	if version == nil {
+		return nil
+	}
+	// A negative number becomes a version that no order has.
+	expected := ddd.Version(*version)
+	return &expected
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 
 	catalogctx "github.com/tuannm99/podzone/internal/backoffice/domain/catalog"
-	orderctx "github.com/tuannm99/podzone/internal/backoffice/domain/order"
 	routingctx "github.com/tuannm99/podzone/internal/backoffice/domain/routing"
 	"github.com/tuannm99/podzone/pkg/collection"
 	"github.com/tuannm99/podzone/pkg/ddd"
@@ -97,13 +96,9 @@ func (i *OrderRoutingInteractor) ForceRerouteBlockedOrder(
 
 func (i *OrderRoutingInteractor) AdvanceRoutedOrder(
 	ctx context.Context,
-	storeID string,
-	orderID string,
+	cmd AdvanceRoutedOrderCmd,
 ) (*routingctx.RoutedOrder, error) {
-	return i.orderOperations.AdvanceFulfillmentOrder(ctx, orderctx.AdvanceFulfillmentOrderCmd{
-		StoreID: storeID,
-		OrderID: orderID,
-	})
+	return i.orderOperations.AdvanceFulfillmentOrder(ctx, cmd)
 }
 
 func (i *OrderRoutingInteractor) OpenOrderException(
