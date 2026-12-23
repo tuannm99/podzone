@@ -760,10 +760,10 @@ github.com/mattn/go-runewidth v0.0.31 h1:1oCV4ReTlosDBc6rYRw5cL8S/4y8iv5oRl4SJ5I
 github.com/mattn/go-runewidth v0.0.31/go.mod h1:3qAiGCV4Koz/yuveO58qUefmUTRm8r0IGEXZ9jeHp/8=
 github.com/mattn/go-sqlite3 v1.14.22 h1:2gZY6PC6kBnID23Tichd1K+Z0oS6nE/XwU+Vz/5o4kU=
 github.com/mattn/go-sqlite3 v1.14.22/go.mod h1:Uh1q+B4BYcTPb+yiD3kU8Ct7aC0hY9fxUwlHK0RXw+Y=
-github.com/metap-org/metap v1.2.0 h1:Gp8h+GIGA/fejhmIbLlROQzV4am2UkvWFN71RNbWijM=
-github.com/metap-org/metap v1.2.0/go.mod h1:WLkxH+WylfSiO/7Xe4g3ZbB+sDNLYXnd6Rt83h1Gzwc=
-github.com/metap-org/tenant-manager v0.0.0-20261222035041-9c237b2a1972 h1:QA2Xi88BymIao8bHq8A5grR3b2NJ4UlQs2YNpdQGaJY=
-github.com/metap-org/tenant-manager v0.0.0-20261222035041-9c237b2a1972/go.mod h1:SRHxJuiksJAyP5F6AqhSZv8CB5DgLZc+alICFr8s1h4=
+github.com/metap-org/metap v1.2.1-0.20261223171744-c768be8bd1f2 h1:O6HPyNPYt+08EpTvaXJgcRwq4jPFTZxcFXL7pNmB9W4=
+github.com/metap-org/metap v1.2.1-0.20261223171744-c768be8bd1f2/go.mod h1:WLkxH+WylfSiO/7Xe4g3ZbB+sDNLYXnd6Rt83h1Gzwc=
+github.com/metap-org/tenant-manager v0.0.0-20261223171921-b4e25043a0be h1:/D+Jo4sv02JWIiJroeWbAbz1sbLovCx9Qwi4GaPc/+U=
+github.com/metap-org/tenant-manager v0.0.0-20261223171921-b4e25043a0be/go.mod h1:SRHxJuiksJAyP5F6AqhSZv8CB5DgLZc+alICFr8s1h4=
 github.com/mfridman/interpolate v0.0.2 h1:pnuTK7MQIxxFz1Gr+rjSIx9u7qVjf5VOoM/u6BbAxPY=
 github.com/mfridman/interpolate v0.0.2/go.mod h1:p+7uk6oE07mpE/Ik1b8EckO0O4ZXiGAfshKBWLUM9Xg=
 github.com/mfridman/xflag v0.1.0 h1:TWZrZwG1QklFX5S4j1vxfF1sZbZeZSGofMwPMLAF29M=

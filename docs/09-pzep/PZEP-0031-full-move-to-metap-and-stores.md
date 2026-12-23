@@ -1,0 +1,200 @@
+# PZEP-0031: Workspaces, stores and the full move to metap
+
+## Status
+
+Accepted by the project owner, 2026-12-23, with all three [choices](#choices) as proposed. It details steps 2 to 6 of
+[PZEP-0030](./PZEP-0030-move-to-metap.md), whose step 1 is done. Step A is [done here](#step-a) and waits for releases.
+
+## Summary
+
+- **A workspace is a tenant.** It has its own database, accounts and members. Nothing in our code filters by it.
+- **A store is a scope inside the workspace.** It is a row, not a database. Everything a store owns carries `storeId`,
+  and metap uses this field to limit a person to some stores.
+- metap can do most of this today. It needs changes in three rounds, and the first has only small ones.
+- The move has five steps. An old service goes in the same step as its replacement works, not at the end.
+
+## Workspace and store
+
+```mermaid
+flowchart TB
+    TM[("tenant-manager: list of workspaces and their addresses")]
+    subgraph W1["Workspace acme = database tenant_1"]
+        A1["Accounts, sessions, members, roles, audit"]
+        P1["Partners, own templates"]
+        S1["Store Main: products, designs, orders"]
+        S2["Store Kids: products, designs, orders"]
+    end
+    subgraph W2["Workspace beta = database tenant_2"]
+        X["The same tables, other data"]
+    end
+    TM --> W1
+    TM --> W2
+```
+
+| | Workspace | Store |
+|---|---|---|
+| In metap | tenant | scope of the type `store` |
+| Kept apart by | the database. A query cannot reach another one | the permission check on `storeId` |
+| Made by | signup, in `tenant-manager` | `POST /api/pod.stores`, by an admin, at once |
+| Chosen by | the address, `acme.podzone.example`, then the token | the page, `/stores/{id}`. It is a filter, not a right |
+| A person | one account for each workspace | one account, with a role in each store |
+
+Why a store is not a tenant: people move between the stores of a workspace all day, partners are shared, and reports
+go over all stores. With a tenant for each store, each of these would cross databases and accounts.
+
+### Where a record belongs
+
+| Belongs to | Records | Rule |
+|---|---|---|
+| Platform | workspaces, signups. Built-in mockup templates | `tenant-manager`. The templates are files in the image |
+| Workspace | members, roles, partners, the workspace's own templates | no `storeId` |
+| Store | products, variants, designs, revisions, renders, orders, lines, shipments, settlements | `storeId` |
+
+### Rules for a record of a store
+
+One helper in `internal/podzone/entities` applies the first four, so no entity can forget one.
+
+1. `storeId` is a required, indexed reference to `pod.stores`.
+2. The entity declares `metadata.Scope("store", "storeId")`. Without it a role in a store reaches none of its records.
+3. Unique fields are unique together with `storeId`, such as the SKU.
+4. `storeId` cannot change after the record is made.
+5. Child records carry it too. An order line has the `storeId` of its order, set by our code and not by the client.
+6. A reference stays in the store: a line of store A cannot name a product of store B.
+
+Rule 6 is **not** checked by metap today, see [what we tried](#what-we-tried).
+
+### Roles
+
+A person has roles for the whole workspace, and roles in single stores. metap adds them up for each store and does not
+let a role in one store reach another.
+
+| Role | Held in | Can do |
+|---|---|---|
+| `admin` | workspace | everything, and only an admin gives roles |
+| `member` | workspace | read partners and templates. Nothing that belongs to a store |
+| `store_manager` | store | everything in the store, read and change the store itself |
+| `designer` | store | products and designs |
+| `operator` | store | orders, routing, shipments |
+| `viewer` | store | read |
+
+A role that is held in the workspace works in **all** stores. So `member` must never get rights on a store's records,
+and a test checks this for each entity. Every person in a store also needs `member`, or the partner list is empty.
+
+### Two programs, one database for each workspace
+
+`podzone` and `media` are two programs, as [ADR-0010](../08-adr/ADR-0010-design-service-and-guest-sessions.md) wants, and
+use the same workspace database. Their entities and migrations are in one place in this repository. This way a design can
+refer to a product with a foreign key, and `tenant-manager` runs one set of migrations. `podzone` signs tokens, `media`
+only checks them.
+
+### Guests of the design editor
+
+A guest has no workspace. All guests use one reserved workspace, `trial`, where each trial is a store that a job deletes
+after 30 minutes. Guests and customers then use the same code, and a guest is as separate from the next one as two
+stores are. The limit for new trials for each address stays in `media`.
+
+## What we tried
+
+Run on metap 1.2 with a store, products and order lines, by a person with a role in store A only:
+
+| Case | Result |
+|---|---|
+| Lists and reads show store A only | Yes. Also covered by the tests of metap |
+| Same product name in two stores, not twice in one | Yes |
+| A person with a role in one store makes a new store | Refused |
+| **A line in store A names a product of store B** | **Accepted.** Needs a change |
+| **A reference to a record that does not exist** | Refused, but as a raw database error and not as a wrong field |
+
+## Changes in metap
+
+### Round 1, before the web app
+
+| Repository | Change | Size |
+|---|---|---|
+| metap | Accounts in the workspace's database, [PR 193](https://github.com/metap-org/metap/pull/193) | open for review |
+| metap | A reference can be limited to the same scope: `RefField(...).SameScope("store")`, checked by the database | medium |
+| metap | A reference to nothing is a `validation_failed` on the field | small |
+| metap | A request without `X-Tenant-ID` finds its workspace by the address, with `Lifecycle.TenantForHostname`, which exists | small |
+| metap | `app.Options` takes the store of connection strings. `RABBITMQ_URL` is optional | small |
+| tenant-manager | Signup asks for a short name and sets the address of the workspace | small |
+| tenant-manager | The registry can be imported without its entities. A release with a version | small |
+| design-system, platform-ui | Published to npm | small |
+| platform-ui | The members screen gives a role in one store. The server can do it, no screen does | medium |
+
+### Round 2, before orders and media
+
+| Repository | Change | Size |
+|---|---|---|
+| tenant-manager | `migrate-tenants`: a new version migrates all workspaces, one after the other, and reports which failed | medium |
+| metap | Signed links for upload and download in `ObjectStore` | small |
+| metap | A queue for long jobs, over all workspaces, with retries | large |
+
+The queue is one table in the database of the service, with the workspace in each job, so a worker asks one database and
+not all. A job goes there through the outbox of the workspace, so a rolled back change leaves no job.
+
+### Round 3, before many workspaces
+
+| Repository | Change | Reason |
+|---|---|---|
+| metap | The audit loop wakes up after a write, and only sweeps now and then | Today each service asks every workspace database twice a second, one after the other |
+| metap | Month partitions of the audit table in the workspace databases | They all go to one partition today |
+
+Connections are the limit of this design. Each program keeps a pool for each workspace in use. `pool_max_conns` in
+`TENANT_DSN_TEMPLATE` limits it without a change in metap. We measure with 100 workspaces in step C.
+
+## Steps
+
+| Step | Work | Goes away | Done when |
+|---|---|---|---|
+| A. Base | Round 1. The helper for records of a store, roles, addresses such as `acme.localhost` in Docker dev | the patch in this repository | Two people with roles in different stores see only their own, tested for each entity and role |
+| B. Web app | New ADR for React. `web/` with sign-in, members, stores, partners | Auth, IAM, Onboarding, Partner, Mongo, Kafka | The first flow in a browser, with pictures for the owner |
+| C. Orders | Round 2 without the queue. Products, variants, orders, routing, exceptions, shipments, settlement. Our domain code moves as it is, 2,100 lines of old database code do not | Backoffice, gRPC, GraphQL | The old tests of our rules pass on the new service |
+| D. Media | The queue. Mockup, designs, guests. `editor/`, a React project with its own build and image | Mockup, Design, their old workers | A design is drawn, rendered and approved. A guest can try it |
+| E. End | Round 3, staging manifests, docs | APISIX, etcd, `frontend-v2`, `frontend`, `pkg` | Docker dev has PostgreSQL, S3 and our programs |
+
+From step B until D the old web app does not work, because Auth and IAM are gone. This is why nothing new goes into the old
+code. If the owner needs a working demo in that time, the old services stay until D instead.
+
+### Backoffice on metap
+
+| Today | Then |
+|---|---|
+| Lists, reads and simple changes | made by metap from the entity |
+| `advanceRoutedOrder`, `forceReroute`, shipment, settlement, exception | declared actions, which call our domain code |
+| Order, its lines and its activity in one transaction | one `Step` of an action |
+| Activity log | the audit trail of metap, plus notes of operators as a record |
+| Money in cents | money of metap, `numeric(18,4)`. Our code still counts in cents and converts in one place |
+
+## Choices
+
+All accepted.
+
+1. **GraphQL** goes. Its only user is the old web app, and the new one gets lists and forms from REST. Its
+   23 operations become about 12 actions.
+2. **A new store works at once**, without a request and an approval. Onboarding has an approval today because a store
+   needed a place for its data. If approval is a business rule, it becomes a status before `draft`.
+3. **The old web app stops working in step B**, and comes back as the new one, screen by screen.
+
+## Step A
+
+| Repository | Pull request |
+|---|---|
+| metap | [193](https://github.com/metap-org/metap/pull/193), then [194](https://github.com/metap-org/metap/pull/194) on top of it |
+| tenant-manager | [22](https://github.com/metap-org/tenant-manager/pull/22) |
+| design-system | [12](https://github.com/metap-org/design-system/pull/12) |
+| platform-ui | [43](https://github.com/metap-org/platform-ui/pull/43) |
+
+Podzone builds with commits of the first two. The patch, our own query for workspaces and the made-up address of
+RabbitMQ are gone. Left for the owner: merge, make the releases, publish the two packages to npm. Then `go.mod` moves to
+the releases. Step B needs the npm packages.
+
+## Risks
+
+- metap has no product yet with a database for each tenant. We find its gaps first, as in step 1.
+- A wrong or missing scope shows records of another store. The helper and the test for each entity are the guard.
+- Three repositories are released in order: metap, then `tenant-manager`, then Podzone.
+
+## Not decided here
+
+- The public shop for buyers, with the address of a store. It needs a map from an address to a workspace and a store.
+- Third-party platforms, and plans with limits such as a number of stores.

@@ -4,8 +4,9 @@
     make docker-dev-metap          in one terminal
     make docker-dev-metap-check    in another
 
-It signs up two workspaces with the same email, makes a store and a partner in the first, and tries
-to reach them from the second, also with the first one named in the X-Tenant-ID header.
+It signs up two workspaces with the same email, makes stores and a partner in the first, and tries
+to reach them from the second, also with the first one named in the X-Tenant-ID header or by its
+address. Then a member with a role in one store tries to reach the other.
 """
 
 import base64
@@ -23,7 +24,7 @@ MAIL = os.environ.get("MAILPIT_URL", "http://localhost:8026")
 failed = 0
 
 
-def call(method, path, body=None, token=None, tenant=None, base=BASE):
+def call(method, path, body=None, token=None, tenant=None, base=BASE, host=None):
     request = urllib.request.Request(base + path, method=method)
     request.add_header("Content-Type", "application/json")
     if body is not None:
@@ -32,6 +33,8 @@ def call(method, path, body=None, token=None, tenant=None, base=BASE):
         request.add_header("Authorization", "Bearer " + token)
     if tenant:
         request.add_header("X-Tenant-ID", tenant)
+    if host:
+        request.add_header("Host", host)
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
             status, raw = response.status, response.read()
@@ -75,8 +78,9 @@ def token_from_mail(email, skip):
     return None
 
 
-def sign_in(tenant, email, password):
-    return call("POST", "/auth/login", {"email": email, "password": password}, tenant=tenant)
+def sign_in(tenant, email, password, host=None):
+    body = {"email": email, "password": password}
+    return call("POST", "/auth/login", body, tenant=tenant, host=host)
 
 
 def member_of(token):
@@ -89,27 +93,30 @@ seen = set()
 
 
 def workspace(name, password):
-    status, got = call(
-        "POST",
-        "/signup/request",
-        {"email": email, "password": password, "tenantName": name, "displayName": "Owner"},
-    )
+    address = f"shop-{uuid.uuid4().hex[:8]}"
+    ask = {"email": email, "password": password, "tenantName": f"{name} {address}", "displayName": "Owner"}
+    status, got = call("POST", "/signup/request", ask)
+    check(f"{name}: signing up needs an address", status == 400, (status, got))
+    status, got = call("POST", "/signup/request", {**ask, "address": address})
     need(f"{name}: ask to sign up", status == 202, (status, got))
     token = until(lambda: token_from_mail(email, seen), 15)
     need(f"{name}: the mail has a link", token, "no mail")
     status, got = call("POST", "/signup/verify", {"token": token})
     need(f"{name}: the link makes the workspace", status == 201, (status, got))
-    tenant = got["data"]["tenantId"]
-    status, got = sign_in(tenant, email, password)
-    need(f"{name}: sign in", status == 200, (status, got))
-    return tenant, got["data"]["token"]
+    tenant, host = got["data"]["tenantId"], got["data"]["hostname"]
+    check(f"{name}: it has its address", host == address + ".localhost", got)
+    status, got = sign_in(None, email, password, host)
+    need(f"{name}: sign in at the address", status == 200, (status, got))
+    return tenant, host, got["data"]["token"]
 
 
-a, token_a = workspace("Shop A", "correct horse a")
-b, token_b = workspace("Shop B", "correct horse b")
+a, host_a, token_a = workspace("Shop A", "correct horse a")
+b, host_b, token_b = workspace("Shop B", "correct horse b")
 member_a, member_b = member_of(token_a), member_of(token_b)
 
 check("the password of A does not open B", sign_in(b, email, "correct horse a")[0] == 401)
+check("nor at the address of B", sign_in(None, email, "correct horse a", host_b)[0] == 401)
+check("sign in with the id of the workspace", sign_in(a, email, "correct horse a")[0] == 200)
 check("signing in needs a workspace", sign_in(None, email, "correct horse a")[0] == 401)
 check("an unknown workspace is refused", sign_in(str(uuid.uuid4()), email, "correct horse a")[0] == 404)
 
@@ -162,6 +169,7 @@ for path in (STORES, PARTNERS):
         header = " with the header of A" if tenant else ""
         status, got = call("GET", path, token=token_b, tenant=tenant)
         check(f"B{header} lists 0 in {path}", status == 200 and got["data"] == [], (status, got))
+check("B at the address of A cannot open the store", call("GET", store_path, token=token_b, host=host_a)[0] == 404)
 for tenant in (None, a):
     header = " with the header of A" if tenant else ""
     check(f"B{header} cannot open the store", call("GET", store_path, token=token_b, tenant=tenant)[0] == 404)
@@ -179,6 +187,39 @@ entries = until(lambda: len(call("GET", history, token=token_a)[1]["data"]) >= 2
 check("A reads the history of the store", entries, "no entries after 45 s")
 status, got = call("GET", history, token=token_b, tenant=a)
 check("B with the header of A cannot", status != 200 or not got["data"], (status, got))
+
+# A member with a role in one of two stores.
+status, got = call("POST", STORES, {"data": {"name": "Kids shop"}}, token_a)
+need("make a second store", status in (200, 201), (status, got))
+second = got["data"]
+designer = f"designer-{uuid.uuid4().hex[:8]}@example.com"
+status, got = call(
+    "POST", "/admin/users", {"email": designer, "password": "correct horse d", "roles": ["member"]}, token_a
+)
+need("add a member", status in (200, 201), (status, got))
+member = got["user"]["id"]
+grant = {"role": "store_manager", "scopeType": "store", "scopeId": store["id"]}
+status, got = call("POST", f"/admin/users/{member}/roles", grant, token_a)
+check("give the member a role in the first store", status == 200, (status, got))
+status, got = sign_in(None, designer, "correct horse d", host_a)
+need("the member signs in", status == 200, (status, got))
+token = got["data"]["token"]
+status, got = call("GET", STORES, token=token)
+names = [one["data"]["name"] for one in got["data"]] if status == 200 else got
+check("the member sees the first store only", names == ["Main shop"], (status, got))
+check("and cannot open the second", call("GET", STORES + "/" + second["id"], token=token)[0] in (403, 404))
+version = call("GET", store_path, token=token)[1]["data"]["version"]
+status, got = call("PATCH", store_path, {"version": version, "data": {"description": "Mine"}}, token)
+check("changes the first", status == 200, (status, got))
+status, got = call("PATCH", STORES + "/" + second["id"], {"version": second["version"], "data": {"description": "x"}}, token)
+check("but not the second", status in (403, 404), (status, got))
+status, got = call("POST", STORES, {"data": {"name": "Third"}}, token)
+check("and makes no store", status == 403, (status, got))
+status, got = call("GET", PARTNERS, token=token)
+check("reads the partners", status == 200 and len(got["data"]) == 1, (status, got))
+status, got = call("POST", PARTNERS, {"data": {**partner, "name": "Other"}}, token)
+check("but makes none", status == 403, (status, got))
+check("cannot give a role", call("POST", f"/admin/users/{member}/roles", {**grant, "role": "viewer"}, token)[0] == 403)
 
 check("sign out", call("POST", "/auth/logout", token=token_a)[0] == 204)
 check("the token no longer works", call("GET", STORES, token=token_a)[0] == 401)

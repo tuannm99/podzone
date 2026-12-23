@@ -45,8 +45,8 @@ Then open <http://localhost:3004>. The stack creates a demo workspace with a sto
 The new stack on metap runs on its own, see [its design](docs/03-architecture-detail-design/services/podzone/README.md):
 
 ```bash
-make docker-dev-metap         # API on http://localhost:8090, mails on http://localhost:8026
-make docker-dev-metap-check   # signs up two workspaces and tests that they are apart
+make docker-dev-metap         # http://<workspace>.localhost:8090, mails on http://localhost:8026
+make docker-dev-metap-check   # tests that workspaces and stores are apart
 make docker-dev-metap-down    # stop it
 ```
 
