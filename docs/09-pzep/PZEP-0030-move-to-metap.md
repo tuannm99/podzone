@@ -2,8 +2,8 @@
 
 ## Status
 
-Draft. The owner asked for the comparison on 2026-12-23. Nothing is approved, and the
-[decisions](#decisions-for-the-owner) come first.
+Draft. The owner asked for the comparison on 2026-12-23 and gave the [direction](#direction-from-the-owner).
+The plan is not approved yet, and three points are [still open](#still-open).
 
 Compared: Podzone at `ece1510`, [metap](https://github.com/metap-org/metap) v1.2.0, and `tenant-manager`,
 `design-system` and `platform-ui` as of the same day.
@@ -17,7 +17,7 @@ the message broker, and the UI framework.
 metap can replace most of the code for records, permissions, sign-in and admin screens. It has nothing for the
 design editor, the rendering of mockups, or the rules for routing and fulfillment. These stay our code.
 
-Podzone can run on PostgreSQL as its only database. The first step does that, and is useful even without metap.
+Podzone can run on PostgreSQL as its only database.
 
 ## Comparison: backend
 
@@ -26,7 +26,7 @@ Podzone can run on PostgreSQL as its only database. The first step does that, an
 | Topic | Podzone | metap | Result |
 |---|---|---|---|
 | Language, module | Go 1.26.12 | Go 1.26.12, public module, Apache 2.0 | Fits |
-| Database | PostgreSQL, and Mongo for Onboarding | PostgreSQL | Fits after step 1 |
+| Database | PostgreSQL, and Mongo for Onboarding | PostgreSQL | Fits, Mongo goes with Onboarding |
 | Access to it | `lib/pq` and `sqlx`, SQL written by hand | `pgx`, SQL made from the entity | Differs |
 | Migrations | goose, one job for all services | `migrate generate`, `up`, `down` for each service, reviewed | Differs |
 | Start of a service | fx modules | `app.Main(app.Options{...})` | Differs |
@@ -55,7 +55,7 @@ Podzone can run on PostgreSQL as its only database. The first step does that, an
 | `messaging`, `pdkafka` | `messaging/outbox`, `messaging/eventbus`, on RabbitMQ |
 | `pdtenantdb` | `tenancy` |
 | `api`, `pdgrpc`, `pdgrpcgateway`, `pdgraphql` | not needed with REST |
-| `pdmongo`, `pdkvstores`, `toolkit/kvstores` | not needed after step 1 |
+| `pdmongo`, `pdkvstores`, `toolkit/kvstores` | not needed without Onboarding |
 | `pds3` | `storage/s3store`, once it can sign links |
 | `pdredis`, `pdworker`, `pdstoreauth` | in part. Look again with the service that uses it |
 
@@ -85,77 +85,113 @@ Podzone can run on PostgreSQL as its only database. The first step does that, an
 The components of `platform-ui` cannot be used in Angular. Angular could read the metadata of metap, but we
 would then write the generated screens a second time.
 
-## Decisions for the owner
+## Direction from the owner
 
-### 1. Accounts and workspaces
+Given on 2026-12-23, after the comparison above:
 
-| | A. One database, a workspace is a scope | B. One database for each workspace |
+- Move most of Podzone to metap. Backoffice may keep GraphQL.
+- Remove the gRPC layer and APISIX.
+- Use `tenant-manager` for tenants.
+- When Podzone needs something general that metap lacks, change metap. Do not keep a package here for it.
+
+## Target
+
+```mermaid
+flowchart LR
+    Browser --> Ingress["Ingress: paths, TLS"]
+    Ingress --> Web["Web app"]
+    Ingress --> Core["podzone: stores, partners, products, orders. REST, and GraphQL for Backoffice"]
+    Ingress --> Media["media: mockup and design, with their workers"]
+    Ingress --> TM["tenant-manager: signup, tenants"]
+    Core --> TDB[("One PostgreSQL database for each workspace")]
+    Media --> TDB
+    Media --> S3[("S3 storage")]
+    TM --> TMDB[("PostgreSQL: tenants")]
+    TM --> TDB
+```
+
+| Today | Target |
+|---|---|
+| Auth, IAM (18,000 lines) | metap: accounts, sessions, roles, policies, audit |
+| Onboarding (8,400 lines) | `tenant-manager` creates the database of a workspace. A store is a record in it, with a workflow if it needs an approval |
+| Partner, Backoffice | one service, `podzone`. The rules for routing, settlement and fulfillment stay ours, as typed actions |
+| Mockup, Design | one service, `media`, with the workers separate. Still apart from Backoffice, see [ADR-0010](../08-adr/ADR-0010-design-service-and-guest-sessions.md) |
+| gRPC, its gateway | REST of metap |
+| APISIX, etcd | an ingress. It only routes by path today. CORS and rate limits exist in metap. The limit for guest sessions moves into `media` |
+| Kafka, Mongo | nothing. The flows that used them are gone |
+| `pkg` (7,600 lines without generated code) | metap. The goal is an empty `pkg` |
+
+PostgreSQL and S3 are the only things to operate. Redis is optional in metap. RabbitMQ is only used by two programs
+of metap, for events between services, and Podzone has no such events in this design.
+
+### Workspaces
+
+A workspace is a tenant of `tenant-manager`, with a database of its own. A store is a scope inside it, so a person
+can work in one store only. Nothing in our code has to filter by workspace any more.
+
+**This changes the first flow.** An account belongs to one workspace. A person in two workspaces has two accounts,
+also with the same email, as in Slack. The address of the workspace, such as `acme.podzone.example`, says which one
+it is:
+
+```text
+open the address of the workspace -> sign in -> choose store -> Backoffice
+```
+
+### GraphQL
+
+Backoffice has 23 operations in GraphQL. They stay in `podzone` as a route of our own behind the sign-in of metap,
+and call the same actions as REST. metap does not need a change for it. The generated screens of `platform-ui` use
+REST, so simple lists such as partners and stores do not go through GraphQL.
+
+## Changes in metap and its other repositories
+
+| Repository | Change | Used for |
 |---|---|---|
-| Used by | waap | `tenant-manager` |
-| One account in many workspaces | yes, as today | no. The same email has an account in each |
-| Isolation | roles and rules in Go. A mistake in our own SQL can cross workspaces | the database |
-| Work in metap | owners must be able to invite people and give roles in their own workspace. Today only an admin of the whole system can | none known |
-| Operation | one database to migrate and back up | one for each workspace |
+| metap | Signed links for upload and download in `ObjectStore` | design files |
+| metap | A queue for long jobs in PostgreSQL, over all tenants, with retries. Mockup and Design each have their own today | rendering |
+| metap | `RABBITMQ_URL` becomes optional | fewer parts to run |
+| tenant-manager | A new version of the product migrates the databases of all tenants | each release |
+| design-system, platform-ui | Published packages | the web app |
 
-**Recommended: A.** Podzone starts with "sign in, choose workspace", and B removes that step. metap already has
-roles inside a scope. Its own tests for them pass: such a role lists, counts and changes only the records of its
-scope. A large customer who needs a separate database can still get a separate installation.
+Sign-in with Google was not found in metap as a choice for everybody, only OIDC for a tenant. It is not in this plan.
 
-A gives up the schema for each workspace that Backoffice has now, so every entity needs a test that another
-workspace cannot read it.
+These stay in Podzone, because no other project needs them: the renderer, the picture code, the PSD and print
+files, guest sessions, routing, settlement and fulfillment.
 
-### 2. Messages
+## Steps
 
-metap needs RabbitMQ at start, so there would be a second broker next to Kafka. **Recommended:** RabbitMQ for the
-services on metap, and Kafka leaves with the last event that uses it. Only two flows use Kafka: IAM to Auth, and
-the connections of Onboarding. The first ends when metap replaces Auth and IAM.
-
-### 3. API
-
-**Recommended:** REST for each service that moves. The others keep gRPC until their turn, and call a moved one
-through an adapter behind the port that exists today.
-
-### 4. UI
-
-**Recommended: React with `platform-ui`**, in a new app next to `frontend-v2`, one area at a time. This replaces
-[ADR-0005](../08-adr/ADR-0005-frontend-framework-angular-replaces-solidjs.md) and
-[ADR-0007](../08-adr/ADR-0007-frontend-v2-sole-active-app-frontend-frozen.md) and is the third framework of the
-project, so it needs an ADR of its own. Staying with Angular works too, but then `design-system` and `platform-ui`
-give us nothing.
-
-### 5. What IAM may lose
-
-metap has no organizations with their own policies, permission boundaries or assumed roles. **Recommended:** drop
-them unless a customer needs them.
-
-## Migration
-
-Each step ends with a product that works, and can be the last one.
+There is no production data, so accounts and data are not copied. New code is written next to the old one, and an
+old service is removed when its replacement works.
 
 | Step | Work | Done when |
 |---|---|---|
-| 1. Only PostgreSQL | Onboarding moves from ten Mongo collections to its own database, with the runtime connections that Backoffice reads. Mongo, `pdmongo` and the driver go | Workspace to store to Backoffice works without Mongo |
-| 2. Tokens and ids | Users get a UUID next to their number. Auth signs with a private key and publishes the public one, with the claims that metap expects. Old tokens stay valid until they expire | A metap service accepts a Podzone session |
-| 3. Changes in metap | Accept a bcrypt password once and store it as argon2id, or every user sets a new one. Invitations and roles by the owner of a scope. Signed links in `ObjectStore`. `@metap/ui` and `@metap/platform-ui` on a registry | A release of metap with them |
-| 4. Partner, as the trial | Partner on metap with REST, and its screens in the new React app. Backoffice calls it over HTTP | Same behavior, and we compare code, speed and effort. **Decide here to go on or stop** |
-| 5. Sign-in and members | metap replaces Auth and the used part of IAM. Users, workspaces, members and roles are copied | IAM, its Kafka flow and the old screens are gone |
-| 6. Backoffice | Stores, then products, then orders. GraphQL goes at the end | No schema for each workspace is left |
-| 7. Onboarding | Requests as a workflow. Placement shrinks, because option A has no databases to place | Kafka is gone |
-| 8. Mockup and Design | Only sign-in, permissions and records move. The editor moves to React with the same core | `frontend-v2` is frozen |
+| 1. A thin path | `podzone` on metap with stores and partners, `tenant-manager`, an ingress in Docker dev | Sign up, sign in, make a store, make a partner. A second workspace sees none of it |
+| 2. Web app | A new app on `platform-ui` with sign-in, members, stores and partners | The same path in a browser |
+| 3. metap | Signed links, job queue, optional RabbitMQ, migration of all tenants | A release of both |
+| 4. Backoffice | Products, orders, routing, settlement, with GraphQL | The tests of our rules pass on the new service |
+| 5. Media | Mockup, Design and guests on metap. The editor moves with its core unchanged | A design is drawn, rendered and approved |
+| 6. Clean up | Old services, `pkg`, gRPC, APISIX, Kafka, Mongo and `frontend-v2` go | Docker dev has PostgreSQL, S3 and our services |
 
-Step 1 comes first because it is needed in every case. Partner comes before Auth because it is small: a mistake
-there costs little.
+Step 1 is the test of the whole idea and is small. Stop there if it does not give less code.
+
+## Still open
+
+1. One account for each workspace, as described above. If one account must reach many workspaces, that becomes a
+   feature of `tenant-manager`, and changes a decision of metap (roadmap 128).
+2. React with `platform-ui` instead of Angular. It needs an ADR that replaces
+   [ADR-0007](../08-adr/ADR-0007-frontend-v2-sole-active-app-frontend-frozen.md).
+3. IAM loses organizations with policies, permission boundaries and assumed roles. metap has none of them.
 
 ## Risks
 
-- metap is young, and waap is the only product that we know on it. It marks storage, jobs, the outbox and other
-  packages as experimental, so their API may change in a minor version.
-- Steps 2 to 7 have two systems side by side: two brokers, two UIs, two ways to check permissions.
-- Moving accounts is hard to undo. Step 5 needs a rehearsal on a copy of the data and a way back.
-- Reports with SQL over many tables, as in settlement, may not fit the queries of metap. Step 4 does not show
-  this, so try one of them before step 6.
+- metap is young, and waap is the only product that we know on it. It marks storage, jobs and other packages as
+  experimental. Podzone would be the first product with a database for each tenant.
+- Many workspaces mean many databases and connections on one server.
+- The editor has 4,800 lines without Angular, but its panels must be written again in React.
+- Until step 6 there are two systems. New features should wait or go only into the new one.
 
 ## Not checked
 
 - No Podzone code has run on metap. The table of services is a reading of the code on both sides.
 - Speed of lists with many roles inside scopes.
+- GraphQL behind the sign-in of metap, and a run without RabbitMQ. Both are read from the code.
