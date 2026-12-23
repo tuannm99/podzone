@@ -1,42 +1,21 @@
-import { HttpBackend, HttpClient } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { firstValueFrom, type Observable } from 'rxjs';
+import type { Observable } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
-import { httpErrorMessage } from '../../../core/http/http-error';
-import {
-  toCollectionParams,
-  type CollectionQuery,
-} from '../../../shared/services/collection-types';
 import type { StoreScope } from '../store-scope';
-import type {
-  Design,
-  DesignPage,
-  Placement,
-  PrintFile,
-  Revision,
-  Template,
-  TemplateCatalog,
-} from './mockup.types';
+import { answerOf, scopeParams } from './answer';
+import type { PrintFile, Revision, Template, TemplateCatalog } from './mockup.types';
 
 const BASE = `${environment.apiBaseUrl}/mockup/v1`;
 
-async function send<T>(request: Observable<T>): Promise<T> {
-  try {
-    return await firstValueFrom(request);
-  } catch (error) {
-    throw new Error(httpErrorMessage(error, 'The mockup service did not answer.'), {
-      cause: error,
-    });
-  }
-}
+const send = <T>(request: Observable<T>) => answerOf(request, 'The mockup service did not answer.');
 
-// The Mockup service (PZEP-0026). Every method throws an Error with a message to show.
+// The Mockup service (PZEP-0026): products, and the images of what was put on them.
+// Every method throws an Error with a message to show.
 @Injectable({ providedIn: 'root' })
 export class MockupApiService {
   private readonly http = inject(HttpClient);
-  // Without interceptors: the storage must not get the token of the session.
-  private readonly storage = new HttpClient(inject(HttpBackend));
 
   listTemplates(): Promise<TemplateCatalog> {
     return send(this.http.get<TemplateCatalog>(`${BASE}/templates`));
@@ -44,38 +23,6 @@ export class MockupApiService {
 
   getTemplate(id: string): Promise<Template> {
     return send(this.http.get<Template>(`${BASE}/templates/${encodeURIComponent(id)}`));
-  }
-
-  listDesigns(scope: StoreScope, query: CollectionQuery): Promise<DesignPage> {
-    const params = { ...scopeParams(scope), ...toCollectionParams(query) };
-    return send(this.http.get<DesignPage>(`${BASE}/designs`, { params }));
-  }
-
-  getDesign(scope: StoreScope, id: string): Promise<Design> {
-    const params = scopeParams(scope);
-    return send(this.http.get<Design>(`${BASE}/designs/${encodeURIComponent(id)}`, { params }));
-  }
-
-  // Sends the file. The answer is still being checked.
-  async upload(scope: StoreScope, file: File): Promise<Design> {
-    const { design, uploadUrl } = await send(
-      this.http.post<{ design: Design; uploadUrl: string }>(`${BASE}/designs`, {
-        ...scope,
-        name: file.name,
-        sizeBytes: file.size,
-      }),
-    );
-    try {
-      const headers = { 'Content-Type': 'image/png' };
-      await firstValueFrom(
-        this.storage.put(uploadUrl, file, { headers, responseType: 'text' as const }),
-      );
-    } catch (error) {
-      throw new Error('The file could not be uploaded. Try again.', { cause: error });
-    }
-    return send(
-      this.http.post<Design>(`${BASE}/designs/${encodeURIComponent(design.id)}:complete`, scope),
-    );
   }
 
   async latestRevision(scope: StoreScope, productId: string): Promise<Revision | undefined> {
@@ -94,13 +41,6 @@ export class MockupApiService {
   getRevision(scope: StoreScope, id: string): Promise<Revision> {
     const params = scopeParams(scope);
     return send(this.http.get<Revision>(`${BASE}/revisions/${encodeURIComponent(id)}`, { params }));
-  }
-
-  createRevision(
-    scope: StoreScope,
-    revision: { productId: string; templateId: string; placements: Placement[] },
-  ): Promise<Revision> {
-    return send(this.http.post<Revision>(`${BASE}/revisions`, { ...scope, ...revision }));
   }
 
   renderRevision(scope: StoreScope, id: string, colors: string[]): Promise<Revision> {
@@ -131,8 +71,4 @@ export class MockupApiService {
     link.rel = 'noopener';
     link.click();
   }
-}
-
-function scopeParams({ tenantId, storeId }: StoreScope) {
-  return { tenant_id: tenantId, store_id: storeId };
 }

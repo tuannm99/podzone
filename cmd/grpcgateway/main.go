@@ -76,6 +76,16 @@ var gatewayRegistrarModule = fx.Options(
 			fx.ResultTags(`group:"gateway-registrars"`),
 		),
 	),
+	fx.Provide(
+		fx.Annotate(
+			func() grpcgateway.GatewayRegistrar {
+				return &grpcgateway.DesignRegistrar{
+					AddrVal: toolkit.GetEnv("DESIGN_GRPC_ADDR", "localhost:50056"),
+				}
+			},
+			fx.ResultTags(`group:"gateway-registrars"`),
+		),
+	),
 )
 
 func newAppContainer() *fx.App {

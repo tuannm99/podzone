@@ -1,4 +1,4 @@
-package grpchandler
+package pdstoreauth
 
 import (
 	"context"
@@ -13,7 +13,6 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	"github.com/tuannm99/podzone/internal/mockup/domain"
 	pbauthv1 "github.com/tuannm99/podzone/pkg/api/proto/auth/v1"
 	pbiamv1 "github.com/tuannm99/podzone/pkg/api/proto/iam/v1"
 )
@@ -64,15 +63,15 @@ func signedIn(t *testing.T, secret string, method jwt.SigningMethod, tenant stri
 }
 
 type request struct {
-	ctx   context.Context
-	scope domain.Scope
-	auth  fakeAuth
-	iam   fakeIAM
+	ctx    context.Context
+	tenant string
+	store  string
+	auth   fakeAuth
+	iam    fakeIAM
 }
 
 func TestRequireStore(t *testing.T) {
 	t.Parallel()
-	scope := domain.Scope{TenantID: "t1", StoreID: "s1"}
 	active := &pbauthv1.Session{Status: "active", UserId: 7, ActiveTenantId: "t1"}
 	revoked := &pbauthv1.Session{Status: "revoked", UserId: 7, ActiveTenantId: "t1"}
 	stranger := &pbauthv1.Session{Status: "active", UserId: 8, ActiveTenantId: "t1"}
@@ -94,18 +93,18 @@ func TestRequireStore(t *testing.T) {
 		"unknown session":  {func(r *request) { r.auth.err = status.Error(codes.NotFound, "") }, codes.Unauthenticated},
 		"ended session":    {func(r *request) { r.auth.session = revoked }, codes.Unauthenticated},
 		"other user":       {func(r *request) { r.auth.session = stranger }, codes.Unauthenticated},
-		"other workspace":  {func(r *request) { r.scope.TenantID = "t2" }, codes.PermissionDenied},
+		"other workspace":  {func(r *request) { r.tenant = "t2" }, codes.PermissionDenied},
 		"no token":         {func(r *request) { r.ctx = t.Context() }, codes.Unauthenticated},
 		"other secret":     {func(r *request) { r.ctx = forged }, codes.Unauthenticated},
 		"other algorithm":  {func(r *request) { r.ctx = otherAlgorithm }, codes.Unauthenticated},
-		"no store":         {func(r *request) { r.scope.StoreID = "" }, codes.InvalidArgument},
-		"store is a path":  {func(r *request) { r.scope.StoreID = "s1/../x" }, codes.InvalidArgument},
-		"store is a match": {func(r *request) { r.scope.StoreID = "*" }, codes.InvalidArgument},
+		"no store":         {func(r *request) { r.store = "" }, codes.InvalidArgument},
+		"store is a path":  {func(r *request) { r.store = "s1/../x" }, codes.InvalidArgument},
+		"store is a match": {func(r *request) { r.store = "*" }, codes.InvalidArgument},
 	} {
-		r := request{good, scope, fakeAuth{session: active}, fakeIAM{membership: "active", allowed: true}}
+		r := request{good, "t1", "s1", fakeAuth{session: active}, fakeIAM{membership: "active", allowed: true}}
 		test.change(&r)
 		authorizer := &iamAuthorizer{secret: []byte("secret"), auth: r.auth, iam: &r.iam}
-		assert.Equal(t, test.want, status.Code(authorizer.RequireStore(r.ctx, r.scope, "store_config:read")), name)
+		assert.Equal(t, test.want, status.Code(authorizer.RequireStore(r.ctx, r.tenant, r.store, "store_config:read")), name)
 		if test.want == codes.OK {
 			assert.Equal(t, "podzone:tenant/t1/store/s1", r.iam.asked.Resource)
 			assert.Equal(t, "store_config:read", r.iam.asked.Permission)

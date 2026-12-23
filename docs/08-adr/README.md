@@ -24,7 +24,7 @@ boundary change.**
 | [ADR-0007](./ADR-0007-frontend-v2-sole-active-app-frontend-frozen.md) | `frontend-v2` becomes the sole actively developed app; `frontend/` is frozen, kept for reference only | Accepted | 2026-07-25 |
 | [ADR-0008](./ADR-0008-frontend-v2-declarative-collection-field-spec.md) | `frontend-v2` collection screens declare a typed per-entity field spec, not per-page filter/sort literals | Accepted | 2026-07-25 |
 | [ADR-0009](./ADR-0009-mockup-service-and-s3-object-storage.md) | Mockups are a service of their own, and files live in S3-compatible storage | Accepted | 2026-12-22 |
-| [ADR-0010](./ADR-0010-design-service-and-guest-sessions.md) | Designs are a service of their own, open to guests for a limited time | Proposed | 2026-12-23 |
+| [ADR-0010](./ADR-0010-design-service-and-guest-sessions.md) | Designs are a service of their own, open to guests for a limited time | Accepted | 2026-12-23 |
 
 ## Links Back To Delivery
 

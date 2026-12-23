@@ -19,33 +19,26 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	MockupService_ListTemplates_FullMethodName        = "/mockup.MockupService/ListTemplates"
-	MockupService_GetTemplate_FullMethodName          = "/mockup.MockupService/GetTemplate"
-	MockupService_CreateDesignUpload_FullMethodName   = "/mockup.MockupService/CreateDesignUpload"
-	MockupService_CompleteDesignUpload_FullMethodName = "/mockup.MockupService/CompleteDesignUpload"
-	MockupService_ListDesigns_FullMethodName          = "/mockup.MockupService/ListDesigns"
-	MockupService_GetDesign_FullMethodName            = "/mockup.MockupService/GetDesign"
-	MockupService_CreateRevision_FullMethodName       = "/mockup.MockupService/CreateRevision"
-	MockupService_ListRevisions_FullMethodName        = "/mockup.MockupService/ListRevisions"
-	MockupService_GetRevision_FullMethodName          = "/mockup.MockupService/GetRevision"
-	MockupService_RenderRevision_FullMethodName       = "/mockup.MockupService/RenderRevision"
-	MockupService_GetPrintFiles_FullMethodName        = "/mockup.MockupService/GetPrintFiles"
-	MockupService_CheckRevision_FullMethodName        = "/mockup.MockupService/CheckRevision"
+	MockupService_ListTemplates_FullMethodName  = "/mockup.MockupService/ListTemplates"
+	MockupService_GetTemplate_FullMethodName    = "/mockup.MockupService/GetTemplate"
+	MockupService_CreateRevision_FullMethodName = "/mockup.MockupService/CreateRevision"
+	MockupService_ListRevisions_FullMethodName  = "/mockup.MockupService/ListRevisions"
+	MockupService_GetRevision_FullMethodName    = "/mockup.MockupService/GetRevision"
+	MockupService_RenderRevision_FullMethodName = "/mockup.MockupService/RenderRevision"
+	MockupService_GetPrintFiles_FullMethodName  = "/mockup.MockupService/GetPrintFiles"
+	MockupService_CheckRevision_FullMethodName  = "/mockup.MockupService/CheckRevision"
 )
 
 // MockupServiceClient is the client API for MockupService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// MockupService places designs on products and renders the mockups and print files.
-// See docs/09-pzep/PZEP-0026-mockup-platform.md. URLs in its answers expire.
+// MockupService keeps products with designs on them and renders the mockups and print files.
+// See docs/09-pzep/PZEP-0026-mockup-platform.md. Designs come from DesignService. URLs in its answers expire.
 type MockupServiceClient interface {
 	ListTemplates(ctx context.Context, in *ListTemplatesRequest, opts ...grpc.CallOption) (*ListTemplatesResponse, error)
 	GetTemplate(ctx context.Context, in *GetTemplateRequest, opts ...grpc.CallOption) (*Template, error)
-	CreateDesignUpload(ctx context.Context, in *CreateDesignUploadRequest, opts ...grpc.CallOption) (*CreateDesignUploadResponse, error)
-	CompleteDesignUpload(ctx context.Context, in *CompleteDesignUploadRequest, opts ...grpc.CallOption) (*Design, error)
-	ListDesigns(ctx context.Context, in *ListDesignsRequest, opts ...grpc.CallOption) (*ListDesignsResponse, error)
-	GetDesign(ctx context.Context, in *GetDesignRequest, opts ...grpc.CallOption) (*Design, error)
+	// For the Design service only, so without HTTP. Copies the art, which may change later.
 	CreateRevision(ctx context.Context, in *CreateRevisionRequest, opts ...grpc.CallOption) (*Revision, error)
 	ListRevisions(ctx context.Context, in *ListRevisionsRequest, opts ...grpc.CallOption) (*ListRevisionsResponse, error)
 	GetRevision(ctx context.Context, in *GetRevisionRequest, opts ...grpc.CallOption) (*Revision, error)
@@ -78,46 +71,6 @@ func (c *mockupServiceClient) GetTemplate(ctx context.Context, in *GetTemplateRe
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Template)
 	err := c.cc.Invoke(ctx, MockupService_GetTemplate_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *mockupServiceClient) CreateDesignUpload(ctx context.Context, in *CreateDesignUploadRequest, opts ...grpc.CallOption) (*CreateDesignUploadResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(CreateDesignUploadResponse)
-	err := c.cc.Invoke(ctx, MockupService_CreateDesignUpload_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *mockupServiceClient) CompleteDesignUpload(ctx context.Context, in *CompleteDesignUploadRequest, opts ...grpc.CallOption) (*Design, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(Design)
-	err := c.cc.Invoke(ctx, MockupService_CompleteDesignUpload_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *mockupServiceClient) ListDesigns(ctx context.Context, in *ListDesignsRequest, opts ...grpc.CallOption) (*ListDesignsResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ListDesignsResponse)
-	err := c.cc.Invoke(ctx, MockupService_ListDesigns_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *mockupServiceClient) GetDesign(ctx context.Context, in *GetDesignRequest, opts ...grpc.CallOption) (*Design, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(Design)
-	err := c.cc.Invoke(ctx, MockupService_GetDesign_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -188,15 +141,12 @@ func (c *mockupServiceClient) CheckRevision(ctx context.Context, in *CheckRevisi
 // All implementations must embed UnimplementedMockupServiceServer
 // for forward compatibility.
 //
-// MockupService places designs on products and renders the mockups and print files.
-// See docs/09-pzep/PZEP-0026-mockup-platform.md. URLs in its answers expire.
+// MockupService keeps products with designs on them and renders the mockups and print files.
+// See docs/09-pzep/PZEP-0026-mockup-platform.md. Designs come from DesignService. URLs in its answers expire.
 type MockupServiceServer interface {
 	ListTemplates(context.Context, *ListTemplatesRequest) (*ListTemplatesResponse, error)
 	GetTemplate(context.Context, *GetTemplateRequest) (*Template, error)
-	CreateDesignUpload(context.Context, *CreateDesignUploadRequest) (*CreateDesignUploadResponse, error)
-	CompleteDesignUpload(context.Context, *CompleteDesignUploadRequest) (*Design, error)
-	ListDesigns(context.Context, *ListDesignsRequest) (*ListDesignsResponse, error)
-	GetDesign(context.Context, *GetDesignRequest) (*Design, error)
+	// For the Design service only, so without HTTP. Copies the art, which may change later.
 	CreateRevision(context.Context, *CreateRevisionRequest) (*Revision, error)
 	ListRevisions(context.Context, *ListRevisionsRequest) (*ListRevisionsResponse, error)
 	GetRevision(context.Context, *GetRevisionRequest) (*Revision, error)
@@ -220,18 +170,6 @@ func (UnimplementedMockupServiceServer) ListTemplates(context.Context, *ListTemp
 }
 func (UnimplementedMockupServiceServer) GetTemplate(context.Context, *GetTemplateRequest) (*Template, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetTemplate not implemented")
-}
-func (UnimplementedMockupServiceServer) CreateDesignUpload(context.Context, *CreateDesignUploadRequest) (*CreateDesignUploadResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method CreateDesignUpload not implemented")
-}
-func (UnimplementedMockupServiceServer) CompleteDesignUpload(context.Context, *CompleteDesignUploadRequest) (*Design, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method CompleteDesignUpload not implemented")
-}
-func (UnimplementedMockupServiceServer) ListDesigns(context.Context, *ListDesignsRequest) (*ListDesignsResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method ListDesigns not implemented")
-}
-func (UnimplementedMockupServiceServer) GetDesign(context.Context, *GetDesignRequest) (*Design, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method GetDesign not implemented")
 }
 func (UnimplementedMockupServiceServer) CreateRevision(context.Context, *CreateRevisionRequest) (*Revision, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method CreateRevision not implemented")
@@ -304,78 +242,6 @@ func _MockupService_GetTemplate_Handler(srv interface{}, ctx context.Context, de
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(MockupServiceServer).GetTemplate(ctx, req.(*GetTemplateRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _MockupService_CreateDesignUpload_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(CreateDesignUploadRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(MockupServiceServer).CreateDesignUpload(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: MockupService_CreateDesignUpload_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(MockupServiceServer).CreateDesignUpload(ctx, req.(*CreateDesignUploadRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _MockupService_CompleteDesignUpload_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(CompleteDesignUploadRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(MockupServiceServer).CompleteDesignUpload(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: MockupService_CompleteDesignUpload_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(MockupServiceServer).CompleteDesignUpload(ctx, req.(*CompleteDesignUploadRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _MockupService_ListDesigns_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ListDesignsRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(MockupServiceServer).ListDesigns(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: MockupService_ListDesigns_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(MockupServiceServer).ListDesigns(ctx, req.(*ListDesignsRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _MockupService_GetDesign_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetDesignRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(MockupServiceServer).GetDesign(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: MockupService_GetDesign_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(MockupServiceServer).GetDesign(ctx, req.(*GetDesignRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -502,22 +368,6 @@ var MockupService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetTemplate",
 			Handler:    _MockupService_GetTemplate_Handler,
-		},
-		{
-			MethodName: "CreateDesignUpload",
-			Handler:    _MockupService_CreateDesignUpload_Handler,
-		},
-		{
-			MethodName: "CompleteDesignUpload",
-			Handler:    _MockupService_CompleteDesignUpload_Handler,
-		},
-		{
-			MethodName: "ListDesigns",
-			Handler:    _MockupService_ListDesigns_Handler,
-		},
-		{
-			MethodName: "GetDesign",
-			Handler:    _MockupService_GetDesign_Handler,
 		},
 		{
 			MethodName: "CreateRevision",

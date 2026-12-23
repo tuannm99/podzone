@@ -1,7 +1,9 @@
 # PZEP-0028: Views of a product, and a design editor that guests can try
 
 ## Status
-Draft. Nothing of this is built.
+Implementing. Approved by the project owner on 2026-12-23.
+
+Slice 1 is built. The other slices are not.
 
 ## Date
 2026-12-23
@@ -14,7 +16,7 @@ Draft. Nothing of this is built.
   its own, and let the public try it for about 30 minutes
 - Functional Requirements: [SRS-MOCKUP-001](../01-srs/mockup/SRS-MOCKUP-001-designs-mockups-and-print-files.md),
   which changes with the approval, see [Requirement changes](#requirement-changes)
-- Architecture: [ADR-0010](../08-adr/ADR-0010-design-service-and-guest-sessions.md), proposed
+- Architecture: [ADR-0010](../08-adr/ADR-0010-design-service-and-guest-sessions.md), accepted
 - Builds on: [PZEP-0026](./PZEP-0026-mockup-platform.md)
 
 ## Summary
@@ -219,6 +221,7 @@ sequenceDiagram
 
 | Call | Permission |
 |---|---|
+| `CreateRevision` | `store_config:update`. Only until `PublishDraft` replaces it in slice 3 |
 | `CreateGuestSession` | none; limited at the gateway |
 | `CreateDesignUpload`, `CompleteDesignUpload`, `ListDesigns`, `GetDesign` | as today in Mockup, from where they move |
 | `GetDraft`, `SaveDraft` | `store_config:read`, `store_config:update` |
@@ -230,7 +233,7 @@ sequenceDiagram
 |---|---|
 | `ListTemplates`, `GetTemplate` | `views` with surfaces; places name what they overlap. A guest token is enough |
 | the four design calls | removed after the editor uses `DesignService` |
-| `CreateRevision` | gRPC only; takes art in place of design ids |
+| `CreateRevision` | gRPC only; takes art. A placement in answers has a link to the preview of its copy |
 | `RenderRevision` | optional `views`; without it, the first choice above |
 | `Render` | `view` in place of `scene` |
 
@@ -241,19 +244,18 @@ Database `design`, new:
 
 | Table | Content |
 |---|---|
-| `designs` | moved from `mockup`, with `kind`: `uploaded` or `drawn` |
+| `designs` | moved from `mockup`, with the state of their check. `kind`, `uploaded` or `drawn`, follows in slice 3 |
 | `design_drafts` | tenant, store, product, template, document, number, time. Unique `(tenant_id, store_id, product_id)` |
 | `design_versions` | the document of each revision, by revision id |
-| `design_jobs` | checks of uploads |
 
 Database `mockup`:
 
 | Table | Change |
 |---|---|
 | `mockup_template_views`, `mockup_view_surfaces` | new; existing sides and scenes are copied into them |
-| `design_placements` | keys, size and SHA-256 of the copied art in place of the design id |
+| `design_placements` | keys, size and SHA-256 of the copied art. The design id stays as a plain text, since it is a part of the hash by which old images are found |
 | `render_jobs` | `view` |
-| `designs` | removed after the move |
+| `designs` | not used any more; dropped by a migration of slice 2, after the move |
 
 Guest sessions need no table: the token is signed and carries its end. Files that a draft
 uses are not deleted by the cleanup.
@@ -366,7 +368,8 @@ SRS-MOCKUP-001 would say:
 - Large documents on weak computers. The editor works on previews and uses full files only
   for the export.
 
-## Open Questions
-- Are browser previews enough for guests? Final mockups from the server would need stored guest
-  files, a queue of their own and protection against bots.
-- May the photos stay in the repository at about 60 MB, or move to storage?
+## Decisions
+Answered by the project owner on 2026-12-23:
+
+- Guests get previews from the browser only, small and with a mark, and no print files.
+- The photos stay in the repository, at about 60 MB after slice 2.

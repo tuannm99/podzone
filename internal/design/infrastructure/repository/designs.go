@@ -2,12 +2,12 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
-	"github.com/jmoiron/sqlx"
 
-	"github.com/tuannm99/podzone/internal/mockup/domain"
+	"github.com/tuannm99/podzone/internal/design/domain"
 	"github.com/tuannm99/podzone/pkg/collection"
 	"github.com/tuannm99/podzone/pkg/collection/sqlspec"
 )
@@ -39,6 +39,11 @@ type designRow struct {
 	PreviewWidth  int       `db:"preview_width"`
 	PreviewHeight int       `db:"preview_height"`
 	CreatedAt     time.Time `db:"created_at"`
+
+	Attempts   int          `db:"check_attempts"`
+	CheckAt    time.Time    `db:"check_at"`
+	LeaseToken string       `db:"lease_token"`
+	CheckedAt  sql.NullTime `db:"checked_at"`
 }
 
 func (row designRow) toDomain() domain.Design {
@@ -54,7 +59,9 @@ func (row designRow) toDomain() domain.Design {
 			Key: row.ImageKey, PreviewKey: row.PreviewKey, SHA256: row.SHA256, Width: row.Width, Height: row.Height,
 			PreviewWidth: row.PreviewWidth, PreviewHeight: row.PreviewHeight,
 		},
-		CreatedAt: row.CreatedAt,
+		CreatedAt:  row.CreatedAt,
+		Attempts:   row.Attempts,
+		LeaseToken: row.LeaseToken,
 	}
 }
 
@@ -99,41 +106,4 @@ func (r *Repository) ListReadyDesigns(
 		designs = append(designs, row.toDomain())
 	}
 	return collection.NewPage(designs, total, query), nil
-}
-
-func (r *Repository) StartCheck(ctx context.Context, job domain.Job, maxWaiting int) error {
-	return r.inTx(ctx, func(tx *sqlx.Tx) error {
-		started, err := execBuilder(ctx, tx, psql.Update("designs").
-			Set("status", domain.DesignChecking).
-			Where(inScope(job.Scope)).
-			Where(sq.Eq{"id": job.DesignID, "status": domain.DesignUploading}))
-		if err != nil || started == 0 {
-			return err
-		}
-		return queueJobs(ctx, tx, job.Scope.TenantID, maxWaiting, func() error {
-			_, err := insertJob(ctx, tx, job)
-			return err
-		})
-	})
-}
-
-func (r *Repository) FinishCheck(ctx context.Context, job domain.Job, design domain.Design) error {
-	return r.inTx(ctx, func(tx *sqlx.Tx) error {
-		if err := finishJob(ctx, tx, job); err != nil {
-			return err
-		}
-		image := design.Image
-		_, err := execBuilder(ctx, tx, psql.Update("designs").
-			Set("status", design.Status).
-			Set("error", design.Error).
-			Set("image_key", image.Key).
-			Set("preview_key", image.PreviewKey).
-			Set("sha256", image.SHA256).
-			Set("width", image.Width).
-			Set("height", image.Height).
-			Set("preview_width", image.PreviewWidth).
-			Set("preview_height", image.PreviewHeight).
-			Where(sq.Eq{"id": design.ID, "status": domain.DesignChecking}))
-		return err
-	})
 }

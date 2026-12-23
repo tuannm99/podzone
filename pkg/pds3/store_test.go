@@ -1,9 +1,10 @@
-package objectstore_test
+package pds3_test
 
 import (
 	"bytes"
 	"context"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"strings"
@@ -13,19 +14,17 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/tuannm99/podzone/internal/mockup/config"
-	"github.com/tuannm99/podzone/internal/mockup/domain"
-	"github.com/tuannm99/podzone/internal/mockup/infrastructure/objectstore"
+	"github.com/tuannm99/podzone/pkg/pds3"
 	"github.com/tuannm99/podzone/pkg/testkit"
 )
 
-func newStore(t *testing.T) *objectstore.Store {
+func newStore(t *testing.T) *pds3.Store {
 	t.Helper()
-	store := objectstore.New(config.Config{Storage: config.StorageConfig{
+	store := pds3.New(pds3.Config{
 		Endpoint: testkit.ObjectStorageURL(t), PublicEndpoint: testkit.ObjectStorageURL(t),
-		Region: "us-east-1", Bucket: "mockup-" + uuid.NewString(),
+		Region: "us-east-1", Bucket: "test-" + uuid.NewString(),
 		AccessKey: testkit.ObjectStorageAccessKey, SecretKey: testkit.ObjectStorageSecretKey,
-	}})
+	})
 	require.NoError(t, store.EnsureBucket(t.Context()))
 	require.NoError(t, store.EnsureBucket(t.Context()))
 	return store
@@ -47,7 +46,7 @@ func send(t *testing.T, method string, target string, contentType string, body s
 	return response.StatusCode, string(answer), response.Header
 }
 
-func read(ctx context.Context, store *objectstore.Store, key string) (string, error) {
+func read(ctx context.Context, store *pds3.Store, key string) (string, error) {
 	body, err := store.Get(ctx, key)
 	if err != nil {
 		return "", err
@@ -61,9 +60,9 @@ func TestObjects(t *testing.T) {
 	store := newStore(t)
 	key := "tenants/t/designs/d/original.png"
 	_, err := store.Get(t.Context(), key)
-	require.ErrorIs(t, err, domain.ErrNotFound)
+	require.ErrorIs(t, err, fs.ErrNotExist)
 	_, err = store.Size(t.Context(), key)
-	require.ErrorIs(t, err, domain.ErrNotFound)
+	require.ErrorIs(t, err, fs.ErrNotExist)
 
 	large := bytes.Repeat([]byte("0123456789"), 1_000_000)
 	require.NoError(t, store.Put(t.Context(), key, "image/png", large))
@@ -77,7 +76,18 @@ func TestObjects(t *testing.T) {
 	require.NoError(t, store.Delete(t.Context(), key))
 	require.NoError(t, store.Delete(t.Context(), key), "a missing object is fine")
 	_, err = store.Get(t.Context(), key)
-	require.ErrorIs(t, err, domain.ErrNotFound)
+	require.ErrorIs(t, err, fs.ErrNotExist)
+}
+
+func TestCopyFromAnotherBucket(t *testing.T) {
+	store, other := newStore(t), newStore(t)
+	require.NoError(t, other.Put(t.Context(), "tenants/t/a b+c.png", "image/png", []byte("image")))
+	require.NoError(t, store.Copy(t.Context(), other, "tenants/t/a b+c.png", "copy.png"))
+	require.NoError(t, other.Delete(t.Context(), "tenants/t/a b+c.png"))
+	stored, err := read(t.Context(), store, "copy.png")
+	require.NoError(t, err)
+	assert.Equal(t, "image", stored)
+	require.ErrorIs(t, store.Copy(t.Context(), other, "tenants/t/none.png", "copy.png"), fs.ErrNotExist)
 }
 
 func TestUploadURL(t *testing.T) {

@@ -30,6 +30,8 @@ mockup:
     bucket: podzone-mockup
     access_key: podzone-dev
     secret_key: podzone-dev-secret
+  # Read only, to copy designs of new revisions.
+  design_bucket: podzone-design
 
 grpc:
   port: 50055

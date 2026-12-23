@@ -7,7 +7,6 @@ import (
 )
 
 const (
-	JobCheck  = "check"
 	JobMockup = "mockup"
 	JobPrint  = "print"
 
@@ -22,14 +21,13 @@ const (
 	MaxJobAttempts = 3
 )
 
-// Job is one check of an upload or one image.
+// Job is one image.
 type Job struct {
 	ID    string
 	Scope Scope
 	Kind  string
 	// InputHash is the same for the same image, so that it is made once.
 	InputHash string
-	DesignID  string
 	// RevisionID is the revision that asked first. Others may share the image.
 	RevisionID string
 	Side       string
@@ -43,16 +41,6 @@ type Job struct {
 	Error      string
 }
 
-func NewCheckJob(id string, design Design) Job {
-	return Job{
-		ID:        id,
-		Scope:     design.Scope,
-		Kind:      JobCheck,
-		InputHash: hashOf(JobCheck, design.ID),
-		DesignID:  design.ID,
-	}
-}
-
 // NewRenderJob describes the image of one placement. color and scene are empty for a print
 // file.
 func NewRenderJob(
@@ -62,10 +50,10 @@ func NewRenderJob(
 	placement Placement,
 	color string,
 	scene string,
-	designSHA256 string,
 ) Job {
 	parts := []any{
-		kind, RendererVersion, revision.Scope.StoreID, revision.TemplateID, placement, color, designSHA256,
+		kind, RendererVersion, revision.Scope.StoreID, revision.TemplateID, placement, color,
+		placement.Art.SHA256,
 	}
 	if scene != "" {
 		parts = append(parts, scene)
@@ -75,7 +63,6 @@ func NewRenderJob(
 		Scope:      revision.Scope,
 		Kind:       kind,
 		InputHash:  hashOf(parts...),
-		DesignID:   placement.DesignID,
 		RevisionID: revision.ID,
 		Side:       placement.Side,
 		Color:      color,

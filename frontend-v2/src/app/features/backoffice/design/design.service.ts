@@ -14,14 +14,15 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { normalizePageInfo, type CollectionQuery } from '../../../shared/services/collection-types';
 import { ProductService } from '../product-page/product.service';
 import type { StoreScope } from '../store-scope';
+import { DesignApiService } from './design-api.service';
 import { MockupApiService } from './mockup-api.service';
-import { MAX_DESIGN_BYTES, sameName, type Design, type Placement } from './mockup.types';
+import { MAX_DESIGN_BYTES, sameName, type Art, type Design, type Placement } from './mockup.types';
 import { fit, samePlacements } from './placement';
 
 const POLL_MS = 2000;
 const DESIGNS_PER_PAGE = 12;
 
-type Side = { design: Design; placement: Placement };
+type Side = { design: Art; placement: Placement };
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -29,7 +30,8 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 // revision with its images, and the designs of the store.
 @Injectable()
 export class DesignService {
-  private readonly api = inject(MockupApiService);
+  private readonly mockups = inject(MockupApiService);
+  private readonly designApi = inject(DesignApiService);
   private readonly products = inject(ProductService);
   private readonly router = inject(Router);
   private readonly queryParams = toSignal(inject(ActivatedRoute).queryParamMap, {
@@ -54,19 +56,17 @@ export class DesignService {
     },
     loader: async ({ params: { scope, productId } }) => {
       const [catalog, revision] = await Promise.all([
-        this.api.listTemplates(),
-        this.api.latestRevision(scope, productId),
+        this.mockups.listTemplates(),
+        this.mockups.latestRevision(scope, productId),
       ]);
       if (!revision) return { catalog, revision, template: undefined, sides: [] };
-      const [template, designs] = await Promise.all([
-        // Usually an older version of a template in the catalog.
+      // Usually an older version of a template in the catalog.
+      const template =
         catalog.templates.find((item) => item.id === revision.templateId) ??
-          this.api.getTemplate(revision.templateId),
-        Promise.all(revision.placements.map((item) => this.api.getDesign(scope, item.designId))),
-      ]);
-      const sides = revision.placements.map((placement, index) => ({
+        (await this.mockups.getTemplate(revision.templateId));
+      const sides = revision.placements.map(({ art, ...placement }) => ({
         placement,
-        design: designs[index],
+        design: art,
       }));
       return { catalog, revision, template, sides };
     },
@@ -137,8 +137,8 @@ export class DesignService {
         template.sides
           .filter((side) => current[side.name])
           .map((side) => {
-            const { design } = current[side.name];
-            return [side.name, { design, placement: fit(design.id, design, side) }];
+            const { design, placement } = current[side.name];
+            return [side.name, { design, placement: fit(placement.designId, design, side) }];
           }),
       ),
     );
@@ -177,7 +177,7 @@ export class DesignService {
       return scope ? { scope, query: this.designQuery() } : undefined;
     },
     loader: async ({ params: { scope, query } }) => {
-      const { designs, pageInfo } = await this.api.listDesigns(scope, query);
+      const { designs, pageInfo } = await this.designApi.listDesigns(scope, query);
       return { items: designs ?? [], pageInfo: normalizePageInfo(pageInfo, query) };
     },
   });
@@ -202,11 +202,11 @@ export class DesignService {
     return this.run('upload', async (scope) => {
       if (file.type !== 'image/png') return 'Choose a PNG file.';
       if (file.size > MAX_DESIGN_BYTES) return 'The file is larger than 50 MB.';
-      let design = await this.api.upload(scope, file);
+      let design = await this.designApi.upload(scope, file);
       while (design.status === 'uploading' || design.status === 'checking') {
         await new Promise((resolve) => setTimeout(resolve, POLL_MS / 2));
         if (this.destroyed) return '';
-        design = await this.api.getDesign(scope, design.id);
+        design = await this.designApi.getDesign(scope, design.id);
       }
       this.designs.reload();
       if (design.status === 'rejected') return `${design.name}: ${design.error}`;
@@ -222,16 +222,17 @@ export class DesignService {
       const template = this.template();
       if (!template) return 'Choose a product template first.';
       if (!revision || this.dirty()) {
-        revision = await this.api.createRevision(scope, {
+        const id = await this.designApi.createRevision(scope, {
           productId: this.products.productId(),
           templateId: template.id,
           placements: this.placements(),
         });
+        revision = await this.mockups.getRevision(scope, id);
         this.revision.set(revision);
       }
       const { matched } = this.colors();
       const colors = matched.length > 0 ? matched : [shownColor];
-      this.revision.set(await this.api.renderRevision(scope, revision.id, colors));
+      this.revision.set(await this.mockups.renderRevision(scope, revision.id, colors));
       return '';
     });
   }
@@ -250,7 +251,7 @@ export class DesignService {
     const revision = this.revision();
     if (!scope || !revision) return '';
     try {
-      await this.api.downloadPrintFile(scope, revision.id, side);
+      await this.mockups.downloadPrintFile(scope, revision.id, side);
       return '';
     } catch (error) {
       return message(error);
@@ -297,7 +298,7 @@ export class DesignService {
     const id = this.revision()?.id;
     if (!scope || !id) return;
     try {
-      const latest = await this.api.getRevision(scope, id);
+      const latest = await this.mockups.getRevision(scope, id);
       if (this.revision()?.id === id) this.revision.set(latest);
     } catch {
       // The next poll tries again.

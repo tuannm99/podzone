@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jmoiron/sqlx"
+	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -33,9 +34,13 @@ func setup(t *testing.T) (*repository.Repository, *sqlx.DB) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	require.NoError(t, migrations.Apply(t.Context(), db.DB, "postgres"))
-	_, err = db.Exec(`TRUNCATE mockup_templates, designs, design_revisions, render_jobs, render_turns CASCADE`)
+	_, err = db.Exec(`TRUNCATE mockup_templates, design_revisions, render_jobs, render_turns CASCADE`)
 	require.NoError(t, err)
 	return repository.New(repository.Params{DB: db}), db
+}
+
+var art = domain.Art{
+	Name: "Sun", Key: "k", PreviewKey: "p", SHA256: "sha", Width: 100, Height: 50, PreviewWidth: 10, PreviewHeight: 5,
 }
 
 func exec(t *testing.T, db *sqlx.DB, query string, args ...any) {
@@ -63,42 +68,17 @@ func saveTemplate(t *testing.T, repo *repository.Repository, hash string) *domai
 	return template
 }
 
-// readyDesign goes through the upload and the check.
-func readyDesign(t *testing.T, repo *repository.Repository, scope domain.Scope, id string) domain.Design {
-	t.Helper()
-	design := uploadedDesign(t, repo, scope, id)
-	job, err := repo.ClaimJob(t.Context(), lease)
-	require.NoError(t, err)
-	require.Equal(t, id, job.DesignID)
-	design.Status = domain.DesignReady
-	design.Image = domain.DesignImage{
-		Key: "k", PreviewKey: "p", SHA256: "sha-" + id, Width: 100, Height: 50, PreviewWidth: 10, PreviewHeight: 5,
-	}
-	require.NoError(t, repo.FinishCheck(t.Context(), *job, design))
-	return design
-}
-
-func uploadedDesign(t *testing.T, repo *repository.Repository, scope domain.Scope, id string) domain.Design {
-	t.Helper()
-	design, err := domain.NewDesign(id, scope, "Design "+id, 10)
-	require.NoError(t, err)
-	design.CreatedAt = time.Now()
-	require.NoError(t, repo.CreateDesign(t.Context(), *design))
-	require.NoError(t, repo.StartCheck(t.Context(), domain.NewCheckJob("job_"+id, *design), 200))
-	return *design
-}
-
 func saveRevision(
 	t *testing.T,
 	repo *repository.Repository,
 	template *domain.Template,
-	design domain.Design,
+	scope domain.Scope,
 	id string,
 ) domain.Revision {
 	t.Helper()
-	revision, err := domain.NewRevision(id, design.Scope, "product", *template, []domain.Placement{{
-		Side: "front", DesignID: design.ID, CenterXMM: 100, CenterYMM: 100, WidthMM: 50, RotationDegrees: 5,
-	}}, map[string]domain.Design{design.ID: design})
+	revision, err := domain.NewRevision(id, scope, "product", *template, []domain.Placement{{
+		Side: "front", DesignID: "design", CenterXMM: 100, CenterYMM: 100, WidthMM: 50, RotationDegrees: 5, Art: art,
+	}})
 	require.NoError(t, err)
 	revision.CreatedAt = time.Now()
 	require.NoError(t, repo.CreateRevision(t.Context(), *revision))
@@ -110,7 +90,7 @@ func renderJobs(revision domain.Revision, prefix string, count int) []domain.Job
 	for index := range count {
 		jobs = append(jobs, domain.NewRenderJob(
 			fmt.Sprintf("job_%s_%d", prefix, index), domain.JobMockup, revision, revision.Placements[0],
-			fmt.Sprintf("Color %d", index), "", "sha",
+			fmt.Sprintf("Color %d", index), "",
 		))
 	}
 	return jobs
@@ -142,38 +122,27 @@ func TestTemplateVersions(t *testing.T) {
 // Acceptance criterion 7 of PZEP-0026.
 func TestOtherWorkspacesAndStoresSeeNothing(t *testing.T) {
 	repo, _ := setup(t)
-	design := readyDesign(t, repo, scopeA, "design_a")
-	revision := saveRevision(t, repo, saveTemplate(t, repo, "one"), design, "revision_a")
+	revision := saveRevision(t, repo, saveTemplate(t, repo, "one"), scopeA, "revision_a")
 
 	for _, scope := range []domain.Scope{scopeB, {TenantID: scopeA.TenantID, StoreID: "other"}} {
-		_, err := repo.GetDesign(t.Context(), scope, design.ID)
+		_, err := repo.GetRevision(t.Context(), scope, revision.ID)
 		require.ErrorIs(t, err, domain.ErrNotFound)
-		_, err = repo.GetRevision(t.Context(), scope, revision.ID)
-		require.ErrorIs(t, err, domain.ErrNotFound)
-		designs, err := repo.ListReadyDesigns(t.Context(), scope, collection.Query{})
-		require.NoError(t, err)
-		assert.Empty(t, designs.Items)
 		revisions, err := repo.ListRevisions(t.Context(), scope, revision.ProductID, collection.Query{})
 		require.NoError(t, err)
 		assert.Empty(t, revisions.Items)
 	}
 
-	found, err := repo.ListReadyDesigns(t.Context(), scopeA, collection.Query{Search: "DESIGN_A"})
-	require.NoError(t, err)
-	require.Len(t, found.Items, 1)
-	assert.Equal(t, 100, found.Items[0].Image.Width)
 	revisions, err := repo.ListRevisions(t.Context(), scopeA, revision.ProductID, collection.Query{})
 	require.NoError(t, err)
 	require.Len(t, revisions.Items, 1)
-	assert.InDelta(t, 5, revisions.Items[0].Placements[0].RotationDegrees, 0)
+	assert.Equal(t, revision.Placements, revisions.Items[0].Placements)
 }
 
 func TestSameImageIsMadeOnce(t *testing.T) {
 	repo, _ := setup(t)
 	template := saveTemplate(t, repo, "one")
-	design := readyDesign(t, repo, scopeA, "design_a")
-	first := saveRevision(t, repo, template, design, "revision_1")
-	second := saveRevision(t, repo, template, design, "revision_2")
+	first := saveRevision(t, repo, template, scopeA, "revision_1")
+	second := saveRevision(t, repo, template, scopeA, "revision_2")
 
 	require.NoError(t, repo.QueueRenders(t.Context(), first, renderJobs(first, "first", 2), 200))
 	require.NoError(t, repo.QueueRenders(t.Context(), first, renderJobs(first, "again", 2), 200))
@@ -203,8 +172,7 @@ func TestSameImageIsMadeOnce(t *testing.T) {
 
 func TestTwoWorkersNeverShareAJob(t *testing.T) {
 	repo, _ := setup(t)
-	design := readyDesign(t, repo, scopeA, "design_a")
-	revision := saveRevision(t, repo, saveTemplate(t, repo, "one"), design, "revision_a")
+	revision := saveRevision(t, repo, saveTemplate(t, repo, "one"), scopeA, "revision_a")
 	const jobs = 20
 	require.NoError(t, repo.QueueRenders(t.Context(), revision, renderJobs(revision, "a", jobs), 200))
 
@@ -239,8 +207,7 @@ func TestTwoWorkersNeverShareAJob(t *testing.T) {
 
 func TestJobOfADeadWorkerIsTakenOver(t *testing.T) {
 	repo, db := setup(t)
-	design := readyDesign(t, repo, scopeA, "design_a")
-	revision := saveRevision(t, repo, saveTemplate(t, repo, "one"), design, "revision_a")
+	revision := saveRevision(t, repo, saveTemplate(t, repo, "one"), scopeA, "revision_a")
 	require.NoError(t, repo.QueueRenders(t.Context(), revision, renderJobs(revision, "a", 1), 200))
 	endLease := func() { exec(t, db, `UPDATE render_jobs SET available_at = NOW() - INTERVAL '1 second'`) }
 
@@ -280,7 +247,8 @@ func TestJobOfADeadWorkerIsTakenOver(t *testing.T) {
 
 func TestFailedJobsWaitAndEnd(t *testing.T) {
 	repo, db := setup(t)
-	design := uploadedDesign(t, repo, scopeA, "design_a")
+	revision := saveRevision(t, repo, saveTemplate(t, repo, "one"), scopeA, "revision_a")
+	require.NoError(t, repo.QueueRenders(t.Context(), revision, renderJobs(revision, "a", 1), 200))
 	for attempt := 1; attempt <= domain.MaxJobAttempts; attempt++ {
 		job, err := repo.ClaimJob(t.Context(), lease)
 		require.NoError(t, err)
@@ -291,19 +259,18 @@ func TestFailedJobsWaitAndEnd(t *testing.T) {
 		assert.Nil(t, none, "there is a pause")
 		exec(t, db, `UPDATE render_jobs SET available_at = NOW()`)
 	}
-	found, err := repo.GetDesign(t.Context(), scopeA, design.ID)
+	renders, err := repo.RendersOf(t.Context(), []string{revision.ID})
 	require.NoError(t, err)
-	assert.Equal(t, domain.DesignRejected, found.Status)
-	assert.NotEmpty(t, found.Error)
+	assert.Equal(t, domain.JobFailed, renders[revision.ID][0].Status)
+	assert.Equal(t, "storage is away", renders[revision.ID][0].Error)
 }
 
 // Acceptance criterion 5.
 func TestWorkspacesTakeTurns(t *testing.T) {
 	repo, _ := setup(t)
 	template := saveTemplate(t, repo, "one")
-	designA, designB := readyDesign(t, repo, scopeA, "design_a"), readyDesign(t, repo, scopeB, "design_b")
-	big := saveRevision(t, repo, template, designA, "revision_a")
-	small := saveRevision(t, repo, template, designB, "revision_b")
+	big := saveRevision(t, repo, template, scopeA, "revision_a")
+	small := saveRevision(t, repo, template, scopeB, "revision_b")
 	require.NoError(t, repo.QueueRenders(t.Context(), big, renderJobs(big, "a", 150), 200))
 	require.NoError(t, repo.QueueRenders(t.Context(), small, renderJobs(small, "b", 2), 200))
 
@@ -314,18 +281,12 @@ func TestWorkspacesTakeTurns(t *testing.T) {
 		turns = append(turns, job.Scope.TenantID)
 	}
 	assert.Equal(t, []string{"tenant_a", "tenant_b", "tenant_a", "tenant_b", "tenant_a"}, turns)
-
-	uploadedDesign(t, repo, scopeA, "design_new")
-	job, err := repo.ClaimJob(t.Context(), lease)
-	require.NoError(t, err)
-	assert.Equal(t, domain.JobCheck, job.Kind, "an upload does not wait for the images of its workspace")
 }
 
 func TestLimitOfWaitingJobs(t *testing.T) {
 	repo, _ := setup(t)
 	template := saveTemplate(t, repo, "one")
-	designA, designB := readyDesign(t, repo, scopeA, "design_a"), readyDesign(t, repo, scopeB, "design_b")
-	revision, other := saveRevision(t, repo, template, designA, "a"), saveRevision(t, repo, template, designB, "b")
+	revision, other := saveRevision(t, repo, template, scopeA, "a"), saveRevision(t, repo, template, scopeB, "b")
 
 	require.NoError(t, repo.QueueRenders(t.Context(), revision, renderJobs(revision, "a", 10), 10))
 	var exhausted *domain.ExhaustedError
@@ -340,39 +301,11 @@ func TestLimitOfWaitingJobs(t *testing.T) {
 func TestCleanup(t *testing.T) {
 	repo, db := setup(t)
 	template := saveTemplate(t, repo, "one")
-	design := readyDesign(t, repo, scopeA, "design_a")
-	abandoned, err := domain.NewDesign("design_abandoned", scopeA, "x", 10)
-	require.NoError(t, err)
-	abandoned.CreatedAt = time.Now()
-	require.NoError(t, repo.CreateDesign(t.Context(), *abandoned))
-
 	var removed []string
 	remove := func(_ context.Context, keys []string) error { removed = append(removed, keys...); return nil }
-	yesterday, soon := time.Now().Add(-24*time.Hour), time.Now().Add(time.Hour)
-
-	count, err := repo.RemoveUploads(t.Context(), yesterday, remove)
-	require.NoError(t, err)
-	assert.Zero(t, count)
-	_, err = repo.RemoveUploads(t.Context(), soon, func(context.Context, []string) error { return errors.New("away") })
-	require.Error(t, err)
-	_, err = repo.GetDesign(t.Context(), scopeA, abandoned.ID)
-	require.NoError(t, err, "the row stays when its file cannot be deleted")
-
-	count, err = repo.RemoveUploads(t.Context(), soon, remove)
-	require.NoError(t, err)
-	assert.Equal(t, 2, count)
-	assert.ElementsMatch(t, []string{design.UploadKey, abandoned.UploadKey}, removed)
-	_, err = repo.GetDesign(t.Context(), scopeA, abandoned.ID)
-	require.ErrorIs(t, err, domain.ErrNotFound)
-	kept, err := repo.GetDesign(t.Context(), scopeA, design.ID)
-	require.NoError(t, err)
-	assert.Equal(t, domain.DesignReady, kept.Status)
-	count, err = repo.RemoveUploads(t.Context(), soon, remove)
-	require.NoError(t, err)
-	assert.Zero(t, count)
-
-	approved := saveRevision(t, repo, template, design, "revision_approved")
-	draft := saveRevision(t, repo, template, design, "revision_draft")
+	soon := time.Now().Add(time.Hour)
+	approved := saveRevision(t, repo, template, scopeA, "revision_approved")
+	draft := saveRevision(t, repo, template, scopeA, "revision_draft")
 	shared := renderJobs(approved, "shared", 1)
 	require.NoError(t, repo.QueueRenders(t.Context(), approved, shared, 200))
 	require.NoError(t, repo.QueueRenders(t.Context(), draft, renderJobs(draft, "draft", 2), 200))
@@ -384,8 +317,9 @@ func TestCleanup(t *testing.T) {
 	}
 	require.ErrorIs(t, repo.KeepRevision(t.Context(), scopeA, approved.ID, 2), domain.ErrNotFound)
 	require.NoError(t, repo.KeepRevision(t.Context(), scopeA, approved.ID, 1))
-	removed = nil
-	count, err = repo.RemoveRenders(t.Context(), soon, remove)
+	_, err := repo.RemoveRenders(t.Context(), soon, func(context.Context, []string) error { return errors.New("away") })
+	require.Error(t, err)
+	count, err := repo.RemoveRenders(t.Context(), soon, remove)
 	require.NoError(t, err)
 	assert.Equal(t, 1, count)
 	require.Len(t, removed, 1)
@@ -396,6 +330,51 @@ func TestCleanup(t *testing.T) {
 	assert.Len(t, renders[approved.ID], 1)
 	assert.Len(t, renders[draft.ID], 1)
 	var left int
-	require.NoError(t, db.Get(&left, `SELECT COUNT(*) FROM render_jobs WHERE kind <> 'check'`))
+	require.NoError(t, db.Get(&left, `SELECT COUNT(*) FROM render_jobs`))
 	assert.Equal(t, 1, left)
+}
+
+// Old products must keep their images when designs leave this database (ADR-0010).
+func TestDesignsOfOldRevisionsAreCopied(t *testing.T) {
+	name := "mockup_migration_test"
+	testkit.EnsurePostgresDB(t, name)
+	db, err := sqlx.Connect("postgres", testkit.PostgresDSNWithDB(t, name))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	exec(t, db, `DROP SCHEMA public CASCADE; CREATE SCHEMA public`)
+	require.NoError(t, migrations.Apply(t.Context(), db.DB, "postgres"))
+	repo := repository.New(repository.Params{DB: db})
+	template := saveTemplate(t, repo, "one")
+
+	require.NoError(t, goose.DownToContext(t.Context(), db.DB, "sql", 2))
+	exec(t, db, `
+		INSERT INTO designs (id, tenant_id, store_id, name, status, upload_key, upload_bytes, image_key,
+			preview_key, sha256, width, height, preview_width, preview_height)
+		VALUES ('design', 'tenant_a', 'store_a', 'Sun', 'ready', '', 1, 'k', 'p', 'sha', 100, 50, 10, 5),
+			('new', 'tenant_a', 'store_a', 'Moon', 'checking', 'u', 1, '', '', '', 0, 0, 0, 0)`)
+	exec(t, db, `INSERT INTO design_revisions (id, tenant_id, store_id, product_id, template_id)
+		VALUES ('old', 'tenant_a', 'store_a', 'product', $1)`, template.ID)
+	exec(t, db, `INSERT INTO design_placements VALUES
+		('old', 'tenant_a', 'store_a', 'front', 0, 'design', 100, 100, 50, 5, 50.8)`)
+	exec(t, db, `ALTER TABLE design_placements ADD CONSTRAINT design_placements_design_id_fkey
+		FOREIGN KEY (design_id) REFERENCES designs (id)`)
+	exec(t, db, `INSERT INTO render_jobs (id, tenant_id, store_id, kind, input_hash, design_id, revision_id, side,
+			color, status, result_key)
+		VALUES ('job', 'tenant_a', 'store_a', 'mockup', 'hash', 'design', 'old', 'front', 'Red', 'done', 'image'),
+			('check', 'tenant_a', 'store_a', 'check', 'other', 'new', NULL, '', '', 'queued', '')`)
+	exec(t, db, `INSERT INTO revision_renders VALUES ('old', 'job', 'tenant_a', 'store_a')`)
+
+	require.NoError(t, migrations.Apply(t.Context(), db.DB, "postgres"))
+	revision, err := repo.GetRevision(t.Context(), scopeA, "old")
+	require.NoError(t, err)
+	require.Len(t, revision.Placements, 1)
+	assert.Equal(t, art, revision.Placements[0].Art)
+	assert.Equal(t, "design", revision.Placements[0].DesignID)
+	renders, err := repo.RendersOf(t.Context(), []string{"old"})
+	require.NoError(t, err)
+	require.Len(t, renders["old"], 1)
+	assert.Equal(t, "image", renders["old"][0].ResultKey)
+	job, err := repo.ClaimJob(t.Context(), lease)
+	require.NoError(t, err)
+	assert.Nil(t, job, "nothing is made again, and checks are gone")
 }

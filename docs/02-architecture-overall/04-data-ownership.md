@@ -8,6 +8,7 @@ flowchart TB
     IAM["IAM Service"]
     Backoffice["Backoffice Service"]
     Partner["Partner Service"]
+    Design["Design Service"]
     Mockup["Mockup Service"]
     Catalog["Catalog Service"]
     Onboarding["Onboarding Service"]
@@ -16,8 +17,10 @@ flowchart TB
     IAMDB["iam DB (Postgres)"]
     BackofficeDB["backoffice DB (Postgres, tenant-routed)"]
     PartnerDB["partner DB (Postgres)"]
+    DesignDB["design DB (Postgres)"]
+    DesignFiles["S3 bucket of designs"]
     MockupDB["mockup DB (Postgres)"]
-    Objects["S3 storage (designs, mockups, print files)"]
+    Objects["S3 bucket of templates, mockups and print files"]
     CatalogDB["catalog DB (not yet implemented)"]
     Mongo["Mongo (onboarding, 10 collections)"]
     Redis["Redis / Valkey"]
@@ -27,6 +30,9 @@ flowchart TB
     IAM --> IAMDB
     Backoffice --> BackofficeDB
     Partner --> PartnerDB
+    Design --> DesignDB
+    Design --> DesignFiles
+    Mockup -->|"copies art, read only"| DesignFiles
     Mockup --> MockupDB
     Mockup --> Objects
     Catalog --> CatalogDB

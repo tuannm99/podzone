@@ -16,6 +16,7 @@ import (
 	pbmockupv1 "github.com/tuannm99/podzone/pkg/api/proto/mockup/v1"
 	"github.com/tuannm99/podzone/pkg/collection"
 	"github.com/tuannm99/podzone/pkg/pdlog"
+	"github.com/tuannm99/podzone/pkg/pdstoreauth"
 )
 
 const (
@@ -27,7 +28,7 @@ const (
 type Server struct {
 	pbmockupv1.UnimplementedMockupServiceServer
 	usecase application.Usecase
-	authz   Authorizer
+	authz   pdstoreauth.Authorizer
 	objects domain.ObjectStore
 	cfg     config.Config
 	logger  pdlog.Logger
@@ -35,7 +36,7 @@ type Server struct {
 
 func NewServer(
 	usecase application.Usecase,
-	authz Authorizer,
+	authz pdstoreauth.Authorizer,
 	objects domain.ObjectStore,
 	cfg config.Config,
 	logger pdlog.Logger,
@@ -50,7 +51,7 @@ type scoped interface {
 
 func (s *Server) require(ctx context.Context, req scoped, permission string) (domain.Scope, error) {
 	scope := domain.Scope{TenantID: req.GetTenantId(), StoreID: req.GetStoreId()}
-	return scope, s.authz.RequireStore(ctx, scope, permission)
+	return scope, s.authz.RequireStore(ctx, scope.TenantID, scope.StoreID, permission)
 }
 
 func (s *Server) ListTemplates(
@@ -90,80 +91,6 @@ func (s *Server) GetTemplate(
 	return converted, s.statusOf(err)
 }
 
-func (s *Server) CreateDesignUpload(
-	ctx context.Context,
-	req *pbmockupv1.CreateDesignUploadRequest,
-) (*pbmockupv1.CreateDesignUploadResponse, error) {
-	scope, err := s.require(ctx, req, permissionUpdate)
-	if err != nil {
-		return nil, err
-	}
-	design, url, err := s.usecase.CreateUpload(ctx, scope, req.Name, req.SizeBytes)
-	if err != nil {
-		return nil, s.statusOf(err)
-	}
-	converted, err := s.design(ctx, *design)
-	if err != nil {
-		return nil, s.statusOf(err)
-	}
-	return &pbmockupv1.CreateDesignUploadResponse{Design: converted, UploadUrl: url}, nil
-}
-
-func (s *Server) CompleteDesignUpload(
-	ctx context.Context,
-	req *pbmockupv1.CompleteDesignUploadRequest,
-) (*pbmockupv1.Design, error) {
-	scope, err := s.require(ctx, req, permissionUpdate)
-	if err != nil {
-		return nil, err
-	}
-	design, err := s.usecase.CompleteUpload(ctx, scope, req.Id)
-	if err != nil {
-		return nil, s.statusOf(err)
-	}
-	converted, err := s.design(ctx, *design)
-	return converted, s.statusOf(err)
-}
-
-func (s *Server) ListDesigns(
-	ctx context.Context,
-	req *pbmockupv1.ListDesignsRequest,
-) (*pbmockupv1.ListDesignsResponse, error) {
-	scope, err := s.require(ctx, req, permissionRead)
-	if err != nil {
-		return nil, err
-	}
-	page, err := s.usecase.ListDesigns(ctx, scope, toQuery(req.Collection))
-	if err != nil {
-		return nil, s.statusOf(err)
-	}
-	response := &pbmockupv1.ListDesignsResponse{PageInfo: toPageInfo(page)}
-	for _, design := range page.Items {
-		converted, err := s.design(ctx, design)
-		if err != nil {
-			return nil, s.statusOf(err)
-		}
-		response.Designs = append(response.Designs, converted)
-	}
-	return response, nil
-}
-
-func (s *Server) GetDesign(
-	ctx context.Context,
-	req *pbmockupv1.GetDesignRequest,
-) (*pbmockupv1.Design, error) {
-	scope, err := s.require(ctx, req, permissionRead)
-	if err != nil {
-		return nil, err
-	}
-	design, err := s.usecase.GetDesign(ctx, scope, req.Id)
-	if err != nil {
-		return nil, s.statusOf(err)
-	}
-	converted, err := s.design(ctx, *design)
-	return converted, s.statusOf(err)
-}
-
 func (s *Server) CreateRevision(
 	ctx context.Context,
 	req *pbmockupv1.CreateRevisionRequest,
@@ -174,6 +101,7 @@ func (s *Server) CreateRevision(
 	}
 	placements := make([]domain.Placement, 0, len(req.Placements))
 	for _, placement := range req.Placements {
+		art := placement.GetArt()
 		placements = append(placements, domain.Placement{
 			Side:            placement.GetSide(),
 			DesignID:        placement.GetDesignId(),
@@ -181,6 +109,11 @@ func (s *Server) CreateRevision(
 			CenterYMM:       placement.GetCenterYMm(),
 			WidthMM:         placement.GetWidthMm(),
 			RotationDegrees: placement.GetRotationDegrees(),
+			Art: domain.Art{
+				Name: art.GetName(), Key: art.GetImageKey(), PreviewKey: art.GetPreviewKey(), SHA256: art.GetSha256(),
+				Width: int(art.GetWidth()), Height: int(art.GetHeight()),
+				PreviewWidth: int(art.GetPreviewWidth()), PreviewHeight: int(art.GetPreviewHeight()),
+			},
 		})
 	}
 	revision, err := s.usecase.CreateRevision(ctx, application.CreateRevisionCmd{
@@ -321,20 +254,6 @@ func (s *Server) template(ctx context.Context, template domain.Template) (*pbmoc
 	return out, nil
 }
 
-func (s *Server) design(ctx context.Context, design domain.Design) (*pbmockupv1.Design, error) {
-	out := &pbmockupv1.Design{
-		Id: design.ID, Name: design.Name, Status: design.Status, Error: design.Error,
-		Width: int32(design.Image.Width), Height: int32(design.Image.Height),
-		CreatedAt: timestamppb.New(design.CreatedAt),
-	}
-	if design.Image.PreviewKey == "" {
-		return out, nil
-	}
-	var err error
-	out.PreviewUrl, err = s.objects.DownloadURL(ctx, design.Image.PreviewKey, "")
-	return out, err
-}
-
 func (s *Server) revision(
 	ctx context.Context,
 	revision *application.RenderedRevision,
@@ -348,10 +267,18 @@ func (s *Server) revision(
 		CreatedAt: timestamppb.New(revision.CreatedAt),
 	}
 	for _, placement := range revision.Placements {
+		art := placement.Art
+		previewURL, err := s.objects.DownloadURL(ctx, art.PreviewKey, "")
+		if err != nil {
+			return nil, s.statusOf(err)
+		}
 		out.Placements = append(out.Placements, &pbmockupv1.Placement{
 			Side: placement.Side, DesignId: placement.DesignID,
 			CenterXMm: placement.CenterXMM, CenterYMm: placement.CenterYMM, WidthMm: placement.WidthMM,
 			RotationDegrees: placement.RotationDegrees, Dpi: placement.DPI,
+			Art: &pbmockupv1.Art{
+				Name: art.Name, Width: int32(art.Width), Height: int32(art.Height), PreviewUrl: previewURL,
+			},
 		})
 	}
 	for _, job := range revision.Renders {

@@ -16,16 +16,6 @@ type TemplateRepository interface {
 	GetTemplate(ctx context.Context, id string) (*Template, error)
 }
 
-type DesignRepository interface {
-	CreateDesign(ctx context.Context, design Design) error
-	GetDesign(ctx context.Context, scope Scope, id string) (*Design, error)
-	// ListReadyDesigns leaves out uploads and rejected files.
-	ListReadyDesigns(ctx context.Context, scope Scope, query collection.Query) (collection.Page[Design], error)
-	// StartCheck queues the job once; later calls change nothing.
-	StartCheck(ctx context.Context, job Job, maxWaiting int) error
-	FinishCheck(ctx context.Context, job Job, design Design) error
-}
-
 type RevisionRepository interface {
 	CreateRevision(ctx context.Context, revision Revision) error
 	GetRevision(ctx context.Context, scope Scope, id string) (*Revision, error)
@@ -51,17 +41,13 @@ type JobRepository interface {
 	// The following return ErrLeaseLost if another worker has the job by now.
 	RenewLease(ctx context.Context, job Job, lease time.Duration) error
 	FinishRender(ctx context.Context, job Job) error
-	// FailJob queues the job again until it has had MaxJobAttempts. A design whose
-	// check fails for good is rejected.
+	// FailJob queues the job again until it has had MaxJobAttempts.
 	FailJob(ctx context.Context, job Job, reason string, retry bool) error
 }
 
 // CleanupRepository removes rows with the stored objects that belong to them. The
 // objects go first: when that fails the rows stay, and the next cleanup tries again.
 type CleanupRepository interface {
-	// RemoveUploads covers uploaded files that are no longer needed, and the designs
-	// that never became ready.
-	RemoveUploads(ctx context.Context, before time.Time, remove RemoveObjects) (removed int, err error)
 	// RemoveRenders covers images that no kept revision uses.
 	RemoveRenders(ctx context.Context, before time.Time, remove RemoveObjects) (removed int, err error)
 }
@@ -70,22 +56,26 @@ type RemoveObjects func(ctx context.Context, keys []string) error
 
 type Repository interface {
 	TemplateRepository
-	DesignRepository
 	RevisionRepository
 	JobRepository
 	CleanupRepository
 }
 
 type ObjectStore interface {
-	// Get returns ErrNotFound for a missing object. The caller closes the reader.
+	// Get leaves the reader to the caller to close.
 	Get(ctx context.Context, key string) (io.ReadCloser, error)
+	// Size fails with fs.ErrNotExist when the object is missing.
 	Size(ctx context.Context, key string) (int64, error)
 	Put(ctx context.Context, key string, contentType string, data []byte) error
 	Delete(ctx context.Context, key string) error
-	// UploadURL accepts one PNG of exactly this size.
-	UploadURL(ctx context.Context, key string, size int64) (string, error)
 	// DownloadURL gives the file a name when filename is not empty.
 	DownloadURL(ctx context.Context, key string, filename string) (string, error)
+}
+
+// DesignFiles is the storage of the Design service.
+type DesignFiles interface {
+	// CopyDesign puts a copy of the file into our own storage.
+	CopyDesign(ctx context.Context, designKey string, key string) error
 }
 
 // Renderer turns placements into images.

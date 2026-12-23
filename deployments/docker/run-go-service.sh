@@ -33,6 +33,14 @@ case "$service" in
     build_cmd='go build -o ./bin/partner ./cmd/partner'
     build_bin='./bin/partner'
     ;;
+  design)
+    build_cmd='go build -o ./bin/design ./cmd/design'
+    build_bin='./bin/design'
+    ;;
+  design-worker)
+    build_cmd='go build -o ./bin/design-worker ./cmd/design-worker'
+    build_bin='./bin/design-worker'
+    ;;
   mockup)
     build_cmd='go build -o ./bin/mockup ./cmd/mockup'
     build_bin='./bin/mockup'

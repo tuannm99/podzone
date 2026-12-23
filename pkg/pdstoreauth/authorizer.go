@@ -1,9 +1,12 @@
-package grpchandler
+// Package pdstoreauth decides at the gRPC boundary what a user may do in a store. It asks Auth
+// whether the session is active, and IAM for the permission.
+package pdstoreauth
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -14,17 +17,29 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	"github.com/tuannm99/podzone/internal/mockup/config"
-	"github.com/tuannm99/podzone/internal/mockup/domain"
 	pbauthv1 "github.com/tuannm99/podzone/pkg/api/proto/auth/v1"
 	pbiamv1 "github.com/tuannm99/podzone/pkg/api/proto/iam/v1"
 )
+
+type Config struct {
+	Auth RPCConfig
+	IAM  RPCConfig
+}
+
+type RPCConfig struct {
+	JWTSecret string `mapstructure:"jwt_secret"`
+	JWTKey    string `mapstructure:"jwt_key"`
+	GRPCHost  string `mapstructure:"grpc_host"`
+	GRPCPort  string `mapstructure:"grpc_port"`
+}
+
+func (c RPCConfig) Address() string { return net.JoinHostPort(c.GRPCHost, c.GRPCPort) }
 
 // Authorizer returns gRPC status errors.
 type Authorizer interface {
 	// RequireUser only asks for a user who is signed in.
 	RequireUser(ctx context.Context) error
-	RequireStore(ctx context.Context, scope domain.Scope, permission string) error
+	RequireStore(ctx context.Context, tenantID string, storeID string, permission string) error
 }
 
 type tokenClaims struct {
@@ -42,9 +57,9 @@ type iamAuthorizer struct {
 	iam    pbiamv1.IAMQueryServiceClient
 }
 
-func NewAuthorizer(lifecycle fx.Lifecycle, cfg config.Config) (Authorizer, error) {
+func New(lifecycle fx.Lifecycle, cfg Config) (Authorizer, error) {
 	if cfg.Auth.JWTSecret == "" {
-		return nil, errors.New("missing config: mockup.auth.jwt_secret")
+		return nil, errors.New("missing config: auth.jwt_secret")
 	}
 	insecureTransport := grpc.WithTransportCredentials(insecure.NewCredentials())
 	authConn, err := grpc.NewClient(cfg.Auth.Address(), insecureTransport)
@@ -72,20 +87,20 @@ func (a *iamAuthorizer) RequireUser(ctx context.Context) error {
 	return err
 }
 
-func (a *iamAuthorizer) RequireStore(ctx context.Context, scope domain.Scope, permission string) error {
+func (a *iamAuthorizer) RequireStore(ctx context.Context, tenantID string, storeID string, permission string) error {
 	// The ids become part of the resource name and of storage keys.
-	if !isID(scope.TenantID) || !isID(scope.StoreID) {
+	if !isID(tenantID) || !isID(storeID) {
 		return status.Error(codes.InvalidArgument, "tenant id and store id are required")
 	}
 	ctx, claims, err := a.session(ctx)
 	if err != nil {
 		return err
 	}
-	if claims.ActiveTenantID != scope.TenantID {
+	if claims.ActiveTenantID != tenantID {
 		return errDenied
 	}
 	membership, err := a.iam.GetTenantMembership(ctx, &pbiamv1.GetTenantMembershipRequest{
-		TenantId: scope.TenantID, UserId: claims.UserID,
+		TenantId: tenantID, UserId: claims.UserID,
 	})
 	if err != nil {
 		return remoteError(err, errDenied)
@@ -94,10 +109,10 @@ func (a *iamAuthorizer) RequireStore(ctx context.Context, scope domain.Scope, pe
 		return errDenied
 	}
 	answer, err := a.iam.CheckPermission(ctx, &pbiamv1.CheckPermissionRequest{
-		TenantId:   scope.TenantID,
+		TenantId:   tenantID,
 		UserId:     claims.UserID,
 		Permission: permission,
-		Resource:   "podzone:tenant/" + scope.TenantID + "/store/" + scope.StoreID,
+		Resource:   "podzone:tenant/" + tenantID + "/store/" + storeID,
 	})
 	if err != nil {
 		return remoteError(err, errDenied)

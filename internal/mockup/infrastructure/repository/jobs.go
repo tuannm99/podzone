@@ -14,15 +14,11 @@ import (
 	"github.com/tuannm99/podzone/internal/mockup/domain"
 )
 
-const (
-	// The pause grows with each attempt.
-	retryPause = 5 * time.Second
-
-	checkFailed = "the file could not be checked; upload it again"
-)
+// The pause grows with each attempt.
+const retryPause = 5 * time.Second
 
 var jobColumns = []string{
-	"id", "tenant_id", "store_id", "kind", "input_hash", "design_id", "COALESCE(revision_id, '') AS revision_id",
+	"id", "tenant_id", "store_id", "kind", "input_hash", "COALESCE(revision_id, '') AS revision_id",
 	"side", "color", "scene", "status", "attempts", "lease_token", "result_key", "error",
 }
 
@@ -32,7 +28,6 @@ type jobRow struct {
 	StoreID    string `db:"store_id"`
 	Kind       string `db:"kind"`
 	InputHash  string `db:"input_hash"`
-	DesignID   string `db:"design_id"`
 	RevisionID string `db:"revision_id"`
 	Side       string `db:"side"`
 	Color      string `db:"color"`
@@ -50,7 +45,6 @@ func (row jobRow) toDomain() domain.Job {
 		Scope:      domain.Scope{TenantID: row.TenantID, StoreID: row.StoreID},
 		Kind:       row.Kind,
 		InputHash:  row.InputHash,
-		DesignID:   row.DesignID,
 		RevisionID: row.RevisionID,
 		Side:       row.Side,
 		Color:      row.Color,
@@ -127,8 +121,8 @@ func insertJob(ctx context.Context, tx *sqlx.Tx, job domain.Job) (string, error)
 	var id string
 	err := tx.GetContext(ctx, &id, `
 		INSERT INTO render_jobs AS jobs (
-			id, tenant_id, store_id, kind, input_hash, design_id, revision_id, side, color, scene, status
-		) VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), $8, $9, $10, 'queued')
+			id, tenant_id, store_id, kind, input_hash, revision_id, side, color, scene, status
+		) VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), $7, $8, $9, 'queued')
 		ON CONFLICT (tenant_id, input_hash) DO UPDATE SET
 			updated_at   = NOW(),
 			status       = CASE jobs.status WHEN 'failed' THEN 'queued' ELSE jobs.status END,
@@ -136,8 +130,8 @@ func insertJob(ctx context.Context, tx *sqlx.Tx, job domain.Job) (string, error)
 			available_at = CASE jobs.status WHEN 'failed' THEN NOW() ELSE jobs.available_at END,
 			error        = CASE jobs.status WHEN 'failed' THEN '' ELSE jobs.error END
 		RETURNING id`,
-		job.ID, job.Scope.TenantID, job.Scope.StoreID, job.Kind, job.InputHash, job.DesignID, job.RevisionID,
-		job.Side, job.Color, job.Scene,
+		job.ID, job.Scope.TenantID, job.Scope.StoreID, job.Kind, job.InputHash, job.RevisionID, job.Side,
+		job.Color, job.Scene,
 	)
 	return id, err
 }
@@ -216,18 +210,17 @@ func (r *Repository) ClaimJob(ctx context.Context, lease time.Duration) (*domain
 	}
 }
 
-// nextJob takes the workspace that has waited longest, and its checks first, because
-// somebody is looking at the upload.
+// nextJob takes the workspace that has waited longest.
 func nextJob(ctx context.Context, tx *sqlx.Tx) (*domain.Job, error) {
 	var row jobRow
 	err := tx.GetContext(ctx, &row, `
-		SELECT jobs.id, jobs.tenant_id, jobs.store_id, jobs.kind, jobs.input_hash, jobs.design_id,
+		SELECT jobs.id, jobs.tenant_id, jobs.store_id, jobs.kind, jobs.input_hash,
 			COALESCE(jobs.revision_id, '') AS revision_id, jobs.side, jobs.color, jobs.scene, jobs.status,
 			jobs.attempts, jobs.lease_token, jobs.result_key, jobs.error
 		FROM render_jobs jobs
 		LEFT JOIN render_turns turns ON turns.tenant_id = jobs.tenant_id
 		WHERE jobs.status IN ('queued', 'running') AND jobs.available_at <= NOW()
-		ORDER BY turns.last_taken_at NULLS FIRST, jobs.kind = 'check' DESC, jobs.created_at, jobs.id
+		ORDER BY turns.last_taken_at NULLS FIRST, jobs.created_at, jobs.id
 		LIMIT 1
 		FOR UPDATE OF jobs SKIP LOCKED`)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -288,20 +281,10 @@ func (r *Repository) FailJob(ctx context.Context, job domain.Job, reason string,
 }
 
 func failForGood(ctx context.Context, tx *sqlx.Tx, job domain.Job, reason string) error {
-	if err := oneLeased(execBuilder(ctx, tx, psql.Update("render_jobs").
+	return oneLeased(execBuilder(ctx, tx, psql.Update("render_jobs").
 		Set("status", domain.JobFailed).
 		Set("lease_token", "").
 		Set("error", reason).
 		Set("updated_at", sq.Expr("NOW()")).
-		Where(leasedJob(job)))); err != nil {
-		return err
-	}
-	if job.Kind != domain.JobCheck {
-		return nil
-	}
-	_, err := execBuilder(ctx, tx, psql.Update("designs").
-		Set("status", domain.DesignRejected).
-		Set("error", checkFailed).
-		Where(sq.Eq{"id": job.DesignID, "status": domain.DesignChecking}))
-	return err
+		Where(leasedJob(job))))
 }

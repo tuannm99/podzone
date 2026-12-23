@@ -501,37 +501,39 @@ func (x *GetTemplateRequest) GetId() string {
 	return ""
 }
 
-type Design struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// uploading, checking, ready or rejected.
-	Status string `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
-	// Why the design was rejected.
-	Error  string `protobuf:"bytes,4,opt,name=error,proto3" json:"error,omitempty"`
-	Width  int32  `protobuf:"varint,5,opt,name=width,proto3" json:"width,omitempty"`
-	Height int32  `protobuf:"varint,6,opt,name=height,proto3" json:"height,omitempty"`
-	// Smaller copy, empty until the design is ready.
-	PreviewUrl    string                 `protobuf:"bytes,7,opt,name=preview_url,json=previewUrl,proto3" json:"preview_url,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+// The picture that is placed.
+type Art struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Name   string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Width  int32                  `protobuf:"varint,2,opt,name=width,proto3" json:"width,omitempty"`
+	Height int32                  `protobuf:"varint,3,opt,name=height,proto3" json:"height,omitempty"`
+	// Only in answers: a smaller copy.
+	PreviewUrl string `protobuf:"bytes,4,opt,name=preview_url,json=previewUrl,proto3" json:"preview_url,omitempty"`
+	// Only in requests: a PNG that was checked and its smaller copy, by their keys in the
+	// storage of designs.
+	ImageKey      string `protobuf:"bytes,5,opt,name=image_key,json=imageKey,proto3" json:"image_key,omitempty"`
+	PreviewKey    string `protobuf:"bytes,6,opt,name=preview_key,json=previewKey,proto3" json:"preview_key,omitempty"`
+	Sha256        string `protobuf:"bytes,7,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	PreviewWidth  int32  `protobuf:"varint,8,opt,name=preview_width,json=previewWidth,proto3" json:"preview_width,omitempty"`
+	PreviewHeight int32  `protobuf:"varint,9,opt,name=preview_height,json=previewHeight,proto3" json:"preview_height,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *Design) Reset() {
-	*x = Design{}
+func (x *Art) Reset() {
+	*x = Art{}
 	mi := &file_mockup_v1_mockup_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *Design) String() string {
+func (x *Art) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*Design) ProtoMessage() {}
+func (*Art) ProtoMessage() {}
 
-func (x *Design) ProtoReflect() protoreflect.Message {
+func (x *Art) ProtoReflect() protoreflect.Message {
 	mi := &file_mockup_v1_mockup_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -543,440 +545,96 @@ func (x *Design) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use Design.ProtoReflect.Descriptor instead.
-func (*Design) Descriptor() ([]byte, []int) {
+// Deprecated: Use Art.ProtoReflect.Descriptor instead.
+func (*Art) Descriptor() ([]byte, []int) {
 	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{7}
 }
 
-func (x *Design) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *Design) GetName() string {
+func (x *Art) GetName() string {
 	if x != nil {
 		return x.Name
 	}
 	return ""
 }
 
-func (x *Design) GetStatus() string {
-	if x != nil {
-		return x.Status
-	}
-	return ""
-}
-
-func (x *Design) GetError() string {
-	if x != nil {
-		return x.Error
-	}
-	return ""
-}
-
-func (x *Design) GetWidth() int32 {
+func (x *Art) GetWidth() int32 {
 	if x != nil {
 		return x.Width
 	}
 	return 0
 }
 
-func (x *Design) GetHeight() int32 {
+func (x *Art) GetHeight() int32 {
 	if x != nil {
 		return x.Height
 	}
 	return 0
 }
 
-func (x *Design) GetPreviewUrl() string {
+func (x *Art) GetPreviewUrl() string {
 	if x != nil {
 		return x.PreviewUrl
 	}
 	return ""
 }
 
-func (x *Design) GetCreatedAt() *timestamppb.Timestamp {
+func (x *Art) GetImageKey() string {
 	if x != nil {
-		return x.CreatedAt
-	}
-	return nil
-}
-
-type CreateDesignUploadRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TenantId      string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
-	StoreId       string                 `protobuf:"bytes,2,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	SizeBytes     int64                  `protobuf:"varint,4,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateDesignUploadRequest) Reset() {
-	*x = CreateDesignUploadRequest{}
-	mi := &file_mockup_v1_mockup_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateDesignUploadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateDesignUploadRequest) ProtoMessage() {}
-
-func (x *CreateDesignUploadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_mockup_v1_mockup_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateDesignUploadRequest.ProtoReflect.Descriptor instead.
-func (*CreateDesignUploadRequest) Descriptor() ([]byte, []int) {
-	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *CreateDesignUploadRequest) GetTenantId() string {
-	if x != nil {
-		return x.TenantId
+		return x.ImageKey
 	}
 	return ""
 }
 
-func (x *CreateDesignUploadRequest) GetStoreId() string {
+func (x *Art) GetPreviewKey() string {
 	if x != nil {
-		return x.StoreId
+		return x.PreviewKey
 	}
 	return ""
 }
 
-func (x *CreateDesignUploadRequest) GetName() string {
+func (x *Art) GetSha256() string {
 	if x != nil {
-		return x.Name
+		return x.Sha256
 	}
 	return ""
 }
 
-func (x *CreateDesignUploadRequest) GetSizeBytes() int64 {
+func (x *Art) GetPreviewWidth() int32 {
 	if x != nil {
-		return x.SizeBytes
+		return x.PreviewWidth
 	}
 	return 0
 }
 
-type CreateDesignUploadResponse struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	Design *Design                `protobuf:"bytes,1,opt,name=design,proto3" json:"design,omitempty"`
-	// Send the file here with PUT and Content-Type image/png.
-	UploadUrl     string `protobuf:"bytes,2,opt,name=upload_url,json=uploadUrl,proto3" json:"upload_url,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateDesignUploadResponse) Reset() {
-	*x = CreateDesignUploadResponse{}
-	mi := &file_mockup_v1_mockup_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateDesignUploadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateDesignUploadResponse) ProtoMessage() {}
-
-func (x *CreateDesignUploadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_mockup_v1_mockup_proto_msgTypes[9]
+func (x *Art) GetPreviewHeight() int32 {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
+		return x.PreviewHeight
 	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateDesignUploadResponse.ProtoReflect.Descriptor instead.
-func (*CreateDesignUploadResponse) Descriptor() ([]byte, []int) {
-	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *CreateDesignUploadResponse) GetDesign() *Design {
-	if x != nil {
-		return x.Design
-	}
-	return nil
-}
-
-func (x *CreateDesignUploadResponse) GetUploadUrl() string {
-	if x != nil {
-		return x.UploadUrl
-	}
-	return ""
-}
-
-type CompleteDesignUploadRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	TenantId      string                 `protobuf:"bytes,2,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
-	StoreId       string                 `protobuf:"bytes,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CompleteDesignUploadRequest) Reset() {
-	*x = CompleteDesignUploadRequest{}
-	mi := &file_mockup_v1_mockup_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CompleteDesignUploadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CompleteDesignUploadRequest) ProtoMessage() {}
-
-func (x *CompleteDesignUploadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_mockup_v1_mockup_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CompleteDesignUploadRequest.ProtoReflect.Descriptor instead.
-func (*CompleteDesignUploadRequest) Descriptor() ([]byte, []int) {
-	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{10}
-}
-
-func (x *CompleteDesignUploadRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *CompleteDesignUploadRequest) GetTenantId() string {
-	if x != nil {
-		return x.TenantId
-	}
-	return ""
-}
-
-func (x *CompleteDesignUploadRequest) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-type ListDesignsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TenantId      string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
-	StoreId       string                 `protobuf:"bytes,2,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	Collection    *v1.CollectionRequest  `protobuf:"bytes,3,opt,name=collection,proto3" json:"collection,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListDesignsRequest) Reset() {
-	*x = ListDesignsRequest{}
-	mi := &file_mockup_v1_mockup_proto_msgTypes[11]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListDesignsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListDesignsRequest) ProtoMessage() {}
-
-func (x *ListDesignsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_mockup_v1_mockup_proto_msgTypes[11]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListDesignsRequest.ProtoReflect.Descriptor instead.
-func (*ListDesignsRequest) Descriptor() ([]byte, []int) {
-	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{11}
-}
-
-func (x *ListDesignsRequest) GetTenantId() string {
-	if x != nil {
-		return x.TenantId
-	}
-	return ""
-}
-
-func (x *ListDesignsRequest) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-func (x *ListDesignsRequest) GetCollection() *v1.CollectionRequest {
-	if x != nil {
-		return x.Collection
-	}
-	return nil
-}
-
-type ListDesignsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Designs       []*Design              `protobuf:"bytes,1,rep,name=designs,proto3" json:"designs,omitempty"`
-	PageInfo      *v1.PageInfo           `protobuf:"bytes,2,opt,name=page_info,json=pageInfo,proto3" json:"page_info,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListDesignsResponse) Reset() {
-	*x = ListDesignsResponse{}
-	mi := &file_mockup_v1_mockup_proto_msgTypes[12]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListDesignsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListDesignsResponse) ProtoMessage() {}
-
-func (x *ListDesignsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_mockup_v1_mockup_proto_msgTypes[12]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListDesignsResponse.ProtoReflect.Descriptor instead.
-func (*ListDesignsResponse) Descriptor() ([]byte, []int) {
-	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{12}
-}
-
-func (x *ListDesignsResponse) GetDesigns() []*Design {
-	if x != nil {
-		return x.Designs
-	}
-	return nil
-}
-
-func (x *ListDesignsResponse) GetPageInfo() *v1.PageInfo {
-	if x != nil {
-		return x.PageInfo
-	}
-	return nil
-}
-
-type GetDesignRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	TenantId      string                 `protobuf:"bytes,2,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
-	StoreId       string                 `protobuf:"bytes,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetDesignRequest) Reset() {
-	*x = GetDesignRequest{}
-	mi := &file_mockup_v1_mockup_proto_msgTypes[13]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetDesignRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetDesignRequest) ProtoMessage() {}
-
-func (x *GetDesignRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_mockup_v1_mockup_proto_msgTypes[13]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetDesignRequest.ProtoReflect.Descriptor instead.
-func (*GetDesignRequest) Descriptor() ([]byte, []int) {
-	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{13}
-}
-
-func (x *GetDesignRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *GetDesignRequest) GetTenantId() string {
-	if x != nil {
-		return x.TenantId
-	}
-	return ""
-}
-
-func (x *GetDesignRequest) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
+	return 0
 }
 
 // Millimeters from the top left corner of the print area. The center of the design
 // is at center_x_mm, center_y_mm; its height follows from its width.
 type Placement struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	Side      string                 `protobuf:"bytes,1,opt,name=side,proto3" json:"side,omitempty"`
-	DesignId  string                 `protobuf:"bytes,2,opt,name=design_id,json=designId,proto3" json:"design_id,omitempty"`
-	CenterXMm float64                `protobuf:"fixed64,3,opt,name=center_x_mm,json=centerXMm,proto3" json:"center_x_mm,omitempty"`
-	CenterYMm float64                `protobuf:"fixed64,4,opt,name=center_y_mm,json=centerYMm,proto3" json:"center_y_mm,omitempty"`
-	WidthMm   float64                `protobuf:"fixed64,5,opt,name=width_mm,json=widthMm,proto3" json:"width_mm,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Side  string                 `protobuf:"bytes,1,opt,name=side,proto3" json:"side,omitempty"`
+	// The design in DesignService from which the art came. Nothing is looked up by it.
+	DesignId  string  `protobuf:"bytes,2,opt,name=design_id,json=designId,proto3" json:"design_id,omitempty"`
+	CenterXMm float64 `protobuf:"fixed64,3,opt,name=center_x_mm,json=centerXMm,proto3" json:"center_x_mm,omitempty"`
+	CenterYMm float64 `protobuf:"fixed64,4,opt,name=center_y_mm,json=centerYMm,proto3" json:"center_y_mm,omitempty"`
+	WidthMm   float64 `protobuf:"fixed64,5,opt,name=width_mm,json=widthMm,proto3" json:"width_mm,omitempty"`
 	// Clockwise.
 	RotationDegrees float64 `protobuf:"fixed64,6,opt,name=rotation_degrees,json=rotationDegrees,proto3" json:"rotation_degrees,omitempty"`
 	// Only in answers.
 	Dpi           float64 `protobuf:"fixed64,7,opt,name=dpi,proto3" json:"dpi,omitempty"`
+	Art           *Art    `protobuf:"bytes,8,opt,name=art,proto3" json:"art,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Placement) Reset() {
 	*x = Placement{}
-	mi := &file_mockup_v1_mockup_proto_msgTypes[14]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -988,7 +646,7 @@ func (x *Placement) String() string {
 func (*Placement) ProtoMessage() {}
 
 func (x *Placement) ProtoReflect() protoreflect.Message {
-	mi := &file_mockup_v1_mockup_proto_msgTypes[14]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1001,7 +659,7 @@ func (x *Placement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Placement.ProtoReflect.Descriptor instead.
 func (*Placement) Descriptor() ([]byte, []int) {
-	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{14}
+	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Placement) GetSide() string {
@@ -1053,6 +711,13 @@ func (x *Placement) GetDpi() float64 {
 	return 0
 }
 
+func (x *Placement) GetArt() *Art {
+	if x != nil {
+		return x.Art
+	}
+	return nil
+}
+
 type Render struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// mockup or print.
@@ -1072,7 +737,7 @@ type Render struct {
 
 func (x *Render) Reset() {
 	*x = Render{}
-	mi := &file_mockup_v1_mockup_proto_msgTypes[15]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1084,7 +749,7 @@ func (x *Render) String() string {
 func (*Render) ProtoMessage() {}
 
 func (x *Render) ProtoReflect() protoreflect.Message {
-	mi := &file_mockup_v1_mockup_proto_msgTypes[15]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1097,7 +762,7 @@ func (x *Render) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Render.ProtoReflect.Descriptor instead.
 func (*Render) Descriptor() ([]byte, []int) {
-	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{15}
+	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Render) GetKind() string {
@@ -1163,7 +828,7 @@ type Revision struct {
 
 func (x *Revision) Reset() {
 	*x = Revision{}
-	mi := &file_mockup_v1_mockup_proto_msgTypes[16]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1175,7 +840,7 @@ func (x *Revision) String() string {
 func (*Revision) ProtoMessage() {}
 
 func (x *Revision) ProtoReflect() protoreflect.Message {
-	mi := &file_mockup_v1_mockup_proto_msgTypes[16]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1188,7 +853,7 @@ func (x *Revision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Revision.ProtoReflect.Descriptor instead.
 func (*Revision) Descriptor() ([]byte, []int) {
-	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{16}
+	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Revision) GetId() string {
@@ -1246,7 +911,7 @@ type CreateRevisionRequest struct {
 
 func (x *CreateRevisionRequest) Reset() {
 	*x = CreateRevisionRequest{}
-	mi := &file_mockup_v1_mockup_proto_msgTypes[17]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1258,7 +923,7 @@ func (x *CreateRevisionRequest) String() string {
 func (*CreateRevisionRequest) ProtoMessage() {}
 
 func (x *CreateRevisionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_mockup_v1_mockup_proto_msgTypes[17]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1271,7 +936,7 @@ func (x *CreateRevisionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRevisionRequest.ProtoReflect.Descriptor instead.
 func (*CreateRevisionRequest) Descriptor() ([]byte, []int) {
-	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{17}
+	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CreateRevisionRequest) GetTenantId() string {
@@ -1321,7 +986,7 @@ type ListRevisionsRequest struct {
 
 func (x *ListRevisionsRequest) Reset() {
 	*x = ListRevisionsRequest{}
-	mi := &file_mockup_v1_mockup_proto_msgTypes[18]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1333,7 +998,7 @@ func (x *ListRevisionsRequest) String() string {
 func (*ListRevisionsRequest) ProtoMessage() {}
 
 func (x *ListRevisionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_mockup_v1_mockup_proto_msgTypes[18]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1346,7 +1011,7 @@ func (x *ListRevisionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRevisionsRequest.ProtoReflect.Descriptor instead.
 func (*ListRevisionsRequest) Descriptor() ([]byte, []int) {
-	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{18}
+	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListRevisionsRequest) GetTenantId() string {
@@ -1388,7 +1053,7 @@ type ListRevisionsResponse struct {
 
 func (x *ListRevisionsResponse) Reset() {
 	*x = ListRevisionsResponse{}
-	mi := &file_mockup_v1_mockup_proto_msgTypes[19]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1400,7 +1065,7 @@ func (x *ListRevisionsResponse) String() string {
 func (*ListRevisionsResponse) ProtoMessage() {}
 
 func (x *ListRevisionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_mockup_v1_mockup_proto_msgTypes[19]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1413,7 +1078,7 @@ func (x *ListRevisionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRevisionsResponse.ProtoReflect.Descriptor instead.
 func (*ListRevisionsResponse) Descriptor() ([]byte, []int) {
-	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{19}
+	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListRevisionsResponse) GetRevisions() []*Revision {
@@ -1441,7 +1106,7 @@ type GetRevisionRequest struct {
 
 func (x *GetRevisionRequest) Reset() {
 	*x = GetRevisionRequest{}
-	mi := &file_mockup_v1_mockup_proto_msgTypes[20]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1453,7 +1118,7 @@ func (x *GetRevisionRequest) String() string {
 func (*GetRevisionRequest) ProtoMessage() {}
 
 func (x *GetRevisionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_mockup_v1_mockup_proto_msgTypes[20]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1466,7 +1131,7 @@ func (x *GetRevisionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRevisionRequest.ProtoReflect.Descriptor instead.
 func (*GetRevisionRequest) Descriptor() ([]byte, []int) {
-	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{20}
+	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetRevisionRequest) GetId() string {
@@ -1503,7 +1168,7 @@ type RenderRevisionRequest struct {
 
 func (x *RenderRevisionRequest) Reset() {
 	*x = RenderRevisionRequest{}
-	mi := &file_mockup_v1_mockup_proto_msgTypes[21]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1515,7 +1180,7 @@ func (x *RenderRevisionRequest) String() string {
 func (*RenderRevisionRequest) ProtoMessage() {}
 
 func (x *RenderRevisionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_mockup_v1_mockup_proto_msgTypes[21]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1528,7 +1193,7 @@ func (x *RenderRevisionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenderRevisionRequest.ProtoReflect.Descriptor instead.
 func (*RenderRevisionRequest) Descriptor() ([]byte, []int) {
-	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{21}
+	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RenderRevisionRequest) GetId() string {
@@ -1570,7 +1235,7 @@ type GetPrintFilesRequest struct {
 
 func (x *GetPrintFilesRequest) Reset() {
 	*x = GetPrintFilesRequest{}
-	mi := &file_mockup_v1_mockup_proto_msgTypes[22]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1582,7 +1247,7 @@ func (x *GetPrintFilesRequest) String() string {
 func (*GetPrintFilesRequest) ProtoMessage() {}
 
 func (x *GetPrintFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_mockup_v1_mockup_proto_msgTypes[22]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1595,7 +1260,7 @@ func (x *GetPrintFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPrintFilesRequest.ProtoReflect.Descriptor instead.
 func (*GetPrintFilesRequest) Descriptor() ([]byte, []int) {
-	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{22}
+	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetPrintFilesRequest) GetId() string {
@@ -1629,7 +1294,7 @@ type PrintFile struct {
 
 func (x *PrintFile) Reset() {
 	*x = PrintFile{}
-	mi := &file_mockup_v1_mockup_proto_msgTypes[23]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1641,7 +1306,7 @@ func (x *PrintFile) String() string {
 func (*PrintFile) ProtoMessage() {}
 
 func (x *PrintFile) ProtoReflect() protoreflect.Message {
-	mi := &file_mockup_v1_mockup_proto_msgTypes[23]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1654,7 +1319,7 @@ func (x *PrintFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrintFile.ProtoReflect.Descriptor instead.
 func (*PrintFile) Descriptor() ([]byte, []int) {
-	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{23}
+	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *PrintFile) GetSide() string {
@@ -1680,7 +1345,7 @@ type GetPrintFilesResponse struct {
 
 func (x *GetPrintFilesResponse) Reset() {
 	*x = GetPrintFilesResponse{}
-	mi := &file_mockup_v1_mockup_proto_msgTypes[24]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1692,7 +1357,7 @@ func (x *GetPrintFilesResponse) String() string {
 func (*GetPrintFilesResponse) ProtoMessage() {}
 
 func (x *GetPrintFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_mockup_v1_mockup_proto_msgTypes[24]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1705,7 +1370,7 @@ func (x *GetPrintFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPrintFilesResponse.ProtoReflect.Descriptor instead.
 func (*GetPrintFilesResponse) Descriptor() ([]byte, []int) {
-	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{24}
+	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetPrintFilesResponse) GetFiles() []*PrintFile {
@@ -1729,7 +1394,7 @@ type CheckRevisionRequest struct {
 
 func (x *CheckRevisionRequest) Reset() {
 	*x = CheckRevisionRequest{}
-	mi := &file_mockup_v1_mockup_proto_msgTypes[25]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1741,7 +1406,7 @@ func (x *CheckRevisionRequest) String() string {
 func (*CheckRevisionRequest) ProtoMessage() {}
 
 func (x *CheckRevisionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_mockup_v1_mockup_proto_msgTypes[25]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1754,7 +1419,7 @@ func (x *CheckRevisionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckRevisionRequest.ProtoReflect.Descriptor instead.
 func (*CheckRevisionRequest) Descriptor() ([]byte, []int) {
-	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{25}
+	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CheckRevisionRequest) GetId() string {
@@ -1802,7 +1467,7 @@ type CheckRevisionResponse struct {
 
 func (x *CheckRevisionResponse) Reset() {
 	*x = CheckRevisionResponse{}
-	mi := &file_mockup_v1_mockup_proto_msgTypes[26]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1814,7 +1479,7 @@ func (x *CheckRevisionResponse) String() string {
 func (*CheckRevisionResponse) ProtoMessage() {}
 
 func (x *CheckRevisionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_mockup_v1_mockup_proto_msgTypes[26]
+	mi := &file_mockup_v1_mockup_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1827,7 +1492,7 @@ func (x *CheckRevisionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckRevisionResponse.ProtoReflect.Descriptor instead.
 func (*CheckRevisionResponse) Descriptor() ([]byte, []int) {
-	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{26}
+	return file_mockup_v1_mockup_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CheckRevisionResponse) GetProblems() []string {
@@ -1881,45 +1546,19 @@ const file_mockup_v1_mockup_proto_rawDesc = "" +
 	"\bwarn_dpi\x18\x02 \x01(\x01R\awarnDpi\x12\x17\n" +
 	"\amin_dpi\x18\x03 \x01(\x01R\x06minDpi\"$\n" +
 	"\x12GetTemplateRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\xe4\x01\n" +
-	"\x06Design\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
-	"\x06status\x18\x03 \x01(\tR\x06status\x12\x14\n" +
-	"\x05error\x18\x04 \x01(\tR\x05error\x12\x14\n" +
-	"\x05width\x18\x05 \x01(\x05R\x05width\x12\x16\n" +
-	"\x06height\x18\x06 \x01(\x05R\x06height\x12\x1f\n" +
-	"\vpreview_url\x18\a \x01(\tR\n" +
-	"previewUrl\x129\n" +
-	"\n" +
-	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x86\x01\n" +
-	"\x19CreateDesignUploadRequest\x12\x1b\n" +
-	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x19\n" +
-	"\bstore_id\x18\x02 \x01(\tR\astoreId\x12\x12\n" +
-	"\x04name\x18\x03 \x01(\tR\x04name\x12\x1d\n" +
-	"\n" +
-	"size_bytes\x18\x04 \x01(\x03R\tsizeBytes\"c\n" +
-	"\x1aCreateDesignUploadResponse\x12&\n" +
-	"\x06design\x18\x01 \x01(\v2\x0e.mockup.DesignR\x06design\x12\x1d\n" +
-	"\n" +
-	"upload_url\x18\x02 \x01(\tR\tuploadUrl\"e\n" +
-	"\x1bCompleteDesignUploadRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
-	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12\x19\n" +
-	"\bstore_id\x18\x03 \x01(\tR\astoreId\"\x87\x01\n" +
-	"\x12ListDesignsRequest\x12\x1b\n" +
-	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x19\n" +
-	"\bstore_id\x18\x02 \x01(\tR\astoreId\x129\n" +
-	"\n" +
-	"collection\x18\x03 \x01(\v2\x19.common.CollectionRequestR\n" +
-	"collection\"n\n" +
-	"\x13ListDesignsResponse\x12(\n" +
-	"\adesigns\x18\x01 \x03(\v2\x0e.mockup.DesignR\adesigns\x12-\n" +
-	"\tpage_info\x18\x02 \x01(\v2\x10.common.PageInfoR\bpageInfo\"Z\n" +
-	"\x10GetDesignRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
-	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12\x19\n" +
-	"\bstore_id\x18\x03 \x01(\tR\astoreId\"\xd4\x01\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x8a\x02\n" +
+	"\x03Art\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05width\x18\x02 \x01(\x05R\x05width\x12\x16\n" +
+	"\x06height\x18\x03 \x01(\x05R\x06height\x12\x1f\n" +
+	"\vpreview_url\x18\x04 \x01(\tR\n" +
+	"previewUrl\x12\x1b\n" +
+	"\timage_key\x18\x05 \x01(\tR\bimageKey\x12\x1f\n" +
+	"\vpreview_key\x18\x06 \x01(\tR\n" +
+	"previewKey\x12\x16\n" +
+	"\x06sha256\x18\a \x01(\tR\x06sha256\x12#\n" +
+	"\rpreview_width\x18\b \x01(\x05R\fpreviewWidth\x12%\n" +
+	"\x0epreview_height\x18\t \x01(\x05R\rpreviewHeight\"\xf3\x01\n" +
 	"\tPlacement\x12\x12\n" +
 	"\x04side\x18\x01 \x01(\tR\x04side\x12\x1b\n" +
 	"\tdesign_id\x18\x02 \x01(\tR\bdesignId\x12\x1e\n" +
@@ -1927,7 +1566,8 @@ const file_mockup_v1_mockup_proto_rawDesc = "" +
 	"\vcenter_y_mm\x18\x04 \x01(\x01R\tcenterYMm\x12\x19\n" +
 	"\bwidth_mm\x18\x05 \x01(\x01R\awidthMm\x12)\n" +
 	"\x10rotation_degrees\x18\x06 \x01(\x01R\x0frotationDegrees\x12\x10\n" +
-	"\x03dpi\x18\a \x01(\x01R\x03dpi\"\x9c\x01\n" +
+	"\x03dpi\x18\a \x01(\x01R\x03dpi\x12\x1d\n" +
+	"\x03art\x18\b \x01(\v2\v.mockup.ArtR\x03art\"\x9c\x01\n" +
 	"\x06Render\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
 	"\x04side\x18\x02 \x01(\tR\x04side\x12\x14\n" +
@@ -1995,15 +1635,11 @@ const file_mockup_v1_mockup_proto_rawDesc = "" +
 	"product_id\x18\x04 \x01(\tR\tproductId\x12\x16\n" +
 	"\x06colors\x18\x05 \x03(\tR\x06colors\"3\n" +
 	"\x15CheckRevisionResponse\x12\x1a\n" +
-	"\bproblems\x18\x01 \x03(\tR\bproblems2\xfa\t\n" +
+	"\bproblems\x18\x01 \x03(\tR\bproblems2\xa9\x06\n" +
 	"\rMockupService\x12j\n" +
 	"\rListTemplates\x12\x1c.mockup.ListTemplatesRequest\x1a\x1d.mockup.ListTemplatesResponse\"\x1c\x82\xd3\xe4\x93\x02\x16\x12\x14/mockup/v1/templates\x12^\n" +
-	"\vGetTemplate\x12\x1a.mockup.GetTemplateRequest\x1a\x10.mockup.Template\"!\x82\xd3\xe4\x93\x02\x1b\x12\x19/mockup/v1/templates/{id}\x12z\n" +
-	"\x12CreateDesignUpload\x12!.mockup.CreateDesignUploadRequest\x1a\".mockup.CreateDesignUploadResponse\"\x1d\x82\xd3\xe4\x93\x02\x17:\x01*\"\x12/mockup/v1/designs\x12x\n" +
-	"\x14CompleteDesignUpload\x12#.mockup.CompleteDesignUploadRequest\x1a\x0e.mockup.Design\"+\x82\xd3\xe4\x93\x02%:\x01*\" /mockup/v1/designs/{id}:complete\x12b\n" +
-	"\vListDesigns\x12\x1a.mockup.ListDesignsRequest\x1a\x1b.mockup.ListDesignsResponse\"\x1a\x82\xd3\xe4\x93\x02\x14\x12\x12/mockup/v1/designs\x12V\n" +
-	"\tGetDesign\x12\x18.mockup.GetDesignRequest\x1a\x0e.mockup.Design\"\x1f\x82\xd3\xe4\x93\x02\x19\x12\x17/mockup/v1/designs/{id}\x12b\n" +
-	"\x0eCreateRevision\x12\x1d.mockup.CreateRevisionRequest\x1a\x10.mockup.Revision\"\x1f\x82\xd3\xe4\x93\x02\x19:\x01*\"\x14/mockup/v1/revisions\x12j\n" +
+	"\vGetTemplate\x12\x1a.mockup.GetTemplateRequest\x1a\x10.mockup.Template\"!\x82\xd3\xe4\x93\x02\x1b\x12\x19/mockup/v1/templates/{id}\x12C\n" +
+	"\x0eCreateRevision\x12\x1d.mockup.CreateRevisionRequest\x1a\x10.mockup.Revision\"\x00\x12j\n" +
 	"\rListRevisions\x12\x1c.mockup.ListRevisionsRequest\x1a\x1d.mockup.ListRevisionsResponse\"\x1c\x82\xd3\xe4\x93\x02\x16\x12\x14/mockup/v1/revisions\x12^\n" +
 	"\vGetRevision\x12\x1a.mockup.GetRevisionRequest\x1a\x10.mockup.Revision\"!\x82\xd3\xe4\x93\x02\x1b\x12\x19/mockup/v1/revisions/{id}\x12n\n" +
 	"\x0eRenderRevision\x12\x1d.mockup.RenderRevisionRequest\x1a\x10.mockup.Revision\"+\x82\xd3\xe4\x93\x02%:\x01*\" /mockup/v1/revisions/{id}:render\x12{\n" +
@@ -2022,88 +1658,70 @@ func file_mockup_v1_mockup_proto_rawDescGZIP() []byte {
 	return file_mockup_v1_mockup_proto_rawDescData
 }
 
-var file_mockup_v1_mockup_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_mockup_v1_mockup_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_mockup_v1_mockup_proto_goTypes = []any{
-	(*Point)(nil),                       // 0: mockup.Point
-	(*TemplateSide)(nil),                // 1: mockup.TemplateSide
-	(*TemplateColor)(nil),               // 2: mockup.TemplateColor
-	(*Template)(nil),                    // 3: mockup.Template
-	(*ListTemplatesRequest)(nil),        // 4: mockup.ListTemplatesRequest
-	(*ListTemplatesResponse)(nil),       // 5: mockup.ListTemplatesResponse
-	(*GetTemplateRequest)(nil),          // 6: mockup.GetTemplateRequest
-	(*Design)(nil),                      // 7: mockup.Design
-	(*CreateDesignUploadRequest)(nil),   // 8: mockup.CreateDesignUploadRequest
-	(*CreateDesignUploadResponse)(nil),  // 9: mockup.CreateDesignUploadResponse
-	(*CompleteDesignUploadRequest)(nil), // 10: mockup.CompleteDesignUploadRequest
-	(*ListDesignsRequest)(nil),          // 11: mockup.ListDesignsRequest
-	(*ListDesignsResponse)(nil),         // 12: mockup.ListDesignsResponse
-	(*GetDesignRequest)(nil),            // 13: mockup.GetDesignRequest
-	(*Placement)(nil),                   // 14: mockup.Placement
-	(*Render)(nil),                      // 15: mockup.Render
-	(*Revision)(nil),                    // 16: mockup.Revision
-	(*CreateRevisionRequest)(nil),       // 17: mockup.CreateRevisionRequest
-	(*ListRevisionsRequest)(nil),        // 18: mockup.ListRevisionsRequest
-	(*ListRevisionsResponse)(nil),       // 19: mockup.ListRevisionsResponse
-	(*GetRevisionRequest)(nil),          // 20: mockup.GetRevisionRequest
-	(*RenderRevisionRequest)(nil),       // 21: mockup.RenderRevisionRequest
-	(*GetPrintFilesRequest)(nil),        // 22: mockup.GetPrintFilesRequest
-	(*PrintFile)(nil),                   // 23: mockup.PrintFile
-	(*GetPrintFilesResponse)(nil),       // 24: mockup.GetPrintFilesResponse
-	(*CheckRevisionRequest)(nil),        // 25: mockup.CheckRevisionRequest
-	(*CheckRevisionResponse)(nil),       // 26: mockup.CheckRevisionResponse
-	nil,                                 // 27: mockup.TemplateColor.BaseUrlsEntry
-	(*timestamppb.Timestamp)(nil),       // 28: google.protobuf.Timestamp
-	(*v1.CollectionRequest)(nil),        // 29: common.CollectionRequest
-	(*v1.PageInfo)(nil),                 // 30: common.PageInfo
+	(*Point)(nil),                 // 0: mockup.Point
+	(*TemplateSide)(nil),          // 1: mockup.TemplateSide
+	(*TemplateColor)(nil),         // 2: mockup.TemplateColor
+	(*Template)(nil),              // 3: mockup.Template
+	(*ListTemplatesRequest)(nil),  // 4: mockup.ListTemplatesRequest
+	(*ListTemplatesResponse)(nil), // 5: mockup.ListTemplatesResponse
+	(*GetTemplateRequest)(nil),    // 6: mockup.GetTemplateRequest
+	(*Art)(nil),                   // 7: mockup.Art
+	(*Placement)(nil),             // 8: mockup.Placement
+	(*Render)(nil),                // 9: mockup.Render
+	(*Revision)(nil),              // 10: mockup.Revision
+	(*CreateRevisionRequest)(nil), // 11: mockup.CreateRevisionRequest
+	(*ListRevisionsRequest)(nil),  // 12: mockup.ListRevisionsRequest
+	(*ListRevisionsResponse)(nil), // 13: mockup.ListRevisionsResponse
+	(*GetRevisionRequest)(nil),    // 14: mockup.GetRevisionRequest
+	(*RenderRevisionRequest)(nil), // 15: mockup.RenderRevisionRequest
+	(*GetPrintFilesRequest)(nil),  // 16: mockup.GetPrintFilesRequest
+	(*PrintFile)(nil),             // 17: mockup.PrintFile
+	(*GetPrintFilesResponse)(nil), // 18: mockup.GetPrintFilesResponse
+	(*CheckRevisionRequest)(nil),  // 19: mockup.CheckRevisionRequest
+	(*CheckRevisionResponse)(nil), // 20: mockup.CheckRevisionResponse
+	nil,                           // 21: mockup.TemplateColor.BaseUrlsEntry
+	(*timestamppb.Timestamp)(nil), // 22: google.protobuf.Timestamp
+	(*v1.CollectionRequest)(nil),  // 23: common.CollectionRequest
+	(*v1.PageInfo)(nil),           // 24: common.PageInfo
 }
 var file_mockup_v1_mockup_proto_depIdxs = []int32{
 	0,  // 0: mockup.TemplateSide.print_corners:type_name -> mockup.Point
-	27, // 1: mockup.TemplateColor.base_urls:type_name -> mockup.TemplateColor.BaseUrlsEntry
+	21, // 1: mockup.TemplateColor.base_urls:type_name -> mockup.TemplateColor.BaseUrlsEntry
 	1,  // 2: mockup.Template.sides:type_name -> mockup.TemplateSide
 	2,  // 3: mockup.Template.colors:type_name -> mockup.TemplateColor
 	3,  // 4: mockup.ListTemplatesResponse.templates:type_name -> mockup.Template
-	28, // 5: mockup.Design.created_at:type_name -> google.protobuf.Timestamp
-	7,  // 6: mockup.CreateDesignUploadResponse.design:type_name -> mockup.Design
-	29, // 7: mockup.ListDesignsRequest.collection:type_name -> common.CollectionRequest
-	7,  // 8: mockup.ListDesignsResponse.designs:type_name -> mockup.Design
-	30, // 9: mockup.ListDesignsResponse.page_info:type_name -> common.PageInfo
-	14, // 10: mockup.Revision.placements:type_name -> mockup.Placement
-	15, // 11: mockup.Revision.renders:type_name -> mockup.Render
-	28, // 12: mockup.Revision.created_at:type_name -> google.protobuf.Timestamp
-	14, // 13: mockup.CreateRevisionRequest.placements:type_name -> mockup.Placement
-	29, // 14: mockup.ListRevisionsRequest.collection:type_name -> common.CollectionRequest
-	16, // 15: mockup.ListRevisionsResponse.revisions:type_name -> mockup.Revision
-	30, // 16: mockup.ListRevisionsResponse.page_info:type_name -> common.PageInfo
-	23, // 17: mockup.GetPrintFilesResponse.files:type_name -> mockup.PrintFile
-	4,  // 18: mockup.MockupService.ListTemplates:input_type -> mockup.ListTemplatesRequest
-	6,  // 19: mockup.MockupService.GetTemplate:input_type -> mockup.GetTemplateRequest
-	8,  // 20: mockup.MockupService.CreateDesignUpload:input_type -> mockup.CreateDesignUploadRequest
-	10, // 21: mockup.MockupService.CompleteDesignUpload:input_type -> mockup.CompleteDesignUploadRequest
-	11, // 22: mockup.MockupService.ListDesigns:input_type -> mockup.ListDesignsRequest
-	13, // 23: mockup.MockupService.GetDesign:input_type -> mockup.GetDesignRequest
-	17, // 24: mockup.MockupService.CreateRevision:input_type -> mockup.CreateRevisionRequest
-	18, // 25: mockup.MockupService.ListRevisions:input_type -> mockup.ListRevisionsRequest
-	20, // 26: mockup.MockupService.GetRevision:input_type -> mockup.GetRevisionRequest
-	21, // 27: mockup.MockupService.RenderRevision:input_type -> mockup.RenderRevisionRequest
-	22, // 28: mockup.MockupService.GetPrintFiles:input_type -> mockup.GetPrintFilesRequest
-	25, // 29: mockup.MockupService.CheckRevision:input_type -> mockup.CheckRevisionRequest
-	5,  // 30: mockup.MockupService.ListTemplates:output_type -> mockup.ListTemplatesResponse
-	3,  // 31: mockup.MockupService.GetTemplate:output_type -> mockup.Template
-	9,  // 32: mockup.MockupService.CreateDesignUpload:output_type -> mockup.CreateDesignUploadResponse
-	7,  // 33: mockup.MockupService.CompleteDesignUpload:output_type -> mockup.Design
-	12, // 34: mockup.MockupService.ListDesigns:output_type -> mockup.ListDesignsResponse
-	7,  // 35: mockup.MockupService.GetDesign:output_type -> mockup.Design
-	16, // 36: mockup.MockupService.CreateRevision:output_type -> mockup.Revision
-	19, // 37: mockup.MockupService.ListRevisions:output_type -> mockup.ListRevisionsResponse
-	16, // 38: mockup.MockupService.GetRevision:output_type -> mockup.Revision
-	16, // 39: mockup.MockupService.RenderRevision:output_type -> mockup.Revision
-	24, // 40: mockup.MockupService.GetPrintFiles:output_type -> mockup.GetPrintFilesResponse
-	26, // 41: mockup.MockupService.CheckRevision:output_type -> mockup.CheckRevisionResponse
-	30, // [30:42] is the sub-list for method output_type
-	18, // [18:30] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	7,  // 5: mockup.Placement.art:type_name -> mockup.Art
+	8,  // 6: mockup.Revision.placements:type_name -> mockup.Placement
+	9,  // 7: mockup.Revision.renders:type_name -> mockup.Render
+	22, // 8: mockup.Revision.created_at:type_name -> google.protobuf.Timestamp
+	8,  // 9: mockup.CreateRevisionRequest.placements:type_name -> mockup.Placement
+	23, // 10: mockup.ListRevisionsRequest.collection:type_name -> common.CollectionRequest
+	10, // 11: mockup.ListRevisionsResponse.revisions:type_name -> mockup.Revision
+	24, // 12: mockup.ListRevisionsResponse.page_info:type_name -> common.PageInfo
+	17, // 13: mockup.GetPrintFilesResponse.files:type_name -> mockup.PrintFile
+	4,  // 14: mockup.MockupService.ListTemplates:input_type -> mockup.ListTemplatesRequest
+	6,  // 15: mockup.MockupService.GetTemplate:input_type -> mockup.GetTemplateRequest
+	11, // 16: mockup.MockupService.CreateRevision:input_type -> mockup.CreateRevisionRequest
+	12, // 17: mockup.MockupService.ListRevisions:input_type -> mockup.ListRevisionsRequest
+	14, // 18: mockup.MockupService.GetRevision:input_type -> mockup.GetRevisionRequest
+	15, // 19: mockup.MockupService.RenderRevision:input_type -> mockup.RenderRevisionRequest
+	16, // 20: mockup.MockupService.GetPrintFiles:input_type -> mockup.GetPrintFilesRequest
+	19, // 21: mockup.MockupService.CheckRevision:input_type -> mockup.CheckRevisionRequest
+	5,  // 22: mockup.MockupService.ListTemplates:output_type -> mockup.ListTemplatesResponse
+	3,  // 23: mockup.MockupService.GetTemplate:output_type -> mockup.Template
+	10, // 24: mockup.MockupService.CreateRevision:output_type -> mockup.Revision
+	13, // 25: mockup.MockupService.ListRevisions:output_type -> mockup.ListRevisionsResponse
+	10, // 26: mockup.MockupService.GetRevision:output_type -> mockup.Revision
+	10, // 27: mockup.MockupService.RenderRevision:output_type -> mockup.Revision
+	18, // 28: mockup.MockupService.GetPrintFiles:output_type -> mockup.GetPrintFilesResponse
+	20, // 29: mockup.MockupService.CheckRevision:output_type -> mockup.CheckRevisionResponse
+	22, // [22:30] is the sub-list for method output_type
+	14, // [14:22] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_mockup_v1_mockup_proto_init() }
@@ -2117,7 +1735,7 @@ func file_mockup_v1_mockup_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_mockup_v1_mockup_proto_rawDesc), len(file_mockup_v1_mockup_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   28,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

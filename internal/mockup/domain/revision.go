@@ -17,7 +17,8 @@ const (
 // Placement puts one design on one side. Lengths are millimeters from the top left
 // corner of the print area. The height follows from the width.
 type Placement struct {
-	Side            string  `json:"side"`
+	Side string `json:"side"`
+	// DesignID says where the art came from. It is a part of the hash of each image.
 	DesignID        string  `json:"designId"`
 	CenterXMM       float64 `json:"centerXMm"`
 	CenterYMM       float64 `json:"centerYMm"`
@@ -25,6 +26,7 @@ type Placement struct {
 	RotationDegrees float64 `json:"rotationDegrees"`
 	// DPI is the resolution of the print.
 	DPI float64 `json:"-"`
+	Art Art     `json:"-"`
 }
 
 // Revision is one saved placement of all sides. It never changes.
@@ -43,7 +45,6 @@ func NewRevision(
 	productID string,
 	template Template,
 	placements []Placement,
-	designs map[string]Design,
 ) (*Revision, error) {
 	productID = strings.TrimSpace(productID)
 	if productID == "" || len(productID) > maxProductIDSize {
@@ -63,17 +64,10 @@ func NewRevision(
 			return nil, &InvalidError{Message: fmt.Sprintf("side %q has two designs", side.Name)}
 		}
 		used[side.Name] = true
-		design, ok := designs[placement.DesignID]
-		if !ok {
-			return nil, ErrNotFound
-		}
-		if design.Status != DesignReady {
-			return nil, &PreconditionError{Message: fmt.Sprintf("design %q is not ready", design.Name)}
-		}
-		if err := placement.check(side, design.Image); err != nil {
+		if err := placement.check(side); err != nil {
 			return nil, err
 		}
-		placement.DPI = placement.dpi(design.Image)
+		placement.DPI = placement.dpi()
 		revision.Placements = append(revision.Placements, placement)
 	}
 	return revision, nil
@@ -88,11 +82,11 @@ func (r Revision) Placement(side string) (Placement, bool) {
 	return Placement{}, false
 }
 
-func (p Placement) dpi(image DesignImage) float64 {
-	return float64(image.Width) / (p.WidthMM / mmPerInch)
+func (p Placement) dpi() float64 {
+	return float64(p.Art.Width) / (p.WidthMM / mmPerInch)
 }
 
-func (p Placement) check(side TemplateSide, image DesignImage) error {
+func (p Placement) check(side TemplateSide) error {
 	for _, value := range []float64{p.CenterXMM, p.CenterYMM, p.WidthMM, p.RotationDegrees} {
 		if math.IsNaN(value) || math.IsInf(value, 0) {
 			return &InvalidError{Message: "position, width and rotation must be numbers"}
@@ -106,7 +100,7 @@ func (p Placement) check(side TemplateSide, image DesignImage) error {
 			"width must be between 1 and %.0f mm", maxWidthFactor*side.PrintWidthMM,
 		)}
 	}
-	halfWidth, halfHeight := p.halfBounds(image)
+	halfWidth, halfHeight := p.halfBounds()
 	if p.CenterXMM+halfWidth <= 0 || p.CenterXMM-halfWidth >= side.PrintWidthMM ||
 		p.CenterYMM+halfHeight <= 0 || p.CenterYMM-halfHeight >= side.PrintHeightMM {
 		return &InvalidError{Message: fmt.Sprintf("the design on side %q is outside the print area", side.Name)}
@@ -115,9 +109,9 @@ func (p Placement) check(side TemplateSide, image DesignImage) error {
 }
 
 // halfBounds is half the size of the box around the rotated design.
-func (p Placement) halfBounds(image DesignImage) (float64, float64) {
+func (p Placement) halfBounds() (float64, float64) {
 	width := p.WidthMM / 2
-	height := width * float64(image.Height) / float64(image.Width)
+	height := width * float64(p.Art.Height) / float64(p.Art.Width)
 	sin, cos := math.Sincos(p.RotationDegrees * math.Pi / 180)
 	sin, cos = math.Abs(sin), math.Abs(cos)
 	return width*cos + height*sin, width*sin + height*cos

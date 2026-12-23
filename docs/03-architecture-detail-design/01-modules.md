@@ -145,6 +145,33 @@ flowchart LR
 - `controller/grpchandler`: gRPC transport surface for partner management
 - `infrastructure/repository`: SQL persistence
 
+## Design Service
+
+```mermaid
+flowchart LR
+    DesignServer["controller/grpchandler"]
+    DesignApp["application: usecases, worker"]
+    DesignDomain["domain"]
+    DesignPicture["picture: PNG checks, previews"]
+    DesignRepo["infrastructure/repository"]
+    DesignMockup["infrastructure/mockupservice"]
+    DesignObjects["pkg/pds3"]
+    DesignDB["design DB"]
+    DesignS3["S3 storage"]
+    MockupAPI["Mockup Service"]
+
+    DesignServer --> DesignApp
+    DesignApp --> DesignDomain
+    DesignApp --> DesignPicture
+    DesignRepo --> DesignDomain
+    DesignMockup --> DesignDomain
+    DesignRepo --> DesignDB
+    DesignObjects --> DesignS3
+    DesignMockup --> MockupAPI
+```
+
+See [Design Service](./services/design/README.md).
+
 ## Mockup Service
 
 ```mermaid
@@ -154,7 +181,7 @@ flowchart LR
     MockupDomain["domain"]
     MockupRender["render"]
     MockupRepo["infrastructure/repository"]
-    MockupObjects["infrastructure/objectstore"]
+    MockupObjects["pkg/pds3, infrastructure/designfiles"]
     MockupDB["mockup DB"]
     S3["S3 storage"]
 

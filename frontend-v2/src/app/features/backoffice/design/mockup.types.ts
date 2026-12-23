@@ -1,4 +1,4 @@
-// The answers of MockupService, see api/proto/mockup/v1/mockup.proto. URLs expire.
+// The answers of MockupService and DesignService, see api/proto. URLs expire.
 import type { WirePageInfo } from '../../../shared/services/collection-types';
 
 export type Point = { x: number; y: number };
@@ -37,15 +37,10 @@ export type TemplateCatalog = { templates: Template[]; warnDpi: number; minDpi: 
 
 export type DesignStatus = 'uploading' | 'checking' | 'ready' | 'rejected';
 
-export type Design = {
-  id: string;
-  name: string;
-  status: DesignStatus;
-  error: string;
-  width: number;
-  height: number;
-  previewUrl: string;
-};
+// What is needed to draw a design on a product.
+export type Art = { name: string; width: number; height: number; previewUrl: string };
+
+export type Design = Art & { id: string; status: DesignStatus; error: string };
 
 // Millimeters from the top left corner of the print area; the center of the design.
 export type Placement = {
@@ -71,7 +66,8 @@ export type Render = {
 export type Revision = {
   id: string;
   templateId: string;
-  placements: Placement[];
+  // The art is a copy, so it can differ from the design of today.
+  placements: (Placement & { art: Art })[];
   renders: Render[];
 };
 

@@ -1,7 +1,7 @@
 # ADR-0010: Designs are a service of their own, open to guests for a limited time
 
 ## Status
-Proposed
+Accepted by the project owner on 2026-12-23
 
 ## Date
 2026-12-23
@@ -18,7 +18,7 @@ designing from the rest, and to let the public try it, for example for 30 minute
 1. `internal/design` is a service with its own Postgres database and a small worker. It owns
    uploaded files, documents, drafts and guest sessions.
 2. Mockup keeps templates, revisions and rendering. It copies the finished art of a revision
-   under its own keys, so nothing that happens to a design changes an approved product.
+   from the bucket of Design into its own, so nothing that happens to a design changes an approved product.
 3. Design calls Mockup over gRPC with the token of the user. Mockup never calls Design.
    Backoffice still knows only Mockup and revision ids.
 4. A guest gets a signed token of the Design service that ends 30 minutes after it was
@@ -47,6 +47,8 @@ Cons:
 
 ## Consequences
 - One more service, worker and database to run in development and production.
+- Both services need S3 storage and the same permission check. These moved from Mockup to
+  `pkg/pds3` and `pkg/pdstoreauth`.
 - Uploaded designs move from the `mockup` database to `design` once, with an operator command.
 - Guest previews come from the browser. They look like the mockups but are smaller.
 - A guest who clears the browser or changes the device loses the work. The editor says so.

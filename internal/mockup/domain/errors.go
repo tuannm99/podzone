@@ -8,7 +8,7 @@ var ErrNotFound = errors.New("not found")
 // ErrLeaseLost means that another worker has taken the job over.
 var ErrLeaseLost = errors.New("the lease of the job ended")
 
-// InvalidError reports a request or a file that can never be accepted.
+// InvalidError reports a request that can never be accepted.
 type InvalidError struct{ Message string }
 
 func (e *InvalidError) Error() string { return e.Message }

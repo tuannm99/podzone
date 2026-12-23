@@ -223,6 +223,65 @@ services:
     # Room for one design of 100 million pixels, and for the build while it runs.
     mem_limit: 1536m
 
+  # Creates the bucket and the tables, and fetches designs from before this service existed.
+  design-setup:
+    <<: *go-dev-common
+    container_name: podzone-design-setup-dev
+    profiles: [backoffice, full]
+    command:
+      - sh
+      - -ec
+      - |
+        go build -o ./bin/design-admin ./cmd/design-admin
+        ./bin/design-admin create-bucket
+        ./bin/design-admin move-designs
+    environment:
+      GOMODCACHE: /go/pkg/mod
+      GOCACHE: /root/.cache/go-build
+      CONFIG_PATH: deployments/docker/config/design.yml
+    depends_on:
+      mockup-setup:
+        condition: service_completed_successfully
+
+  design-service:
+    <<: *go-dev-common
+    container_name: podzone-design-dev
+    profiles: [backoffice, full]
+    command: ['sh', 'deployments/docker/run-go-service.sh']
+    environment:
+      GO_SERVICE: design
+      GOMODCACHE: /go/pkg/mod
+      GOCACHE: /root/.cache/go-build
+      CONFIG_PATH: deployments/docker/config/design.yml
+    depends_on:
+      design-setup:
+        condition: service_completed_successfully
+      auth-service:
+        condition: service_started
+      iam-service:
+        condition: service_started
+      mockup-service:
+        condition: service_started
+    # ports:
+    #   - '50056:50056'
+
+  design-worker:
+    <<: *go-dev-common
+    container_name: podzone-design-worker-dev
+    profiles: [backoffice, full]
+    command: ['sh', 'deployments/docker/run-go-service.sh']
+    environment:
+      GO_SERVICE: design-worker
+      GOMODCACHE: /go/pkg/mod
+      GOCACHE: /root/.cache/go-build
+      CONFIG_PATH: deployments/docker/config/design.yml
+      GOMEMLIMIT: 900MiB
+    depends_on:
+      design-setup:
+        condition: service_completed_successfully
+    # Room for one design of 100 million pixels, and for the build while it runs.
+    mem_limit: 1536m
+
   onboarding-service:
     <<: *go-dev-common
     container_name: podzone-onboarding-dev
@@ -356,6 +415,7 @@ services:
       CATALOG_GRPC_ADDR: catalog-service:50051
       PARTNER_GRPC_ADDR: partner-service:50054
       MOCKUP_GRPC_ADDR: mockup-service:50055
+      DESIGN_GRPC_ADDR: design-service:50056
       ORDER_GRPC_ADDR: order-service:50051
       PAYMENT_GRPC_ADDR: payment-service:50051
       CART_GRPC_ADDR: cart-service:50051
@@ -371,6 +431,9 @@ services:
         condition: service_started
         required: false
       mockup-service:
+        condition: service_started
+        required: false
+      design-service:
         condition: service_started
         required: false
       redis:

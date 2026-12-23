@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 
@@ -20,16 +21,7 @@ type Usecase interface {
 	ListTemplates(ctx context.Context) ([]domain.Template, error)
 	GetTemplate(ctx context.Context, id string) (*domain.Template, error)
 
-	// CreateUpload returns the design and the URL to which its file goes.
-	CreateUpload(ctx context.Context, scope domain.Scope, name string, size int64) (*domain.Design, string, error)
-	CompleteUpload(ctx context.Context, scope domain.Scope, id string) (*domain.Design, error)
-	ListDesigns(
-		ctx context.Context,
-		scope domain.Scope,
-		query collection.Query,
-	) (collection.Page[domain.Design], error)
-	GetDesign(ctx context.Context, scope domain.Scope, id string) (*domain.Design, error)
-
+	// CreateRevision copies the art, whose keys are those of the Design service.
 	CreateRevision(ctx context.Context, cmd CreateRevisionCmd) (*RenderedRevision, error)
 	ListRevisions(
 		ctx context.Context,
@@ -72,6 +64,7 @@ type RenderedRevision struct {
 type Interactor struct {
 	repo    domain.Repository
 	objects domain.ObjectStore
+	designs domain.DesignFiles
 	ids     ddd.IDGenerator
 	clock   ddd.Clock
 	cfg     config.Config
@@ -82,11 +75,12 @@ var _ Usecase = (*Interactor)(nil)
 func NewInteractor(
 	repo domain.Repository,
 	objects domain.ObjectStore,
+	designs domain.DesignFiles,
 	ids ddd.IDGenerator,
 	clock ddd.Clock,
 	cfg config.Config,
 ) *Interactor {
-	return &Interactor{repo: repo, objects: objects, ids: ids, clock: clock, cfg: cfg}
+	return &Interactor{repo: repo, objects: objects, designs: designs, ids: ids, clock: clock, cfg: cfg}
 }
 
 func (i *Interactor) ListTemplates(ctx context.Context) ([]domain.Template, error) {
@@ -97,68 +91,6 @@ func (i *Interactor) GetTemplate(ctx context.Context, id string) (*domain.Templa
 	return i.repo.GetTemplate(ctx, id)
 }
 
-func (i *Interactor) CreateUpload(
-	ctx context.Context,
-	scope domain.Scope,
-	name string,
-	size int64,
-) (*domain.Design, string, error) {
-	id, err := i.ids.NewID("design")
-	if err != nil {
-		return nil, "", err
-	}
-	design, err := domain.NewDesign(id.String(), scope, name, size)
-	if err != nil {
-		return nil, "", err
-	}
-	design.CreatedAt = i.clock.Now()
-	url, err := i.objects.UploadURL(ctx, design.UploadKey, size)
-	if err != nil {
-		return nil, "", err
-	}
-	if err := i.repo.CreateDesign(ctx, *design); err != nil {
-		return nil, "", err
-	}
-	return design, url, nil
-}
-
-func (i *Interactor) CompleteUpload(
-	ctx context.Context,
-	scope domain.Scope,
-	id string,
-) (*domain.Design, error) {
-	design, err := i.repo.GetDesign(ctx, scope, id)
-	if err != nil || design.Status != domain.DesignUploading {
-		return design, err
-	}
-	if _, err := i.objects.Size(ctx, design.UploadKey); errors.Is(err, domain.ErrNotFound) {
-		return nil, &domain.PreconditionError{Message: "the file has not been uploaded"}
-	} else if err != nil {
-		return nil, err
-	}
-	jobID, err := i.ids.NewID("job")
-	if err != nil {
-		return nil, err
-	}
-	job := domain.NewCheckJob(jobID.String(), *design)
-	if err := i.repo.StartCheck(ctx, job, i.cfg.MaxWaitingJobs); err != nil {
-		return nil, err
-	}
-	return i.repo.GetDesign(ctx, scope, id)
-}
-
-func (i *Interactor) ListDesigns(
-	ctx context.Context,
-	scope domain.Scope,
-	query collection.Query,
-) (collection.Page[domain.Design], error) {
-	return i.repo.ListReadyDesigns(ctx, scope, query)
-}
-
-func (i *Interactor) GetDesign(ctx context.Context, scope domain.Scope, id string) (*domain.Design, error) {
-	return i.repo.GetDesign(ctx, scope, id)
-}
-
 func (i *Interactor) CreateRevision(ctx context.Context, cmd CreateRevisionCmd) (*RenderedRevision, error) {
 	template, err := i.repo.GetTemplate(ctx, cmd.TemplateID)
 	if err != nil {
@@ -167,19 +99,28 @@ func (i *Interactor) CreateRevision(ctx context.Context, cmd CreateRevisionCmd) 
 	if len(cmd.Placements) > len(template.Sides) {
 		return nil, &domain.InvalidError{Message: "there are more placements than sides"}
 	}
-	designs, err := i.designsOf(ctx, cmd.Scope, cmd.Placements)
-	if err != nil {
-		return nil, err
+	placements, designKeys := slices.Clone(cmd.Placements), make(map[string]string, 2*len(cmd.Placements))
+	for index := range placements {
+		design := placements[index].Art
+		art, err := design.CopyFor(cmd.Scope)
+		if err != nil {
+			return nil, err
+		}
+		designKeys[art.Key], designKeys[art.PreviewKey] = design.Key, design.PreviewKey
+		placements[index].Art = art
 	}
 	id, err := i.ids.NewID("revision")
 	if err != nil {
 		return nil, err
 	}
-	revision, err := domain.NewRevision(
-		id.String(), cmd.Scope, cmd.ProductID, *template, cmd.Placements, designs,
-	)
+	revision, err := domain.NewRevision(id.String(), cmd.Scope, cmd.ProductID, *template, placements)
 	if err != nil {
 		return nil, err
+	}
+	for key, designKey := range designKeys {
+		if err := i.copyDesign(ctx, designKey, key); err != nil {
+			return nil, err
+		}
 	}
 	revision.CreatedAt = i.clock.Now()
 	if err := i.repo.CreateRevision(ctx, *revision); err != nil {
@@ -188,23 +129,15 @@ func (i *Interactor) CreateRevision(ctx context.Context, cmd CreateRevisionCmd) 
 	return &RenderedRevision{Revision: *revision}, nil
 }
 
-func (i *Interactor) designsOf(
-	ctx context.Context,
-	scope domain.Scope,
-	placements []domain.Placement,
-) (map[string]domain.Design, error) {
-	designs := make(map[string]domain.Design, len(placements))
-	for _, placement := range placements {
-		if _, ok := designs[placement.DesignID]; ok {
-			continue
-		}
-		design, err := i.repo.GetDesign(ctx, scope, placement.DesignID)
-		if err != nil {
-			return nil, err
-		}
-		designs[design.ID] = *design
+func (i *Interactor) copyDesign(ctx context.Context, designKey string, key string) error {
+	_, err := i.objects.Size(ctx, key)
+	if !errors.Is(err, fs.ErrNotExist) {
+		return err
 	}
-	return designs, nil
+	if err := i.designs.CopyDesign(ctx, designKey, key); err != nil {
+		return fmt.Errorf("copy design: %w", err)
+	}
+	return nil
 }
 
 func (i *Interactor) ListRevisions(
@@ -282,18 +215,13 @@ func (i *Interactor) RenderRevision(
 			Message: fmt.Sprintf("choose between 1 and %d colors", maxColorsPerRequest),
 		}
 	}
-	designs, err := i.designsOf(ctx, scope, revision.Placements)
-	if err != nil {
-		return nil, err
-	}
 	jobs := make([]domain.Job, 0, len(revision.Placements)*(len(names)+1))
 	add := func(kind string, placement domain.Placement, color string, scene string) error {
 		jobID, err := i.ids.NewID("job")
 		if err != nil {
 			return err
 		}
-		sha256 := designs[placement.DesignID].Image.SHA256
-		jobs = append(jobs, domain.NewRenderJob(jobID.String(), kind, *revision, placement, color, scene, sha256))
+		jobs = append(jobs, domain.NewRenderJob(jobID.String(), kind, *revision, placement, color, scene))
 		return nil
 	}
 	for _, placement := range revision.Placements {

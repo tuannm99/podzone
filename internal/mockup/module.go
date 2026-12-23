@@ -1,4 +1,4 @@
-// Package mockup places designs on products and renders the mockups and print files.
+// Package mockup keeps products with designs on them and renders the mockups and print files.
 package mockup
 
 import (
@@ -14,14 +14,16 @@ import (
 	"github.com/tuannm99/podzone/internal/mockup/config"
 	"github.com/tuannm99/podzone/internal/mockup/controller/grpchandler"
 	"github.com/tuannm99/podzone/internal/mockup/domain"
-	"github.com/tuannm99/podzone/internal/mockup/infrastructure/objectstore"
+	"github.com/tuannm99/podzone/internal/mockup/infrastructure/designfiles"
 	"github.com/tuannm99/podzone/internal/mockup/infrastructure/repository"
 	"github.com/tuannm99/podzone/internal/mockup/migrations"
 	"github.com/tuannm99/podzone/internal/mockup/render"
 	pbmockupv1 "github.com/tuannm99/podzone/pkg/api/proto/mockup/v1"
 	"github.com/tuannm99/podzone/pkg/ddd"
 	"github.com/tuannm99/podzone/pkg/pdlog"
+	"github.com/tuannm99/podzone/pkg/pds3"
 	"github.com/tuannm99/podzone/pkg/pdsql"
+	"github.com/tuannm99/podzone/pkg/pdstoreauth"
 	"github.com/tuannm99/podzone/pkg/pdworker"
 )
 
@@ -33,7 +35,8 @@ var Module = fx.Options(
 	fx.Provide(
 		config.NewConfigFromKoanf,
 		fx.Annotate(repository.New, fx.As(new(domain.Repository))),
-		fx.Annotate(objectstore.New, fx.As(new(domain.ObjectStore)), fx.As(fx.Self())),
+		func(cfg config.Config) *pds3.Store { return pds3.New(cfg.Storage) },
+		func(store *pds3.Store) domain.ObjectStore { return store },
 		fx.Annotate(ddd.NewUUIDGenerator, fx.As(new(ddd.IDGenerator))),
 		fx.Annotate(ddd.NewSystemClock, fx.As(new(ddd.Clock))),
 	),
@@ -43,7 +46,9 @@ var ServerModule = fx.Options(
 	Module,
 	fx.Provide(
 		fx.Annotate(application.NewInteractor, fx.As(new(application.Usecase))),
-		grpchandler.NewAuthorizer,
+		fx.Annotate(designfiles.New, fx.As(new(domain.DesignFiles))),
+		func(cfg config.Config) pdstoreauth.Config { return pdstoreauth.Config{Auth: cfg.Auth, IAM: cfg.IAM} },
+		pdstoreauth.New,
 		grpchandler.NewServer,
 	),
 	fx.Invoke(migrate, registerServer),

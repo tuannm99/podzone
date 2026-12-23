@@ -1,4 +1,4 @@
-// Package repository stores templates, designs, revisions and jobs in Postgres.
+// Package repository stores templates, revisions and jobs in Postgres.
 package repository
 
 import (

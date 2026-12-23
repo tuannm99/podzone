@@ -12,7 +12,7 @@ import {
 
 import { ErrorAlert } from '../../../shared/ui/error-alert/error-alert.component';
 import { bend, readShifts } from './bend';
-import type { Design, Placement, Point, TemplateColor, TemplateSide } from './mockup.types';
+import type { Art, Placement, Point, TemplateColor, TemplateSide } from './mockup.types';
 import {
   apply,
   applyInverse,
@@ -80,7 +80,7 @@ type Drag = { kind: 'move' | 'resize' | 'turn'; pointerId: number; offset: Point
 export class DesignStage {
   readonly side = input.required<TemplateSide>();
   readonly color = input.required<TemplateColor>();
-  readonly design = input<Design>();
+  readonly design = input<Art>();
   readonly placement = input<Placement>();
   readonly disabled = input(false);
   readonly placementChange = output<Placement>();

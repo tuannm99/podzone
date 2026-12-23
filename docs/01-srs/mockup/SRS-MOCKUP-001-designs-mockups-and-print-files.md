@@ -17,6 +17,8 @@ and print files itself.
 - A revision can be approved for a product only when the template shows the color of
   every active variant, all images are ready, and no side is below the minimum
   resolution.
+- A revision has its own copy of the art. Nothing that happens to a design later changes
+  its images.
 - An order line keeps the revision that was approved when the order was placed.
 - A product without an approved design can be ordered. Its lines have no print file.
 - A template cannot be imported without the source and license of its photos.
@@ -25,4 +27,6 @@ and print files itself.
 Linked docs:
 
 - [PZEP-0026](../../09-pzep/PZEP-0026-mockup-platform.md)
+- [PZEP-0028](../../09-pzep/PZEP-0028-mockup-views-and-design-editor.md)
+- [Design service](../../03-architecture-detail-design/services/design/README.md)
 - [Mockup service](../../03-architecture-detail-design/services/mockup/README.md)

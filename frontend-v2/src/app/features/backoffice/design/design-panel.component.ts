@@ -12,7 +12,7 @@ import { LoadingInline } from '../../../shared/ui/loading-inline/loading-inline.
 import { humanize } from '../order.types';
 import { DesignStage } from './design-stage.component';
 import { DesignService } from './design.service';
-import type { Design, Placement, Render } from './mockup.types';
+import type { Art, Placement, Render } from './mockup.types';
 import { center, coverage, dpi, fit, withRotation, withWidth } from './placement';
 
 const RENDER_TONES: Record<Render['status'], BadgeTone> = {
@@ -144,12 +144,12 @@ export class DesignPanel {
   }
 
   protected onFit() {
-    this.arrange(({ design }, side) => fit(design.id, design, side));
+    this.arrange(({ design, placement }, side) => fit(placement.designId, design, side));
   }
 
   private arrange(
     change: (
-      placed: { design: Design; placement: Placement },
+      placed: { design: Art; placement: Placement },
       side: NonNullable<ReturnType<typeof this.templateSide>>,
     ) => Placement,
   ) {

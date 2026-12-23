@@ -3,8 +3,6 @@ package application
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"image"
@@ -27,8 +25,10 @@ const (
 	idlePause       = time.Second
 	errorPause      = 5 * time.Second
 	cleanupInterval = time.Hour
-	uploadLifetime  = 24 * time.Hour
 	renderLifetime  = 30 * 24 * time.Hour
+
+	// Twice what a design may have: a preview of noise can be larger than its original.
+	maxArtBytes = 100 << 20
 
 	// Shown to merchants; the log has the cause.
 	internalFailure = "an internal error occurred"
@@ -142,64 +142,7 @@ func (w *Worker) doLeased(ctx context.Context, job domain.Job) (size string, err
 			err = fmt.Errorf("panic: %v", cause)
 		}
 	}()
-	if job.Kind == domain.JobCheck {
-		return w.check(ctx, job)
-	}
 	return w.render(ctx, job)
-}
-
-func (w *Worker) check(ctx context.Context, job domain.Job) (string, error) {
-	design, err := w.repo.GetDesign(ctx, job.Scope, job.DesignID)
-	if err != nil {
-		return "", err
-	}
-	stored, err := w.storeDesign(ctx, *design)
-	var invalid *domain.InvalidError
-	switch {
-	case errors.As(err, &invalid):
-		design.Status, design.Error = domain.DesignRejected, invalid.Message
-	case err != nil:
-		return "", err
-	default:
-		design.Status, design.Image = domain.DesignReady, *stored
-	}
-	return sizeText(design.Image.Width, design.Image.Height), w.repo.FinishCheck(ctx, job, *design)
-}
-
-func (w *Worker) storeDesign(ctx context.Context, design domain.Design) (*domain.DesignImage, error) {
-	data, err := w.read(ctx, design.UploadKey, domain.MaxDesignBytes)
-	if errors.Is(err, domain.ErrNotFound) {
-		return nil, &domain.InvalidError{Message: "the file has not been uploaded"}
-	}
-	if err != nil {
-		return nil, err
-	}
-	header, err := render.InspectPNG(data)
-	if err != nil {
-		return nil, err
-	}
-	decoded, err := render.DecodeDesign(data)
-	if err != nil {
-		return nil, err
-	}
-	preview := render.Preview(decoded)
-	encodedPreview, err := render.EncodePNG(preview)
-	if err != nil {
-		return nil, err
-	}
-	key, previewKey := design.ImageKeys()
-	if err := w.objects.Put(ctx, key, "image/png", data); err != nil {
-		return nil, err
-	}
-	if err := w.objects.Put(ctx, previewKey, "image/png", encodedPreview); err != nil {
-		return nil, err
-	}
-	sum := sha256.Sum256(data)
-	return &domain.DesignImage{
-		Key: key, PreviewKey: previewKey, SHA256: hex.EncodeToString(sum[:]),
-		Width: header.Width, Height: header.Height,
-		PreviewWidth: preview.Rect.Dx(), PreviewHeight: preview.Rect.Dy(),
-	}, nil
 }
 
 func (w *Worker) render(ctx context.Context, job domain.Job) (string, error) {
@@ -219,10 +162,6 @@ func (w *Worker) render(ctx context.Context, job domain.Job) (string, error) {
 	if !ok {
 		return "", fmt.Errorf("template has no side %q", job.Side)
 	}
-	design, err := w.repo.GetDesign(ctx, job.Scope, job.DesignID)
-	if err != nil {
-		return "", err
-	}
 
 	var (
 		result      *image.RGBA
@@ -231,9 +170,9 @@ func (w *Worker) render(ctx context.Context, job domain.Job) (string, error) {
 	)
 	if job.Kind == domain.JobPrint {
 		contentType = "image/png"
-		result, encoded, err = w.printFile(ctx, *design, placement, side)
+		result, encoded, err = w.printFile(ctx, placement, side)
 	} else {
-		result, encoded, err = w.mockup(ctx, *design, placement, *template, side, job.Color, job.Scene)
+		result, encoded, err = w.mockup(ctx, placement, *template, side, job.Color, job.Scene)
 	}
 	if err != nil {
 		return "", err
@@ -247,11 +186,10 @@ func (w *Worker) render(ctx context.Context, job domain.Job) (string, error) {
 
 func (w *Worker) printFile(
 	ctx context.Context,
-	design domain.Design,
 	placement domain.Placement,
 	side domain.TemplateSide,
 ) (*image.RGBA, []byte, error) {
-	source, err := w.design(ctx, design.Image.Key)
+	source, err := w.art(ctx, placement.Art.Key)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -262,7 +200,6 @@ func (w *Worker) printFile(
 
 func (w *Worker) mockup(
 	ctx context.Context,
-	design domain.Design,
 	placement domain.Placement,
 	template domain.Template,
 	side domain.TemplateSide,
@@ -307,12 +244,12 @@ func (w *Worker) mockup(
 			return nil, nil, fmt.Errorf("decode template layer: %w", err)
 		}
 	}
-	key := design.Image.Key
-	if render.PreviewIsEnough(design.Image, placement, side) {
-		key = design.Image.PreviewKey
+	key := placement.Art.Key
+	if render.PreviewIsEnough(placement, side) {
+		key = placement.Art.PreviewKey
 	}
 	var err error
-	if input.Design, err = w.design(ctx, key); err != nil {
+	if input.Design, err = w.art(ctx, key); err != nil {
 		return nil, nil, err
 	}
 	result, err := w.renderer.Mockup(input)
@@ -323,11 +260,10 @@ func (w *Worker) mockup(
 	return result, encoded, err
 }
 
-func (w *Worker) design(ctx context.Context, key string) (image.Image, error) {
-	// A preview of noise can be larger than its original.
-	data, err := w.read(ctx, key, 2*domain.MaxDesignBytes)
+func (w *Worker) art(ctx context.Context, key string) (image.Image, error) {
+	data, err := w.read(ctx, key, maxArtBytes)
 	if err != nil {
-		return nil, fmt.Errorf("read design: %w", err)
+		return nil, fmt.Errorf("read art: %w", err)
 	}
 	return render.DecodeDesign(data)
 }
@@ -350,26 +286,14 @@ func (w *Worker) read(ctx context.Context, key string, limit int64) ([]byte, err
 
 // CleanUp removes what nobody needs any more.
 func (w *Worker) CleanUp(ctx context.Context) error {
-	now := w.clock.Now()
-	for _, task := range []struct {
-		remove func(context.Context, time.Time, domain.RemoveObjects) (int, error)
-		before time.Time
-	}{
-		{w.repo.RemoveUploads, now.Add(-uploadLifetime)},
-		{w.repo.RemoveRenders, now.Add(-renderLifetime)},
-	} {
-		for {
-			removed, err := task.remove(ctx, task.before, w.removeObjects)
-			if err != nil {
-				return err
-			}
-			if removed == 0 {
-				break
-			}
-			w.logger.Info("mockup cleanup removed files", "count", removed)
+	before := w.clock.Now().Add(-renderLifetime)
+	for {
+		removed, err := w.repo.RemoveRenders(ctx, before, w.removeObjects)
+		if err != nil || removed == 0 {
+			return err
 		}
+		w.logger.Info("mockup cleanup removed files", "count", removed)
 	}
-	return nil
 }
 
 func (w *Worker) removeObjects(ctx context.Context, keys []string) error {

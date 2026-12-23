@@ -31,6 +31,12 @@ type revisionRow struct {
 	CreatedAt  time.Time `db:"created_at"`
 }
 
+var placementColumns = []string{
+	"revision_id", "side", "design_id", "center_x_mm", "center_y_mm", "width_mm", "rotation_degrees", "dpi",
+	"art_name", "art_key", "art_preview_key", "art_sha256", "art_width", "art_height", "art_preview_width",
+	"art_preview_height",
+}
+
 type placementRow struct {
 	RevisionID      string  `db:"revision_id"`
 	Side            string  `db:"side"`
@@ -40,6 +46,15 @@ type placementRow struct {
 	WidthMM         float64 `db:"width_mm"`
 	RotationDegrees float64 `db:"rotation_degrees"`
 	DPI             float64 `db:"dpi"`
+
+	ArtName          string `db:"art_name"`
+	ArtKey           string `db:"art_key"`
+	ArtPreviewKey    string `db:"art_preview_key"`
+	ArtSHA256        string `db:"art_sha256"`
+	ArtWidth         int    `db:"art_width"`
+	ArtHeight        int    `db:"art_height"`
+	ArtPreviewWidth  int    `db:"art_preview_width"`
+	ArtPreviewHeight int    `db:"art_preview_height"`
 }
 
 func (r *Repository) CreateRevision(ctx context.Context, revision domain.Revision) error {
@@ -53,14 +68,16 @@ func (r *Repository) CreateRevision(ctx context.Context, revision domain.Revisio
 			)); err != nil {
 			return err
 		}
-		insert := psql.Insert("design_placements").Columns(
-			"revision_id", "tenant_id", "store_id", "side", "position", "design_id",
-			"center_x_mm", "center_y_mm", "width_mm", "rotation_degrees", "dpi",
-		)
+		insert := psql.Insert("design_placements").
+			Columns("tenant_id", "store_id", "position").Columns(placementColumns...)
 		for position, placement := range revision.Placements {
+			art := placement.Art
 			insert = insert.Values(
-				revision.ID, scope.TenantID, scope.StoreID, placement.Side, position, placement.DesignID,
-				placement.CenterXMM, placement.CenterYMM, placement.WidthMM, placement.RotationDegrees, placement.DPI,
+				scope.TenantID, scope.StoreID, position,
+				revision.ID, placement.Side, placement.DesignID, placement.CenterXMM, placement.CenterYMM,
+				placement.WidthMM, placement.RotationDegrees, placement.DPI,
+				art.Name, art.Key, art.PreviewKey, art.SHA256, art.Width, art.Height, art.PreviewWidth,
+				art.PreviewHeight,
 			)
 		}
 		_, err := execBuilder(ctx, tx, insert)
@@ -125,9 +142,8 @@ func (r *Repository) withPlacements(ctx context.Context, rows []revisionRow) ([]
 		ids[index] = row.ID
 	}
 	var placements []placementRow
-	if err := selectBuilder(ctx, r.db, &placements, psql.Select(
-		"revision_id", "side", "design_id", "center_x_mm", "center_y_mm", "width_mm", "rotation_degrees", "dpi",
-	).From("design_placements").Where(sq.Eq{"revision_id": ids}).OrderBy("position")); err != nil {
+	if err := selectBuilder(ctx, r.db, &placements, psql.Select(placementColumns...).
+		From("design_placements").Where(sq.Eq{"revision_id": ids}).OrderBy("position")); err != nil {
 		return nil, err
 	}
 	for _, row := range placements {
@@ -135,6 +151,11 @@ func (r *Repository) withPlacements(ctx context.Context, rows []revisionRow) ([]
 		revision.Placements = append(revision.Placements, domain.Placement{
 			Side: row.Side, DesignID: row.DesignID, CenterXMM: row.CenterXMM, CenterYMM: row.CenterYMM,
 			WidthMM: row.WidthMM, RotationDegrees: row.RotationDegrees, DPI: row.DPI,
+			Art: domain.Art{
+				Name: row.ArtName, Key: row.ArtKey, PreviewKey: row.ArtPreviewKey, SHA256: row.ArtSHA256,
+				Width: row.ArtWidth, Height: row.ArtHeight,
+				PreviewWidth: row.ArtPreviewWidth, PreviewHeight: row.ArtPreviewHeight,
+			},
 		})
 	}
 	return revisions, nil

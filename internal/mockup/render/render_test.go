@@ -172,8 +172,7 @@ func TestPrintFile(t *testing.T) {
 	require.Positive(t, density)
 	// 11811 pixels for each meter are 300 for each inch.
 	assert.Equal(t, []byte{0, 0, 0x2e, 0x23, 0, 0, 0x2e, 0x23, 1}, encoded[density+4:density+13])
-	_, err = InspectPNG(encoded)
-	require.NoError(t, err)
+	assert.True(t, bytes.Contains(encoded, []byte("sRGB")))
 }
 
 func TestMockupLayers(t *testing.T) {
@@ -301,16 +300,11 @@ func TestMockupOfTheShirtLooksAsExpected(t *testing.T) {
 	assert.Less(t, different, len(out.Pix)/1000)
 }
 
-func TestPreview(t *testing.T) {
+func TestPreviewIsEnough(t *testing.T) {
 	t.Parallel()
-	small := Preview(markedDesign(30, 20))
-	assert.Equal(t, image.Pt(30, 20), small.Rect.Size())
-	assert.Equal(t, color.RGBA{B: 255, A: 255}, small.RGBAAt(0, 0))
-	assert.Equal(t, image.Pt(2000, 1), Preview(markedDesign(4000, 1)).Rect.Size())
-
 	side := testSide(testArea)
-	image := domain.DesignImage{Width: 5000, PreviewWidth: 2000}
-	assert.True(t, PreviewIsEnough(image, domain.Placement{WidthMM: 300}, side))
+	placement := domain.Placement{WidthMM: 300, Art: domain.Art{Width: 5000, PreviewWidth: 2000}}
+	assert.True(t, PreviewIsEnough(placement, side))
 	side.PrintCorners = [4]domain.Point{{}, {X: 2000}, {X: 2000, Y: 2000}, {Y: 2000}}
-	assert.False(t, PreviewIsEnough(image, domain.Placement{WidthMM: 300}, side))
+	assert.False(t, PreviewIsEnough(placement, side))
 }

@@ -16,190 +16,6 @@
     "application/json"
   ],
   "paths": {
-    "/mockup/v1/designs": {
-      "get": {
-        "operationId": "MockupService_ListDesigns",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/mockupListDesignsResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "tenantId",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "storeId",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "collection.page",
-            "in": "query",
-            "required": false,
-            "type": "integer",
-            "format": "int32"
-          },
-          {
-            "name": "collection.pageSize",
-            "in": "query",
-            "required": false,
-            "type": "integer",
-            "format": "int32"
-          },
-          {
-            "name": "collection.search",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "collection.sortBy",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "collection.sortDirection",
-            "in": "query",
-            "required": false,
-            "type": "string",
-            "enum": [
-              "SORT_DIRECTION_UNSPECIFIED",
-              "SORT_DIRECTION_ASC",
-              "SORT_DIRECTION_DESC"
-            ],
-            "default": "SORT_DIRECTION_UNSPECIFIED"
-          }
-        ],
-        "tags": [
-          "MockupService"
-        ]
-      },
-      "post": {
-        "operationId": "MockupService_CreateDesignUpload",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/mockupCreateDesignUploadResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/mockupCreateDesignUploadRequest"
-            }
-          }
-        ],
-        "tags": [
-          "MockupService"
-        ]
-      }
-    },
-    "/mockup/v1/designs/{id}": {
-      "get": {
-        "operationId": "MockupService_GetDesign",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/mockupDesign"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "tenantId",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "storeId",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "tags": [
-          "MockupService"
-        ]
-      }
-    },
-    "/mockup/v1/designs/{id}:complete": {
-      "post": {
-        "operationId": "MockupService_CompleteDesignUpload",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/mockupDesign"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/MockupServiceCompleteDesignUploadBody"
-            }
-          }
-        ],
-        "tags": [
-          "MockupService"
-        ]
-      }
-    },
     "/mockup/v1/revisions": {
       "get": {
         "operationId": "MockupService_ListRevisions",
@@ -273,36 +89,6 @@
               "SORT_DIRECTION_DESC"
             ],
             "default": "SORT_DIRECTION_UNSPECIFIED"
-          }
-        ],
-        "tags": [
-          "MockupService"
-        ]
-      },
-      "post": {
-        "operationId": "MockupService_CreateRevision",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/mockupRevision"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/mockupCreateRevisionRequest"
-            }
           }
         ],
         "tags": [
@@ -487,17 +273,6 @@
     }
   },
   "definitions": {
-    "MockupServiceCompleteDesignUploadBody": {
-      "type": "object",
-      "properties": {
-        "tenantId": {
-          "type": "string"
-        },
-        "storeId": {
-          "type": "string"
-        }
-      }
-    },
     "MockupServiceRenderRevisionBody": {
       "type": "object",
       "properties": {
@@ -614,6 +389,45 @@
       ],
       "default": "SORT_DIRECTION_UNSPECIFIED"
     },
+    "mockupArt": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "width": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "height": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "previewUrl": {
+          "type": "string",
+          "description": "Only in answers: a smaller copy."
+        },
+        "imageKey": {
+          "type": "string",
+          "description": "Only in requests: a PNG that was checked and its smaller copy, by their keys in the\nstorage of designs."
+        },
+        "previewKey": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "previewWidth": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "previewHeight": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "description": "The picture that is placed."
+    },
     "mockupCheckRevisionResponse": {
       "type": "object",
       "properties": {
@@ -626,95 +440,6 @@
         }
       }
     },
-    "mockupCreateDesignUploadRequest": {
-      "type": "object",
-      "properties": {
-        "tenantId": {
-          "type": "string"
-        },
-        "storeId": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "sizeBytes": {
-          "type": "string",
-          "format": "int64"
-        }
-      }
-    },
-    "mockupCreateDesignUploadResponse": {
-      "type": "object",
-      "properties": {
-        "design": {
-          "$ref": "#/definitions/mockupDesign"
-        },
-        "uploadUrl": {
-          "type": "string",
-          "description": "Send the file here with PUT and Content-Type image/png."
-        }
-      }
-    },
-    "mockupCreateRevisionRequest": {
-      "type": "object",
-      "properties": {
-        "tenantId": {
-          "type": "string"
-        },
-        "storeId": {
-          "type": "string"
-        },
-        "productId": {
-          "type": "string"
-        },
-        "templateId": {
-          "type": "string"
-        },
-        "placements": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/mockupPlacement"
-          }
-        }
-      }
-    },
-    "mockupDesign": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string",
-          "description": "uploading, checking, ready or rejected."
-        },
-        "error": {
-          "type": "string",
-          "description": "Why the design was rejected."
-        },
-        "width": {
-          "type": "integer",
-          "format": "int32"
-        },
-        "height": {
-          "type": "integer",
-          "format": "int32"
-        },
-        "previewUrl": {
-          "type": "string",
-          "description": "Smaller copy, empty until the design is ready."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
-      }
-    },
     "mockupGetPrintFilesResponse": {
       "type": "object",
       "properties": {
@@ -724,21 +449,6 @@
             "type": "object",
             "$ref": "#/definitions/mockupPrintFile"
           }
-        }
-      }
-    },
-    "mockupListDesignsResponse": {
-      "type": "object",
-      "properties": {
-        "designs": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/mockupDesign"
-          }
-        },
-        "pageInfo": {
-          "$ref": "#/definitions/commonPageInfo"
         }
       }
     },
@@ -788,7 +498,8 @@
           "type": "string"
         },
         "designId": {
-          "type": "string"
+          "type": "string",
+          "description": "The design in DesignService from which the art came. Nothing is looked up by it."
         },
         "centerXMm": {
           "type": "number",
@@ -811,6 +522,9 @@
           "type": "number",
           "format": "double",
           "description": "Only in answers."
+        },
+        "art": {
+          "$ref": "#/definitions/mockupArt"
         }
       },
       "description": "Millimeters from the top left corner of the print area. The center of the design\nis at center_x_mm, center_y_mm; its height follows from its width."

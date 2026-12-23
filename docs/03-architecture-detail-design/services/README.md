@@ -26,7 +26,8 @@ BE + FE where a frontend surface exists:
 | onboarding | MongoDB | 10 collections | `frontend/apps/onboarding` | [README](./onboarding/README.md) | [DB Design](./onboarding/db-design.md) | [API Design](./onboarding/api-design.md) |
 | backoffice | Postgres only, tenant-routed via `pdtenantdb` (no Mongo — corrected 2026-07-11) | 6 | `frontend/apps/backoffice` | [README](./backoffice/README.md) | [DB Design](./backoffice/db-design.md) | [API Design](./backoffice/api-design.md) |
 | partner | Postgres, single shared DB | 1 | none | [README](./partner/README.md) | [DB Design](./partner/db-design.md) | [API Design](./partner/api-design.md) |
-| mockup | Postgres, single shared DB, and S3 storage | 9 | none (`frontend-v2`, product and order pages) | [README](./mockup/README.md) | [DB Design](./mockup/db-design.md) | [API Design](./mockup/api-design.md) |
+| design | Postgres, single shared DB, and S3 storage | 1 | none (`frontend-v2`, product page) | [README](./design/README.md) | [DB Design](./design/db-design.md) | [API Design](./design/api-design.md) |
+| mockup | Postgres, single shared DB, and S3 storage | 8 | none (`frontend-v2`, product and order pages) | [README](./mockup/README.md) | [DB Design](./mockup/db-design.md) | [API Design](./mockup/api-design.md) |
 
 All schemas above were built by reading actual migrations/entity structs
 per service, not inferred — each `db-design.md` states its own

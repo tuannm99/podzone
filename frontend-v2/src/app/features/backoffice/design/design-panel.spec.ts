@@ -90,7 +90,13 @@ const render = (kind: string, color: string, status: string, error = '', scene =
 const revision = (id: string, ...renders: ReturnType<typeof render>[]) => ({
   id,
   templateId: 'tee-2',
-  placements: [{ ...PLACEMENT, dpi: 254 }],
+  placements: [
+    {
+      ...PLACEMENT,
+      dpi: 254,
+      art: { name: 'moon.png', width: 3000, height: 3000, previewUrl: 'http://files/moon' },
+    },
+  ],
   renders,
 });
 const READY = revision('r1', render('mockup', 'Black', 'done'), render('print', '', 'done'));
@@ -187,6 +193,7 @@ describe('design tab', () => {
     product = PRODUCT,
     saved = undefined as ReturnType<typeof revision> | undefined,
     mayEdit = true,
+    designsAway = false,
     page = [DESIGN] as object[],
   } = {}) => {
     harness = await RouterTestingHarness.create(
@@ -199,9 +206,10 @@ describe('design tab', () => {
     const revisions = await next('GET', '/mockup/v1/revisions');
     expect(revisions.request.params.get('product_id')).toBe('p1');
     revisions.flush({ revisions: saved ? [saved] : [] });
-    (await next('GET', '/mockup/v1/designs')).flush({ designs: page });
+    const designs = await next('GET', '/design/v1/designs');
+    if (designsAway) designs.flush({}, { status: 503, statusText: 'Unavailable' });
+    else designs.flush({ designs: page });
     await settle();
-    if (saved) await answer('GET', '/designs/d1', DESIGN);
   };
 
   it('places a design, generates the images and approves them', async () => {
@@ -215,7 +223,7 @@ describe('design tab', () => {
     expect(button('Approve').disabled).toBe(true);
 
     button('Generate').click();
-    const created = await answer('POST', '/revisions', { ...revision('r1'), renders: [] });
+    const created = await answer('POST', '/design/v1/revisions', { revisionId: 'r1' });
     expect(created.body).toEqual({
       tenantId: 't1',
       storeId: 's1',
@@ -223,6 +231,7 @@ describe('design tab', () => {
       templateId: 'tee-2',
       placements: [PLACEMENT],
     });
+    await answer('GET', '/mockup/v1/revisions/r1', revision('r1'));
     const queued = [render('mockup', 'Black', 'queued'), render('print', '', 'running')];
     const rendered = await answer('POST', '/revisions/r1:render', revision('r1', ...queued));
     expect(rendered.body.colors).toEqual(['Black']);
@@ -318,7 +327,7 @@ describe('design tab', () => {
     await answer('POST', '/designs/d1:complete', { ...DESIGN, status: 'checking' });
     expect(text()).toContain('Uploading and checking the file…');
     await answer('GET', '/designs/d1', DESIGN);
-    await answer('GET', '/mockup/v1/designs', { designs: [DESIGN] });
+    await answer('GET', '/design/v1/designs', { designs: [DESIGN] });
     expect(input('Width').value).toBe('300');
 
     await choose(file);
@@ -329,8 +338,19 @@ describe('design tab', () => {
       status: 'rejected',
       error: 'the image is animated',
     });
-    await answer('GET', '/mockup/v1/designs', { designs: [DESIGN] });
+    await answer('GET', '/design/v1/designs', { designs: [DESIGN] });
     expect(text()).toContain('moon.png: the image is animated');
+  });
+
+  it('still shows and approves the images while the design service is away', async () => {
+    await open({ saved: READY, designsAway: true });
+    expect(input('Width').value).toBe('300');
+    expect(button('Approve').disabled).toBe(false);
+    button('Try again').click();
+    const again = await next('GET', '/design/v1/designs');
+    again.flush({ designs: [DESIGN] });
+    await settle();
+    expect(button('moon.png')).toBeTruthy();
   });
 
   it('names the colors without a photo', async () => {

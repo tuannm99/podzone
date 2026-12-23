@@ -3,11 +3,14 @@ package application_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"image"
 	"image/color"
 	"image/png"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -44,7 +47,7 @@ func (s *memoryStore) Get(_ context.Context, key string) (io.ReadCloser, error) 
 	defer s.mutex.Unlock()
 	data, ok := s.objects[key]
 	if !ok {
-		return nil, domain.ErrNotFound
+		return nil, fs.ErrNotExist
 	}
 	return io.NopCloser(bytes.NewReader(data)), nil
 }
@@ -54,7 +57,7 @@ func (s *memoryStore) Size(_ context.Context, key string) (int64, error) {
 	defer s.mutex.Unlock()
 	data, ok := s.objects[key]
 	if !ok {
-		return 0, domain.ErrNotFound
+		return 0, fs.ErrNotExist
 	}
 	return int64(len(data)), nil
 }
@@ -73,8 +76,16 @@ func (s *memoryStore) Delete(_ context.Context, key string) error {
 	return nil
 }
 
-func (s *memoryStore) UploadURL(_ context.Context, key string, _ int64) (string, error) {
-	return "put:" + key, nil
+// CopyDesign reads the storage of designs, which has a prefix here.
+func (s *memoryStore) CopyDesign(_ context.Context, designKey string, key string) error {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	data, ok := s.objects["design:"+designKey]
+	if !ok {
+		return fs.ErrNotExist
+	}
+	s.objects[key] = data
+	return nil
 }
 
 func (s *memoryStore) DownloadURL(_ context.Context, key string, _ string) (string, error) {
@@ -102,7 +113,7 @@ func setup(t *testing.T) *fixture {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	require.NoError(t, migrations.Apply(t.Context(), db.DB, "postgres"))
-	_, err = db.Exec(`TRUNCATE mockup_templates, designs, design_revisions, render_jobs, render_turns CASCADE`)
+	_, err = db.Exec(`TRUNCATE mockup_templates, design_revisions, render_jobs, render_turns CASCADE`)
 	require.NoError(t, err)
 
 	repo := repository.New(repository.Params{DB: db})
@@ -110,7 +121,7 @@ func setup(t *testing.T) *fixture {
 	now := &clock{now: time.Now()}
 	ids := ddd.NewUUIDGenerator()
 	return &fixture{
-		Interactor: application.NewInteractor(repo, store, ids, now, config.Config{
+		Interactor: application.NewInteractor(repo, store, store, ids, now, config.Config{
 			WarnDPI: 150, MinDPI: 100, MaxWaitingJobs: 200,
 		}),
 		t:        t,
@@ -133,19 +144,19 @@ func (f *fixture) work() {
 	}
 }
 
-func (f *fixture) upload(data []byte) *domain.Design {
+// design puts a square file into the storage of designs.
+func (f *fixture) design(size int, fill color.Color) domain.Placement {
 	f.t.Helper()
-	design, url, err := f.CreateUpload(f.t.Context(), testScope, "Sun", int64(max(len(data), 1)))
-	require.NoError(f.t, err)
-	require.Equal(f.t, "put:"+design.UploadKey, url)
-	require.NoError(f.t, f.store.Put(f.t.Context(), design.UploadKey, "", data))
-	checking, err := f.CompleteUpload(f.t.Context(), testScope, design.ID)
-	require.NoError(f.t, err)
-	require.Equal(f.t, domain.DesignChecking, checking.Status)
-	f.work()
-	checked, err := f.GetDesign(f.t.Context(), testScope, design.ID)
-	require.NoError(f.t, err)
-	return checked
+	const id = "sun"
+	data := squarePNG(f.t, size, fill)
+	sum := sha256.Sum256(data)
+	art := domain.Art{
+		Name: id, Key: "tenants/tenant_a/designs/" + id + "/original.png",
+		PreviewKey: "tenants/tenant_a/designs/" + id + "/preview.png", SHA256: hex.EncodeToString(sum[:]),
+		Width: size, Height: size, PreviewWidth: size, PreviewHeight: size,
+	}
+	f.store.objects["design:"+art.Key], f.store.objects["design:"+art.PreviewKey] = data, data
+	return domain.Placement{DesignID: id, Art: art}
 }
 
 func squarePNG(t *testing.T, size int, fill color.Color) []byte {
@@ -286,12 +297,11 @@ func TestScenesAreMoreMockupsOfASide(t *testing.T) {
 	require.Len(t, template.Sides[0].Scenes, 1)
 	assert.Empty(t, template.Sides[1].Scenes)
 
-	design := f.upload(squarePNG(t, 1000, color.NRGBA{B: 255, A: 255}))
+	placement := f.design(1000, color.NRGBA{B: 255, A: 255})
+	placement.Side, placement.CenterXMM, placement.CenterYMM, placement.WidthMM = "front", 152.4, 50, 100
 	revision, err := f.CreateRevision(t.Context(), application.CreateRevisionCmd{
 		Scope: testScope, ProductID: "product_1", TemplateID: template.ID,
-		Placements: []domain.Placement{{
-			Side: "front", DesignID: design.ID, CenterXMM: 152.4, CenterYMM: 50, WidthMM: 100,
-		}},
+		Placements: []domain.Placement{placement},
 	})
 	require.NoError(t, err)
 	_, err = f.RenderRevision(t.Context(), testScope, revision.ID, []string{"White", "Black"})
@@ -335,35 +345,32 @@ func TestScenesAreMoreMockupsOfASide(t *testing.T) {
 	assert.Contains(t, problems[0], "all mockups yet in Black")
 }
 
-func TestFromUploadToApproval(t *testing.T) {
+func TestFromRevisionToApproval(t *testing.T) {
 	f := setup(t)
 	template, created, err := f.importer.Import(t.Context(), shirtFolder(t))
 	require.NoError(t, err)
 	assert.True(t, created)
 
-	blue := squarePNG(t, 1000, color.NRGBA{B: 255, A: 255})
-	design := f.upload(blue)
-	require.Equal(t, domain.DesignReady, design.Status, design.Error)
-	assert.Equal(t, 1000, design.Image.Width)
-
-	// A second file at the old URL changes nothing.
-	require.NoError(t, f.store.Put(t.Context(), design.UploadKey, "", squarePNG(t, 10, color.White)))
-	again, err := f.CompleteUpload(t.Context(), testScope, design.ID)
-	require.NoError(t, err)
-	assert.Equal(t, domain.DesignReady, again.Status)
-	f.work()
-
+	blue := f.design(1000, color.NRGBA{B: 255, A: 255})
 	place := func(width float64) *application.RenderedRevision {
+		placement := blue
+		placement.Side, placement.CenterXMM, placement.CenterYMM, placement.WidthMM = "front", 152.4, 203.2, width
 		revision, err := f.CreateRevision(t.Context(), application.CreateRevisionCmd{
 			Scope: testScope, ProductID: "product_1", TemplateID: template.ID,
-			Placements: []domain.Placement{{
-				Side: "front", DesignID: design.ID, CenterXMM: 152.4, CenterYMM: 203.2, WidthMM: width,
-			}},
+			Placements: []domain.Placement{placement},
 		})
 		require.NoError(t, err)
 		return revision
 	}
 	revision := place(127)
+	art := revision.Placements[0].Art
+	assert.Contains(t, f.store.objects, art.Key)
+	assert.Contains(t, f.store.objects, art.PreviewKey)
+	assert.True(t, strings.HasPrefix(art.Key, "tenants/tenant_a/art/"))
+	// What happens to the design later changes nothing.
+	for _, key := range []string{blue.Art.Key, blue.Art.PreviewKey} {
+		f.store.objects["design:"+key] = squarePNG(t, 10, color.White)
+	}
 	check := func(id string, product string, colors ...string) ([]string, error) {
 		return f.CheckRevision(t.Context(), application.CheckRevisionCmd{
 			Scope: testScope, RevisionID: id, ProductID: product, Colors: colors,
@@ -401,7 +408,7 @@ func TestFromUploadToApproval(t *testing.T) {
 			continue
 		}
 		assert.Equal(t, image.Pt(2000, 2000), decoded.Bounds().Size())
-		// Not the white of the second upload.
+		// Not the white of the later design.
 		_, _, b, _ := decoded.At(1000, 880).RGBA()
 		r, _, _, _ := decoded.At(1000, 880).RGBA()
 		assert.Greater(t, b, 3*r)
@@ -436,62 +443,26 @@ func TestFromUploadToApproval(t *testing.T) {
 	kept, err := f.PrintFiles(t.Context(), testScope, revision.ID)
 	require.NoError(t, err)
 	assert.Contains(t, f.store.objects, kept[0].ResultKey)
-	assert.Contains(t, f.store.objects, design.Image.Key)
-	assert.NotContains(t, f.store.objects, design.UploadKey)
+	assert.Contains(t, f.store.objects, art.Key)
 	gone, err := f.GetRevision(t.Context(), testScope, coarse.ID)
 	require.NoError(t, err)
 	assert.Empty(t, gone.Renders)
-}
-
-// Acceptance criterion 4 of PZEP-0026.
-func TestUnsuitableFilesAreRefusedAndTheWorkerGoesOn(t *testing.T) {
-	f := setup(t)
-	good := squarePNG(t, 50, color.Black)
-	for name, test := range map[string]struct {
-		data   []byte
-		reason string
-	}{
-		"not a PNG": {[]byte("<svg onload=alert(1)>"), "not a PNG"},
-		"cut off":   {good[:len(good)-30], "damaged"},
-		"huge size in a small file": {
-			append(bytes.Clone(good[:16]), append([]byte{0, 0, 0xff, 0xff, 0, 0, 0xff, 0xff}, good[24:]...)...),
-			"million pixels",
-		},
-	} {
-		design := f.upload(test.data)
-		assert.Equal(t, domain.DesignRejected, design.Status, name)
-		assert.Contains(t, design.Error, test.reason, name)
-		assert.Empty(t, design.Image.Key, name)
-	}
-	assert.Equal(t, domain.DesignReady, f.upload(good).Status)
-
-	page, err := f.ListDesigns(t.Context(), testScope, collection.Query{})
-	require.NoError(t, err)
-	assert.Len(t, page.Items, 1)
-
-	missing, _, err := f.CreateUpload(t.Context(), testScope, "Sun", 10)
-	require.NoError(t, err)
-	var precondition *domain.PreconditionError
-	_, err = f.CompleteUpload(t.Context(), testScope, missing.ID)
-	require.ErrorAs(t, err, &precondition)
-	_, err = f.CompleteUpload(t.Context(), domain.Scope{TenantID: "other", StoreID: "store_a"}, missing.ID)
-	require.ErrorIs(t, err, domain.ErrNotFound)
 }
 
 func TestARenderThatFailsIsTriedAgain(t *testing.T) {
 	f := setup(t)
 	template, _, err := f.importer.Import(t.Context(), shirtFolder(t))
 	require.NoError(t, err)
-	design := f.upload(squarePNG(t, 300, color.Black))
+	placement := f.design(300, color.Black)
+	placement.Side, placement.CenterXMM, placement.CenterYMM, placement.WidthMM = "back", 100, 100, 50
 	revision, err := f.CreateRevision(t.Context(), application.CreateRevisionCmd{
 		Scope: testScope, ProductID: "p", TemplateID: template.ID,
-		Placements: []domain.Placement{{
-			Side: "back", DesignID: design.ID, CenterXMM: 100, CenterYMM: 100, WidthMM: 50,
-		}},
+		Placements: []domain.Placement{placement},
 	})
 	require.NoError(t, err)
-	original := f.store.objects[design.Image.Key]
-	delete(f.store.objects, design.Image.Key)
+	key := revision.Placements[0].Art.Key
+	original := f.store.objects[key]
+	delete(f.store.objects, key)
 	_, err = f.RenderRevision(t.Context(), testScope, revision.ID, []string{"Red"})
 	require.NoError(t, err)
 	for range domain.MaxJobAttempts {
@@ -512,11 +483,32 @@ func TestARenderThatFailsIsTriedAgain(t *testing.T) {
 	assert.Equal(t, "an internal error occurred", status()[domain.JobPrint].Error)
 	assert.Equal(t, domain.JobDone, status()[domain.JobMockup].Status, "the preview is enough for a small mockup")
 
-	f.store.objects[design.Image.Key] = original
+	f.store.objects[key] = original
 	_, err = f.RenderRevision(t.Context(), testScope, revision.ID, []string{"Red"})
 	require.NoError(t, err)
 	f.work()
 	assert.Equal(t, domain.JobDone, status()[domain.JobPrint].Status)
+}
+
+func TestARevisionNeedsArtOfItsWorkspace(t *testing.T) {
+	f := setup(t)
+	template, _, err := f.importer.Import(t.Context(), shirtFolder(t))
+	require.NoError(t, err)
+	placement := f.design(300, color.Black)
+	placement.Side, placement.CenterXMM, placement.CenterYMM, placement.WidthMM = "front", 100, 100, 50
+	create := func(scope domain.Scope) error {
+		_, err := f.CreateRevision(t.Context(), application.CreateRevisionCmd{
+			Scope: scope, ProductID: "p", TemplateID: template.ID, Placements: []domain.Placement{placement},
+		})
+		return err
+	}
+	var invalid *domain.InvalidError
+	require.ErrorAs(t, create(domain.Scope{TenantID: "other", StoreID: "store_a"}), &invalid)
+	delete(f.store.objects, "design:"+placement.Art.Key)
+	require.Error(t, create(testScope))
+	page, err := f.ListRevisions(t.Context(), testScope, "p", collection.Query{})
+	require.NoError(t, err)
+	assert.Empty(t, page.Items, "no revision without its files")
 }
 
 func TestImportTemplate(t *testing.T) {

@@ -14,10 +14,13 @@ const (
 
 	MaxDesignBytes = 50 << 20
 
+	// MaxCheckAttempts limits files that stop the worker.
+	MaxCheckAttempts = 3
+
 	maxDesignNameLength = 200
 )
 
-// Scope is the store that owns designs and revisions.
+// Scope is the store that owns designs.
 type Scope struct {
 	TenantID string
 	StoreID  string
@@ -36,6 +39,10 @@ type Design struct {
 	Bytes     int64
 	Image     DesignImage
 	CreatedAt time.Time
+
+	// While a worker checks the file.
+	Attempts   int
+	LeaseToken string
 }
 
 // DesignImage is known after the check.

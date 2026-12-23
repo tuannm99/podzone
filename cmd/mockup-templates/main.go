@@ -13,9 +13,9 @@ import (
 
 	"github.com/tuannm99/podzone/internal/mockup"
 	"github.com/tuannm99/podzone/internal/mockup/application"
-	"github.com/tuannm99/podzone/internal/mockup/infrastructure/objectstore"
 	"github.com/tuannm99/podzone/pkg/pdconfig"
 	"github.com/tuannm99/podzone/pkg/pdlog"
+	"github.com/tuannm99/podzone/pkg/pds3"
 )
 
 const usage = `usage:
@@ -33,7 +33,7 @@ func main() {
 func run(ctx context.Context, args []string) error {
 	switch {
 	case len(args) >= 2 && args[0] == "import":
-		return withServices(ctx, func(importer *application.Importer, _ *objectstore.Store) error {
+		return withServices(ctx, func(importer *application.Importer, _ *pds3.Store) error {
 			for _, folder := range args[1:] {
 				template, created, err := importer.Import(ctx, folder)
 				if err != nil {
@@ -48,7 +48,7 @@ func run(ctx context.Context, args []string) error {
 			return nil
 		})
 	case len(args) == 1 && args[0] == "create-bucket":
-		return withServices(ctx, func(_ *application.Importer, store *objectstore.Store) error {
+		return withServices(ctx, func(_ *application.Importer, store *pds3.Store) error {
 			return store.EnsureBucket(ctx)
 		})
 	}
@@ -58,12 +58,12 @@ func run(ctx context.Context, args []string) error {
 
 func withServices(
 	ctx context.Context,
-	work func(importer *application.Importer, store *objectstore.Store) error,
+	work func(importer *application.Importer, store *pds3.Store) error,
 ) error {
 	_ = godotenv.Load()
 	var (
 		importer *application.Importer
-		store    *objectstore.Store
+		store    *pds3.Store
 	)
 	app := fx.New(
 		fx.NopLogger,

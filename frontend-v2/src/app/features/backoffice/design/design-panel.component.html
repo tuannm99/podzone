@@ -205,7 +205,7 @@
                         type="button"
                         class="design-panel__design"
                         [disabled]="readOnly() || item.status !== 'ready'"
-                        [attr.aria-pressed]="item.id === placed()?.design?.id"
+                        [attr.aria-pressed]="item.id === placed()?.placement?.designId"
                         [title]="item.error || item.name"
                         (click)="designs.place(side(), item)"
                       >

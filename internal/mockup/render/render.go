@@ -17,7 +17,6 @@ const (
 	PrintDPI  = 300
 	mmPerInch = 25.4
 
-	previewSize = 2000
 	// The flat design has more pixels than its place in the photo, to stay sharp.
 	flatOversampling = 1.5
 )
@@ -39,22 +38,6 @@ func PrintSize(side domain.TemplateSide) image.Point {
 // Print draws the design at its place on a transparent print area.
 func (Renderer) Print(design image.Image, placement domain.Placement, side domain.TemplateSide) *image.RGBA {
 	return placeFlat(design, placement, side, PrintSize(side))
-}
-
-// Preview makes a copy that is small enough for a browser.
-func Preview(design image.Image) *image.RGBA {
-	bounds := design.Bounds()
-	scale := min(1, previewSize/float64(max(bounds.Dx(), bounds.Dy())))
-	out := image.NewRGBA(image.Rect(
-		0, 0,
-		max(1, int(math.Round(float64(bounds.Dx())*scale))),
-		max(1, int(math.Round(float64(bounds.Dy())*scale))),
-	))
-	transform(out, f64.Aff3{
-		float64(out.Rect.Dx()) / float64(bounds.Dx()), 0, 0,
-		0, float64(out.Rect.Dy()) / float64(bounds.Dy()), 0,
-	}, design, draw.BiLinear)
-	return out
 }
 
 func placeFlat(
@@ -164,10 +147,10 @@ func flatSize(side domain.TemplateSide) image.Point {
 	return image.Pt(int(math.Ceil(width*flatOversampling)), int(math.Ceil(height*flatOversampling)))
 }
 
-// PreviewIsEnough tells whether a mockup may use the preview instead of the design.
-func PreviewIsEnough(design domain.DesignImage, placement domain.Placement, side domain.TemplateSide) bool {
+// PreviewIsEnough tells whether a mockup may use the preview instead of the original.
+func PreviewIsEnough(placement domain.Placement, side domain.TemplateSide) bool {
 	needed := placement.WidthMM / side.PrintWidthMM * float64(flatSize(side).X)
-	return design.PreviewWidth == design.Width || float64(design.PreviewWidth) >= needed
+	return placement.Art.PreviewWidth == placement.Art.Width || float64(placement.Art.PreviewWidth) >= needed
 }
 
 // sample reads between pixels. Outside the image is transparent, so edges are soft.
