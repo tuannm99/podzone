@@ -1,0 +1,49 @@
+logger:
+  app_name: 'podzone_design'
+  provider: 'zap'
+  level: 'info'
+  env: 'prod'
+
+sql:
+  design:
+    uri: '${PG_DESIGN_DSN}'
+    provider: postgres
+    should_run_migration: false
+  # Only for `design-admin move-designs`.
+  mockup:
+    uri: '${PG_MOCKUP_DSN}'
+    provider: postgres
+
+design:
+  max_waiting_checks: 200
+  # The same as in Mockup.
+  guest_secret: '${GUEST_SECRET}'
+  guest_minutes: 30
+  auth:
+    jwt_secret: '${JWT_SECRET}'
+    jwt_key: '${JWT_KEY}'
+    grpc_host: '${AUTH_GRPC_HOST}'
+    grpc_port: '${AUTH_GRPC_PORT}'
+  iam:
+    grpc_host: '${IAM_GRPC_HOST}'
+    grpc_port: '${IAM_GRPC_PORT}'
+  mockup:
+    grpc_host: '${MOCKUP_GRPC_HOST}'
+    grpc_port: '${MOCKUP_GRPC_PORT}'
+  storage:
+    endpoint: '${S3_ENDPOINT}'
+    # The address that browsers use.
+    public_endpoint: '${S3_PUBLIC_ENDPOINT}'
+    region: '${S3_REGION}'
+    bucket: '${S3_DESIGN_BUCKET}'
+    access_key: '${S3_ACCESS_KEY}'
+    secret_key: '${S3_SECRET_KEY}'
+  # Only for `design-admin move-designs`.
+  mockup_bucket: '${S3_MOCKUP_BUCKET}'
+
+grpc:
+  port: 50056
+
+pprof:
+  enable: true
+  addr: '127.0.0.1:6060'

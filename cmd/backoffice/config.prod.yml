@@ -33,6 +33,9 @@ pprof:
 
 backoffice:
   internal_service_token: '${BACKOFFICE_INTERNAL_SERVICE_TOKEN}'
+  tenant_db:
+    # The same as store_provisioning.db_name of Onboarding.
+    shared_db: 'podzone_tenants'
   auth:
     jwt_secret: '${JWT_SECRET}'
     jwt_key: '${JWT_KEY}'
@@ -43,3 +46,11 @@ backoffice:
     jwt_key: '${JWT_KEY}'
     grpc_host: '${IAM_GRPC_HOST}'
     grpc_port: '${IAM_GRPC_PORT}'
+  partner:
+    jwt_secret: '${JWT_SECRET}'
+    jwt_key: '${JWT_KEY}'
+    grpc_host: '${PARTNER_GRPC_HOST}'
+    grpc_port: '${PARTNER_GRPC_PORT}'
+  mockup:
+    grpc_host: '${MOCKUP_GRPC_HOST}'
+    grpc_port: '${MOCKUP_GRPC_PORT}'

@@ -1,0 +1,158 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: iam-service
+  labels:
+    app: iam-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: iam-service
+  template:
+    metadata:
+      labels:
+        app: iam-service
+    spec:
+      # Kubernetes would add variables such as KAFKA_PORT, which the services read as settings.
+      enableServiceLinks: false
+      containers:
+        - name: iam-service
+          image: tuannm99/podzone-iam:staging
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 50053
+              name: grpc
+          env:
+            - name: APP_REDIRECT_URL
+              value: 'http://podzone-ui.tuannm.uk/auth/google/callback'
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: JWT_SECRET
+            - name: JWT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: JWT_KEY
+            - name: AUTH_GRPC_HOST
+              value: 'auth-service'
+            - name: AUTH_GRPC_PORT
+              value: '50051'
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: 'kafka.default.svc.cluster.local:9092'
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_PASSWORD
+            - name: PG_IAM_DSN
+              value: 'postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres.default.svc.cluster.local:5432/iam?sslmode=disable'
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '50Mi'
+            limits:
+              cpu: '500m'
+              memory: '128Mi'
+          readinessProbe:
+            tcpSocket:
+              port: 50053
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 50053
+            initialDelaySeconds: 15
+            periodSeconds: 30
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: iam-service
+spec:
+  selector:
+    app: iam-service
+  ports:
+    - port: 50053
+      name: grpc
+      targetPort: 50053
+
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: iam-service-pdb
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: iam-service
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: iam-worker
+  labels:
+    app: iam-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: iam-worker
+  template:
+    metadata:
+      labels:
+        app: iam-worker
+    spec:
+      # Kubernetes would add variables such as KAFKA_PORT, which the services read as settings.
+      enableServiceLinks: false
+      containers:
+        - name: iam-worker
+          image: tuannm99/podzone-iam:staging
+          imagePullPolicy: Always
+          command: ['/app/iam-worker']
+          env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: JWT_SECRET
+            - name: JWT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: JWT_KEY
+            - name: AUTH_GRPC_HOST
+              value: 'auth-service'
+            - name: AUTH_GRPC_PORT
+              value: '50051'
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: 'kafka.default.svc.cluster.local:9092'
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_PASSWORD
+            - name: PG_IAM_DSN
+              value: 'postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres.default.svc.cluster.local:5432/iam?sslmode=disable'
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '50Mi'
+            limits:
+              cpu: '500m'
+              memory: '128Mi'

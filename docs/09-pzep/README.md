@@ -47,6 +47,7 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0026](./PZEP-0026-mockup-platform.md) | Our own mockup platform — designs, templates, rendering, print files | Implemented | 2026-12-22 |
 | [PZEP-0027](./PZEP-0027-fulfillment-operations.md) | Work on a fulfillment order in the browser — partner, production, shipment, issue, costs | Implemented | 2026-12-23 |
 | [PZEP-0028](./PZEP-0028-mockup-views-and-design-editor.md) | Views of a product, a Design service, and an editor that guests can try | Implemented | 2026-12-23 |
+| [PZEP-0029](./PZEP-0029-staging-manifests-for-all-services.md) | Staging manifests for all services, workers and setup jobs | Implemented (not yet applied to a cluster) | 2026-12-23 |
 
 ## Links Back To Delivery
 

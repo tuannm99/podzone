@@ -108,8 +108,8 @@ CI checks formatting, lint and builds. It does not run the tests, so run them be
 
 ## Deployment
 
-`deployments/kubernetes/staging` has manifests for some of the services. Design, Mockup, IAM and
-Partner are not among them yet, and there are none for production. See
+`deployments/kubernetes/staging` has manifests for all services, workers and setup jobs. They have not run
+on a cluster yet, and there are none for production. See
 [Deployment](./docs/03-architecture-detail-design/10-deployment.md) and the notes on
 [setting up a k3s cluster](./docs/10-knowledge-base/staging/k3s-cluster-setup.md).
 

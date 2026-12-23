@@ -258,11 +258,21 @@ k8s:
 		kubectl apply -f deployments/kubernetes/$(ENV)/services/$$svc.yml; \
 	done
 
+# Databases, buckets, templates and gateway routes. Needs the images of migrate, mockup and design.
+k8s-setup:
+	kubectl create configmap apisix-seed --from-file=deployments/docker/apisix-init/seed.sh \
+		--dry-run=client -o yaml | kubectl apply -f -
+	kubectl delete -f deployments/kubernetes/$(ENV)/setup --ignore-not-found
+	kubectl apply -f deployments/kubernetes/$(ENV)/setup
+
+# Only the image, for example of migrate, which has no manifest of its own.
+k8s-image:
+	docker build -t tuannm99/podzone-$(SVC):$(ENV) --build-arg SERVICE_NAME=$(SVC) .
+	docker push tuannm99/podzone-$(SVC):$(ENV)
+
 k8s-ui:
 	@echo "📦 Building and deploying frontend..."
-	set -a; source .env; set +a; \
 	docker build -t tuannm99/podzone-frontend:$(ENV) \
-		--build-arg VITE_ADMIN_API_URL=$$VITE_ADMIN_API_URL \
 		-f Dockerfile-ui .; \
 	docker push tuannm99/podzone-frontend:$(ENV); \
 	kubectl delete -f deployments/kubernetes/$(ENV)/services/frontend.yml --ignore-not-found; \

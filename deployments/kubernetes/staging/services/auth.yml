@@ -14,6 +14,8 @@ spec:
       labels:
         app: auth-service
     spec:
+      # Kubernetes would add variables such as KAFKA_PORT, which the services read as settings.
+      enableServiceLinks: false
       containers:
         - name: auth-service
           image: tuannm99/podzone-auth:staging
@@ -22,16 +24,16 @@ spec:
             - containerPort: 50051
               name: grpc
           env:
-            - name: APP_ENV
+            - name: JWT_SECRET
               valueFrom:
                 secretKeyRef:
                   name: global-secrets
-                  key: APP_ENV
-            - name: DEFAULT_LOG_LEVEL
+                  key: JWT_SECRET
+            - name: JWT_KEY
               valueFrom:
                 secretKeyRef:
                   name: global-secrets
-                  key: DEFAULT_LOG_LEVEL
+                  key: JWT_KEY
             - name: GOOGLE_CLIENT_ID
               valueFrom:
                 secretKeyRef:
@@ -47,22 +49,67 @@ spec:
                 secretKeyRef:
                   name: global-secrets
                   key: OAUTH_REDIRECT_URL
-            - name: JWT_SECRET
+            - name: APP_REDIRECT_URL
+              value: 'http://podzone-ui.tuannm.uk/auth/google/callback'
+            # Links in mails. Without SMTP_HOST no mail is sent.
+            - name: APP_PUBLIC_URL
+              value: 'http://podzone-ui.tuannm.uk'
+            - name: SMTP_HOST
               valueFrom:
                 secretKeyRef:
                   name: global-secrets
-                  key: JWT_SECRET
-
-            - name: APP_REDIRECT_URL
-              value: 'http://podzone-ui.tuannm.uk/auth/google/callback'
-
-            - name: GRPC_PORT
-              value: '50051'
-            - name: REDIS_AUTH_URI
+                  key: SMTP_HOST
+                  optional: true
+            - name: SMTP_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: SMTP_PORT
+                  optional: true
+            - name: SMTP_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: SMTP_USERNAME
+                  optional: true
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: SMTP_PASSWORD
+                  optional: true
+            - name: SMTP_FROM
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: SMTP_FROM
+                  optional: true
+            - name: SMTP_TLS
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: SMTP_TLS
+                  optional: true
+            - name: IAM_GRPC_HOST
+              value: 'iam-service'
+            - name: IAM_GRPC_PORT
+              value: '50053'
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: 'kafka.default.svc.cluster.local:9092'
+            - name: REDIS_AUTH_DSN
               value: 'redis://redis.default.svc.cluster.local:6379/0'
-            - name: SQL_AUTH_URI
-              value: 'postgres://postgres:postgres@postgres.default.svc.cluster.local:5432/auth?sslmode=disable'
-
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_PASSWORD
+            - name: PG_AUTH_DSN
+              value: 'postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres.default.svc.cluster.local:5432/auth?sslmode=disable'
           resources:
             requests:
               cpu: '100m'
@@ -104,3 +151,66 @@ spec:
   selector:
     matchLabels:
       app: auth-service
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-worker
+  labels:
+    app: auth-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: auth-worker
+  template:
+    metadata:
+      labels:
+        app: auth-worker
+    spec:
+      # Kubernetes would add variables such as KAFKA_PORT, which the services read as settings.
+      enableServiceLinks: false
+      containers:
+        - name: auth-worker
+          image: tuannm99/podzone-auth:staging
+          imagePullPolicy: Always
+          command: ['/app/auth-worker']
+          env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: JWT_SECRET
+            - name: JWT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: JWT_KEY
+            - name: IAM_GRPC_HOST
+              value: 'iam-service'
+            - name: IAM_GRPC_PORT
+              value: '50053'
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: 'kafka.default.svc.cluster.local:9092'
+            - name: REDIS_AUTH_DSN
+              value: 'redis://redis.default.svc.cluster.local:6379/0'
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_PASSWORD
+            - name: PG_AUTH_DSN
+              value: 'postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres.default.svc.cluster.local:5432/auth?sslmode=disable'
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '50Mi'
+            limits:
+              cpu: '500m'
+              memory: '128Mi'

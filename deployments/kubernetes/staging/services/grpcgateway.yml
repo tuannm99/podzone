@@ -14,6 +14,8 @@ spec:
       labels:
         app: grpcgateway-service
     spec:
+      # Kubernetes would add variables such as KAFKA_PORT, which the services read as settings.
+      enableServiceLinks: false
       containers:
         - name: grpcgateway-service
           image: tuannm99/podzone-grpcgateway:staging
@@ -22,22 +24,18 @@ spec:
             - containerPort: 8080
               name: http
           env:
-            - name: APP_ENV
-              valueFrom:
-                secretKeyRef:
-                  name: global-secrets
-                  key: APP_ENV
-            - name: DEFAULT_LOG_LEVEL
-              valueFrom:
-                secretKeyRef:
-                  name: global-secrets
-                  key: DEFAULT_LOG_LEVEL
-
             - name: GW_HTTP_PORT
               value: '8080'
             - name: AUTH_GRPC_ADDR
-              value: 'auth-service.staging.svc.cluster.local:50051'
-
+              value: 'auth-service:50051'
+            - name: IAM_GRPC_ADDR
+              value: 'iam-service:50053'
+            - name: PARTNER_GRPC_ADDR
+              value: 'partner-service:50054'
+            - name: MOCKUP_GRPC_ADDR
+              value: 'mockup-service:50055'
+            - name: DESIGN_GRPC_ADDR
+              value: 'design-service:50056'
           resources:
             requests:
               cpu: '100m'

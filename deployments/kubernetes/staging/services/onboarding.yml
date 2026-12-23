@@ -14,6 +14,8 @@ spec:
       labels:
         app: onboarding-service
     spec:
+      # Kubernetes would add variables such as KAFKA_PORT, which the services read as settings.
+      enableServiceLinks: false
       containers:
         - name: onboarding-service
           image: tuannm99/podzone-onboarding:staging
@@ -22,27 +24,18 @@ spec:
             - containerPort: 8080
               name: http
           env:
-            - name: APP_ENV
-              valueFrom:
-                secretKeyRef:
-                  name: global-secrets
-                  key: APP_ENV
-            - name: DEFAULT_LOG_LEVEL
-              valueFrom:
-                secretKeyRef:
-                  name: global-secrets
-                  key: DEFAULT_LOG_LEVEL
-            - name: OAUTH_REDIRECT_URL
-              valueFrom:
-                secretKeyRef:
-                  name: global-secrets
-                  key: OAUTH_REDIRECT_URL
+            - name: GIN_MODE
+              value: 'release'
             - name: JWT_SECRET
               valueFrom:
                 secretKeyRef:
                   name: global-secrets
                   key: JWT_SECRET
-
+            - name: JWT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: JWT_KEY
             - name: IAM_GRPC_HOST
               value: 'iam-service'
             - name: IAM_GRPC_PORT
@@ -54,21 +47,23 @@ spec:
                 secretKeyRef:
                   name: global-secrets
                   key: BACKOFFICE_INTERNAL_SERVICE_TOKEN
-            - name: ONBOARDING_POSTGRES_ADMIN_DSN
-              valueFrom:
-                secretKeyRef:
-                  name: global-secrets
-                  key: ONBOARDING_POSTGRES_ADMIN_DSN
-
-            - name: GIN_MODE
-              value: 'release'
-            - name: HTTP_PORT
-              value: '8080'
-            - name: REDIS_ONBOARDING_DSN
-              value: 'redis://redis.default.svc.cluster.local:6379/0'
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: 'kafka.default.svc.cluster.local:9092'
             - name: MONGO_ONBOARDING_DSN
               value: 'mongodb://mongodb-internal.default.svc.cluster.local:27017/onboarding'
-
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_PASSWORD
+            # Creates the databases of workspaces. Backoffice gets the same address.
+            - name: ONBOARDING_POSTGRES_ADMIN_DSN
+              value: 'postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres.default.svc.cluster.local:5432/postgres?sslmode=disable'
           resources:
             requests:
               cpu: '100m'
