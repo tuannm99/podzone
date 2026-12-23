@@ -193,16 +193,15 @@ the releases. Step B needs the npm packages.
 **Started.** [`web/`](../../web/README.md) has sign-up, sign-in, stores, partners, members, roles and policies, and
 works against Docker dev. The old services and the old web app still run.
 
-We found three gaps for workspaces with an address of their own:
+Workspaces with an address of their own needed two more changes, both on top of the pull requests of step A:
 
-| Repository | Gap | Until then |
-|---|---|---|
-| metap | Links in mails for a new password and an invitation go to one address, not to the one of the workspace | `web/` asks for the workspace and passes the link on |
-| metap | Passkeys work for a fixed list of addresses, so not for new workspaces | sign in with the password |
-| platform-ui | The sign-in form shows an error when the search for a passkey in the background fails | the message can be ignored |
+| Pull request | Change |
+|---|---|
+| [metap 195](https://github.com/metap-org/metap/pull/195) | Links in mails, security keys and passkeys work at the address of the workspace |
+| [platform-ui 44](https://github.com/metap-org/platform-ui/pull/44) | The sign-in form shows no error before the person did anything |
 
-Left: the three gaps, the packages on npm, `web/` in CI and Docker, then removing Auth, IAM, Onboarding, Partner, Mongo
-and Kafka.
+Left: the packages on npm, `web/` in CI and Docker, then removing Auth, IAM, Onboarding, Partner, Mongo and Kafka. The
+old services go after step C, not before it, because the Backoffice needs Auth and IAM until then.
 
 ## Risks
 

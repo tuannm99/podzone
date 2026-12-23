@@ -36,6 +36,7 @@ export default defineConfig({
     proxy: {
       "/api": api,
       "/metadata": api,
+      "/me/": api,
       "/preferences": api,
       "/public": api,
       "/tenant/resolve": api,

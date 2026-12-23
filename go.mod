@@ -46,7 +46,7 @@ require (
 	github.com/knadh/koanf/providers/rawbytes v1.0.1
 	github.com/knadh/koanf/v2 v2.4.1
 	github.com/lib/pq v1.11.2
-	github.com/metap-org/metap v1.2.1-0.20261223171744-c768be8bd1f2
+	github.com/metap-org/metap v1.2.1-0.20261223182428-7d9054921b73
 	github.com/metap-org/tenant-manager v0.0.0-20261223171921-b4e25043a0be
 	github.com/moby/moby/api v1.56.1
 	github.com/pressly/goose/v3 v3.26.0
