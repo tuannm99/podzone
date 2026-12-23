@@ -46,6 +46,10 @@ func (v *Verifier) ClaimsFromAccessToken(accessToken string) (*Claims, error) {
 }
 
 func (v *Verifier) ClaimsFromTokenString(tokenString string) (*Claims, error) {
+	// Anybody can sign with an empty secret.
+	if v.secret == "" {
+		return nil, errors.New("missing JWT secret")
+	}
 	claims := &Claims{}
 	token, err := jwt.ParseWithClaims(tokenString, claims, func(tok *jwt.Token) (interface{}, error) {
 		if tok.Method != jwt.SigningMethodHS256 {

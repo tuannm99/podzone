@@ -110,6 +110,61 @@
         />
       }
     }
+    @if (penLine(); as path) {
+      <polyline class="stage__path stage__path--back" [attr.points]="path.line" />
+      <polyline class="stage__path" [attr.points]="path.line" />
+      @for (dot of path.dots; track dot.name) {
+        @for (end of dot.handles; track end.name) {
+          <line
+            class="stage__stem"
+            [attr.x1]="dot.x"
+            [attr.y1]="dot.y"
+            [attr.x2]="end.x"
+            [attr.y2]="end.y"
+          />
+          <circle
+            class="stage__handle stage__handle-end"
+            r="5"
+            [attr.data-node]="end.name"
+            [attr.cx]="end.x"
+            [attr.cy]="end.y"
+          />
+        }
+        <rect
+          class="stage__handle stage__handle-node"
+          width="10"
+          height="10"
+          [attr.data-node]="dot.name"
+          [attr.x]="dot.x - 5"
+          [attr.y]="dot.y - 5"
+        />
+      }
+    }
+    @if (net(); as warp) {
+      @for (line of warp.lines; track $index) {
+        <polyline class="stage__net" [attr.points]="line" />
+      }
+      @for (dot of warp.dots; track dot.index) {
+        <circle
+          class="stage__handle stage__handle-node"
+          [class.stage__handle-end]="!dot.corner"
+          [attr.r]="dot.corner ? 7 : 5"
+          [attr.data-control]="dot.index"
+          [attr.cx]="dot.x"
+          [attr.cy]="dot.y"
+        />
+      }
+    }
+    @if (source(); as from) {
+      <path
+        class="stage__cursor stage__cursor--back"
+        [attr.d]="'M' + (from.x - 9) + ' ' + from.y + 'h18M' + from.x + ' ' + (from.y - 9) + 'v18'"
+      />
+      <path
+        class="stage__cursor"
+        [attr.d]="'M' + (from.x - 9) + ' ' + from.y + 'h18M' + from.x + ' ' + (from.y - 9) + 'v18'"
+      />
+    }
     @if (cursor(); as brush) {
       <circle
         class="stage__cursor stage__cursor--back"

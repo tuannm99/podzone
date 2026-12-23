@@ -3,6 +3,7 @@ import { Component, computed, inject, output } from '@angular/core';
 import { Button } from '../../../../shared/ui/button/button.component';
 import { words } from '../mockup.types';
 import { EditorService } from './editor.service';
+import { PICTURE_TYPES } from './picture-import';
 
 // Puts a file on the shown side.
 @Component({
@@ -21,12 +22,12 @@ import { EditorService } from './editor.service';
         [loading]="editor.busy() === 'upload'"
         [disabled]="blocked()"
         (buttonClick)="file.click()"
-        >Upload PNG</app-button
+        >Upload a picture</app-button
       >
       <input
         #file
         type="file"
-        accept="image/png"
+        [accept]="types"
         hidden
         aria-label="Design file"
         (change)="onFile($event)"
@@ -38,6 +39,7 @@ import { EditorService } from './editor.service';
 export class UploadPicture {
   readonly uploaded = output();
   protected readonly editor = inject(EditorService);
+  protected readonly types = PICTURE_TYPES;
 
   protected readonly conflicts = computed(() =>
     this.editor.conflicts(this.editor.sideName()).map(words).join(' and '),

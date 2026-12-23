@@ -122,7 +122,7 @@ describe('trial of the design editor', () => {
       expect(page.text()).toContain('The trial is over');
       expect(page.text()).toContain('Read only');
     }, 4000);
-    expect(page.button('Upload PNG').disabled).toBe(true);
+    expect(page.button('Upload a picture').disabled).toBe(true);
     expect(memory.kept?.document.places['left'].layers).toHaveLength(1);
     expect(page.root().querySelector('a[href="/register"]')).not.toBeNull();
   });

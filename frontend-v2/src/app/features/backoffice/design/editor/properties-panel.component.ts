@@ -14,6 +14,7 @@ import { MaskSection } from './sections/mask-section.component';
 import { PatternSection } from './sections/pattern-section.component';
 import { ShapeSection } from './sections/shape-section.component';
 import { TextSection } from './sections/text-section.component';
+import { WarpSection } from './sections/warp-section.component';
 
 type Field = 'x' | 'y' | 'width' | 'height' | 'rotation';
 
@@ -47,6 +48,7 @@ const EDGES: { edge: Edge; label: string; icon: string }[] = [
     PatternSection,
     ShapeSection,
     TextSection,
+    WarpSection,
   ],
   templateUrl: './properties-panel.component.html',
   styleUrls: ['../../page.scss', './properties-panel.component.scss'],

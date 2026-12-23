@@ -79,6 +79,8 @@ type Layer struct {
 	Clip    bool       `json:"clip,omitzero"`
 	Crop    *Crop      `json:"crop,omitzero"`
 	Mask    []MaskStep `json:"mask,omitzero"`
+	Retouch []Retouch  `json:"retouch,omitzero"`
+	Warp    Warp       `json:"warp,omitzero"`
 	Adjust  *Adjust    `json:"adjust,omitzero"`
 	Effects *Effects   `json:"effects,omitzero"`
 	Pattern *Pattern   `json:"pattern,omitzero"`
@@ -291,9 +293,10 @@ func (l Layer) dpi(image DesignImage) float64 {
 	if l.Crop != nil {
 		crop = *l.Crop
 	}
+	wider, higher := l.Warp.stretch()
 	return mmPerInch * min(
-		float64(image.Width)*(1-crop.Left-crop.Right)/l.Width,
-		float64(image.Height)*(1-crop.Top-crop.Bottom)/l.Height,
+		float64(image.Width)*(1-crop.Left-crop.Right)/(l.Width*wider),
+		float64(image.Height)*(1-crop.Top-crop.Bottom)/(l.Height*higher),
 	)
 }
 

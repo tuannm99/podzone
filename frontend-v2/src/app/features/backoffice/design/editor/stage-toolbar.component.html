@@ -159,6 +159,126 @@
       <button type="button" class="page__toggle" (click)="addShape()">Add it in the middle</button>
     </div>
   }
+  @case ('pen') {
+    <div class="toolbar toolbar__options">
+      <label class="toolbar__select">
+        Make
+        <select #purpose class="page__control" (change)="pen.purpose.set($any(purpose.value))">
+          <option value="shape" [selected]="pen.purpose() === 'shape'">a shape</option>
+          <option value="mask" [selected]="pen.purpose() === 'mask'">
+            a mask of the selected layer
+          </option>
+        </select>
+      </label>
+      @if (pen.purpose() === 'shape') {
+        <label class="toolbar__select">
+          Line (mm)
+          <input
+            #line
+            class="page__control toolbar__number"
+            type="number"
+            min="0.1"
+            max="50"
+            step="0.1"
+            [value]="pen.width()"
+            (change)="set(pen.width, line)"
+          />
+        </label>
+      } @else {
+        <label class="toolbar__select">
+          Do
+          <select #penOp class="page__control" (change)="pixels.maskOp.set($any(penOp.value))">
+            @for (item of maskOps; track item.op) {
+              <option [value]="item.op" [selected]="item.op === pixels.maskOp()">
+                {{ item.label }}
+              </option>
+            }
+          </select>
+        </label>
+      }
+      @if (pen.drawing()) {
+        <button type="button" class="page__toggle" (click)="pen.finish(false)">
+          Finish (Enter)
+        </button>
+        <button type="button" class="page__toggle" (click)="pen.finish(true)">Close</button>
+        <span>Drag for a curve. Click on the first point to close.</span>
+      } @else if (pen.path()) {
+        <span>
+          Drag the points. Click on the line adds one, a double click bends or straightens one, and
+          Alt removes it.
+        </span>
+      } @else {
+        <span>Click for corners, drag for curves.</span>
+      }
+    </div>
+  }
+  @case ('retouch') {
+    <div class="toolbar toolbar__options">
+      <label class="toolbar__select">
+        Do
+        <select
+          #retouch
+          class="page__control"
+          (change)="pixels.retouchKind.set($any(retouch.value))"
+        >
+          <option value="heal" [selected]="pixels.retouchKind() === 'heal'">Heal</option>
+          <option value="clone" [selected]="pixels.retouchKind() === 'clone'">Clone</option>
+        </select>
+      </label>
+      <ng-container [ngTemplateOutlet]="lineOptions" />
+      @if (pixels.hasSource()) {
+        <button type="button" class="page__toggle" (click)="pixels.forgetSource()">
+          Forget the source
+        </button>
+      }
+      <span>
+        @if (pixels.retouchKind() === 'heal') {
+          Draw over a mistake. Alt and a click choose what to repair it with.
+        } @else {
+          Hold Alt and click on the part to copy from, then draw.
+        }
+      </span>
+    </div>
+  }
+  @case ('warp') {
+    <div class="toolbar toolbar__options">
+      <label class="toolbar__select">
+        Form
+        <select #warp class="page__control" (change)="pixels.warp($any(warp.value), pixels.bend())">
+          <option value="" disabled [selected]="!editor.single()?.warp">None</option>
+          @for (kind of warps; track kind) {
+            <option
+              [value]="kind"
+              [selected]="!!editor.single()?.warp && kind === pixels.warpKind()"
+            >
+              {{ kind }}
+            </option>
+          }
+        </select>
+      </label>
+      <label class="toolbar__select">
+        Bend (%)
+        <input
+          #bend
+          class="page__control toolbar__number"
+          type="number"
+          min="-100"
+          max="100"
+          step="5"
+          [value]="pixels.bend()"
+          (change)="set(pixels.bend, bend); pixels.warp(pixels.warpKind(), pixels.bend())"
+        />
+      </label>
+      <button type="button" class="page__toggle" (click)="pixels.unwarp()">Straighten</button>
+      <span>
+        @if (editor.single()) {
+          Drag the points of the net.
+        } @else {
+          Click on a layer to bend it.
+        }
+      </span>
+    </div>
+  }
   @case ('crop') {
     <div class="toolbar toolbar__options">
       <span>
@@ -233,6 +353,14 @@
       <button type="button" class="page__toggle" (click)="pixels.removeBackground()">
         Remove background
       </button>
+      <button
+        type="button"
+        class="page__toggle"
+        [disabled]="!!editor.busy()"
+        (click)="pixels.cutOut()"
+      >
+        Cut out the subject
+      </button>
       <span>Click on a color of a picture to take it away. Alt brings it back.</span>
     </div>
   }
@@ -256,7 +384,13 @@
           }
         </select>
       </label>
-      <span>Drag over the selected layer.</span>
+      <span>
+        @if (pixels.maskKind() === 'subject') {
+          Drag a box around the subject of a photo.
+        } @else {
+          Drag over the selected layer.
+        }
+      </span>
     </div>
   }
 }

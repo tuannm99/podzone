@@ -9,6 +9,7 @@ import {
   output,
   resource,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -50,16 +51,30 @@ import {
 import { ProductPainter, loadPhoto } from './core/product';
 import { GRID_MM, snap, targetsOf, type Targets } from './core/snapping';
 import { distanceTo } from './core/pixels';
-import { MAX_CROP, noCrop } from './core/settings';
+import { flatten, nodesInPlace, pulled, corner, type Node, type NodePart } from './core/path';
+import { MAX_CROP, flatWarp, noCrop, withPixels } from './core/settings';
+import { boxMatrix, fromPart, moveControl, toPart, unwarpPoint, warpPoint } from './core/warp';
 import { EditorService, areaOf } from './editor.service';
-import { PixelTools } from './pixel-tools.service';
+import { PenTool, type NodeDrag } from './pen-tool.service';
+import { PixelTools, type MaskKind } from './pixel-tools.service';
 import { loadImage } from './pictures';
 
 export type StageMode = 'flat' | 'product';
 export type StageTool =
-  'move' | 'hand' | 'text' | 'shape' | 'crop' | 'brush' | 'eraser' | 'wand' | 'mask';
+  | 'move'
+  | 'hand'
+  | 'text'
+  | 'shape'
+  | 'pen'
+  | 'crop'
+  | 'brush'
+  | 'eraser'
+  | 'wand'
+  | 'mask'
+  | 'retouch'
+  | 'warp';
 // These work on one layer. A click selects it when none is selected.
-const LAYER_TOOLS: StageTool[] = ['crop', 'eraser', 'wand', 'mask'];
+const LAYER_TOOLS: StageTool[] = ['crop', 'eraser', 'wand', 'mask', 'retouch', 'warp'];
 
 // Limits the work for one picture on large screens.
 const MAX_PIXELS = 1_400_000;
@@ -89,7 +104,11 @@ type Drag =
   | { kind: 'shape'; from: Point; start: Place; layer: ShapeLayer; drawn: boolean }
   | { kind: 'crop'; handle: Handle; start: Place; layer: ImageLayer }
   // Points are millimeters: x, y, x, y.
-  | { kind: 'draw'; tool: 'brush' | 'eraser' | 'mask'; points: number[]; back: boolean }
+  | { kind: 'draw'; tool: 'brush' | 'eraser' | 'mask' | 'retouch'; points: number[]; back: boolean }
+  // Pulls the handles out of the point that the pen made.
+  | { kind: 'pull'; from: Point; at: Point }
+  | ({ kind: 'node' } & NodeDrag)
+  | { kind: 'warp'; start: Place; layer: Art; index: number }
   | { kind: 'guide'; axis: Guide['axis']; index: number; start: Place }
   | { kind: 'pinch'; distance: number; zoom: number };
 
@@ -136,6 +155,7 @@ function boxBetween(
 export class Stage {
   protected readonly editor = inject(EditorService);
   protected readonly pixels = inject(PixelTools);
+  protected readonly pen = inject(PenTool);
   private readonly frame = viewChild.required<ElementRef<HTMLElement>>('frame');
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
 
@@ -379,7 +399,14 @@ export class Stage {
     return {
       path: pathOf(points.length > 1 ? points : [first, { x: first.x + 0.01, y: first.y }]),
       width: this.pixels.size() / this.mmPerPixel(),
-      color: drag.tool === 'brush' ? this.pixels.brushColor() : drag.back ? '#2e7d32' : '#ffffff',
+      color:
+        drag.tool === 'brush'
+          ? this.pixels.brushColor()
+          : drag.back
+            ? '#2e7d32'
+            : drag.tool === 'retouch'
+              ? '#6b8afd'
+              : '#ffffff',
       opacity: drag.tool === 'brush' ? this.pixels.opacity() : 0.6,
     };
   });
@@ -391,12 +418,11 @@ export class Stage {
     const from = { x: points[0], y: points[1] };
     const to = { x: points.at(-2)!, y: points.at(-1)! };
     const { x, y, width, height } = PixelTools.areaBetween(layer, from, to);
-    const own = contentMatrix(layer);
     const count = this.pixels.maskKind() === 'ellipse' ? 48 : 4;
     const reach = count === 4 ? Math.SQRT1_2 : 0.5;
     return Array.from({ length: count }, (_, index) => {
       const angle = ((index + 0.5) / count) * 2 * Math.PI;
-      const point = apply(own, {
+      const point = fromPart(layer, {
         x: x + width * (0.5 + Math.cos(angle) * reach),
         y: y + height * (0.5 + Math.sin(angle) * reach),
       });
@@ -404,11 +430,78 @@ export class Stage {
     }).flat();
   }
 
+  // ---- The points of the pen, and of a warp.
+
+  private toDots(nodes: Node[], ends: boolean) {
+    const matrix = this.toScreen();
+    return nodes.map((node, index) => {
+      const at = apply(matrix, node.at);
+      const parts: NodePart[] = ['before', 'after'];
+      const handles = parts
+        .map((part) => ({ ...apply(matrix, node[part]), name: `${index},${part}` }))
+        .filter(({ x, y }) => ends && Math.hypot(x - at.x, y - at.y) > 1);
+      return { ...at, name: `${index},at`, handles };
+    });
+  }
+
+  protected readonly penLine = computed(() => {
+    if (this.tool() !== 'pen') return undefined;
+    const matrix = this.toScreen();
+    const screen = (points: number[]) =>
+      pathOf(points.flatMap((x, at) => (at % 2 ? [] : [apply(matrix, { x, y: points[at + 1] })])));
+    if (this.pen.drawing()) {
+      const nodes = this.pen.nodes();
+      const pointer = this.pointer();
+      // To where the next point would be.
+      const next = pointer && !this.drag() ? [corner(this.mm(pointer))] : [];
+      return {
+        line: screen(flatten([...nodes, ...next], false)),
+        dots: this.toDots(nodes, true),
+      };
+    }
+    const layer = this.pen.path();
+    if (!layer) return undefined;
+    const nodes = nodesInPlace(layer);
+    return {
+      line: screen(flatten(nodes, layer.shape.path!.closed)),
+      dots: this.toDots(nodes, true),
+    };
+  });
+
+  protected readonly net = computed(() => {
+    const layer = this.editor.single();
+    if (this.tool() !== 'warp' || !layer) return undefined;
+    const warp = layer.warp ?? flatWarp;
+    const own = boxMatrix(layer);
+    const matrix = this.toScreen();
+    const screen = (point: Point) => apply(matrix, apply(own, point));
+    const lines: string[] = [];
+    for (let line = 0; line <= 3; line++) {
+      const steps = Array.from({ length: 25 }, (_, step) => step / 24);
+      lines.push(pathOf(steps.map((t) => screen(warpPoint(warp, { x: t, y: line / 3 })))));
+      lines.push(pathOf(steps.map((t) => screen(warpPoint(warp, { x: line / 3, y: t })))));
+    }
+    const dots = Array.from({ length: 16 }, (_, index) => ({
+      ...screen({ x: warp[index * 2], y: warp[index * 2 + 1] }),
+      index,
+      corner: index % 3 === 0 && [0, 1, 4, 5].includes(index / 3),
+    }));
+    return { lines, dots: this.editor.readOnly() || this.editor.locked() ? [] : dots };
+  });
+
+  // Where a copy comes from.
+  protected readonly source = computed(() => {
+    if (this.tool() !== 'retouch') return undefined;
+    const pointer = this.pointer();
+    const at = this.pixels.sourceAt(pointer && this.mm(pointer));
+    return at && apply(this.toScreen(), at);
+  });
+
   // How large the brush is, under the pointer.
   private readonly pointer = signal<Point | undefined>(undefined);
   protected readonly cursor = computed(() => {
     const at = this.pointer();
-    if (!at || this.hand() || (this.tool() !== 'brush' && this.tool() !== 'eraser')) {
+    if (!at || this.hand() || !['brush', 'eraser', 'retouch'].includes(this.tool())) {
       return undefined;
     }
     return { ...at, radius: this.pixels.size() / 2 / this.mmPerPixel() };
@@ -465,6 +558,14 @@ export class Stage {
     inject(DestroyRef).onDestroy(() => observer?.disconnect());
     // The canvas is outside of Angular, so it is drawn again after every change.
     effect(() => this.draw());
+    // Another side has other places, and another tool ends the path.
+    effect(() => {
+      this.editor.sideName();
+      untracked(() => this.pen.clear());
+    });
+    effect(() => {
+      if (this.tool() !== 'pen') untracked(() => this.pen.finish(false));
+    });
   }
 
   private draw() {
@@ -577,13 +678,18 @@ export class Stage {
       return;
     }
     const start = this.editor.place();
-    const { handle, guide, ruler } = (event.target as SVGElement).dataset;
+    const { handle, guide, ruler, node, control } = (event.target as SVGElement).dataset;
     const box = this.editor.box();
     if (ruler || guide) {
       if (this.editor.readOnly()) return;
       const axis = ruler ? (ruler as Guide['axis']) : start.guides[Number(guide)].axis;
       const index = ruler ? start.guides.length : Number(guide);
       this.drag.set({ kind: 'guide', axis, index, start });
+    } else if (this.tool() === 'pen') {
+      this.beginPen(event, at, node);
+    } else if (control) {
+      const layer = this.editor.single();
+      if (layer) this.drag.set({ kind: 'warp', start, layer, index: Number(control) });
     } else if (handle && this.tool() === 'crop') {
       const layer = this.editor.single();
       if (layer?.type !== 'image') return;
@@ -618,16 +724,44 @@ export class Stage {
     }
   }
 
+  private beginPen(event: PointerEvent, at: Point, name: string | undefined) {
+    if (this.editor.readOnly()) return;
+    const point = this.mm(at);
+    const { pen } = this;
+    const [index, part] = name?.split(',') ?? [];
+    if (pen.drawing()) {
+      if (index === '0' && pen.nodes().length > 1) pen.finish(true);
+      else if (pen.add(point)) this.drag.set({ kind: 'pull', from: at, at: point });
+      return;
+    }
+    const layer = pen.path();
+    if (layer && name) {
+      if (event.altKey && part === 'at') {
+        pen.remove(Number(index));
+        return;
+      }
+      const start = this.editor.place();
+      const which = { index: Number(index), part: part as NodePart };
+      this.drag.set({ kind: 'node', start, layer, ...which });
+      return;
+    }
+    if (pen.split(point, 6 * this.mmPerPixel())) return;
+    if (pen.purpose() === 'mask' && !this.pixels.target()) return;
+    if (pen.add(point)) this.drag.set({ kind: 'pull', from: at, at: point });
+  }
+
   // Alt brings back with the eraser and the wand.
   private beginPixels(event: PointerEvent, point: Point) {
     const tool = this.tool();
     if (this.editor.readOnly()) return;
-    if (LAYER_TOOLS.includes(tool) && (!this.editor.single() || tool === 'crop')) {
+    // These have handles for the rest.
+    const selects = tool === 'crop' || tool === 'warp';
+    if (LAYER_TOOLS.includes(tool) && (!this.editor.single() || selects)) {
       const hit = this.layerAt(point, true);
       if (hit) this.editor.select([hit]);
       // The first click only selects. The next one is meant for the layer.
-      if (tool === 'crop') {
-        if (hit && this.editor.single()?.type !== 'image') {
+      if (selects) {
+        if (hit && tool === 'crop' && this.editor.single()?.type !== 'image') {
           this.editor.failure.set('Only pictures can be cropped. For others use a mask.');
         }
         return;
@@ -638,7 +772,11 @@ export class Stage {
       this.pixels.wand(point, event.altKey);
       return;
     }
-    if (tool !== 'brush' && tool !== 'eraser' && tool !== 'mask') return;
+    if (tool === 'retouch' && event.altKey) {
+      this.pixels.takeFrom(point);
+      return;
+    }
+    if (tool !== 'brush' && tool !== 'eraser' && tool !== 'mask' && tool !== 'retouch') return;
     if (tool !== 'brush' && !this.pixels.target()) return;
     const back = tool === 'eraser' && (event.altKey || this.pixels.restore());
     this.drag.set({ kind: 'draw', tool, points: [point.x, point.y], back });
@@ -659,11 +797,12 @@ export class Stage {
   private finishLine({ tool, points, back }: Extract<Drag, { kind: 'draw' }>) {
     if (tool === 'brush') this.pixels.brush(points);
     else if (tool === 'eraser') this.pixels.erase(points, back);
+    else if (tool === 'retouch') this.pixels.retouch(points);
     else if (this.pixels.maskKind() === 'lasso') this.pixels.lasso(points);
     else {
       const from = { x: points[0], y: points[1] };
       const to = { x: points.at(-2)!, y: points.at(-1)! };
-      this.pixels.maskArea(this.pixels.maskKind() as 'rectangle' | 'ellipse', from, to);
+      this.pixels.maskArea(this.pixels.maskKind() as Exclude<MaskKind, 'lasso'>, from, to);
     }
   }
 
@@ -704,10 +843,14 @@ export class Stage {
 
   // A paint layer covers the whole area, but only its strokes can be clicked.
   private isAt(layer: Art, point: Point): boolean {
-    if (!contains(layer, point)) return false;
+    if (!layer.warp && !contains(layer, point)) return false;
+    if (layer.warp) {
+      const from = unwarpPoint(layer.warp, applyInverse(boxMatrix(layer), point));
+      if (from.x < 0 || from.y < 0 || from.x > 1 || from.y > 1) return false;
+    }
     if (layer.type !== 'paint') return true;
     const { paint } = layer;
-    const { x, y } = applyInverse(contentMatrix(layer), point);
+    const { x, y } = toPart(layer, point);
     return paint.strokes.some(
       (stroke) =>
         !stroke.erase &&
@@ -716,6 +859,11 @@ export class Stage {
   }
 
   protected enter(event: MouseEvent) {
+    if (this.tool() === 'pen') {
+      const [index, part] = (event.target as SVGElement).dataset['node']?.split(',') ?? [];
+      if (part === 'at') this.pen.toggle(Number(index));
+      return;
+    }
     if (this.tool() !== 'move') return;
     const bounds = this.frame().nativeElement.getBoundingClientRect();
     const at = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
@@ -787,6 +935,22 @@ export class Stage {
       case 'crop':
         this.dragCrop(drag, at);
         break;
+      case 'pull': {
+        const far = Math.hypot(at.x - drag.from.x, at.y - drag.from.y) >= DRAG_PX;
+        this.pen.changeLast(far ? pulled(drag.at, this.mm(at)) : corner(drag.at));
+        break;
+      }
+      case 'node':
+        this.pen.drag(drag, this.mm(at), event.altKey);
+        break;
+      case 'warp': {
+        const { start, layer, index } = drag;
+        const to = applyInverse(boxMatrix(layer), this.mm(at));
+        const warp = moveControl(layer.warp ?? flatWarp, index, to);
+        const change = (item: Art) => withPixels(item, { warp });
+        this.editor.preview(commands.setArt(start, layer.id, change, this.editor.area()));
+        break;
+      }
       case 'draw': {
         const { x, y } = this.mm(at);
         this.drag.set({ ...drag, points: [...drag.points, x, y] });
@@ -934,6 +1098,8 @@ export class Stage {
       turn: 'Turn',
       guide: 'Guide',
       crop: 'Crop',
+      node: 'Bend the path',
+      warp: 'Warp',
     };
     this.editor.commit(labels[drag.kind], place);
   }

@@ -12,7 +12,8 @@ import { GuestHome } from './guest-home';
     <app-upload-picture #upload />
     @if (home.pictures().length === 0) {
       <p class="page__note">
-        A PNG with a transparent background, at most 20 MB. It stays in this browser.
+        A PNG of at most 20 MB, a photo (JPEG or WebP), or a Photoshop file (PSD) with its layers.
+        It stays in this browser.
       </p>
     }
     <ul class="library">

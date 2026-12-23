@@ -21,6 +21,12 @@ const (
 		`"shadow":{"x":0,"y":-1,"blur":0,"color":"#000000","opacity":0},"glow":{"size":2,"color":"#ffff00","opacity":1}}`
 	patterned = `"pattern":{"gapX":0,"gapY":5,"shift":0.5}`
 	clipped   = `"clip":true`
+	retouched = `"retouch":[{"kind":"heal","points":[0.5,0.5,0.6,0.5],"brush":{"size":0.1,"hardness":0.5},` +
+		`"shiftX":0,"shiftY":-0.2}]`
+	subject = `"mask":[{"op":"only","kind":"subject","area":{"x":0,"y":0,"width":1,"height":1}}]`
+	warped  = `"warp":[` +
+		`0,0,0.25,0,0.75,0,1,0,0,0.25,0.25,0.25,0.75,0.25,1,0.25,` +
+		`0,0.75,0.25,0.75,0.75,0.75,1,0.75,0,1,0.25,1,0.75,1,1,1.5]`
 )
 
 func pictureWith(settings ...string) string {
@@ -33,7 +39,7 @@ var painted = strings.Replace(layerStart, `"type":"text"`, `"type":"paint"`, 1) 
 
 func TestPixelSettingsComeBackAsTheyWere(t *testing.T) {
 	t.Parallel()
-	layers := pictureWith(cropped, masked, adjusted, withEffects, patterned, clipped) + "," +
+	layers := pictureWith(cropped, masked, adjusted, withEffects, patterned, clipped, retouched, warped) + "," +
 		strings.Replace(painted, `"id":"a"`, `"id":"b"`, 1)
 	document, err := ParseDocument(documentWith(layers))
 	require.NoError(t, err)
@@ -67,7 +73,17 @@ func TestPixelSettingsAreReadStrictly(t *testing.T) {
 			painted, `"paint":`,
 			`"mask":[{"op":"cut","kind":"wand","wand":{"x":0,"y":0,"tolerance":0,"everywhere":false}}],"paint":`,
 		},
-		"clipped group": {groupOf("g", ""), `"type":"group"`, `"type":"group","clip":true`},
+		"wrong retouch":  {pictureWith(retouched), `"kind":"heal"`, `"kind":"copy"`},
+		"far retouch":    {pictureWith(retouched), `"shiftX":0`, `"shiftX":11`},
+		"no retouch":     {pictureWith(`"retouch":[]`), `[]`, `[]`},
+		"half a warp":    {pictureWith(warped), `,1,1.5]`, `]`},
+		"far warp":       {pictureWith(warped), `1.5]`, `2.5]`},
+		"subject at all": {pictureWith(subject), `"area":{"x":0,"y":0,"width":1,"height":1}`, `"points":[0,0,1,0,1,1]`},
+		"painted retouch": {
+			painted, `"paint":`, retouched + `,"paint":`,
+		},
+		"subject of paint": {painted, `"paint":`, subject + `,"paint":`},
+		"clipped group":    {groupOf("g", ""), `"type":"group"`, `"type":"group","clip":true`},
 	} {
 		require.Contains(t, change[0], change[1], name)
 		_, err := ParseDocument(documentWith(strings.Replace(change[0], change[1], change[2], 1)))
@@ -87,7 +103,9 @@ func TestChangedPicturesAreNotPlain(t *testing.T) {
 		`"flipX":true`,
 		`"flipX":false`,
 	)
-	for _, settings := range []string{"", cropped, masked, adjusted, withEffects, patterned, clipped} {
+	for _, settings := range []string{
+		"", cropped, masked, adjusted, withEffects, patterned, clipped, retouched, subject, warped,
+	} {
 		layer := picture
 		if settings != "" {
 			layer = pictureWith(settings)
@@ -104,6 +122,10 @@ func TestResolutionOfACroppedPicture(t *testing.T) {
 	t.Parallel()
 	layer := Layer{Box: &Box{Width: 25.4, Height: 25.4}, Crop: &Crop{Left: 0.5}}
 	assert.InDelta(t, 150, layer.dpi(DesignImage{Width: 300, Height: 200}), 1e-9)
+	// It may become three times as wide.
+	layer.Warp = make(Warp, warpNumbers)
+	layer.Warp[0], layer.Warp[2] = -1, 2
+	assert.InDelta(t, 50, layer.dpi(DesignImage{Width: 300, Height: 200}), 1e-9)
 }
 
 func TestAClippedLayerIsHiddenWithItsBase(t *testing.T) {

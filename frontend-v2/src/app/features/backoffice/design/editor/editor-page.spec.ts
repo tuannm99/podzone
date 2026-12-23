@@ -258,7 +258,7 @@ describe('design editor', () => {
     await changeSide('around');
     expect(page.text()).toContain('This place shares a part of the product with: left.');
     expect(page.button('moon.png').disabled).toBe(true);
-    expect(page.button('Upload PNG').disabled).toBe(true);
+    expect(page.button('Upload a picture').disabled).toBe(true);
     await saved(1);
   });
 
@@ -294,7 +294,7 @@ describe('design editor', () => {
 
   it('uploads a file, without giving the token to the storage', async () => {
     await open({ designs: [] });
-    expect(page.text()).toContain('Upload a PNG with a transparent background');
+    expect(page.text()).toContain('Upload a PNG of at most 50 MB');
     const choose = async (file: File) => {
       const chooser = page.root().querySelector<HTMLInputElement>('input[type=file]')!;
       Object.defineProperty(chooser, 'files', { value: [file], configurable: true });
@@ -302,8 +302,8 @@ describe('design editor', () => {
       chooser.dispatchEvent(new Event('change'));
       await page.settle();
     };
-    await choose(new File(['x'], 'cat.jpg', { type: 'image/jpeg' }));
-    expect(page.text()).toContain('Choose a PNG file.');
+    await choose(new File(['x'], 'cat.gif', { type: 'image/gif' }));
+    expect(page.text()).toContain('Choose a PNG, JPEG, WebP or PSD file.');
 
     const file = new File(['png'], 'moon.png', { type: 'image/png' });
     await choose(file);
