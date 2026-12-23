@@ -42,6 +42,14 @@ Then open <http://localhost:3004>. The stack creates a demo workspace with a sto
 | `localhost:9080` | APISIX, the API gateway |
 | `localhost:8080` | gRPC gateway |
 
+The new stack on metap runs on its own, see [its design](docs/03-architecture-detail-design/services/podzone/README.md):
+
+```bash
+make docker-dev-metap         # API on http://localhost:8090, mails on http://localhost:8026
+make docker-dev-metap-check   # signs up two workspaces and tests that they are apart
+make docker-dev-metap-down    # stop it
+```
+
 Start less with `PROFILE`, for example `make docker-dev PROFILE=iam,frontend-v2`. The profiles are
 `iam`, `onboarding`, `backoffice`, `frontend-v2` and `full`. `make help` lists all commands.
 
@@ -55,6 +63,7 @@ docker compose -f deployments/docker/infras.yml exec postgres createdb -U postgr
 
 | Service | Folder | Owns | API |
 |---|---|---|---|
+| Podzone | `cmd/podzone` | stores and partners on metap, not used by the web app yet | REST |
 | Auth | `cmd/auth`, `cmd/auth-worker` | people, sessions, tokens | gRPC |
 | IAM | `cmd/iam`, `cmd/iam-worker` | organizations, workspaces, members, roles, policies | gRPC |
 | Onboarding | `cmd/onboarding` | store requests and where a store keeps its data | HTTP |

@@ -1,5 +1,5 @@
 .PHONY: all proto swagger build test coverage lint fmt vulncheck dev down clean help
-.PHONY: docker-dev docker-dev-infra docker-dev-down mocks mocks-gen
+.PHONY: docker-dev docker-dev-infra docker-dev-down docker-dev-metap docker-dev-metap-down docker-dev-metap-check mocks mocks-gen
 .PHONY: dev-backoffice-seed dev-backoffice-sample dev-kv-store-refresh dev-onboarding-reconcile-tenant
 .PHONY: dev-auth-bootstrap
 .PHONY: dev-ui-auth-sync dev-pod-sample dev-pod-up
@@ -79,6 +79,16 @@ docker-dev:
 
 dev-pod-up:
 	@sh scripts/dev/run_local_pod_dev.sh "$(TENANT_ID)" "$(STORE_NAME)" "$(STORE_SUBDOMAIN)" "$(DEV_USERNAME)" "$(DEV_EMAIL)" "$(DEV_PASSWORD)"
+
+docker-dev-metap:
+	docker compose -f deployments/docker/metap.yml up --build
+
+docker-dev-metap-down:
+	docker compose -f deployments/docker/metap.yml down
+
+# Signs up two workspaces on the running stack and checks that they cannot see each other.
+docker-dev-metap-check:
+	python3 scripts/dev/check_metap_path.py
 
 docker-dev-down:
 	docker compose --profile full \

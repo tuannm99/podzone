@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Checks the first path of the new stack (PZEP-0030, step 1) on a running Docker dev.
+
+    make docker-dev-metap          in one terminal
+    make docker-dev-metap-check    in another
+
+It signs up two workspaces with the same email, makes a store and a partner in the first, and tries
+to reach them from the second, also with the first one named in the X-Tenant-ID header.
+"""
+
+import base64
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+import uuid
+
+BASE = os.environ.get("BASE_URL", "http://localhost:8090")
+MAIL = os.environ.get("MAILPIT_URL", "http://localhost:8026")
+failed = 0
+
+
+def call(method, path, body=None, token=None, tenant=None, base=BASE):
+    request = urllib.request.Request(base + path, method=method)
+    request.add_header("Content-Type", "application/json")
+    if body is not None:
+        request.data = json.dumps(body).encode()
+    if token:
+        request.add_header("Authorization", "Bearer " + token)
+    if tenant:
+        request.add_header("X-Tenant-ID", tenant)
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            status, raw = response.status, response.read()
+    except urllib.error.HTTPError as error:
+        status, raw = error.code, error.read()
+    try:
+        return status, json.loads(raw)
+    except ValueError:
+        return status, raw.decode(errors="replace")
+
+
+def check(name, passed, got=""):
+    global failed
+    failed += not passed
+    print("ok  " if passed else "FAIL", name, "" if passed else str(got)[:400])
+
+
+def need(name, passed, got):
+    check(name, passed, got)
+    if not passed:
+        sys.exit("The rest needs this step.")
+
+
+def until(read, seconds):
+    end = time.time() + seconds
+    while True:
+        value = read()
+        if value or time.time() > end:
+            return value
+        time.sleep(1)
+
+
+def token_from_mail(email, skip):
+    """The token of the newest mail to email that is not in skip."""
+    for mail in call("GET", "/api/v1/messages", base=MAIL)[1]["messages"]:
+        if mail["ID"] in skip or email not in [to["Address"] for to in mail["To"]]:
+            continue
+        skip.add(mail["ID"])
+        text = call("GET", "/api/v1/message/" + mail["ID"], base=MAIL)[1]["Text"]
+        return re.search(r"token=([\w.~%-]+)", text).group(1)
+    return None
+
+
+def sign_in(tenant, email, password):
+    return call("POST", "/auth/login", {"email": email, "password": password}, tenant=tenant)
+
+
+def member_of(token):
+    claims = token.split(".")[1]
+    return json.loads(base64.urlsafe_b64decode(claims + "=" * (-len(claims) % 4)))["sub"]
+
+
+email = f"owner-{uuid.uuid4().hex[:8]}@example.com"
+seen = set()
+
+
+def workspace(name, password):
+    status, got = call(
+        "POST",
+        "/signup/request",
+        {"email": email, "password": password, "tenantName": name, "displayName": "Owner"},
+    )
+    need(f"{name}: ask to sign up", status == 202, (status, got))
+    token = until(lambda: token_from_mail(email, seen), 15)
+    need(f"{name}: the mail has a link", token, "no mail")
+    status, got = call("POST", "/signup/verify", {"token": token})
+    need(f"{name}: the link makes the workspace", status == 201, (status, got))
+    tenant = got["data"]["tenantId"]
+    status, got = sign_in(tenant, email, password)
+    need(f"{name}: sign in", status == 200, (status, got))
+    return tenant, got["data"]["token"]
+
+
+a, token_a = workspace("Shop A", "correct horse a")
+b, token_b = workspace("Shop B", "correct horse b")
+member_a, member_b = member_of(token_a), member_of(token_b)
+
+check("the password of A does not open B", sign_in(b, email, "correct horse a")[0] == 401)
+check("signing in needs a workspace", sign_in(None, email, "correct horse a")[0] == 401)
+check("an unknown workspace is refused", sign_in(str(uuid.uuid4()), email, "correct horse a")[0] == 404)
+
+STORES, PARTNERS = "/api/pod.stores", "/api/pod.partners"
+status, got = call("POST", STORES, {"data": {"name": "Main shop"}}, token_a)
+need("make a store", status in (200, 201), (status, got))
+store = got["data"]
+store_path = STORES + "/" + store["id"]
+status, got = call("POST", store_path + "/transitions/activate", {"version": store["version"]}, token_a)
+check("activate it", status == 200, (status, got))
+status, got = call("POST", STORES, {"data": {"name": "Main shop"}}, token_a)
+check("two stores cannot share a name", 400 <= status < 500, (status, got))
+
+partner = {
+    "name": "Print Fast & Co",
+    "partnerType": "print_on_demand",
+    "contactEmail": " Ops@Print.Example ",
+    "supportedRegions": ["US", "us ", "EU"],
+    "shippingCostRules": [{"region": "US", "cost": 3.5}],
+}
+status, got = call("POST", PARTNERS, {"data": partner}, token_a)
+need("make a partner", status in (200, 201), (status, got))
+made = got["data"]
+check(
+    "its code, email and regions are in one form",
+    made["data"]["partnerCode"] == "print-fast-co"
+    and made["data"]["contactEmail"] == "ops@print.example"
+    and made["data"]["supportedRegions"] == ["us", "eu"],
+    made,
+)
+status, got = call("POST", PARTNERS, {"data": partner}, token_a)
+check("two partners cannot share a code", 400 <= status < 500, (status, got))
+status, got = call(
+    "PATCH", PARTNERS + "/" + made["id"], {"version": made["version"], "data": {"partnerCode": "x"}}, token_a
+)
+check("the code cannot change", 400 <= status < 500, (status, got))
+call(
+    "POST",
+    PARTNERS + "/" + made["id"] + "/transitions/deactivate",
+    {"version": made["version"], "data": {"partnerCode": "x"}},
+    token_a,
+)
+code = call("GET", PARTNERS + "/" + made["id"], token=token_a)[1]["data"]["data"]["partnerCode"]
+check("nor through a change of status", code == "print-fast-co", code)
+
+for path in (STORES, PARTNERS):
+    status, got = call("GET", path, token=token_a)
+    check(f"A lists 1 in {path}", status == 200 and len(got["data"]) == 1, (status, got))
+    for tenant in (None, a):
+        header = " with the header of A" if tenant else ""
+        status, got = call("GET", path, token=token_b, tenant=tenant)
+        check(f"B{header} lists 0 in {path}", status == 200 and got["data"] == [], (status, got))
+for tenant in (None, a):
+    header = " with the header of A" if tenant else ""
+    check(f"B{header} cannot open the store", call("GET", store_path, token=token_b, tenant=tenant)[0] == 404)
+    status, got = call("GET", "/admin/users", token=token_b, tenant=tenant)
+    text = json.dumps(got)
+    check(f"B{header} lists its own members", status == 200 and member_b in text and member_a not in text, got)
+    status, got = call("POST", f"/admin/users/{member_a}/disable", token=token_b, tenant=tenant)
+    check(f"B{header} cannot disable a member of A", status in (400, 403, 404), (status, got))
+check("nothing without signing in", call("GET", STORES, tenant=a)[0] == 401)
+check("no list of workspaces in the API", call("GET", "/api/tm.tenants", token=token_a)[0] == 404)
+
+# metap reads the list of workspaces every 30 seconds, so the first entries of a new one can wait.
+history = store_path + "/audit-events"
+entries = until(lambda: len(call("GET", history, token=token_a)[1]["data"]) >= 2, 45)
+check("A reads the history of the store", entries, "no entries after 45 s")
+status, got = call("GET", history, token=token_b, tenant=a)
+check("B with the header of A cannot", status != 200 or not got["data"], (status, got))
+
+check("sign out", call("POST", "/auth/logout", token=token_a)[0] == 204)
+check("the token no longer works", call("GET", STORES, token=token_a)[0] == 401)
+
+sys.exit(f"{failed} failed" if failed else 0)
