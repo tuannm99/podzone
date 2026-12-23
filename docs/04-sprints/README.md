@@ -36,3 +36,7 @@ Sprint 0 maps to:
 - [Recovery plan](../06-recovery/recovery-plan.md)
 - [Backbone flow refactor](../06-recovery/backbone-flow-refactor.md)
 - [C4 architecture](../02-architecture-overall/01-c4.md)
+
+## Night Work
+
+- [2026-12-24: plan and decisions](./overnight-2026-12-24.md), steps B and C of the move to metap

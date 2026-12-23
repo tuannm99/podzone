@@ -1,0 +1,320 @@
+package orders
+
+import (
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/tuannm99/podzone/internal/podzone/domain/money"
+)
+
+// States of a fulfillment.
+const (
+	StatusQueued         = "queued"
+	StatusRoutingBlocked = "routing_blocked"
+	StatusInProduction   = "in_production"
+	StatusShipped        = "shipped"
+)
+
+// States of an issue.
+const (
+	IssueOpen      = "open"
+	IssueEscalated = "escalated"
+	IssueResolved  = "resolved"
+)
+
+// States of a shipment.
+const (
+	ShipmentAwaitingLabel = "awaiting_label"
+	ShipmentLabelReady    = "label_ready"
+	ShipmentInTransit     = "in_transit"
+	ShipmentDelivered     = "delivered"
+	ShipmentDeliveryIssue = "delivery_issue"
+)
+
+// SettlementPending is where a settlement starts.
+const SettlementPending = "pending"
+
+// ResolutionMonitor is where the handling of an issue starts.
+const ResolutionMonitor = "monitor"
+
+// The values that a person can choose.
+var (
+	Statuses           = []string{StatusQueued, StatusRoutingBlocked, StatusInProduction, StatusShipped}
+	IssueTypes         = []string{"artwork_issue", "partner_delay", "address_hold", "reprint_request"}
+	IssueStatuses      = []string{IssueOpen, IssueEscalated, IssueResolved}
+	IssueResolutions   = []string{ResolutionMonitor, "reprint", "refund", "carrier_claim", "address_retry"}
+	SettlementStatuses = []string{SettlementPending, "reconciled", "paid", "disputed"}
+	ShipmentStatuses   = []string{
+		ShipmentAwaitingLabel, ShipmentLabelReady, ShipmentInTransit, ShipmentDelivered, ShipmentDeliveryIssue,
+	}
+)
+
+// Fulfillment is the work of one partner for an order, with its shipment, its issue and its settlement.
+type Fulfillment struct {
+	PartnerID   string
+	Status      string
+	BlockCode   string
+	BlockReason string
+	Summary     string
+
+	// Total is what the buyer paid for its lines, after the discount.
+	Total           money.Money
+	FulfillmentCost money.Money
+	ShippingCost    money.Money
+	IssueCost       money.Money
+	// Margin is unknown while one of the costs is.
+	Margin money.Money
+
+	IssueType       string
+	IssueStatus     string
+	IssueResolution string
+	IssueNotes      string
+
+	ShipmentStatus string
+	Carrier        string
+	TrackingNumber string
+	TrackingURL    string
+	ShipmentNotes  string
+	ShippedAt      *time.Time
+	DeliveredAt    *time.Time
+
+	SettlementStatus string
+	SettlementNotes  string
+}
+
+// NewFulfillment starts the work on one part of an order.
+func NewFulfillment(order *Order, part RoutingPart) *Fulfillment {
+	f := &Fulfillment{
+		Status:           StatusQueued,
+		Summary:          part.Summary,
+		Total:            money.Zero(order.Currency),
+		FulfillmentCost:  part.FulfillmentCost.In(order.Currency),
+		ShippingCost:     part.ShippingCost.In(order.Currency),
+		IssueCost:        money.Zero(order.Currency),
+		IssueResolution:  ResolutionMonitor,
+		ShipmentStatus:   ShipmentAwaitingLabel,
+		SettlementStatus: SettlementPending,
+	}
+	for _, index := range part.Lines {
+		f.Total = f.Total.Add(order.Lines[index].Revenue())
+	}
+	if part.Partner == nil {
+		f.Status, f.BlockCode, f.BlockReason = StatusRoutingBlocked, part.BlockCode, part.BlockReason
+	} else {
+		f.PartnerID = part.Partner.ID
+	}
+	f.countMargin()
+	return f
+}
+
+// Advance moves the work one step on: into production, then shipped.
+func (f *Fulfillment) Advance() error {
+	if f.hasOpenIssue() {
+		return refuse("resolve the issue first")
+	}
+	switch f.Status {
+	case StatusRoutingBlocked:
+		return refuse("choose a partner first")
+	case StatusQueued:
+		f.Status = StatusInProduction
+	case StatusInProduction:
+		f.Status = StatusShipped
+	default:
+		return refuse("the order was shipped already")
+	}
+	return nil
+}
+
+// Reroute gives blocked work to a partner that a person chose.
+func (f *Fulfillment) Reroute(option Option) error {
+	if f.Status != StatusRoutingBlocked {
+		return refuse("only a blocked order can be given to another partner")
+	}
+	currency := f.Total.Currency()
+	f.Status, f.BlockCode, f.BlockReason = StatusQueued, "", ""
+	f.PartnerID = option.Partner.ID
+	f.Summary = "Chosen by hand: " + option.Reason
+	f.FulfillmentCost = option.FulfillmentCost.In(currency)
+	f.ShippingCost = option.ShippingCost.In(currency)
+	f.countMargin()
+	return nil
+}
+
+// OpenIssue reports a problem. The work stops until it is resolved.
+func (f *Fulfillment) OpenIssue(issueType string) error {
+	if !slices.Contains(IssueTypes, issueType) {
+		return wrong("issueType", "this is not a type of issue")
+	}
+	if f.hasOpenIssue() {
+		return refuse("the order has an issue that is not resolved")
+	}
+	f.IssueType, f.IssueStatus = issueType, IssueOpen
+	return nil
+}
+
+// SetIssueStatus escalates or resolves the issue.
+func (f *Fulfillment) SetIssueStatus(status string) error {
+	switch {
+	case !slices.Contains(IssueStatuses, status):
+		return wrong("issueStatus", "this is not a status of an issue")
+	case f.IssueType == "":
+		return refuse("the order has no issue")
+	case f.IssueStatus == IssueResolved && status != IssueResolved:
+		return refuse("a resolved issue cannot be reopened; report a new one")
+	}
+	f.IssueStatus = status
+	return nil
+}
+
+// HandleIssue records what an issue costs and what is done about it.
+func (f *Fulfillment) HandleIssue(cost, resolution, notes string) error {
+	if f.IssueType == "" && f.ShipmentStatus != ShipmentDeliveryIssue {
+		return refuse("the order has no issue")
+	}
+	amount, err := knownAmount("issueCost", cost, f.Total.Currency())
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(IssueResolutions, resolution) {
+		return wrong("issueResolution", "this is not a way to resolve an issue")
+	}
+	f.IssueCost, f.IssueResolution, f.IssueNotes = amount, resolution, strings.TrimSpace(notes)
+	f.countMargin()
+	return nil
+}
+
+// Shipment is what a person or a partner says about the parcel. It replaces what was known.
+type Shipment struct {
+	Status         string
+	Carrier        string
+	TrackingNumber string
+	TrackingURL    string
+	Notes          string
+}
+
+// Ship records the shipment. A parcel that is on its way makes the work shipped.
+func (f *Fulfillment) Ship(shipment Shipment, now time.Time) error {
+	carrier := strings.TrimSpace(shipment.Carrier)
+	link := strings.TrimSpace(shipment.TrackingURL)
+	moving := shipment.Status == ShipmentInTransit || shipment.Status == ShipmentDelivered
+	beforeLabel := shipment.Status == ShipmentAwaitingLabel || shipment.Status == ShipmentLabelReady
+	switch {
+	case !slices.Contains(ShipmentStatuses, shipment.Status):
+		return wrong("shipmentStatus", "this is not a status of a shipment")
+	case f.PartnerID == "" && (moving || shipment.Status == ShipmentLabelReady):
+		return refuse("choose a partner before shipping")
+	case f.ShippedAt != nil && beforeLabel:
+		return refuse("the order was shipped already; its shipment cannot go back to the label")
+	case moving && carrier == "":
+		return wrong("carrier", "a carrier is required for this status")
+	case link != "" && !isWebURL(link):
+		return wrong("trackingUrl", "must be a link that starts with http:// or https://")
+	}
+	f.ShipmentStatus = shipment.Status
+	f.Carrier = carrier
+	f.TrackingNumber = strings.TrimSpace(shipment.TrackingNumber)
+	f.TrackingURL = link
+	f.ShipmentNotes = strings.TrimSpace(shipment.Notes)
+	f.DeliveredAt = nil
+	if moving {
+		f.Status = StatusShipped
+		if f.ShippedAt == nil {
+			f.ShippedAt = &now
+		}
+	}
+	if shipment.Status == ShipmentDelivered {
+		f.DeliveredAt = &now
+	}
+	return nil
+}
+
+// Settle records what the partner asks for its work.
+func (f *Fulfillment) Settle(fulfillmentCost, shippingCost, status, notes string) error {
+	work, err := knownAmount("fulfillmentCost", fulfillmentCost, f.Total.Currency())
+	if err != nil {
+		return err
+	}
+	shipping, err := knownAmount("shippingCost", shippingCost, f.Total.Currency())
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(SettlementStatuses, status) {
+		return wrong("settlementStatus", "this is not a status of a settlement")
+	}
+	f.FulfillmentCost, f.ShippingCost = work, shipping
+	f.SettlementStatus, f.SettlementNotes = status, strings.TrimSpace(notes)
+	f.countMargin()
+	return nil
+}
+
+func (f *Fulfillment) hasOpenIssue() bool {
+	return f.IssueStatus == IssueOpen || f.IssueStatus == IssueEscalated
+}
+
+func (f *Fulfillment) countMargin() {
+	f.Margin = f.Total.Sub(f.FulfillmentCost).Sub(f.ShippingCost).Sub(f.IssueCost)
+}
+
+// States of an order. They follow from its fulfillments.
+const (
+	OrderNeedsAttention   = "needs_attention"
+	OrderQueued           = "queued"
+	OrderInProduction     = "in_production"
+	OrderPartiallyShipped = "partially_shipped"
+	OrderShipped          = "shipped"
+)
+
+// OrderStatuses lists the states of an order.
+var OrderStatuses = []string{
+	OrderNeedsAttention, OrderQueued, OrderInProduction, OrderPartiallyShipped, OrderShipped,
+}
+
+// OrderStatus is the status of an order with these fulfillments.
+func OrderStatus(parts []*Fulfillment) string {
+	shipped, inProduction := 0, 0
+	for _, part := range parts {
+		switch {
+		case part.Status == StatusRoutingBlocked || part.hasOpenIssue():
+			return OrderNeedsAttention
+		case part.Status == StatusShipped:
+			shipped++
+		case part.Status == StatusInProduction:
+			inProduction++
+		}
+	}
+	switch {
+	case shipped > 0 && shipped == len(parts):
+		return OrderShipped
+	case shipped > 0:
+		return OrderPartiallyShipped
+	case inProduction > 0:
+		return OrderInProduction
+	default:
+		return OrderQueued
+	}
+}
+
+// OrderMargin adds the shipping the buyer paid to the margins of the fulfillments. Tax is not revenue.
+// One unknown margin makes it unknown.
+func OrderMargin(shippingCharged money.Money, parts []*Fulfillment) money.Money {
+	margin := shippingCharged
+	for _, part := range parts {
+		margin = margin.Add(part.Margin)
+	}
+	return margin
+}
+
+func knownAmount(field, raw, currency string) (money.Money, error) {
+	amount, err := money.ParseAmount(raw, currency)
+	if err != nil {
+		return money.Money{}, wrong(field, "the amount "+err.Error())
+	}
+	return amount, nil
+}
+
+func isWebURL(raw string) bool {
+	parsed, err := url.Parse(raw)
+	return err == nil && parsed.Host != "" && (parsed.Scheme == "http" || parsed.Scheme == "https")
+}
