@@ -1,0 +1,109 @@
+# The new stack on metap (PZEP-0030, step 1). It runs on its own, next to infras.yml and services.yml.
+#
+#   make docker-dev-metap     http://localhost:8090, mails on http://localhost:8026
+name: podzone-metap
+
+x-service: &service
+  image: podzone-metap-dev:latest
+  build:
+    context: ../..
+    dockerfile: deployments/docker/metap/Dockerfile
+  depends_on:
+    postgres:
+      condition: service_healthy
+  mem_limit: 256m
+  cpus: 1.0
+  restart: unless-stopped
+
+x-env: &env
+  NODE_ENV: development
+  PORT: '4001'
+  JWKS_KEYS_DIR: /keys
+  TENANT_DSN_TEMPLATE: postgres://postgres:postgres@postgres:5432/{database}?sslmode=disable
+  # metap asks for it, but only its programs for events between services connect.
+  RABBITMQ_URL: amqp://unused
+  # The caller's address comes from Caddy.
+  TRUSTED_PROXIES: 172.16.0.0/12,192.168.0.0/16,10.0.0.0/8
+  COOKIE_SECURE: 'false'
+  SMTP_HOST: mailpit
+  SMTP_PORT: '1025'
+  SMTP_FROM: no-reply@podzone.dev
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+    # Each workspace has a database, and each service keeps a pool for it.
+    command: ['postgres', '-c', 'max_connections=300']
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./metap/databases.sql:/docker-entrypoint-initdb.d/databases.sql:ro
+    healthcheck:
+      # Over TCP: the server that runs databases.sql on the first start only listens on a socket.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres']
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    mem_limit: 512m
+    cpus: 1.0
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - '127.0.0.1:8026:8025'
+    mem_limit: 64m
+    cpus: 0.25
+    restart: unless-stopped
+
+  tenant-manager:
+    <<: *service
+    command: ['tenant-manager']
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/tenant_manager?sslmode=disable
+      TENANT_ADMIN_DATABASE_URL: postgres://postgres:postgres@postgres:5432/postgres?sslmode=disable
+      PRODUCT_NAME: podzone
+      PRODUCT_MIGRATIONS_DIR: /product-migrations
+    volumes:
+      - tenant_manager_keys:/keys
+    healthcheck: &healthy
+      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:4001/health']
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  podzone:
+    <<: *service
+    command: ['podzone']
+    # It reads the workspaces from the tables that tenant-manager makes.
+    depends_on:
+      tenant-manager:
+        condition: service_healthy
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/podzone?sslmode=disable
+      TENANT_MANAGER_DATABASE_URL: postgres://postgres:postgres@postgres:5432/tenant_manager?sslmode=disable
+      IDENTITY_IN_TENANT_DATABASE: 'true'
+    volumes:
+      - podzone_keys:/keys
+    healthcheck: *healthy
+
+  ingress:
+    image: caddy:2.10-alpine
+    depends_on:
+      podzone:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:8090:8080'
+    volumes:
+      - ./metap/Caddyfile:/etc/caddy/Caddyfile:ro
+    mem_limit: 64m
+    cpus: 0.25
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  tenant_manager_keys:
+  podzone_keys:

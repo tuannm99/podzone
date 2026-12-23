@@ -1,0 +1,15 @@
+# The ingress of the new stack: it only routes by path.
+{
+	auto_https off
+	admin off
+}
+
+:8080 {
+	@tenants path /signup/* /tenant/resolve
+	handle @tenants {
+		reverse_proxy tenant-manager:4001
+	}
+	handle {
+		reverse_proxy podzone:4001
+	}
+}

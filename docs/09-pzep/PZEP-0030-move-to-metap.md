@@ -2,8 +2,8 @@
 
 ## Status
 
-Approved by the project owner on 2026-12-23, with the three [choices](#choices) below. Step 1 comes first, and its
-result decides whether the rest follows.
+Approved by the project owner on 2026-12-23, with the three [choices](#choices) below. Step 1 is done, see
+[its result](#result-of-step-1).
 
 Compared: Podzone at `ece1510`, [metap](https://github.com/metap-org/metap) v1.2.0, and `tenant-manager`,
 `design-system` and `platform-ui` as of the same day.
@@ -100,6 +100,7 @@ Given on 2026-12-23, after the comparison above:
 flowchart LR
     Browser --> Ingress["Ingress: paths, TLS"]
     Ingress --> Web["Web app"]
+    Ingress --> Editor["Design editor: a React project of its own"]
     Ingress --> Core["podzone: stores, partners, products, orders. REST, and GraphQL for Backoffice"]
     Ingress --> Media["media: mockup and design, with their workers"]
     Ingress --> TM["tenant-manager: signup, tenants"]
@@ -137,6 +138,13 @@ it is:
 open the address of the workspace -> sign in -> choose store -> Backoffice
 ```
 
+### Design editor
+
+The editor for mockups and designs is a React project of its own, with its own build and image. It is not a part of
+the web app, as it is of the Angular app today. The owner asked for this on 2026-12-23. The web app opens it by
+link, and a guest can use it without the web app. The two share the sign-in cookie and the published packages of
+`design-system`, and no source code.
+
 ### GraphQL
 
 Backoffice has 23 operations in GraphQL. They stay in `podzone` as a route of our own behind the sign-in of metap,
@@ -147,9 +155,14 @@ REST, so simple lists such as partners and stores do not go through GraphQL.
 
 | Repository | Change | Used for |
 |---|---|---|
+| metap | Accounts, sessions, keys, members and the audit trail can live in the database of the tenant. The code is in [a patch](../../deployments/docker/metap/identity-in-tenant-database.patch) | **sign-in, needed for any release** |
+| metap | `app.Options` takes the store of connection strings. Podzone sets environment variables until then | each workspace |
+| metap | Month partitions of the audit table are also made in the databases of tenants. Entries go to the default partition until then | long use |
 | metap | Signed links for upload and download in `ObjectStore` | design files |
 | metap | A queue for long jobs in PostgreSQL, over all tenants, with retries. Mockup and Design each have their own today | rendering |
 | metap | `RABBITMQ_URL` becomes optional | fewer parts to run |
+| tenant-manager | The registry can be imported without its records. Podzone has a copy of the query until then | each workspace |
+| tenant-manager | Signup sets the address of the workspace. It is empty today, so a client has to send `X-Tenant-ID` | the web app |
 | tenant-manager | A new version of the product migrates the databases of all tenants | each release |
 | design-system, platform-ui | Published packages | the web app |
 
@@ -165,14 +178,35 @@ old service is removed when its replacement works.
 
 | Step | Work | Done when |
 |---|---|---|
-| 1. A thin path | `podzone` on metap with stores and partners, `tenant-manager`, an ingress in Docker dev | Sign up, sign in, make a store, make a partner. A second workspace sees none of it |
-| 2. Web app | A new app on `platform-ui` with sign-in, members, stores and partners | The same path in a browser |
+| 1. A thin path, **done** | `podzone` on metap with stores and partners, `tenant-manager`, an ingress in Docker dev | Sign up, sign in, make a store, make a partner. A second workspace sees none of it |
+| 2. Web app | A new app on `platform-ui` with sign-in, members, stores and partners. Needs the first change in metap released, and the address of a workspace | The same path in a browser |
 | 3. metap | Signed links, job queue, optional RabbitMQ, migration of all tenants | A release of both |
 | 4. Backoffice | Products, orders, routing, settlement, with GraphQL | The tests of our rules pass on the new service |
-| 5. Media | Mockup, Design and guests on metap. The editor moves with its core unchanged | A design is drawn, rendered and approved |
+| 5. Media | Mockup, Design and guests on metap. The editor becomes its own React project, with its core unchanged | A design is drawn, rendered and approved |
 | 6. Clean up | Old services, `pkg`, gRPC, APISIX, Kafka, Mongo and `frontend-v2` go | Docker dev has PostgreSQL, S3 and our services |
 
 Step 1 is the test of the whole idea and is small. Stop there if it does not give less code.
+
+## Result of step 1
+
+The path works in Docker dev: `make docker-dev-metap`, then `make docker-dev-metap-check`. The service is described in
+[its design](../03-architecture-detail-design/services/podzone/README.md).
+
+**Less code: yes.** Lines of Go without tests, mocks and generated code:
+
+| | Old | New |
+|---|---|---|
+| Partner | 1,133 | |
+| Stores in Backoffice, domain and repository only | 547 | |
+| Both, with the start of the service | 1,680 | 497 |
+
+About 100 of the 497 lines connect to `tenant-manager` and go with the changes above. The new service also has
+an audit trail, a workflow for the status, members, roles and sign-in, which the 1,680 lines do not have.
+
+**metap 1.2 is not enough.** `tenant-manager` makes the first account of a workspace in the database of that workspace.
+metap reads accounts from the database of the service, by design, so nobody can sign in. The patch adds a setting,
+`IDENTITY_IN_TENANT_DATABASE`. Without it metap behaves as before. Docker dev builds with the patch. **The code in
+this repository compiles with metap 1.2, but nobody can sign in until a release has the change.**
 
 ## Choices
 
@@ -194,6 +228,8 @@ The owner agreed to all three on 2026-12-23.
 
 ## Not checked
 
-- No Podzone code has run on metap. The table of services is a reading of the code on both sides.
+- Services other than Partner and the stores of Backoffice. The table of services is a reading of the code.
+- A person with a role in one store only. Members without the admin role have no rights yet.
+- A new version of the tables in workspaces that exist already.
 - Speed of lists with many roles inside scopes.
-- GraphQL behind the sign-in of metap, and a run without RabbitMQ. Both are read from the code.
+- GraphQL behind the sign-in of metap. It is read from the code.
