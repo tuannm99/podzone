@@ -1,4 +1,4 @@
-// Moves the design along the folds of the fabric, like Mockup in
+// Moves the design along the folds of the fabric and puts it in their shadow, like Mockup in
 // internal/mockup/render/render.go.
 
 // ImageData, or anything like it.
@@ -19,8 +19,12 @@ export function readShifts(map: Pixels, reach: number): Shifts {
   return { width, height, x, y };
 }
 
-// Both have the same size.
-export function bend(flat: Pixels, shifts: Shifts): Uint8ClampedArray<ArrayBuffer> {
+// All have the same size. The shading is gray, and white leaves the color as it is.
+export function bend(
+  flat: Pixels,
+  shifts: Shifts,
+  shading: Pixels,
+): Uint8ClampedArray<ArrayBuffer> {
   const { width, height, data } = flat;
   const out = new Uint8ClampedArray(data.length);
   for (let y = 0; y < height; y++) {
@@ -45,9 +49,10 @@ export function bend(flat: Pixels, shifts: Shifts): Uint8ClampedArray<ArrayBuffe
         alpha += ink;
       }
       if (alpha === 0) continue;
-      out[at * 4] = red / alpha;
-      out[at * 4 + 1] = green / alpha;
-      out[at * 4 + 2] = blue / alpha;
+      const light = shading.data[at * 4] / 255 / alpha;
+      out[at * 4] = red * light;
+      out[at * 4 + 1] = green * light;
+      out[at * 4 + 2] = blue * light;
       out[at * 4 + 3] = alpha;
     }
   }

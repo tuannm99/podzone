@@ -115,13 +115,17 @@ export class DesignStage {
     width: Math.round(this.view().width * this.scale()),
     height: Math.round(this.view().height * this.scale()),
   }));
-  private readonly shifts = computed(() => {
-    const reach = this.side().displacementPx * this.scale();
-    if (!reach || !this.photo.hasValue()) return null;
+  private readonly fabric = computed(() => {
+    if (!this.photo.hasValue()) return null;
+    const { displacement, shading } = this.photo.value();
     const { width, height } = this.size();
-    const map = newLayer(this.size(), this.scale(), this.view());
-    map.drawImage(this.photo.value().displacement, 0, 0);
-    return readShifts(map.getImageData(0, 0, width, height), reach);
+    const pixels = (image: HTMLImageElement) => {
+      const layer = newLayer(this.size(), this.scale(), this.view());
+      layer.drawImage(image, 0, 0);
+      return layer.getImageData(0, 0, width, height);
+    };
+    const reach = this.side().displacementPx * this.scale();
+    return { shifts: readShifts(pixels(displacement), reach), shading: pixels(shading) };
   });
 
   // What can be grabbed, in pixels of the photo.
@@ -161,8 +165,9 @@ export class DesignStage {
     const side = this.side();
     const canvas = this.canvas().nativeElement;
     const context = canvas.getContext('2d');
-    if (!context || !this.photo.hasValue()) return;
-    const { base, mask, shading } = this.photo.value();
+    const fabric = this.fabric();
+    if (!context || !fabric || !this.photo.hasValue()) return;
+    const { base, mask } = this.photo.value();
     const view = this.view();
     const scale = this.scale();
     const size = this.size();
@@ -197,17 +202,9 @@ export class DesignStage {
     const height = heightMm(placement, design);
     ink.drawImage(this.art.value(), -widthMm / 2, -height / 2, widthMm, height);
     ink.restore();
-    const shifts = this.shifts();
-    if (shifts) {
-      const flat = ink.getImageData(0, 0, size.width, size.height);
-      ink.putImageData(new ImageData(bend(flat, shifts), size.width, size.height), 0, 0);
-    }
-
-    // The shadows of the fabric, only where there is ink.
-    const shadow = newLayer(size, scale, view);
-    shadow.drawImage(shading, 0, 0);
-    combine(shadow, ink, 'destination-in');
-    combine(ink, shadow, 'multiply');
+    const flat = ink.getImageData(0, 0, size.width, size.height);
+    const printed = bend(flat, fabric.shifts, fabric.shading);
+    ink.putImageData(new ImageData(printed, size.width, size.height), 0, 0);
     const garment = newLayer(size, scale, view);
     garment.drawImage(mask, 0, 0);
     combine(ink, garment, 'destination-in');
