@@ -25,6 +25,7 @@ jobs:
       fe-backoffice: ${{ steps.f.outputs.fe-backoffice }}
       fe-onboarding: ${{ steps.f.outputs.fe-onboarding }}
       fe-v2:         ${{ steps.f.outputs.fe-v2 }}
+      web:           ${{ steps.f.outputs.web }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -32,6 +33,7 @@ jobs:
         with:
           filters: |
             be:
+              - 'cmd/**'
               - 'internal/**'
               - 'pkg/**'
               - 'go.mod'
@@ -57,6 +59,10 @@ jobs:
             fe-v2:
               - 'frontend-v2/**'
               - '.github/workflows/ci.yml'
+            web:
+              - 'web/**'
+              - 'editor/**'
+              - '.github/workflows/ci.yml'
 
   # Tests do not run here: they run locally before every push (`make test`, and
   # `npm run test` in frontend-v2). Lint still compiles all Go code with its tests.
@@ -79,9 +85,45 @@ jobs:
         run: |
           GOCACHE=/tmp/podzone-gocache \
           GOLANGCI_LINT_CACHE=/tmp/podzone-golangci-cache \
-          go tool golangci-lint run --timeout=5m ./internal/... ./pkg/...
+          go tool golangci-lint run --timeout=5m ./cmd/... ./internal/... ./pkg/...
 
-  # ── frontend-v2: the active app (ADR-0007) ──────────────────────────────────
+  # ── web and editor: the apps for the stack on metap (ADR-0011) ──────────────
+  # They link to checkouts of two metap repositories next to this one, until these are on npm.
+  web:
+    name: Web — format, lint, build
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: podzone
+      - uses: actions/checkout@v7
+        with:
+          repository: metap-org/design-system
+          ref: 773b77a6a29873151006bae0124cf5e02d41459c
+          path: design-system
+      - uses: actions/checkout@v7
+        with:
+          repository: metap-org/platform-ui
+          ref: 282a5cd7a86af2ecdafc9bdbcb85a1c94289e25f
+          path: platform-ui
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm install --global pnpm@10.28.0
+      - run: pnpm install --frozen-lockfile && pnpm build
+        working-directory: design-system
+      - run: pnpm install --frozen-lockfile
+        working-directory: platform-ui
+      - name: web
+        run: pnpm install --frozen-lockfile && pnpm format:check && pnpm lint && pnpm build
+        working-directory: podzone/web
+      - name: editor
+        run: pnpm install --frozen-lockfile && pnpm format:check && pnpm lint && pnpm build
+        working-directory: podzone/editor
+
+  # ── frontend-v2: the old app (Angular), frozen ──────────────────────────────────
   fe-v2:
     name: FE v2 — format, build
     needs: changes

@@ -90,7 +90,7 @@ Behind them: PostgreSQL with PgBouncer, MongoDB, Redis, Kafka, etcd for APISIX, 
 | `editor/` | the design editor for the stack on metap (React), built on its own, see [its README](editor/README.md) |
 | `frontend-v2/` | the old web app (Angular), frozen |
 | `frontend/` | the old web app (SolidJS), frozen and only for reference |
-| `deployments/` | Docker Compose, Kubernetes, photos of the product templates |
+| `deployments/` | Docker Compose, Kubernetes, the proxy with the web pages (`edge/`), photos of the product templates |
 | `nextgen-gateway/` | an experiment with a gateway in Rust, not in use |
 | `scripts/` | development data, and the 3D scenes of the product templates |
 

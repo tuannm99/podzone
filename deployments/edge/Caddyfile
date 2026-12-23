@@ -1,0 +1,75 @@
+# The only way in from a browser: the pages of web/ and editor/, and the two services behind them.
+# In production an ingress or a load balancer in front of it ends TLS.
+{
+	auto_https off
+	admin off
+	servers {
+		# The address of the caller comes from the ingress in front.
+		trusted_proxies static private_ranges
+	}
+}
+
+# Their names change with their content.
+(files) {
+	@found file
+	header @found Cache-Control "public, max-age=31536000, immutable"
+	file_server
+}
+
+# The services set such headers themselves.
+(page) {
+	header {
+		Cache-Control no-cache
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		# Not Cross-Origin-Opener-Policy: a trial of the editor talks to the window that it opens.
+		Content-Security-Policy "frame-ancestors 'none'"
+	}
+	rewrite * {args[0]}
+	file_server
+}
+
+(services) {
+	@tenants path /signup/* /tenant/resolve
+	reverse_proxy @tenants tenant-manager:4001
+	reverse_proxy podzone:4001
+}
+
+:8080 {
+	root * /srv
+	encode zstd gzip
+
+	@api path /api/* /metadata /metadata/* /me/* /preferences /public/* /auth/* /tenant/resolve
+	# The answer of single sign-on is a page.
+	@sso path /auth/oidc/callback
+	# Pages and API share some paths, such as /admin/users. A browser that opens a page asks for HTML.
+	@page {
+		method GET HEAD
+		header Accept *text/html*
+	}
+
+	handle /assets/* {
+		import files
+	}
+	handle /editor/assets/* {
+		import files
+	}
+	handle /editor/fonts/* {
+		import files
+	}
+	handle /editor* {
+		import page /editor/index.html
+	}
+	handle @sso {
+		import page /index.html
+	}
+	handle @api {
+		import services
+	}
+	handle @page {
+		import page /index.html
+	}
+	handle {
+		import services
+	}
+}

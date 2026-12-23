@@ -203,6 +203,7 @@ flowchart TB
 | `persistent/` | Postgres, PgBouncer, Mongo, Redis, Kafka, SeaweedFS (S3) |
 | `gateway/` | APISIX with etcd, and the ingresses |
 | `services/` | one file for each service, with its worker in the same file |
+| `metap/` | the [new stack](#the-new-stack-on-metap) (PZEP-0031) |
 | `setup/` | two jobs: databases, buckets and templates; routes of APISIX |
 | `secrets.example.env` | every key of the secret `global-secrets` |
 
@@ -244,6 +245,59 @@ same time.
 - The workers of Design and Mockup may use 1.5 GB each.
 - Change the password of Postgres in `postgres-credentials` and in PgBouncer, and the admin keys of APISIX,
   before anybody outside can reach the cluster.
+
+### The new stack on metap
+
+`staging/metap/` runs next to the old services and shares only Postgres and SeaweedFS with them.
+
+| File | Content |
+|---|---|
+| `config.yml` | settings that all share: domain, storage, mail |
+| `setup.yml` | a job: databases, migrations, also of each workspace, and the blank products |
+| `services.yml` | `tenant-manager`, `podzone` (2), `podzone-worker`, `podzone-edge` (2) |
+| `ingress.yml` | `podzone.tuannm.uk` and `*.podzone.tuannm.uk`, both to the edge |
+
+```mermaid
+flowchart LR
+    B["Browser"] --> I["Ingress"] --> E["podzone-edge: Caddy with web/ and editor/"]
+    E --> P["podzone"]
+    E --> T["tenant-manager"]
+    P --> PG["Postgres: one database for each workspace"]
+    T --> PG
+    W["podzone-worker"] --> PG
+    P --> S3["SeaweedFS"]
+    W --> S3
+    B -->|"signed links"| S3
+```
+
+The edge, `deployments/edge/Caddyfile`, takes the place of APISIX. It serves the pages, and sends the rest to the two
+services by path. Limits, sign-in and permissions are in the services.
+
+First time: set `SMTP_*` in `config.yml`, as a sign-up needs a mail, and the keys of `secrets.example.env`. Postgres and
+SeaweedFS must run. Then make the keys that sign the sessions:
+
+```bash
+docker build -t podzone-metap -f deployments/docker/metap/Dockerfile .
+for name in podzone tenant-manager; do
+  mkdir -p tmp/keys/$name
+  docker run --rm --user $(id -u) -v $PWD/tmp/keys/$name:/keys --entrypoint dev-tools podzone-metap gen-jwks-key /keys 1
+  kubectl create secret generic $name-keys --from-file=tmp/keys/$name
+done
+make k8s-metap ENV=staging
+```
+
+Then remove `tmp/keys`. For a new version run only the last line.
+
+**Status on 2026-12-24: not applied to a cluster.** The job and the services were run with Docker, with the commands,
+users and variables of these files, on an empty Postgres 15. Sign-up, the design editor, images, an order and a trial
+worked in a browser.
+
+- The new stack needs DNS for every name under `podzone.tuannm.uk`. `/etc/hosts` cannot do that.
+- With TLS: a wildcard certificate, which needs a DNS challenge, `https` in `PUBLIC_APP_URL` and `S3_PUBLIC_ENDPOINT`, and
+  no `COOKIE_SECURE`.
+- `tenant-manager` makes a database for each sign-up, so its user must be allowed to.
+- An open workspace needs up to 4 connections in each copy of a service. Lower `pool_max_conns` before you raise the
+  number of copies.
 
 ## Kubernetes Direction
 
