@@ -140,7 +140,7 @@ not all. A job goes there through the outbox of the workspace, so a rolled back 
 | Repository | Change | Reason |
 |---|---|---|
 | metap | The audit loop only asks workspaces in use, and sweeps the others now and then | Done in step C, see [many workspaces](#many-workspaces) |
-| metap | Month partitions of the audit table in the workspace databases | They all go to one partition today |
+| metap | Month partitions of the audit table in the workspace databases | Done, [metap 200](https://github.com/metap-org/metap/pull/200). After the first year all entries went to one partition |
 
 Connections are the limit of this design. Each program keeps a pool for each workspace in use. `pool_max_conns` in
 `TENANT_DSN_TEMPLATE` limits it. See [what we measured](#many-workspaces).

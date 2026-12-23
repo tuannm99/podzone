@@ -16,7 +16,9 @@ The owner asked for work without questions until 9:00 (UTC+7), with each decisio
 | 7 | Step D, server: templates, designs, mockups on metap | done |
 | 8 | Step D, `editor/`: the design editor as a React project of its own, also for guests | done |
 | 9 | Step E, first part: a proxy with the web pages in place of APISIX, and manifests for staging | done, not applied to a cluster |
-| 10 | Docs and a report | |
+| 10 | Read all new code again. Partitions of the audit table in each workspace, [metap 200](https://github.com/metap-org/metap/pull/200) | done |
+| 11 | A pull request that removes the old services | |
+| 12 | Docs and a report | |
 
 ## Decisions
 

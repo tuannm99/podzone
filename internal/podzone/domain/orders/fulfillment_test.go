@@ -165,6 +165,10 @@ func TestShip(t *testing.T) {
 	require.NoError(t, f.Ship(Shipment{Status: ShipmentDelivered, Carrier: "UPS"}, later))
 	require.Equal(t, now, *f.ShippedAt)
 	require.Equal(t, later, *f.DeliveredAt)
+	require.NoError(t, f.Ship(Shipment{
+		Status: ShipmentDelivered, Carrier: "UPS", Notes: "Left with a neighbour",
+	}, later.Add(time.Hour)))
+	require.Equal(t, later, *f.DeliveredAt, "a later note does not change when it arrived")
 	require.NoError(t, f.Ship(Shipment{Status: ShipmentDeliveryIssue, Carrier: "UPS"}, later))
 	require.Nil(t, f.DeliveredAt)
 }

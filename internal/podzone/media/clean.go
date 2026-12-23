@@ -42,13 +42,15 @@ func (s *Service) cleanPictures(ctx context.Context, rc *permission.RequestConte
 	}
 	tenant := uuid.MustParse(rc.TenantID)
 	for _, record := range page.Data {
+		// The record goes first: this fails when a revision took the picture meanwhile, and its file must
+		// stay then. An error after it leaves a file that nobody needs.
+		if _, err := s.Records.Delete(ctx, entities.Pictures, record.ID, record.Version, rc, nil); err != nil {
+			return err
+		}
 		for _, key := range []string{uploadKey(record.ID), originalKey(record.ID), previewKey(record.ID)} {
 			if err := s.Files.Delete(ctx, tenant, key); err != nil {
 				return err
 			}
-		}
-		if _, err := s.Records.Delete(ctx, entities.Pictures, record.ID, record.Version, rc, nil); err != nil {
-			return err
 		}
 	}
 	return nil
@@ -59,6 +61,8 @@ func (s *Service) cleanImages(ctx context.Context, rc *permission.RequestContext
 	old := fmt.Sprintf(`storeId = %q AND createdAt < %q`, store, before(imageLifetime))
 	oldest := "createdAt"
 	tenant := uuid.MustParse(rc.TenantID)
+	// A revision that was approved once keeps all its images.
+	kept := map[uuid.UUID]bool{}
 	for offset := int64(0); ; {
 		page, err := s.Records.List(ctx, entities.Images, query.ListInput{
 			Limit: cleanBatch, Offset: offset, Sort: &oldest, JQL: &old,
@@ -71,11 +75,14 @@ func (s *Service) cleanImages(ctx context.Context, rc *permission.RequestContext
 			if err != nil {
 				return err
 			}
-			removed, err := s.removeImage(ctx, rc, tenant, image)
-			if err != nil {
-				return err
+			if !kept[image.Data.RevisionID] {
+				removed, err := s.removeImage(ctx, rc, tenant, image)
+				if err != nil {
+					return err
+				}
+				kept[image.Data.RevisionID] = !removed
 			}
-			if !removed {
+			if kept[image.Data.RevisionID] {
 				offset++
 			}
 		}
