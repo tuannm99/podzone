@@ -26,6 +26,8 @@ x-env: &env
   SMTP_HOST: mailpit
   SMTP_PORT: '1025'
   SMTP_FROM: no-reply@podzone.dev
+  # Links in mails open the web app: `pnpm dev` in web/.
+  PUBLIC_APP_URL: http://localhost:5180
 
 services:
   postgres:

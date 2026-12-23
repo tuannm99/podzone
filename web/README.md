@@ -1,0 +1,31 @@
+# Podzone web
+
+The web app for the service on metap, see [ADR-0011](../docs/08-adr/ADR-0011-web-app-react-on-platform-ui.md).
+
+## Run
+
+Until `@metap/ui` and `@metap/platform-ui` are on npm, check out `metap-org/design-system` and `metap-org/platform-ui`
+next to this repository, on the branches of their pull requests 12 and 43 until those are merged. Then:
+
+```bash
+(cd ../../design-system && pnpm install && pnpm build)
+(cd ../../platform-ui && pnpm install)
+pnpm install
+make -C .. docker-dev-metap   # in another terminal: the server
+pnpm dev                      # http://localhost:5180
+```
+
+Sign up there, open the link from the mail on http://localhost:8026, and the workspace opens at
+`http://<address>.localhost:5180`.
+
+Before a commit: `pnpm format:check && pnpm lint && pnpm test && pnpm build`.
+
+## Rules
+
+- A page puts parts of `platform-ui` together. A button or an input comes from `@metap/ui`.
+- Calls go through `apiFetch` or the hooks of `platform-ui`.
+- Texts are in `src/texts.ts`, in English and Vietnamese. So are the Vietnamese labels of our entities.
+- `/admin/*` and `/signup/*` are pages and API at the same time. A browser that asks for HTML gets the page.
+
+`VITE_BASE_DOMAIN` is the domain the addresses are under, `localhost` when not set. It is `TENANT_BASE_DOMAIN` of
+`tenant-manager`.

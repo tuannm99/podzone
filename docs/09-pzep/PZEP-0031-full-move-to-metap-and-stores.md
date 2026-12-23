@@ -188,6 +188,22 @@ Podzone builds with commits of the first two. The patch, our own query for works
 RabbitMQ are gone. Left for the owner: merge, make the releases, publish the two packages to npm. Then `go.mod` moves to
 the releases. Step B needs the npm packages.
 
+## Step B
+
+**Started.** [`web/`](../../web/README.md) has sign-up, sign-in, stores, partners, members, roles and policies, and
+works against Docker dev. The old services and the old web app still run.
+
+We found three gaps for workspaces with an address of their own:
+
+| Repository | Gap | Until then |
+|---|---|---|
+| metap | Links in mails for a new password and an invitation go to one address, not to the one of the workspace | `web/` asks for the workspace and passes the link on |
+| metap | Passkeys work for a fixed list of addresses, so not for new workspaces | sign in with the password |
+| platform-ui | The sign-in form shows an error when the search for a passkey in the background fails | the message can be ignored |
+
+Left: the three gaps, the packages on npm, `web/` in CI and Docker, then removing Auth, IAM, Onboarding, Partner, Mongo
+and Kafka.
+
 ## Risks
 
 - metap has no product yet with a database for each tenant. We find its gaps first, as in step 1.

@@ -86,7 +86,8 @@ Behind them: PostgreSQL with PgBouncer, MongoDB, Redis, Kafka, etcd for APISIX, 
 | `api/` | protobuf contracts |
 | `cmd/`, `internal/` | services: how they start, and their code |
 | `pkg/` | code that several services share |
-| `frontend-v2/` | the web app (Angular) |
+| `web/` | the web app for the stack on metap (React), see [its README](web/README.md) |
+| `frontend-v2/` | the old web app (Angular), frozen |
 | `frontend/` | the old web app (SolidJS), frozen and only for reference |
 | `deployments/` | Docker Compose, Kubernetes, photos of the product templates |
 | `nextgen-gateway/` | an experiment with a gateway in Rust, not in use |
