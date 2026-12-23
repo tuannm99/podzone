@@ -1,28 +1,37 @@
 import { Injectable, inject, signal } from '@angular/core';
 
 import * as commands from './core/commands';
-import { contentMatrix, fullSize, paintLayer, type Art, type ImageLayer } from './core/document';
-import { applyInverse, round, type Point } from './core/geometry';
-import { simplify, wandRegion } from './core/pixels';
-import { sampleOf } from './core/raster';
+import { fullSize, paintLayer, type Art, type ImageLayer } from './core/document';
+import { drawLine, newContext, readAll } from './core/canvas';
+import { round, type Point } from './core/geometry';
+import { similarPlace } from './core/heal';
+import { alphaOf, simplify, wandRegion } from './core/pixels';
+import { sampleOf, subjectOf } from './core/raster';
 import {
   MAX_MASK_STEPS,
   MAX_POINTS,
+  MAX_RETOUCHES,
   MAX_STROKES,
+  noCrop,
   withPixels,
   type AreaStep,
   type MaskOp,
   type MaskStep,
   type PixelSettings,
+  type RetouchStep,
+  type SubjectStep,
   type WandStep,
 } from './core/settings';
+import { fromPart, readyWarp, toPart, type WarpKind } from './core/warp';
 import { EditorService } from './editor.service';
 
-export type MaskKind = 'rectangle' | 'ellipse' | 'lasso';
+export type MaskKind = 'rectangle' | 'ellipse' | 'lasso' | 'subject';
 
 const [MIN_SIZE, MAX_SIZE] = [0.5, 200];
 // Parts of a millimeter that nobody sees.
 const SMOOTH_MM = 0.08;
+// Around the subject, as a part of the picture. What is there shows what the background is.
+const MARGIN = 0.02;
 
 const fine = (value: number) => Math.round(value * 1e5) / 1e5 || 0;
 
@@ -95,10 +104,9 @@ export class PixelTools {
 
   // In parts of the layer.
   private within(layer: Art, points: number[]): number[] {
-    const matrix = contentMatrix(layer);
     return points.flatMap((x, at) => {
       if (at % 2) return [];
-      const point = applyInverse(matrix, { x, y: points[at + 1] });
+      const point = toPart(layer, { x, y: points[at + 1] });
       return [fine(point.x), fine(point.y)];
     });
   }
@@ -172,8 +180,7 @@ export class PixelTools {
 
   // Between two corners, along the edges of the layer.
   static areaBetween(layer: Art, from: Point, to: Point): AreaStep['area'] {
-    const matrix = contentMatrix(layer);
-    const [a, b] = [applyInverse(matrix, from), applyInverse(matrix, to)];
+    const [a, b] = [toPart(layer, from), toPart(layer, to)];
     return {
       x: fine(Math.min(a.x, b.x)),
       y: fine(Math.min(a.y, b.y)),
@@ -182,20 +189,149 @@ export class PixelTools {
     };
   }
 
-  maskArea(kind: AreaStep['kind'], from: Point, to: Point) {
+  maskArea(kind: AreaStep['kind'] | 'subject', from: Point, to: Point) {
     const layer = this.target();
     if (!layer) return;
     const area = PixelTools.areaBetween(layer, from, to);
+    if (kind === 'subject') {
+      void this.cutOut(area);
+      return;
+    }
     if (area.width > 0 && area.height > 0) {
       this.addStep('Mask', layer, { op: this.maskOp(), kind, area });
     }
   }
 
+  // ---- The subject of a photo.
+
+  // In a box around it, or in nearly the whole picture.
+  async cutOut(area?: AreaStep['area']) {
+    const target = this.target();
+    const layer = target && this.pictureOf(target, 'This');
+    const picture = layer && this.editor.sources.sample(layer.designId);
+    if (!layer || !picture || (area && Math.min(area.width, area.height) < 0.02)) return;
+    const { left, top, right, bottom } = layer.crop ?? noCrop;
+    const [width, height] = [1 - left - right, 1 - top - bottom];
+    const inside = {
+      x: fine(left + width * MARGIN),
+      y: fine(top + height * MARGIN),
+      width: fine(width * (1 - 2 * MARGIN)),
+      height: fine(height * (1 - 2 * MARGIN)),
+    };
+    const step: SubjectStep = { op: 'only', kind: 'subject', area: area ?? inside };
+    await this.editor.run('subject', async () => {
+      this.editor.progress.set('Looking for the subject…');
+      // It takes a second or two, so the text is shown first.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const { region } = subjectOf(step, picture);
+      const found = region.reduce((sum, value) => sum + value, 0) / region.length;
+      if (found < 0.002 || found > 0.995) {
+        throw new Error('No subject was found. Draw a box around it with the mask tool.');
+      }
+      this.addStep('Cut out the subject', layer, step);
+    });
+  }
+
+  // ---- Clone and heal.
+
+  readonly retouchKind = signal<RetouchStep['kind']>('heal');
+  // Where the copy comes from, and how far that is from the pointer after the first line.
+  private readonly source = signal<{ layer: string; at: Point; shift?: Point } | undefined>(
+    undefined,
+  );
+  private readonly sourceOfLayer = (layer: Art | undefined) => {
+    const source = this.source();
+    return source && source.layer === layer?.id ? source : undefined;
+  };
+
+  takeFrom(at: Point) {
+    const target = this.target();
+    const layer = target && this.pictureOf(target, 'Copying');
+    if (layer) this.source.set({ layer: layer.id, at: toPart(layer, at) });
+  }
+
+  forgetSource() {
+    this.source.set(undefined);
+  }
+
+  readonly hasSource = () => !!this.sourceOfLayer(this.editor.single());
+
+  // Where the next copy comes from, in millimeters of the place.
+  sourceAt(pointer: Point | undefined): Point | undefined {
+    const layer = this.editor.single();
+    const source = this.sourceOfLayer(layer);
+    if (!layer || !source) return undefined;
+    const { at, shift } = source;
+    if (!shift || !pointer) return fromPart(layer, at);
+    const to = toPart(layer, pointer);
+    return fromPart(layer, { x: to.x + shift.x, y: to.y + shift.y });
+  }
+
+  retouch(points: number[]) {
+    const target = this.target();
+    const layer = target && this.pictureOf(target, 'Copying');
+    if (!layer) return;
+    if ((layer.retouch?.length ?? 0) >= MAX_RETOUCHES) {
+      this.editor.failure.set(`A picture takes at most ${MAX_RETOUCHES} of these lines.`);
+      return;
+    }
+    const kind = this.retouchKind();
+    const own = this.within(layer, this.smooth(points));
+    const size = Math.max(fine(this.size() / fullSize(layer).width), 1e-5);
+    const brush = { size, hardness: this.hardness() };
+    const source = this.sourceOfLayer(layer);
+    let shift = source?.shift;
+    if (source && !shift) {
+      shift = { x: source.at.x - own[0], y: source.at.y - own[1] };
+      this.source.set({ ...source, shift });
+    }
+    if (!shift && kind === 'heal') shift = this.similar(layer, own, brush);
+    if (!shift) {
+      this.editor.failure.set('Hold Alt and click on the part to copy from first.');
+      return;
+    }
+    const step = { kind, points: own, brush, shiftX: fine(shift.x), shiftY: fine(shift.y) };
+    const label = kind === 'heal' ? 'Heal' : 'Clone';
+    this.change(label, layer.id, ({ retouch = [] }) => ({ retouch: [...retouch, step] }));
+  }
+
+  private similar(layer: ImageLayer, points: number[], brush: RetouchStep['brush']) {
+    const picture = this.editor.sources.sample(layer.designId);
+    if (!picture) return undefined;
+    const sample = sampleOf(picture);
+    const { width, height } = sample;
+    const mask = newContext(width, height, true);
+    const size = brush.size * width;
+    const line = points.map((value, at) => value * (at % 2 ? height : width));
+    drawLine(mask, { points: line, size, hardness: 1, opacity: 1 });
+    const found = similarPlace(sample, alphaOf(readAll(mask)), size);
+    return found && { x: found.x / width, y: found.y / height };
+  }
+
+  // ---- Bending.
+
+  readonly warpKind = signal<WarpKind>('arc');
+  // From -100 to 100.
+  readonly bend = signal(50);
+
+  warp(kind: WarpKind, bend: number, merge = false) {
+    const layer = this.target();
+    if (!layer) return;
+    this.warpKind.set(kind);
+    this.bend.set(bend);
+    this.change('Warp', layer.id, () => ({ warp: readyWarp(kind, bend / 100) }), merge);
+  }
+
+  unwarp() {
+    const layer = this.target();
+    if (layer) this.change('Remove the warp', layer.id, () => ({ warp: undefined }));
+  }
+
   // ---- The wand.
 
-  private pictureOf(layer: Art): ImageLayer | undefined {
+  private pictureOf(layer: Art, tool = 'The magic wand'): ImageLayer | undefined {
     if (layer.type === 'image') return layer;
-    this.editor.failure.set('The magic wand works on pictures. For others use a mask.');
+    this.editor.failure.set(`${tool} works on pictures. For others use a mask.`);
     return undefined;
   }
 
@@ -203,7 +339,7 @@ export class PixelTools {
     const target = this.target();
     const layer = target && this.pictureOf(target);
     if (!layer) return;
-    const { x, y } = applyInverse(contentMatrix(layer), at);
+    const { x, y } = toPart(layer, at);
     if (x < 0 || y < 0 || x > 1 || y > 1) return;
     this.addStep('Magic wand', layer, this.wandStep(back ? 'add' : 'cut', x, y));
   }

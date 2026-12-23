@@ -5,7 +5,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { humanize } from '../../order.types';
 import { words } from '../mockup.types';
 import { SHAPES } from './core/art';
+import { WARPS } from './core/warp';
 import { EditorService } from './editor.service';
+import { PenTool } from './pen-tool.service';
 import { PixelTools, type MaskKind } from './pixel-tools.service';
 import { ColorField } from './sections/color-field.component';
 import { MASK_OPS } from './sections/mask-section.component';
@@ -14,13 +16,16 @@ import type { Stage, StageTool } from './stage.component';
 const TOOLS: { tool: StageTool; label: string; hint: string; icon: string }[] = [
   { tool: 'text', label: 'Text', hint: 'Text (T)', icon: 'title' },
   { tool: 'shape', label: 'Shape', hint: 'Shape (U)', icon: 'category' },
+  { tool: 'pen', label: 'Pen', hint: 'Pen (P)', icon: 'timeline' },
   { tool: 'crop', label: 'Crop', hint: 'Crop (C)', icon: 'crop' },
   { tool: 'mask', label: 'Mask', hint: 'Mask (M)', icon: 'gesture' },
   { tool: 'wand', label: 'Magic wand', hint: 'Magic wand (W)', icon: 'auto_fix_high' },
   { tool: 'eraser', label: 'Eraser', hint: 'Eraser (E)', icon: 'cleaning_services' },
   { tool: 'brush', label: 'Brush', hint: 'Brush (B)', icon: 'brush' },
+  { tool: 'retouch', label: 'Heal and clone', hint: 'Heal (J) and clone (S)', icon: 'healing' },
+  { tool: 'warp', label: 'Warp', hint: 'Warp (R)', icon: 'waves' },
 ];
-const MASK_KINDS: MaskKind[] = ['rectangle', 'ellipse', 'lasso'];
+const MASK_KINDS: MaskKind[] = ['rectangle', 'ellipse', 'lasso', 'subject'];
 
 // What the stage shows, and what the pointer does on it.
 @Component({
@@ -37,6 +42,8 @@ export class StageToolbar {
   protected readonly Math = Math;
   protected readonly shapes = SHAPES;
   protected readonly pixels = inject(PixelTools);
+  protected readonly pen = inject(PenTool);
+  protected readonly warps = WARPS;
   protected readonly tools = TOOLS;
   protected readonly maskKinds = MASK_KINDS;
   protected readonly maskOps = MASK_OPS;

@@ -1,5 +1,6 @@
 // The only place that draws layers: for the editor, for the previews and for the print.
 import { shapePath, styleOf, type Text } from './art';
+import { tracePath } from './path';
 import { withClips, type Art, type Layer, type ShapeLayer, type TextLayer } from './document';
 import {
   RasterCache,
@@ -139,7 +140,7 @@ function drawInPlace(context: Context, layer: Art, sources: Sources, scale: numb
   if (!found) return;
   const { content, id } = found;
   const { cache } = sources;
-  if (!layer.pattern && !layer.effects) {
+  if (!layer.pattern && !layer.effects && !layer.warp) {
     if (layer.type === 'image') {
       const picture = cookedPicture(layer, content, scale, cache);
       if (picture) drawPicture(context, layer, picture);
@@ -250,12 +251,23 @@ function drawTile(
 }
 
 function drawShape(context: Context, { shape, width, height }: ShapeLayer) {
-  shapePath(context, shape, width, height);
+  if (shape.kind === 'path') {
+    context.beginPath();
+    tracePath(context, shape, width, height);
+  } else {
+    shapePath(context, shape, width, height);
+  }
   if (shape.fill) {
     context.fillStyle = styleOf(context, shape.fill, width, height);
     context.fill();
   }
-  if (shape.border) {
+  if (shape.border && shape.path && !shape.path.closed) {
+    context.strokeStyle = shape.border.color;
+    context.lineWidth = shape.border.width;
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    context.stroke();
+  } else if (shape.border) {
     // Half of a line is outside of its path, so twice the width ends at the edge.
     context.save();
     context.clip();

@@ -32,6 +32,7 @@ import type { Sources } from './core/draw';
 import { RasterCache } from './core/raster';
 import { noCrop } from './core/settings';
 import {
+  MAX_LAYERS,
   allLayers,
   fullSize,
   emptyDocument,
@@ -66,9 +67,11 @@ import {
   type Point,
 } from './core/geometry';
 import type { TextLayout } from './core/text';
+import { stretchOf } from './core/warp';
 import { current, go, push, startHistory } from './core/history';
 import { DraftChangedError, EditorHome, type Work } from './editor-home';
 import { Fonts } from './fonts';
+import { asPng, importPsd, looksLikePsd } from './picture-import';
 import { Pictures } from './pictures';
 
 const SAVE_AFTER_MS = 1000;
@@ -571,7 +574,9 @@ export class EditorService {
 
   quality(layer: ImageLayer): number {
     const size = this.sizeOf(layer.designId);
-    return size ? Math.floor(dpiOf(fullSize(layer), size)) : 0;
+    const { width, height } = fullSize(layer);
+    const { x, y } = stretchOf(layer.warp);
+    return size ? Math.floor(dpiOf({ width: width * x, height: height * y }, size)) : 0;
   }
 
   readonly cannotGenerate = computed(() => {
@@ -716,22 +721,58 @@ export class EditorService {
 
   // ---- Actions that take a while.
 
-  readonly busy = signal<'' | 'upload' | 'generate'>('');
+  readonly busy = signal<'' | 'upload' | 'generate' | 'subject'>('');
   readonly progress = signal('');
   readonly failure = signal('');
+  // What was different from what somebody may expect.
+  readonly note = signal('');
 
   // Returns whether the picture is on the product now.
   upload(file: File): Promise<boolean> {
     return this.run('upload', async () => {
-      if (file.type !== 'image/png') throw new Error('Choose a PNG file.');
+      this.note.set('');
+      if (await looksLikePsd(file)) {
+        await this.uploadPsd(file);
+        return;
+      }
+      const png = await asPng(file);
       this.progress.set('Uploading and checking the file…');
-      const design = await this.home.upload(file);
+      const design = await this.home.upload(png);
       if (!this.destroyed) this.addDesign(design);
     });
   }
 
+  private async uploadPsd(file: File) {
+    this.progress.set('Reading the Photoshop file…');
+    const side = this.sideName();
+    const count = Object.values(this.work().document.places).reduce(
+      (sum, place) => sum + allLayers(place.layers).length,
+      0,
+    );
+    const { layer, designs, notes } = await importPsd(
+      file,
+      this.area(),
+      MAX_LAYERS - count,
+      (png) => this.home.upload(png),
+      (text) => this.progress.set(text),
+    );
+    if (this.destroyed) return;
+    this.added.update((all) => ({
+      ...all,
+      ...Object.fromEntries(designs.map((design) => [design.id, design])),
+    }));
+    // The layers were made for the size of this side.
+    this.sideName.set(side);
+    const place = commands.add(this.place(), [layer]);
+    if (this.step(`Add ${layer.name}`, this.with(place))) this.select([layer.id]);
+    this.note.set(notes.join(' '));
+  }
+
   // Does one thing at a time, and shows what went wrong.
-  async run(name: 'upload' | 'generate', action: () => Promise<void>): Promise<boolean> {
+  async run(
+    name: 'upload' | 'generate' | 'subject',
+    action: () => Promise<void>,
+  ): Promise<boolean> {
     if (this.busy() || !this.canEdit()) return false;
     this.failure.set('');
     this.busy.set(name);

@@ -18,16 +18,32 @@ export type BrushStep = {
   op: 'add' | 'cut';
   kind: 'brush';
   points: number[];
-  // The size is a part of the width of the layer.
-  brush: { size: number; hardness: number };
+  brush: MaskBrush;
 };
+// The size is a part of the width of the layer.
+export type MaskBrush = { size: number; hardness: number };
 export type WandStep = {
   op: MaskOp;
   kind: 'wand';
   // Takes what looks like this point: only what touches it, or everywhere.
   wand: { x: number; y: number; tolerance: number; everywhere: boolean };
 };
-export type MaskStep = AreaStep | LassoStep | BrushStep | WandStep;
+// Finds what a photo shows in a box around it.
+export type SubjectStep = { op: MaskOp; kind: 'subject'; area: AreaStep['area'] };
+export type MaskStep = AreaStep | LassoStep | BrushStep | WandStep | SubjectStep;
+
+// Paints a part of a picture with another part of it. Healing keeps the light and color around it.
+// The shift goes from a point to the one that is copied.
+export type RetouchStep = {
+  kind: 'clone' | 'heal';
+  points: number[];
+  brush: MaskBrush;
+  shiftX: number;
+  shiftY: number;
+};
+
+// The 4 x 4 control points of a surface: x, y, x, y, row by row, as parts of the box.
+export type Warp = number[];
 
 export type Adjust = {
   // From -100 to 100.
@@ -59,8 +75,10 @@ export type Pattern = { gapX: number; gapY: number; shift: number };
 
 export type PixelSettings = {
   crop?: Crop;
+  retouch?: RetouchStep[];
   mask?: MaskStep[];
   adjust?: Adjust;
+  warp?: Warp;
   effects?: Effects;
   pattern?: Pattern;
 };
@@ -78,6 +96,7 @@ export type Stroke = {
 export type Paint = { width: number; height: number; strokes: Stroke[] };
 
 export const MAX_MASK_STEPS = 500;
+export const MAX_RETOUCHES = 500;
 export const MAX_STROKES = 1000;
 export const MAX_POINTS = 2000;
 export const MAX_CROP = 0.99;
@@ -97,20 +116,41 @@ export const noAdjust: Adjust = {
 };
 export const noEffects: Effects = { blur: 0, outline: null, shadow: null, glow: null };
 
+// Every point where it is without a warp.
+export const flatWarp: Warp = Array.from({ length: 16 }, (_, at) => [
+  (at % 4) / 3,
+  Math.floor(at / 4) / 3,
+]).flat();
+export const isFlat = (warp: Warp) =>
+  warp.every((value, at) => Math.abs(value - flatWarp[at]) < 1e-4);
+
 const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
 
 // Leaves out what changes nothing, so that the layer is plain again.
 export function withPixels<T extends PixelSettings>(layer: T, settings: PixelSettings): T {
-  const { crop, mask, adjust, effects, pattern, ...rest } = { ...layer, ...settings };
+  const { crop, retouch, mask, adjust, warp, effects, pattern, ...rest } = {
+    ...layer,
+    ...settings,
+  };
   return {
     ...rest,
     ...(crop && !same(crop, noCrop) ? { crop } : {}),
+    ...(retouch && retouch.length > 0 ? { retouch } : {}),
     ...(mask && mask.length > 0 ? { mask } : {}),
     ...(adjust && !same(adjust, noAdjust) ? { adjust } : {}),
+    ...(warp && !isFlat(warp) ? { warp } : {}),
     ...(effects && !same(effects, noEffects) ? { effects } : {}),
     ...(pattern ? { pattern } : {}),
   } as T;
 }
 
-export const hasPixels = ({ crop, mask, adjust, effects, pattern }: PixelSettings) =>
-  !!(crop || mask || adjust || effects || pattern);
+export const hasPixels = (layer: PixelSettings) =>
+  !!(
+    layer.crop ||
+    layer.retouch ||
+    layer.mask ||
+    layer.adjust ||
+    layer.warp ||
+    layer.effects ||
+    layer.pattern
+  );

@@ -22,9 +22,14 @@ const (
 var shapeLayer = strings.Replace(layerStart, `"type":"text"`, `"type":"shape"`, 1) +
 	`"shape":{"kind":"star","corner":0,"points":5,"inner":0.5,"fill":` + starFill + `,"border":null}}`
 
+var pathLayer = strings.NewReplacer(
+	`"kind":"star"`, `"kind":"path"`,
+	`"border":null`, `"border":null,"path":{"closed":false,"nodes":[0,0,0,0,0.5,0,1,1,1,0.5,1,1]}`,
+).Replace(shapeLayer)
+
 func TestTextAndShapesComeBackAsTheyWere(t *testing.T) {
 	t.Parallel()
-	for _, layer := range []string{textLayer, shapeLayer} {
+	for _, layer := range []string{textLayer, shapeLayer, pathLayer} {
 		document, err := ParseDocument(documentWith(layer))
 		require.NoError(t, err)
 		again, err := json.Marshal(document)
@@ -49,6 +54,11 @@ func TestTextAndShapesAreReadStrictly(t *testing.T) {
 		"two contents":     {textLayer, `"text":`, `"designId":"d","text":`},
 		"text as a shape":  {textLayer, `"type":"text"`, `"type":"shape"`},
 		"unknown shape":    {shapeLayer, `"star"`, `"heart"`},
+		"path of a star":   {pathLayer, `"path","corner"`, `"star","corner"`},
+		"path without one": {shapeLayer, `"star"`, `"path"`},
+		"one node":         {pathLayer, `,1,1,1,0.5,1,1]`, `]`},
+		"half a node":      {pathLayer, `,1,1]`, `,1]`},
+		"far node":         {pathLayer, `,1,1]`, `,1,11]`},
 		"two points":       {shapeLayer, `"points":5`, `"points":2`},
 		"one stop":         {shapeLayer, `,{"at":1,"color":"#ffffff"}`, ``},
 		"stop outside":     {shapeLayer, `"at":1`, `"at":1.5`},

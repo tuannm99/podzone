@@ -3,6 +3,7 @@ import { MatIconModule } from '@angular/material/icon';
 
 import type { Art } from '../core/document';
 import type { AreaStep, MaskOp, MaskStep } from '../core/settings';
+import { EditorService } from '../editor.service';
 import { PixelTools } from '../pixel-tools.service';
 import { NumberField } from './number-field.component';
 
@@ -17,6 +18,7 @@ const NAMES: Record<MaskStep['kind'], string> = {
   lasso: 'Lasso',
   brush: 'Eraser',
   wand: 'Magic wand',
+  subject: 'Subject',
 };
 const AREA_FIELDS = [
   { field: 'x', label: 'Left (%)', min: -100 },
@@ -43,6 +45,14 @@ type Row = { step: MaskStep; first: number; count: number };
           (click)="pixels.removeBackground()"
         >
           Remove background
+        </button>
+        <button
+          type="button"
+          class="page__toggle"
+          [disabled]="disabled() || !!editor.busy()"
+          (click)="pixels.cutOut()"
+        >
+          Cut out the subject
         </button>
       }
       @for (row of rows(); track row.first) {
@@ -103,7 +113,11 @@ type Row = { step: MaskStep; first: number; count: number };
             />
             Everywhere in the picture
           </label>
-        } @else if (row.step.kind === 'rectangle' || row.step.kind === 'ellipse') {
+        } @else if (
+          row.step.kind === 'rectangle' ||
+          row.step.kind === 'ellipse' ||
+          row.step.kind === 'subject'
+        ) {
           @let area = row.step.area;
           <div class="section__row section__row--two">
             @for (item of areaFields; track item.field) {
@@ -144,6 +158,7 @@ type Row = { step: MaskStep; first: number; count: number };
 export class MaskSection {
   readonly layer = input.required<Art>();
   readonly disabled = input(false);
+  protected readonly editor = inject(EditorService);
   protected readonly pixels = inject(PixelTools);
   protected readonly ops = MASK_OPS;
   protected readonly names = NAMES;

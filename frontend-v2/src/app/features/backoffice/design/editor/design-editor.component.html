@@ -67,6 +67,12 @@
     @if (editor.failure()) {
       <app-error-alert>{{ editor.failure() }}</app-error-alert>
     }
+    @if (editor.note()) {
+      <div class="editor__conflict" role="status">
+        <span>{{ editor.note() }}</span>
+        <app-button variant="stroked" (buttonClick)="editor.note.set('')">Close</app-button>
+      </div>
+    }
     @if (editor.progress()) {
       <p class="editor__hint" role="status">{{ editor.progress() }}</p>
     } @else if (editor.canEdit() && editor.cannotGenerate()) {

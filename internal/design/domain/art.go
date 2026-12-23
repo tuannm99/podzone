@@ -26,6 +26,9 @@ const (
 	shapeLine       = "line"
 	shapePolygon    = "polygon"
 	shapeStar       = "star"
+	shapePath       = "path"
+	numbersPerNode  = 6
+	maxNodes        = 200
 	fillSolid       = "solid"
 	fillLinear      = "linear"
 	fillRadial      = "radial"
@@ -106,6 +109,20 @@ type Shape struct {
 	Inner  float64 `json:"inner"`
 	Fill   *Fill   `json:"fill"`
 	Border *Line   `json:"border"`
+	// Path is only for the kind of that name.
+	Path *Path `json:"path,omitzero"`
+}
+
+// Path is a line of the pen. Each node has six numbers that are parts of the box: its position,
+// and the ends of the handles before and after it.
+type Path struct {
+	Closed bool      `json:"closed"`
+	Nodes  []float64 `json:"nodes"`
+}
+
+func (p *Path) valid() bool {
+	return validPoints(p.Nodes, numbersPerNode, maxUnits) && len(p.Nodes)%numbersPerNode == 0 &&
+		len(p.Nodes) <= maxNodes*numbersPerNode
 }
 
 func between(value float64, low float64, high float64) bool { return value >= low && value <= high }
@@ -146,12 +163,13 @@ func (t Text) check(name string) error {
 }
 
 func (s Shape) check(name string) error {
-	kinds := []string{shapeRectangle, shapeEllipse, shapeLine, shapePolygon, shapeStar}
+	kinds := []string{shapeRectangle, shapeEllipse, shapeLine, shapePolygon, shapeStar, shapePath}
 	if !slices.Contains(kinds, s.Kind) {
 		return invalidf("shape %q has an unknown kind", name)
 	}
 	if !between(s.Corner, 0, maxMillimeters) || s.Points < minPoints || s.Points > maxPoints ||
 		!between(s.Inner, minInnerRadius, maxInnerRadius) ||
+		(s.Path != nil) != (s.Kind == shapePath) || (s.Path != nil && !s.Path.valid()) ||
 		(s.Fill != nil && !s.Fill.valid()) || !s.Border.valid(maxMillimeters) {
 		return invalidf("the settings of shape %q are not valid", name)
 	}

@@ -7,6 +7,7 @@ import { LoadingBlock } from '../../../../shared/ui/loading-block/loading-block.
 import { reorder } from './core/commands';
 import { EditorService, type SaveState } from './editor.service';
 import { LayersPanel } from './layers-panel.component';
+import { PenTool } from './pen-tool.service';
 import { PixelTools } from './pixel-tools.service';
 import { PropertiesPanel } from './properties-panel.component';
 import { Stage } from './stage.component';
@@ -45,7 +46,7 @@ const ARROWS: Record<string, [number, number]> = {
     StageToolbar,
     ViewsPanel,
   ],
-  providers: [PixelTools],
+  providers: [PixelTools, PenTool],
   templateUrl: './design-editor.component.html',
   styleUrls: ['../../page.scss', './design-editor.component.scss'],
   host: {
@@ -58,6 +59,7 @@ const ARROWS: Record<string, [number, number]> = {
 export class DesignEditor {
   protected readonly editor = inject(EditorService);
   private readonly pixels = inject(PixelTools);
+  private readonly pen = inject(PenTool);
   // What went wrong before the design could be opened.
   readonly problem = input<string>();
   // The name of what is in the drawer.
@@ -156,6 +158,7 @@ export class DesignEditor {
     };
     switch (code) {
       case 'KeyZ':
+        if (this.pen.drawing()) return () => this.pen.back();
         return () => (shiftKey ? editor.redo() : editor.undo());
       case 'KeyY':
         return () => editor.redo();
@@ -187,12 +190,19 @@ export class DesignEditor {
       return () => editor.nudge(arrow[0] * step, arrow[1] * step);
     }
     switch (key) {
+      case 'Enter':
+        return this.pen.drawing() ? () => this.pen.finish(false) : undefined;
       case 'Delete':
       case 'Backspace':
+        if (this.pen.drawing()) return () => this.pen.back();
         return () => editor.remove();
       case 'Escape':
         return () => {
           if (stage.cancel()) return;
+          if (this.pen.drawing()) {
+            this.pen.finish(false);
+            return;
+          }
           if (stage.tool() !== 'move') stage.tool.set('move');
           else if (this.panel()) this.panel.set('');
           else editor.select([]);
@@ -221,6 +231,21 @@ export class DesignEditor {
       case 'm':
       case 'M':
         return () => !editor.readOnly() && stage.tool.set('mask');
+      case 'p':
+      case 'P':
+        return () => !editor.readOnly() && stage.tool.set('pen');
+      case 'j':
+      case 'J':
+      case 's':
+      case 'S':
+        return () => {
+          if (editor.readOnly()) return;
+          this.pixels.retouchKind.set(key.toLowerCase() === 'j' ? 'heal' : 'clone');
+          stage.tool.set('retouch');
+        };
+      case 'r':
+      case 'R':
+        return () => !editor.readOnly() && stage.tool.set('warp');
       case '[':
         return () => this.pixels.resize(1 / 1.2);
       case ']':

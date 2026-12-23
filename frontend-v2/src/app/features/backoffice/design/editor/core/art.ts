@@ -33,7 +33,10 @@ export type Text = {
 };
 
 export const SHAPES = ['rectangle', 'ellipse', 'line', 'polygon', 'star'] as const;
-export type ShapeKind = (typeof SHAPES)[number];
+// A path is drawn with the pen and cannot be made of the others.
+export type ShapeKind = (typeof SHAPES)[number] | 'path';
+// Six numbers for each node, as parts of the box: its position and the ends of its two handles.
+export type Path = { closed: boolean; nodes: number[] };
 // Lengths are millimeters. The border is inside of the shape.
 export type Shape = {
   kind: ShapeKind;
@@ -42,6 +45,7 @@ export type Shape = {
   inner: number;
   fill: Fill | null;
   border: Line | null;
+  path?: Path;
 };
 
 export const MAX_TEXT = 500;

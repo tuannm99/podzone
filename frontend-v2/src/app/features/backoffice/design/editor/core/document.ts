@@ -2,7 +2,14 @@
 // millimeters from the top left corner of the place, angles are degrees clockwise.
 // internal/design/domain/document.go reads the same format.
 import type { Shape, Text } from './art';
-import { hasPixels, noCrop, type Crop, type Paint, type PixelSettings } from './settings';
+import {
+  hasPixels,
+  noCrop,
+  type Crop,
+  type Paint,
+  type PixelSettings,
+  type RetouchStep,
+} from './settings';
 
 export const BLENDS = [
   'normal',
@@ -34,13 +41,18 @@ type LayerSettings = {
 };
 type ArtSettings = LayerSettings &
   Box &
-  Omit<PixelSettings, 'crop'> & {
+  Omit<PixelSettings, 'crop' | 'retouch'> & {
     flipX: boolean;
     flipY: boolean;
     // Shows the layer only where the next lower layer without this is.
     clip?: boolean;
   };
-export type ImageLayer = ArtSettings & { type: 'image'; designId: string; crop?: Crop };
+export type ImageLayer = ArtSettings & {
+  type: 'image';
+  designId: string;
+  crop?: Crop;
+  retouch?: RetouchStep[];
+};
 export type TextLayer = ArtSettings & { type: 'text'; text: Text };
 export type ShapeLayer = ArtSettings & { type: 'shape'; shape: Shape };
 export type PaintLayer = ArtSettings & { type: 'paint'; paint: Paint };

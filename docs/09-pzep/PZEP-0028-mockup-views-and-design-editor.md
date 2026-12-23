@@ -3,7 +3,7 @@
 ## Status
 Implementing. Approved by the project owner on 2026-12-23.
 
-Slices 1 to 6 are built. Slice 7 is not.
+Slices 1 to 7 are built.
 
 ## Date
 2026-12-23
@@ -122,11 +122,11 @@ are sheets, with move, resize, text and layers only.
 | Adjust | brightness, contrast, levels, hue, saturation, invert, black and white, color overlay | 6 |
 | Effects | shadow, outline, glow, blur; repeat as a pattern | 6 |
 | Paint | brush with size, hardness and opacity | 6 |
-| Not now | pen, clone and heal, free warp, PSD import, background removal for photos | later |
+| More | pen, clone and heal, free warp, PSD import, background removal for photos | 7 |
 
 Tools change nothing in the uploaded file: a crop, mask or adjustment is a setting of the
 layer and can be undone after a reload. Shortcuts are those of Photoshop where the browser
-allows it: V, T, U, C, B, E, W, Ctrl+Z, Ctrl+J, Ctrl+G, `[` and `]`.
+allows it: V, T, U, P, C, B, E, W, J, S, Ctrl+Z, Ctrl+J, Ctrl+G, `[` and `]`.
 
 Every tool also works with the keyboard and number inputs, as the present editor does.
 
@@ -169,6 +169,28 @@ Every tool also works with the keyboard and number inputs, as the present editor
 - Changed layers are drawn once and kept until a setting changes. The print does the same, so an
   effect does not make every strip slow.
 - The bar below the tools is always there, so that the design does not jump when a tool is chosen.
+
+### As Built In Slice 7
+- Everything runs in the browser, for guests too. No service from outside and no new library is
+  used, and the server only checks the new settings.
+- The pen makes a shape with a fill or a line, or a mask of the selected layer. Points and handles of
+  a selected path can be moved, added, removed, bent and straightened. A path has at most 200 points.
+- Clone copies another part of the same picture. Heal does too, but keeps the light and color around
+  the line. Without a source, heal looks for a part whose surroundings are alike. It cannot invent
+  what is nowhere in the picture.
+- A warp moves the 16 points of a net, with seven ready-made forms. It works on every layer that is
+  not a group. The eraser, masks and the pointer follow the bent layer. The resolution that is
+  checked before a print counts the size that the net reaches.
+- "Cut out the subject" separates colors in a box from those around it (GrabCut), and then decides
+  about hair and soft edges from the full picture. It takes one to two seconds. It is good when the
+  subject has other colors than the background. Where they are alike, parts go missing, and the
+  eraser with "Bring back" repairs them. It does not know what a person or an animal is.
+- A PSD becomes a group with one picture for each layer. Kept are names, order, groups, opacity,
+  hidden layers, clipping, 12 blend modes and masks of pixels. Texts become pictures. Layer styles,
+  adjustment layers and shapes without pixels are left out, and the editor says so. Only RGB and gray
+  with 8 bits are read, at most 300 MB; CMYK, 16 bits and PSB are refused with a reason.
+- Photos can be uploaded as JPEG or WebP. The browser makes a PNG of them, with at most 4500 pixels
+  on the longer side.
 
 ## Part 3: A Service For Designs
 | | Design (new) | Mockup |
@@ -383,7 +405,7 @@ Each one can be used by itself and ends with tests, a browser run and pictures.
 | 4 Guests | public route, session, limits, browser previews, take-over by a store | a visitor designs a mug, signs up, and finds it as a draft in the store |
 | 5 Text and shapes | text, arcs, fonts, shapes, colors | a Vietnamese text on an arc prints as shown |
 | 6 Pixels | crop, masks, wand, eraser, brush, adjustments, effects, patterns | a design with a white background is cleaned and printed without leaving the editor |
-| 7 Later | the "Not now" row, by demand | |
+| 7 More tools | the row "More" | a photo and a Photoshop file are edited with each tool and print as shown |
 
 Inside neck and hood come at the end of slice 2; they need new patterns in the scripts. Its
 photos are rendered while slice 3 is written: ten photos took about 45 minutes for the scenes.
@@ -423,6 +445,7 @@ SRS-MOCKUP-001 would say:
 | AC-10: a guest token opens templates and nothing else | 4 | Integration |
 | AC-11: the work of a guest becomes a draft after signing up | 4 | E2E |
 | AC-12: Mockup away: drafts still save; Design away: approval still works | 1, 3 | E2E |
+| AC-13: a Photoshop file looks the same as in Photoshop, as far as a design has its settings | 7 | Unit; E2E, compared with another reader |
 
 ## Risks
 - Large documents on weak computers. The editor works on previews and uses full files only

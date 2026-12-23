@@ -1,5 +1,6 @@
 // Layers whose pixels change are drawn into a canvas of their own first. These are kept, because
 // they stay the same while a layer is moved, and while the print is drawn strip by strip.
+import { drawLine, newContext, readAll, type Context, type Line } from './canvas';
 import { fullSize, type Art, type ImageLayer, type Size } from './document';
 import {
   adjustPixels,
@@ -13,32 +14,37 @@ import {
   wandRegion,
   type Pixels,
 } from './pixels';
+import { healPixels } from './heal';
+import { subjectMask, findSubject, type Subject } from './subject';
+import { warpBounds, warpPixels } from './warp';
 import {
   noCrop,
-  type BrushStep,
   type Effects,
+  type MaskBrush,
   type MaskStep,
+  type RetouchStep,
   type Stroke,
+  type SubjectStep,
   type WandStep,
+  type Warp,
 } from './settings';
 
-type Context = CanvasRenderingContext2D;
 export type Picture = HTMLImageElement | HTMLCanvasElement;
 
 // The longest side of a kept canvas in the editor. The print has every pixel that it needs.
 const SCREEN_SIDE = 2000;
 const PRINT_SIDE = 12_000;
 const SAMPLE_SIDE = 1000;
-const LEVELS = 24;
 
-// What a wand takes, and the colors of the edge of what it leaves.
-type Wanded = { mask: HTMLCanvasElement; patch: HTMLCanvasElement };
+// What a step takes that looks at the picture, and the colors of the edge of what is left.
+type FoundStep = WandStep | SubjectStep;
+type Found = { mask: HTMLCanvasElement; patch: HTMLCanvasElement };
 
 // Keeps canvases until they have too many pixels together.
 export class RasterCache {
   private readonly kept = new Map<string, HTMLCanvasElement>();
   private readonly ids = new WeakMap<object, number>();
-  private readonly wands = new WeakMap<WandStep, { key: string; found: Wanded }>();
+  private readonly found = new WeakMap<FoundStep, { key: string; found: Found }>();
   private count = 0;
   private pixels = 0;
 
@@ -74,52 +80,16 @@ export class RasterCache {
     return canvas;
   }
 
-  // The part of a picture that a wand takes. It is slow, and steps after it change often.
-  wand(step: WandStep, key: string, make: () => Wanded): Wanded {
-    const kept = this.wands.get(step);
+  peek = (key: string) => this.kept.get(key);
+
+  // It is slow, and steps after it change often.
+  find(step: FoundStep, key: string, make: () => Found): Found {
+    const kept = this.found.get(step);
     if (kept?.key === key) return kept.found;
     const found = make();
-    this.wands.set(step, { key, found });
+    this.found.set(step, { key, found });
     return found;
   }
-}
-
-export function newContext(width: number, height: number, read = false): Context {
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(width));
-  canvas.height = Math.max(1, Math.round(height));
-  const context = canvas.getContext('2d', { willReadFrequently: read })!;
-  context.imageSmoothingQuality = 'high';
-  return context;
-}
-
-const readAll = (context: Context) =>
-  context.getImageData(0, 0, context.canvas.width, context.canvas.height);
-
-// ---- Lines with soft edges.
-
-type Line = { points: number[]; size: number; hardness: number; opacity: number };
-
-// Many lines in each other, from wide to narrow, that together become as opaque as they should.
-export function drawLine(context: Context, { points, size, hardness, opacity }: Line) {
-  context.lineCap = 'round';
-  context.lineJoin = 'round';
-  context.beginPath();
-  context.moveTo(points[0], points[1]);
-  // A line without length would not be seen.
-  if (points.length === 2) context.lineTo(points[0] + size / 1000, points[1]);
-  for (let at = 2; at < points.length; at += 2) context.lineTo(points[at], points[at + 1]);
-  const levels = hardness >= 1 ? 1 : LEVELS;
-  let clear = 1;
-  for (let level = 1; level <= levels; level++) {
-    const at = level / levels;
-    const next = 1 - opacity * at * at * (3 - 2 * at);
-    context.globalAlpha = clear > 0 ? 1 - next / clear : 0;
-    context.lineWidth = size * (levels === 1 ? 1 : 1 - (1 - hardness) * ((level - 1) / levels));
-    context.stroke();
-    clear = next;
-  }
-  context.globalAlpha = 1;
 }
 
 export function drawStrokes(context: Context, strokes: Stroke[]) {
@@ -155,7 +125,10 @@ function pathOfStep(context: Context, step: MaskStep, { width, height }: Size) {
   }
 }
 
-const strokeOf = ({ points, brush }: BrushStep, { width, height }: Size): Line => ({
+const strokeOf = (
+  { points, brush }: { points: number[]; brush: MaskBrush },
+  { width, height }: Size,
+): Line => ({
   points: points.map((value, at) => value * (at % 2 ? height : width)),
   size: brush.size * width,
   hardness: brush.hardness,
@@ -169,11 +142,30 @@ export function sampleOf(picture: Picture): Pixels {
   return readAll(context);
 }
 
-function wandMask(content: Context, step: WandStep, sample: Pixels): Wanded {
-  const pixels = readAll(content);
-  const { width, height } = pixels;
-  const found = wandRegion(sample, step.wand);
-  const { taken, patch } = refineRegion(pixels, sample, found, step.wand.tolerance);
+// The same for the editor and the print, so it is looked for once.
+const subjects = new WeakMap<SubjectStep, { from: Picture; subject: Subject }>();
+
+export function subjectOf(
+  step: SubjectStep,
+  from: Picture,
+  sample = () => sampleOf(from),
+): Subject {
+  const kept = subjects.get(step);
+  if (kept?.from === from) return kept.subject;
+  const subject = findSubject(sample(), step.area);
+  subjects.set(step, { from, subject });
+  return subject;
+}
+
+type Sample = { from: Picture; pixels: () => Pixels };
+
+function find(content: Context, step: FoundStep, { from, pixels }: Sample): Found {
+  const picture = readAll(content);
+  const { width, height } = picture;
+  const { taken, patch } =
+    step.kind === 'wand'
+      ? refineRegion(picture, pixels(), wandRegion(pixels(), step.wand), step.wand.tolerance)
+      : subjectMask(picture, subjectOf(step, from, pixels));
   const [mask, colors] = [newContext(width, height), newContext(width, height)];
   const image = mask.createImageData(width, height);
   for (let at = 0; at < taken.length; at++) image.data[at * 4 + 3] = taken[at];
@@ -182,25 +174,31 @@ function wandMask(content: Context, step: WandStep, sample: Pixels): Wanded {
   return { mask: mask.canvas, patch: colors.canvas };
 }
 
+function sampler(from: Picture): Sample {
+  let small: Pixels | undefined;
+  return { from, pixels: () => (small ??= sampleOf(from)) };
+}
+
 function applyMask(
   content: Context,
   steps: MaskStep[],
   cache: RasterCache,
   key: string,
-  sample: () => Pixels,
+  from: Picture,
 ) {
   const size = { width: content.canvas.width, height: content.canvas.height };
   const mask = newContext(size.width, size.height);
   mask.fillRect(0, 0, size.width, size.height);
-  let small: Pixels | undefined;
+  const sample = sampler(from);
   for (const step of steps) {
     mask.globalCompositeOperation = operations[step.op];
     if (step.kind === 'brush') {
       drawLine(mask, strokeOf(step, size));
-    } else if (step.kind === 'wand') {
-      const found = cache.wand(step, key, () => wandMask(content, step, (small ??= sample())));
+    } else if (step.kind === 'wand' || step.kind === 'subject') {
+      const found = cache.find(step, key, () => find(content, step, sample));
       mask.drawImage(found.mask, 0, 0);
-      if (step.op !== 'cut') continue;
+      // The edge that stays gets the color of what stays.
+      if (step.op !== (step.kind === 'wand' ? 'cut' : 'only')) continue;
       content.globalCompositeOperation = 'source-atop';
       content.drawImage(found.patch, 0, 0);
     } else {
@@ -211,6 +209,58 @@ function applyMask(
   content.globalCompositeOperation = 'destination-in';
   content.drawImage(mask.canvas, 0, 0);
   content.globalCompositeOperation = 'source-over';
+}
+
+// ---- Copying parts of a picture over others.
+
+function retouch(content: Context, step: RetouchStep) {
+  const { width, height } = content.canvas;
+  const line = strokeOf(step, { width, height });
+  // Healing looks at what is around the line.
+  const reach = line.size / 2 + (step.kind === 'heal' ? Math.max(3, line.size * 0.15) : 1);
+  const at = (axis: 0 | 1) => line.points.filter((_, index) => index % 2 === axis);
+  const [xs, ys] = [at(0), at(1)];
+  const left = Math.max(0, Math.floor(Math.min(...xs) - reach));
+  const top = Math.max(0, Math.floor(Math.min(...ys) - reach));
+  const right = Math.min(width, Math.ceil(Math.max(...xs) + reach));
+  const bottom = Math.min(height, Math.ceil(Math.max(...ys) + reach));
+  if (right <= left || bottom <= top) return;
+  // Whole pixels, so that the copy is as sharp as the picture.
+  const shift = { x: Math.round(step.shiftX * width), y: Math.round(step.shiftY * height) };
+  const part = () => newContext(right - left, bottom - top, true);
+  const [source, mask] = [part(), part()];
+  source.drawImage(content.canvas, -left - shift.x, -top - shift.y);
+  mask.translate(-left, -top);
+  drawLine(mask, line);
+  if (step.kind === 'clone') {
+    source.globalCompositeOperation = 'destination-in';
+    source.drawImage(mask.canvas, 0, 0);
+    content.drawImage(source.canvas, left, top);
+    return;
+  }
+  const target = content.getImageData(left, top, right - left, bottom - top);
+  healPixels(target, readAll(source), alphaOf(readAll(mask)));
+  content.putImageData(target, left, top);
+}
+
+// Goes on from the picture before the last step, because steps are added one by one.
+function retouched(
+  picture: Picture,
+  width: number,
+  height: number,
+  steps: RetouchStep[],
+  cache: RasterCache,
+): HTMLCanvasElement {
+  const start = [cache.idOf(picture), Math.round(width), Math.round(height)].join();
+  const keyOf = (count: number) =>
+    [start, ...steps.slice(0, count).map((step) => cache.idOf(step))].join();
+  return cache.get(keyOf(steps.length), () => {
+    const before = cache.peek(keyOf(steps.length - 1));
+    const content = newContext(width, height, true);
+    content.drawImage(before ?? picture, 0, 0, content.canvas.width, content.canvas.height);
+    for (const step of before ? steps.slice(-1) : steps) retouch(content, step);
+    return content.canvas;
+  });
 }
 
 // ---- Effects.
@@ -291,7 +341,7 @@ export function cookedPicture(
   scale: number,
   cache: RasterCache,
 ): Picture | undefined {
-  if (!picture || (!layer.mask && !layer.adjust)) return picture;
+  if (!picture || (!layer.mask && !layer.adjust && !layer.retouch)) return picture;
   const full = fullSize(layer);
   const needed = Math.max(
     (full.width * scale) / picture.width,
@@ -301,14 +351,14 @@ export function cookedPicture(
   const most = cache.exact ? Math.min(needed, PRINT_SIDE / side) : SCREEN_SIDE / side;
   const factor = Math.min(1, most);
   const [width, height] = [picture.width * factor, picture.height * factor];
-  const size = [cache.idOf(picture), Math.round(width), Math.round(height)].join();
+  const base = layer.retouch ? retouched(picture, width, height, layer.retouch, cache) : picture;
+  if (!layer.mask && !layer.adjust) return base;
+  const size = [cache.idOf(base), Math.round(width), Math.round(height)].join();
   const key = [size, cache.idOf(layer.mask), cache.idOf(layer.adjust)].join();
   return cache.get(key, () => {
     const content = newContext(width, height, true);
-    content.drawImage(picture, 0, 0, content.canvas.width, content.canvas.height);
-    if (layer.mask) {
-      applyMask(content, layer.mask, cache, size, () => sampleOf(sample ?? picture));
-    }
+    content.drawImage(base, 0, 0, content.canvas.width, content.canvas.height);
+    if (layer.mask) applyMask(content, layer.mask, cache, size, sample ?? picture);
     if (layer.adjust) adjust(content, layer.adjust);
     return content.canvas;
   });
@@ -337,6 +387,14 @@ export function drawPicture(context: Context, layer: ImageLayer, picture: Pictur
   );
 }
 
+function bend(from: Context, warp: Warp, into: Context, margin: number): Context {
+  const { width, height } = into.canvas;
+  const out = into.createImageData(width, height);
+  warpPixels(readAll(from), warp, out, { left: margin, top: margin });
+  into.putImageData(out, 0, 0);
+  return into;
+}
+
 // The whole layer with everything that belongs to it, and how much is around its box.
 export function rasterOf(
   layer: Art,
@@ -345,11 +403,16 @@ export function rasterOf(
   scale: number,
   cache: RasterCache,
 ): { canvas: HTMLCanvasElement; margin: number } {
-  const margin = reachOf(layer.effects);
-  const { width, height } = layer;
+  const { width, height, warp } = layer;
+  let margin = reachOf(layer.effects);
+  if (warp) {
+    const { left, top, right, bottom } = warpBounds(warp);
+    margin += Math.max(-left * width, (right - 1) * width, -top * height, (bottom - 1) * height);
+  }
   const size = { width: width + 2 * margin, height: height + 2 * margin };
   const perMm = limited(scale, Math.max(size.width, size.height), cache.exact);
-  const settings = [contentId, layer.mask, layer.adjust, layer.effects, layer.crop];
+  const settings = [contentId, layer.mask, layer.adjust, layer.effects, layer.crop, warp];
+  if (layer.type === 'image') settings.push(layer.retouch);
   const key = [...settings.map((item) => cache.idOf(item)), width, height, perMm].join();
   const canvas = cache.get(key, () => {
     // The scale of both directions, after the size was rounded to pixels.
@@ -362,9 +425,10 @@ export function rasterOf(
     };
     let inner: Context;
     if (layer.type === 'image') {
-      inner = draw(margin);
+      inner = draw(warp ? 0 : margin);
       const picture = cookedPicture(layer, content, scale, cache);
       if (picture) drawPicture(inner, layer, picture);
+      if (warp) inner = bend(inner, warp, draw(margin), margin * perMm);
     } else {
       // Without the margin, because the mask is measured by the layer.
       const own = draw(0);
@@ -372,11 +436,12 @@ export function rasterOf(
       content.draw(own);
       own.restore();
       own.resetTransform();
-      if (layer.mask) applyMask(own, layer.mask, cache, key, () => readAll(own));
+      if (layer.mask) applyMask(own, layer.mask, cache, key, own.canvas);
       if (layer.adjust) adjust(own, layer.adjust);
       if (margin === 0 && !layer.effects) return own.canvas;
       inner = draw(margin);
-      inner.drawImage(own.canvas, -width / 2, -height / 2, width, height);
+      if (warp) bend(own, warp, inner, margin * perMm);
+      else inner.drawImage(own.canvas, -width / 2, -height / 2, width, height);
     }
     return layer.effects ? drawEffects(inner, layer.effects, perMm) : inner.canvas;
   });
