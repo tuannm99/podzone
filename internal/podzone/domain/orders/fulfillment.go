@@ -217,14 +217,16 @@ func (f *Fulfillment) Ship(shipment Shipment, now time.Time) error {
 	f.TrackingNumber = strings.TrimSpace(shipment.TrackingNumber)
 	f.TrackingURL = link
 	f.ShipmentNotes = strings.TrimSpace(shipment.Notes)
-	f.DeliveredAt = nil
 	if moving {
 		f.Status = StatusShipped
 		if f.ShippedAt == nil {
 			f.ShippedAt = &now
 		}
 	}
-	if shipment.Status == ShipmentDelivered {
+	switch {
+	case shipment.Status != ShipmentDelivered:
+		f.DeliveredAt = nil
+	case f.DeliveredAt == nil:
 		f.DeliveredAt = &now
 	}
 	return nil
