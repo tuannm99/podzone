@@ -233,7 +233,7 @@ func (w *Worker) render(ctx context.Context, job domain.Job) (string, error) {
 		contentType = "image/png"
 		result, encoded, err = w.printFile(ctx, *design, placement, side)
 	} else {
-		result, encoded, err = w.mockup(ctx, *design, placement, *template, side, job.Color)
+		result, encoded, err = w.mockup(ctx, *design, placement, *template, side, job.Color, job.Scene)
 	}
 	if err != nil {
 		return "", err
@@ -267,13 +267,21 @@ func (w *Worker) mockup(
 	template domain.Template,
 	side domain.TemplateSide,
 	colorName string,
+	sceneName string,
 ) (*image.RGBA, []byte, error) {
 	color, ok := template.Color(colorName)
 	if !ok {
 		return nil, nil, fmt.Errorf("template has no color %q", colorName)
 	}
-	input := domain.MockupInput{Side: side, Placement: placement}
 	baseKey := color.Bases[side.Name]
+	if sceneName != "" {
+		var scene domain.Scene
+		if side, scene, ok = side.In(sceneName); !ok {
+			return nil, nil, fmt.Errorf("template has no scene %q", sceneName)
+		}
+		baseKey = scene.Bases[color.Name]
+	}
+	input := domain.MockupInput{Side: side, Placement: placement}
 	if baseKey == "" {
 		baseKey = side.Layers.Base
 		tint, err := parseHex(color.Hex)

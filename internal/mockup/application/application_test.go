@@ -226,6 +226,94 @@ func (f *fixture) checkPrintArea(key string, side domain.TemplateSide) {
 	assert.InDelta(f.t, 1, across/down, 0.05, "%s %s", key, side.Name)
 }
 
+func TestScenesAreMoreMockupsOfASide(t *testing.T) {
+	f := setup(t)
+	folder := shirtFolder(t)
+	path := filepath.Join(folder, application.ManifestName)
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	var manifest application.Manifest
+	require.NoError(t, json.Unmarshal(data, &manifest))
+	write := func(scenes ...application.ManifestScene) {
+		manifest.Sides[0].Scenes = scenes
+		data, err := json.Marshal(manifest)
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(path, data, 0o600))
+	}
+	front := manifest.Sides[0]
+	// The print area of the scene is further down, so its images can be told apart.
+	scene := application.ManifestScene{
+		Name: "worn", ManifestLayers: front.ManifestLayers, Corners: front.PrintArea.Corners,
+		Bases: map[string]string{"Black": front.Base},
+	}
+	for index := range scene.Corners {
+		scene.Corners[index].Y += 200
+	}
+
+	unknownColor := scene
+	unknownColor.Bases = map[string]string{"Purple": front.Base}
+	write(unknownColor)
+	_, _, err = f.importer.Import(t.Context(), folder)
+	require.ErrorContains(t, err, "Purple")
+	write(scene, scene)
+	_, _, err = f.importer.Import(t.Context(), folder)
+	require.ErrorContains(t, err, "a name of its own")
+
+	write(scene)
+	template, _, err := f.importer.Import(t.Context(), folder)
+	require.NoError(t, err)
+	require.Len(t, template.Sides[0].Scenes, 1)
+	assert.Empty(t, template.Sides[1].Scenes)
+
+	design := f.upload(squarePNG(t, 1000, color.NRGBA{B: 255, A: 255}))
+	revision, err := f.CreateRevision(t.Context(), application.CreateRevisionCmd{
+		Scope: testScope, ProductID: "product_1", TemplateID: template.ID,
+		Placements: []domain.Placement{{
+			Side: "front", DesignID: design.ID, CenterXMM: 152.4, CenterYMM: 50, WidthMM: 100,
+		}},
+	})
+	require.NoError(t, err)
+	_, err = f.RenderRevision(t.Context(), testScope, revision.ID, []string{"White", "Black"})
+	require.NoError(t, err)
+	f.work()
+	rendered, err := f.GetRevision(t.Context(), testScope, revision.ID)
+	require.NoError(t, err)
+	require.Len(t, rendered.Renders, 5)
+	blueAt := func(job domain.Job, x, y int) bool {
+		decoded, _, err := image.Decode(bytes.NewReader(f.store.objects[job.ResultKey]))
+		require.NoError(t, err)
+		r, _, b, _ := decoded.At(x, y).RGBA()
+		return b > 2*r
+	}
+	var sceneJob string
+	for _, job := range rendered.Renders {
+		require.Equal(t, domain.JobDone, job.Status, job.Error)
+		if job.Kind == domain.JobPrint {
+			continue
+		}
+		center := int(front.PrintArea.Corners[0].Y) + 100
+		assert.Equal(t, job.Scene == "", blueAt(job, 1000, center), "%s %q", job.Color, job.Scene)
+		assert.Equal(t, job.Scene == "worn", blueAt(job, 1000, center+200), "%s %q", job.Color, job.Scene)
+		if job.Scene == "worn" && job.Color == "Black" {
+			sceneJob = job.ID
+		}
+	}
+
+	check := func() []string {
+		problems, err := f.CheckRevision(t.Context(), application.CheckRevisionCmd{
+			Scope: testScope, RevisionID: revision.ID, ProductID: "product_1", Colors: []string{"White", "Black"},
+		})
+		require.NoError(t, err)
+		return problems
+	}
+	assert.Empty(t, check())
+	_, err = f.db.Exec(`UPDATE render_jobs SET status = 'failed' WHERE id = $1`, sceneJob)
+	require.NoError(t, err)
+	problems := check()
+	require.Len(t, problems, 1)
+	assert.Contains(t, problems[0], "all mockups yet in Black")
+}
+
 func TestFromUploadToApproval(t *testing.T) {
 	f := setup(t)
 	template, created, err := f.importer.Import(t.Context(), shirtFolder(t))
@@ -265,7 +353,7 @@ func TestFromUploadToApproval(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, problems, 3)
 	assert.Contains(t, problems[0], "Purple")
-	assert.Contains(t, problems[1], "no mockup yet in White")
+	assert.Contains(t, problems[1], "all mockups yet in White")
 	assert.Contains(t, problems[2], "print file")
 	_, err = check(revision.ID, "product_2", "white")
 	require.ErrorIs(t, err, domain.ErrNotFound)
@@ -306,6 +394,7 @@ func TestFromUploadToApproval(t *testing.T) {
 	assert.Len(t, files, 1)
 
 	// 1000 pixels on 10.2 inches are below 100 DPI.
+	f.clock.now = f.clock.now.Add(time.Second)
 	coarse := place(260)
 	_, err = f.RenderRevision(t.Context(), testScope, coarse.ID, []string{"White"})
 	require.NoError(t, err)

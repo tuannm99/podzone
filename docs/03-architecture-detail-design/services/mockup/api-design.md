@@ -23,6 +23,7 @@ request names `tenant_id` and `store_id`.
   token of the session.
 - `RenderRevision` starts missing images and retries failed ones. Repeating it is
   harmless.
+- A mockup of another photo of a side names it in `scene`, which is empty otherwise.
 - There are no events. The client asks again while jobs run.
 - `CheckRevision` keeps the images of a revision that passes, so it needs permission to
   change.

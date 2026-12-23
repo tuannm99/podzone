@@ -38,6 +38,30 @@ type TemplateSide struct {
 	Layers        Layers
 	// DisplacementPx is how far a full-strength value of the map moves the design.
 	DisplacementPx float64
+	// Scenes are more photos of this side. Templates without any keep their content hash.
+	Scenes []Scene `json:",omitempty"`
+}
+
+// Scene shows a side once more, such as worn or on a table. The print area has the
+// same size on the product and another place in the photo.
+type Scene struct {
+	Name           string   `json:"name"`
+	PrintCorners   [4]Point `json:"printCorners"`
+	Layers         Layers   `json:"layers"`
+	DisplacementPx float64  `json:"displacementPx"`
+	// Bases are storage keys of photos used, by color, instead of tinting.
+	Bases map[string]string `json:"bases"`
+}
+
+// In returns the side as the scene shows it.
+func (s TemplateSide) In(name string) (TemplateSide, Scene, bool) {
+	index := slices.IndexFunc(s.Scenes, func(scene Scene) bool { return scene.Name == name })
+	if index < 0 {
+		return TemplateSide{}, Scene{}, false
+	}
+	scene := s.Scenes[index]
+	s.PrintCorners, s.Layers, s.DisplacementPx = scene.PrintCorners, scene.Layers, scene.DisplacementPx
+	return s, scene, true
 }
 
 // Layers are storage keys.

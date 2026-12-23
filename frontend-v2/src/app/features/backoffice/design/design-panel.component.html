@@ -317,20 +317,23 @@
         @if (renders().total === 0) {
           <app-empty-block
             title="No images yet"
-            copy="Generate makes a mockup in every color of the product and one print file for each side."
+            copy="Generate makes mockups in every color of the product and one print file for each side."
           />
         } @else {
           @if (designs.dirty()) {
             <p class="page__note">These images show the placement before your last changes.</p>
           }
           <ul class="design-panel__mockups">
-            @for (render of renders().mockups; track render.side + render.color) {
+            @for (
+              render of renders().mockups;
+              track render.side + '/' + render.scene + '/' + render.color
+            ) {
               <li class="design-panel__mockup">
                 @if (render.url) {
                   <a [href]="render.url" rel="noopener">
                     <img
                       [src]="render.url"
-                      [alt]="'Mockup of the ' + render.side + ' in ' + render.color"
+                      [alt]="'Mockup of the ' + sceneOf(render) + ' in ' + render.color"
                     />
                   </a>
                 } @else {
@@ -343,7 +346,7 @@
                     }
                   </div>
                 }
-                <span>{{ render.color }}, {{ render.side }}</span>
+                <span>{{ render.color }}, {{ sceneOf(render) }}</span>
               </li>
             }
           </ul>

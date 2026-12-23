@@ -86,7 +86,22 @@ CONFIG_PATH=deployments/docker/config/mockup.yml go run ./cmd/mockup-templates i
         ],
         "widthMm": 304.8,
         "heightMm": 406.4
-      }
+      },
+      "scenes": [
+        {
+          "name": "worn",
+          "base": "front-worn-base.png",
+          "mask": "front-worn-mask.png",
+          "shading": "front-worn-shading.png",
+          "displacement": "front-worn-displacement.png",
+          "displacementPx": 12,
+          "corners": [
+            { "x": 760, "y": 560 }, { "x": 1240, "y": 560 },
+            { "x": 1240, "y": 1200 }, { "x": 760, "y": 1200 }
+          ],
+          "bases": { "Black": "front-worn-dark.png" }
+        }
+      ]
     }
   ],
   "colors": [
@@ -96,7 +111,7 @@ CONFIG_PATH=deployments/docker/config/mockup.yml go run ./cmd/mockup-templates i
 }
 ```
 
-- All layers of a side have the same size.
+- All layers have 2000 x 2000 pixels.
 - `base` is the garment in a neutral color. A color tints it, unless it brings its own
   photo in `bases`.
 - `mask` is opaque where the garment is.
@@ -104,6 +119,8 @@ CONFIG_PATH=deployments/docker/config/mockup.yml go run ./cmd/mockup-templates i
 - `displacement` moves the design along folds: red is left to right, green is top to
   bottom, 128 is no movement.
 - `corners` are top left, top right, bottom right and bottom left.
+- `scenes` are optional: more photos of the side. Each gives one more mockup in every color.
+  `corners` show the same print area in that photo, and `bases` name photos by color.
 
 The same content again changes nothing. Other content with the same key becomes a new
 version, and revisions keep the version they were made with.
@@ -111,6 +128,8 @@ version, and revisions keep the version they were made with.
 `import` takes several folders. `deployments/mockup-templates` has the six that Docker dev
 uses: T-shirt, sweatshirt, hoodie, tote bag, mug and poster. They are 3D renders of our own,
 made by `scripts/mockup-templates`, not photos. The print on the mug wraps around it.
+Each side has one scene: clothes worn by an invisible body, the bag on a peg, the mug on a
+desk, the poster in a room.
 
 ## Setup
 

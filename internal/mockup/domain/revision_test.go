@@ -85,24 +85,25 @@ func TestRenderJobHashCoversEverythingThatChangesTheImage(t *testing.T) {
 	t.Parallel()
 	revision := Revision{ID: "r1", Scope: Scope{TenantID: "t", StoreID: "s"}, TemplateID: "template_1"}
 	placement := Placement{Side: "front", DesignID: "d", CenterXMM: 1, CenterYMM: 2, WidthMM: 3}
-	base := NewRenderJob("a", JobMockup, revision, placement, "White", "sha")
+	base := NewRenderJob("a", JobMockup, revision, placement, "White", "", "sha")
 
 	// Another revision and another job id give the same image.
 	again := revision
 	again.ID = "r2"
-	assert.Equal(t, base.InputHash, NewRenderJob("b", JobMockup, again, placement, "White", "sha").InputHash)
+	assert.Equal(t, base.InputHash, NewRenderJob("b", JobMockup, again, placement, "White", "", "sha").InputHash)
 
 	moved, otherTemplate, otherStore := placement, revision, revision
 	moved.RotationDegrees = 0.5
 	otherTemplate.TemplateID = "template_2"
 	otherStore.Scope.StoreID = "s2"
 	for name, job := range map[string]Job{
-		"kind":      NewRenderJob("a", JobPrint, revision, placement, "White", "sha"),
-		"placement": NewRenderJob("a", JobMockup, revision, moved, "White", "sha"),
-		"color":     NewRenderJob("a", JobMockup, revision, placement, "Black", "sha"),
-		"design":    NewRenderJob("a", JobMockup, revision, placement, "White", "sha2"),
-		"template":  NewRenderJob("a", JobMockup, otherTemplate, placement, "White", "sha"),
-		"store":     NewRenderJob("a", JobMockup, otherStore, placement, "White", "sha"),
+		"kind":      NewRenderJob("a", JobPrint, revision, placement, "White", "", "sha"),
+		"placement": NewRenderJob("a", JobMockup, revision, moved, "White", "", "sha"),
+		"color":     NewRenderJob("a", JobMockup, revision, placement, "Black", "", "sha"),
+		"scene":     NewRenderJob("a", JobMockup, revision, placement, "White", "worn", "sha"),
+		"design":    NewRenderJob("a", JobMockup, revision, placement, "White", "", "sha2"),
+		"template":  NewRenderJob("a", JobMockup, otherTemplate, placement, "White", "", "sha"),
+		"store":     NewRenderJob("a", JobMockup, otherStore, placement, "White", "", "sha"),
 	} {
 		assert.NotEqual(t, base.InputHash, job.InputHash, name)
 	}

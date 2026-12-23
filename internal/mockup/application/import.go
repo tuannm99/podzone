@@ -52,14 +52,29 @@ type Manifest struct {
 
 // ManifestSide names files in the folder.
 type ManifestSide struct {
-	Name         string `json:"name"`
+	Name string `json:"name"`
+	ManifestLayers
+	PrintArea ManifestPrintArea `json:"printArea"`
+	Scenes    []ManifestScene   `json:"scenes,omitempty"`
+}
+
+type ManifestLayers struct {
 	Base         string `json:"base"`
 	Mask         string `json:"mask"`
 	Shading      string `json:"shading"`
 	Displacement string `json:"displacement"`
 	// DisplacementPx is how far the map moves the design at most.
-	DisplacementPx float64           `json:"displacementPx"`
-	PrintArea      ManifestPrintArea `json:"printArea"`
+	DisplacementPx float64 `json:"displacementPx"`
+}
+
+// ManifestScene is one more photo of a side.
+type ManifestScene struct {
+	Name string `json:"name"`
+	ManifestLayers
+	// Corners show where the print area of the side is in this photo.
+	Corners [4]domain.Point `json:"corners"`
+	// Bases name a photo in a color, by the name of the color.
+	Bases map[string]string `json:"bases,omitempty"`
 }
 
 type ManifestPrintArea struct {
@@ -151,6 +166,25 @@ func readTemplate(root *os.Root) (*domain.Template, []templateFile, error) {
 		files = append(files, *file)
 		return file.key, nil
 	}
+	addLayers := func(source ManifestLayers) (domain.Layers, error) {
+		var layers domain.Layers
+		for _, layer := range []struct {
+			name string
+			key  *string
+			mask bool
+		}{
+			{source.Base, &layers.Base, false},
+			{source.Mask, &layers.Mask, true},
+			{source.Shading, &layers.Shading, false},
+			{source.Displacement, &layers.Displacement, false},
+		} {
+			var err error
+			if *layer.key, err = add(layer.name, layer.mask); err != nil {
+				return domain.Layers{}, err
+			}
+		}
+		return layers, nil
+	}
 	for _, source := range manifest.Sides {
 		side := domain.TemplateSide{
 			Name: source.Name, ImageWidth: MockupSize, ImageHeight: MockupSize,
@@ -158,19 +192,23 @@ func readTemplate(root *os.Root) (*domain.Template, []templateFile, error) {
 			PrintWidthMM: source.PrintArea.WidthMM, PrintHeightMM: source.PrintArea.HeightMM,
 			DisplacementPx: source.DisplacementPx,
 		}
-		for _, layer := range []struct {
-			name string
-			key  *string
-			mask bool
-		}{
-			{source.Base, &side.Layers.Base, false},
-			{source.Mask, &side.Layers.Mask, true},
-			{source.Shading, &side.Layers.Shading, false},
-			{source.Displacement, &side.Layers.Displacement, false},
-		} {
-			if *layer.key, err = add(layer.name, layer.mask); err != nil {
+		if side.Layers, err = addLayers(source.ManifestLayers); err != nil {
+			return nil, nil, err
+		}
+		for _, source := range source.Scenes {
+			scene := domain.Scene{
+				Name: source.Name, PrintCorners: source.Corners, DisplacementPx: source.DisplacementPx,
+				Bases: map[string]string{},
+			}
+			if scene.Layers, err = addLayers(source.ManifestLayers); err != nil {
 				return nil, nil, err
 			}
+			for color, name := range source.Bases {
+				if scene.Bases[color], err = add(name, false); err != nil {
+					return nil, nil, err
+				}
+			}
+			side.Scenes = append(side.Scenes, scene)
 		}
 		template.Sides = append(template.Sides, side)
 	}
@@ -293,13 +331,21 @@ func (m Manifest) check() error {
 			}
 		}
 	}
+	for _, side := range m.Sides {
+		for _, scene := range side.Scenes {
+			for name := range scene.Bases {
+				if !slices.ContainsFunc(m.Colors, func(color ManifestColor) bool {
+					return strings.TrimSpace(color.Name) == name
+				}) {
+					return fmt.Errorf("scene %q of side %q has a photo of unknown color %q", scene.Name, side.Name, name)
+				}
+			}
+		}
+	}
 	return nil
 }
 
 func (s ManifestSide) check() error {
-	if s.DisplacementPx < 0 || s.DisplacementPx > maxDisplacement {
-		return fmt.Errorf("displacementPx must be between 0 and %d", maxDisplacement)
-	}
 	area := s.PrintArea
 	if area.WidthMM < 10 || area.HeightMM < 10 {
 		return errors.New("the print area needs at least 10 x 10 mm")
@@ -308,12 +354,32 @@ func (s ManifestSide) check() error {
 	if float64(size.X)*float64(size.Y) > maxPrintPixels {
 		return fmt.Errorf("the print file would have more than %d million pixels", maxPrintPixels/1_000_000)
 	}
-	for index, corner := range area.Corners {
+	if err := checkPhoto(s.DisplacementPx, area.Corners); err != nil {
+		return err
+	}
+	names := make([]string, 0, len(s.Scenes))
+	for _, scene := range s.Scenes {
+		if !nameKey.MatchString(scene.Name) || slices.Contains(names, scene.Name) {
+			return fmt.Errorf("scene %q needs a name of its own in lower case", scene.Name)
+		}
+		names = append(names, scene.Name)
+		if err := checkPhoto(scene.DisplacementPx, scene.Corners); err != nil {
+			return fmt.Errorf("scene %q: %w", scene.Name, err)
+		}
+	}
+	return nil
+}
+
+func checkPhoto(displacementPx float64, corners [4]domain.Point) error {
+	if displacementPx < 0 || displacementPx > maxDisplacement {
+		return fmt.Errorf("displacementPx must be between 0 and %d", maxDisplacement)
+	}
+	for index, corner := range corners {
 		if corner.X < 0 || corner.Y < 0 || corner.X > MockupSize || corner.Y > MockupSize {
 			return errors.New("the corners of the print area must be in the photo")
 		}
 		// Clockwise on a screen, and without a dent.
-		next, after := area.Corners[(index+1)%4], area.Corners[(index+2)%4]
+		next, after := corners[(index+1)%4], corners[(index+2)%4]
 		turn := (next.X-corner.X)*(after.Y-next.Y) - (next.Y-corner.Y)*(after.X-next.X)
 		if !(turn > 1) || math.IsInf(turn, 0) {
 			return errors.New("the corners must be top left, top right, bottom right and bottom left")

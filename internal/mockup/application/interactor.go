@@ -287,22 +287,24 @@ func (i *Interactor) RenderRevision(
 		return nil, err
 	}
 	jobs := make([]domain.Job, 0, len(revision.Placements)*(len(names)+1))
-	add := func(kind string, placement domain.Placement, color string) error {
+	add := func(kind string, placement domain.Placement, color string, scene string) error {
 		jobID, err := i.ids.NewID("job")
 		if err != nil {
 			return err
 		}
 		sha256 := designs[placement.DesignID].Image.SHA256
-		jobs = append(jobs, domain.NewRenderJob(jobID.String(), kind, *revision, placement, color, sha256))
+		jobs = append(jobs, domain.NewRenderJob(jobID.String(), kind, *revision, placement, color, scene, sha256))
 		return nil
 	}
 	for _, placement := range revision.Placements {
-		for _, name := range names {
-			if err := add(domain.JobMockup, placement, name); err != nil {
-				return nil, err
+		for _, scene := range scenesOf(*template, placement.Side) {
+			for _, name := range names {
+				if err := add(domain.JobMockup, placement, name, scene); err != nil {
+					return nil, err
+				}
 			}
 		}
-		if err := add(domain.JobPrint, placement, ""); err != nil {
+		if err := add(domain.JobPrint, placement, "", ""); err != nil {
 			return nil, err
 		}
 	}
@@ -319,7 +321,7 @@ func (i *Interactor) PrintFiles(ctx context.Context, scope domain.Scope, id stri
 	}
 	files := make([]domain.Job, 0, len(revision.Placements))
 	for _, placement := range revision.Placements {
-		file, ok := revision.finished(domain.JobPrint, placement.Side, "")
+		file, ok := revision.finished(domain.JobPrint, placement.Side, "", "")
 		if !ok {
 			return nil, &domain.PreconditionError{Message: "the print files are not ready"}
 		}
@@ -355,20 +357,24 @@ func (i *Interactor) CheckRevision(ctx context.Context, cmd CheckRevisionCmd) ([
 			))
 		}
 		var missing []string
+		scenes := scenesOf(*template, placement.Side)
 		for _, color := range colors {
-			if _, ok := revision.finished(domain.JobMockup, placement.Side, color); !ok {
+			if slices.ContainsFunc(scenes, func(scene string) bool {
+				_, ok := revision.finished(domain.JobMockup, placement.Side, color, scene)
+				return !ok
+			}) {
 				missing = append(missing, color)
 			}
 		}
 		if len(missing) > 0 {
 			problems = append(problems, fmt.Sprintf(
-				"side %q has no mockup yet in %s", placement.Side, strings.Join(missing, ", "),
+				"side %q does not have all mockups yet in %s", placement.Side, strings.Join(missing, ", "),
 			))
 		}
-		if _, ok := revision.finished(domain.JobPrint, placement.Side, ""); !ok {
+		if _, ok := revision.finished(domain.JobPrint, placement.Side, "", ""); !ok {
 			problems = append(problems, fmt.Sprintf("the print file of side %q is not ready", placement.Side))
 		}
-		images += len(colors) + 1
+		images += len(colors)*len(scenes) + 1
 	}
 	if len(problems) > 0 {
 		return problems, nil
@@ -380,14 +386,25 @@ func (i *Interactor) CheckRevision(ctx context.Context, cmd CheckRevisionCmd) ([
 	return nil, err
 }
 
-func (r RenderedRevision) finished(kind string, side string, color string) (domain.Job, bool) {
+func (r RenderedRevision) finished(kind, side, color, scene string) (domain.Job, bool) {
 	index := slices.IndexFunc(r.Renders, func(job domain.Job) bool {
-		return job.Kind == kind && job.Side == side && job.Color == color && job.Status == domain.JobDone
+		return job.Kind == kind && job.Side == side && job.Color == color && job.Scene == scene &&
+			job.Status == domain.JobDone
 	})
 	if index < 0 {
 		return domain.Job{}, false
 	}
 	return r.Renders[index], true
+}
+
+// scenesOf returns the names of all photos of a side. The empty one is the side itself.
+func scenesOf(template domain.Template, sideName string) []string {
+	names := []string{""}
+	side, _ := template.Side(sideName)
+	for _, scene := range side.Scenes {
+		names = append(names, scene.Name)
+	}
+	return names
 }
 
 // templateColors returns the names as the template writes them, each once.

@@ -77,9 +77,10 @@ const PLACEMENT = {
   rotationDegrees: 0,
 };
 
-const render = (kind: string, color: string, status: string, error = '') => ({
+const render = (kind: string, color: string, status: string, error = '', scene = '') => ({
   kind,
   side: 'front',
+  scene,
   color,
   status,
   error,
@@ -243,8 +244,11 @@ describe('design tab', () => {
     expect(button('Approve').disabled).toBe(true);
     button('Try again').click();
     // The placement did not change, so there is no other revision.
-    await answer('POST', '/revisions/r1:render', READY);
+    const worn = render('mockup', 'Black', 'done', '', 'worn');
+    await answer('POST', '/revisions/r1:render', revision('r1', ...READY.renders, worn));
     expect(root().querySelector('img[alt="Mockup of the front in Black"]')).toBeTruthy();
+    expect(root().querySelector('img[alt="Mockup of the front, worn in Black"]')).toBeTruthy();
+    expect(text()).toContain('Black, front, worn');
 
     button('Approve').click();
     const approval = await answer('POST', '/graphql', {

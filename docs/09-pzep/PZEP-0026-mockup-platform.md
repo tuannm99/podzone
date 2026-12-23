@@ -2,7 +2,8 @@
 
 ## Status
 Implemented — approved on 2026-12-22. Run on the Docker dev stack on
-2026-12-23. The six templates are 3D renders of our own, not photos.
+2026-12-23. The six templates are 3D renders of our own, not photos. Scenes were
+approved and added on 2026-12-23.
 
 Decided with the approval: SeaweedFS is the object storage of Docker dev.
 
@@ -37,7 +38,7 @@ upload, no file storage and no image. A partner cannot be given anything to prin
 ## Non-Goals
 - Connections to print partners or sales channels. Files are downloaded and sent
   by hand.
-- Photos of people, folds that need 3D, video, AI backgrounds.
+- Photos of people, video, AI backgrounds.
 - Several designs or text on one side.
 - Templates uploaded by merchants, or a screen to manage templates.
 - CMYK, embroidery, other print methods.
@@ -78,6 +79,15 @@ own base photo, since tinting a white shirt black looks wrong.
 Templates are imported with a command from a folder with a manifest. The manifest
 must name the source and license of the photos; without them the import fails. A
 changed template is a new version, and old versions stay usable.
+
+### Scenes
+A side can have more photos, called scenes: a shirt as it is worn, a mug on a desk. A
+scene has its own layers and corners, and its own photos of dark colors. The size of the
+print area stays that of the side, so one placement fits every photo.
+
+Generate makes the mockups of all scenes, and approval needs all of them. The editor and
+the print file use the side only. The samples show clothes worn by an invisible body;
+photos of people remain a non-goal.
 
 ### Design
 PNG with sRGB color, at most 50 MB and 100 million pixels. The browser uploads
@@ -203,7 +213,7 @@ ones names a tenant and store.
 | `ListDesigns`, `GetDesign` | `store_config:read` | |
 | `CreateRevision` | `store_config:update` | product, template version, placements |
 | `ListRevisions`, `GetRevision` | `store_config:read` | with render status and image URLs |
-| `RenderRevision` | `store_config:update` | colors; repeats are harmless |
+| `RenderRevision` | `store_config:update` | colors; repeats are harmless. A mockup of a scene names it in `Render.scene` |
 | `GetPrintFiles` | `store:read` | download URLs |
 | `CheckRevision` | `store_config:update` | gRPC only, called by Backoffice with the user's token. It changes something: images of a revision that passes are kept |
 
@@ -221,6 +231,8 @@ New database `mockup`. Every table except the template ones has `tenant_id` and
 | `design_revisions`, `design_placements` | immutable |
 | `render_jobs` | kind, input hash, status, attempts, lease, result key, error. Unique `(tenant_id, input_hash)` |
 | `revision_renders`, `render_turns` | added while building: the jobs of a revision, and which workspace is next |
+
+Scenes add `mockup_template_sides.scenes` (JSON) and `render_jobs.scene`.
 
 Backoffice adds `approved_design_revision_id` to `products` and
 `design_revision_id` to `customer_order_lines`.

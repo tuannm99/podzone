@@ -862,6 +862,10 @@
         },
         "url": {
           "type": "string"
+        },
+        "scene": {
+          "type": "string",
+          "description": "Such as worn or desk. Empty for print files and the photo that the editor shows."
         }
       }
     },

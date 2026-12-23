@@ -36,6 +36,7 @@ type templateSideRow struct {
 	PrintHeightMM  float64 `db:"print_height_mm"`
 	Layers         []byte  `db:"layers"`
 	DisplacementPx float64 `db:"displacement_px"`
+	Scenes         []byte  `db:"scenes"`
 }
 
 type templateColorRow struct {
@@ -96,14 +97,18 @@ func insertTemplate(ctx context.Context, tx *sqlx.Tx, template domain.Template) 
 		if err != nil {
 			return err
 		}
+		scenes, err := toJSON(append([]domain.Scene{}, side.Scenes...))
+		if err != nil {
+			return err
+		}
 		if _, err := execBuilder(ctx, tx, psql.Insert("mockup_template_sides").
 			Columns(
 				"template_id", "name", "position", "image_width", "image_height", "print_corners",
-				"print_width_mm", "print_height_mm", "layers", "displacement_px",
+				"print_width_mm", "print_height_mm", "layers", "displacement_px", "scenes",
 			).
 			Values(
 				template.ID, side.Name, position, side.ImageWidth, side.ImageHeight, corners,
-				side.PrintWidthMM, side.PrintHeightMM, layers, side.DisplacementPx,
+				side.PrintWidthMM, side.PrintHeightMM, layers, side.DisplacementPx, scenes,
 			)); err != nil {
 			return err
 		}
@@ -172,6 +177,9 @@ func (r *Repository) withParts(ctx context.Context, rows []templateRow) ([]domai
 			return nil, err
 		}
 		if err := json.Unmarshal(row.Layers, &side.Layers); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(row.Scenes, &side.Scenes); err != nil {
 			return nil, err
 		}
 		template := byID[row.TemplateID]

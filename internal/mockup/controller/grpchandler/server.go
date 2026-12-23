@@ -356,7 +356,8 @@ func (s *Server) revision(
 	}
 	for _, job := range revision.Renders {
 		converted := &pbmockupv1.Render{
-			Kind: job.Kind, Side: job.Side, Color: job.Color, Status: job.Status, Error: job.Error,
+			Kind: job.Kind, Side: job.Side, Color: job.Color, Scene: job.Scene,
+			Status: job.Status, Error: job.Error,
 		}
 		if job.Status == domain.JobDone {
 			if converted.Url, err = s.renderURL(ctx, job); err != nil {
@@ -373,7 +374,11 @@ func (s *Server) renderURL(ctx context.Context, job domain.Job) (string, error) 
 		return s.objects.DownloadURL(ctx, job.ResultKey, "print-"+job.Side+".png")
 	}
 	color := strings.ReplaceAll(strings.ToLower(job.Color), " ", "-")
-	return s.objects.DownloadURL(ctx, job.ResultKey, "mockup-"+job.Side+"-"+color+".jpg")
+	photo := job.Side
+	if job.Scene != "" {
+		photo += "-" + job.Scene
+	}
+	return s.objects.DownloadURL(ctx, job.ResultKey, "mockup-"+photo+"-"+color+".jpg")
 }
 
 func (s *Server) statusOf(err error) error {

@@ -216,6 +216,8 @@ message Render {
   string status = 4;
   string error = 5;
   string url = 6;
+  // Such as worn or desk. Empty for print files and the photo that the editor shows.
+  string scene = 7;
 }
 
 message Revision {

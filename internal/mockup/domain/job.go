@@ -34,6 +34,8 @@ type Job struct {
 	RevisionID string
 	Side       string
 	Color      string
+	// Scene is empty for the photo of the side itself.
+	Scene      string
 	Status     string
 	Attempts   int
 	LeaseToken string
@@ -51,26 +53,33 @@ func NewCheckJob(id string, design Design) Job {
 	}
 }
 
-// NewRenderJob describes the image of one placement. color is empty for a print file.
+// NewRenderJob describes the image of one placement. color and scene are empty for a print
+// file.
 func NewRenderJob(
 	id string,
 	kind string,
 	revision Revision,
 	placement Placement,
 	color string,
+	scene string,
 	designSHA256 string,
 ) Job {
+	parts := []any{
+		kind, RendererVersion, revision.Scope.StoreID, revision.TemplateID, placement, color, designSHA256,
+	}
+	if scene != "" {
+		parts = append(parts, scene)
+	}
 	return Job{
-		ID:    id,
-		Scope: revision.Scope,
-		Kind:  kind,
-		InputHash: hashOf(
-			kind, RendererVersion, revision.Scope.StoreID, revision.TemplateID, placement, color, designSHA256,
-		),
+		ID:         id,
+		Scope:      revision.Scope,
+		Kind:       kind,
+		InputHash:  hashOf(parts...),
 		DesignID:   placement.DesignID,
 		RevisionID: revision.ID,
 		Side:       placement.Side,
 		Color:      color,
+		Scene:      scene,
 	}
 }
 

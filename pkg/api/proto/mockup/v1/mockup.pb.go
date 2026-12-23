@@ -1061,9 +1061,11 @@ type Render struct {
 	// Empty for print files.
 	Color string `protobuf:"bytes,3,opt,name=color,proto3" json:"color,omitempty"`
 	// queued, running, done or failed.
-	Status        string `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
-	Error         string `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
-	Url           string `protobuf:"bytes,6,opt,name=url,proto3" json:"url,omitempty"`
+	Status string `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
+	Error  string `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
+	Url    string `protobuf:"bytes,6,opt,name=url,proto3" json:"url,omitempty"`
+	// Such as worn or desk. Empty for print files and the photo that the editor shows.
+	Scene         string `protobuf:"bytes,7,opt,name=scene,proto3" json:"scene,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1136,6 +1138,13 @@ func (x *Render) GetError() string {
 func (x *Render) GetUrl() string {
 	if x != nil {
 		return x.Url
+	}
+	return ""
+}
+
+func (x *Render) GetScene() string {
+	if x != nil {
+		return x.Scene
 	}
 	return ""
 }
@@ -1918,14 +1927,15 @@ const file_mockup_v1_mockup_proto_rawDesc = "" +
 	"\vcenter_y_mm\x18\x04 \x01(\x01R\tcenterYMm\x12\x19\n" +
 	"\bwidth_mm\x18\x05 \x01(\x01R\awidthMm\x12)\n" +
 	"\x10rotation_degrees\x18\x06 \x01(\x01R\x0frotationDegrees\x12\x10\n" +
-	"\x03dpi\x18\a \x01(\x01R\x03dpi\"\x86\x01\n" +
+	"\x03dpi\x18\a \x01(\x01R\x03dpi\"\x9c\x01\n" +
 	"\x06Render\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
 	"\x04side\x18\x02 \x01(\tR\x04side\x12\x14\n" +
 	"\x05color\x18\x03 \x01(\tR\x05color\x12\x16\n" +
 	"\x06status\x18\x04 \x01(\tR\x06status\x12\x14\n" +
 	"\x05error\x18\x05 \x01(\tR\x05error\x12\x10\n" +
-	"\x03url\x18\x06 \x01(\tR\x03url\"\xf2\x01\n" +
+	"\x03url\x18\x06 \x01(\tR\x03url\x12\x14\n" +
+	"\x05scene\x18\a \x01(\tR\x05scene\"\xf2\x01\n" +
 	"\bRevision\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +

@@ -60,6 +60,8 @@ export type Placement = {
 export type Render = {
   kind: 'mockup' | 'print';
   side: string;
+  // Another photo of the side, such as `worn`; empty for the main one.
+  scene: string;
   color: string;
   status: 'queued' | 'running' | 'done' | 'failed';
   error: string;

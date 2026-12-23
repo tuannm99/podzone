@@ -110,7 +110,7 @@ func renderJobs(revision domain.Revision, prefix string, count int) []domain.Job
 	for index := range count {
 		jobs = append(jobs, domain.NewRenderJob(
 			fmt.Sprintf("job_%s_%d", prefix, index), domain.JobMockup, revision, revision.Placements[0],
-			fmt.Sprintf("Color %d", index), "sha",
+			fmt.Sprintf("Color %d", index), "", "sha",
 		))
 	}
 	return jobs

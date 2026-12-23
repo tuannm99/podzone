@@ -12,6 +12,8 @@ and print files itself.
 - Saving a placement makes a revision, which never changes.
 - The mockup and the print file come from the same placement. A print file has the
   exact size of the print area at 300 DPI and a transparent background.
+- A side can have more photos, such as a shirt as it is worn. Each of them gives one more
+  mockup in every color, from the same placement.
 - A revision can be approved for a product only when the template shows the color of
   every active variant, all images are ready, and no side is below the minimum
   resolution.

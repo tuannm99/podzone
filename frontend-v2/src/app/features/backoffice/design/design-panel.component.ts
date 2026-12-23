@@ -104,6 +104,8 @@ export class DesignPanel {
     return '';
   });
 
+  protected readonly sceneOf = (render: Render) =>
+    [render.side, render.scene].filter(Boolean).join(', ');
   protected readonly renders = computed(() => {
     const all = this.designs.revision()?.renders ?? [];
     return {
