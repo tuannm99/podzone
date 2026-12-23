@@ -273,7 +273,7 @@ function Header({
   );
 }
 
-function Notice({ role, children }: { role: "alert" | "status"; children: ReactNode }) {
+export function Notice({ role, children }: { role: "alert" | "status"; children: ReactNode }) {
   return (
     <div
       role={role}

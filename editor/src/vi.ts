@@ -62,6 +62,8 @@ export const vi = {
   // The page.
   "Opening the editor…": "Đang mở trình thiết kế…",
   "Loading…": "Đang tải…",
+  "You are signed out. Sign in in a new window, then go on here.":
+    "Bạn đã bị đăng xuất. Hãy đăng nhập ở cửa sổ mới rồi làm tiếp ở đây.",
   "Try again": "Thử lại",
   Close: "Đóng",
   Panels: "Các bảng",

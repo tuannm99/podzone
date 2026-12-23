@@ -56,3 +56,4 @@ The owner asked for work without questions until 9:00 (UTC+7), with each decisio
 | 33 | Images are made and approved in the editor. The product page and the order show them with the print files | One place to approve, next to what is approved |
 | 34 | Designs without a draft, from before there were drafts, are not supported in the new editor | On metap each revision comes from a design |
 | 35 | The old editor in `frontend-v2` stays until the old services go | It works with these services only |
+| 36 | When a session ends, the editor stays open and asks to sign in in another window | Going to the sign-in page would lose what is not saved yet |

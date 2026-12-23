@@ -1,12 +1,13 @@
 import { useAuth } from "@metap/platform-ui";
-import { Button, Spinner } from "@metap/ui";
+import { Button, Spinner, buttonVariants } from "@metap/ui";
 import { useSignals } from "@preact/signals-react/runtime";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { t } from "../texts";
 import { makeDesk } from "../ui/context";
-import { DesignEditor, leaveEditor, usePanel } from "../ui/DesignEditor";
+import { DesignEditor, Notice, leaveEditor, usePanel } from "../ui/DesignEditor";
 import { Generator } from "./generate";
 import { ImagesDrawer } from "./ImagesDrawer";
 import { Library } from "./Library";
@@ -20,14 +21,17 @@ export const toLogin = () =>
 export function ProductPage() {
   const { id = "" } = useParams();
   const { status } = useAuth();
+  // A session that ends later must not take the work away that is not saved yet.
+  const [entered, setEntered] = useState(false);
+  if (status === "authenticated" && !entered) setEntered(true);
   useEffect(() => {
-    if (status === "anonymous") window.location.replace(toLogin());
-  }, [status]);
-  if (status !== "authenticated") return <Spinner />;
-  return <ProductEditor key={id} id={id} />;
+    if (status === "anonymous" && !entered) window.location.replace(toLogin());
+  }, [status, entered]);
+  if (!entered) return <Spinner />;
+  return <ProductEditor key={id} id={id} signedOut={status === "anonymous"} />;
 }
 
-function ProductEditor({ id }: { id: string }) {
+function ProductEditor({ id, signedOut }: { id: string; signedOut: boolean }) {
   useSignals();
   const [{ home, desk, generator }] = useState(() => {
     const home = new StoreHome(id);
@@ -38,12 +42,33 @@ function ProductEditor({ id }: { id: string }) {
   useEffect(() => home.images.watch(), [home]);
 
   const { editor } = desk;
+  // Something was saved, or nothing has to be: look whether the session is back.
+  const queryClient = useQueryClient();
+  const saved = editor.saveState.value === "saved";
+  useEffect(() => {
+    if (signedOut && saved) void queryClient.refetchQueries({ queryKey: ["currentUser"] });
+  }, [signedOut, saved, queryClient]);
   // A page of the app in `web/`.
-  const product = `/records/pod.products/${encodeURIComponent(id)}`;
+  const product = `/records/pod.products/${encodeURIComponent(id)}?tab=design`;
   return (
     <DesignEditor
       desk={desk}
       makesPhotos
+      notices={
+        signedOut && (
+          <Notice role="alert">
+            {t("You are signed out. Sign in in a new window, then go on here.")}
+            <a
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+              href="/login"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t("Sign in")}
+            </a>
+          </Notice>
+        )
+      }
       panel={panel}
       onPanel={setPanel}
       back={

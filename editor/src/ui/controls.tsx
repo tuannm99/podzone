@@ -35,7 +35,7 @@ export function ToolButton({
       aria-pressed={pressed}
       className={cn(
         "inline-grid h-9 w-9 flex-none place-items-center rounded-md disabled:opacity-40",
-        "enabled:hover:bg-accent aria-pressed:bg-primary aria-pressed:text-primary-foreground",
+        "[&:enabled:hover:not([aria-pressed=true])]:bg-accent aria-pressed:bg-primary aria-pressed:text-primary-foreground",
         FOCUS,
         className,
       )}
