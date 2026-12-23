@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 
 import { ErrorAlert } from '../../../shared/ui/error-alert/error-alert.component';
+import { bend, readShifts } from './bend';
 import type { Design, Placement, Point, TemplateColor, TemplateSide } from './mockup.types';
 import {
   apply,
@@ -31,18 +32,23 @@ const MAX_CANVAS = 1000;
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
+    // The pixels are read again, which browsers only allow with this.
+    image.crossOrigin = 'anonymous';
     image.onload = () => resolve(image);
     image.onerror = () => reject(new Error('A picture could not be loaded. Reload the page.'));
     image.src = url;
   });
 }
 
-// An empty layer like this one, which draws in pixels of the photo.
-function newLayer(like: HTMLCanvasElement, scale: number, view: View): CanvasRenderingContext2D {
+type Size = { width: number; height: number };
+
+// An empty layer that draws in pixels of the photo.
+function newLayer(size: Size, scale: number, view: View): CanvasRenderingContext2D {
   const canvas = document.createElement('canvas');
-  canvas.width = like.width;
-  canvas.height = like.height;
-  const context = canvas.getContext('2d')!;
+  canvas.width = size.width;
+  canvas.height = size.height;
+  // Most layers are read back or put on one that is.
+  const context = canvas.getContext('2d', { willReadFrequently: true })!;
   context.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
   return context;
 }
@@ -84,12 +90,13 @@ export class DesignStage {
 
   protected readonly photo = resource({
     params: () => {
-      const { baseUrl, maskUrl, shadingUrl, name } = this.side();
-      return { urls: [this.color().baseUrls[name] || baseUrl, maskUrl, shadingUrl] };
+      const { baseUrl, maskUrl, shadingUrl, displacementUrl, name } = this.side();
+      const base = this.color().baseUrls[name] || baseUrl;
+      return { urls: [base, maskUrl, shadingUrl, displacementUrl] };
     },
     loader: async ({ params }) => {
-      const [base, mask, shading] = await Promise.all(params.urls.map(loadImage));
-      return { base, mask, shading };
+      const [base, mask, shading, displacement] = await Promise.all(params.urls.map(loadImage));
+      return { base, mask, shading, displacement };
     },
   });
   private readonly artUrl = computed(() => this.design()?.previewUrl);
@@ -100,6 +107,22 @@ export class DesignStage {
   protected readonly failure = computed(() => (this.photo.error() ?? this.art.error())?.message);
 
   protected readonly view = computed(() => viewOf(this.side()));
+  private readonly scale = computed(() => {
+    const { width, height } = this.view();
+    return Math.min(1, MAX_CANVAS / Math.max(width, height));
+  });
+  private readonly size = computed(() => ({
+    width: Math.round(this.view().width * this.scale()),
+    height: Math.round(this.view().height * this.scale()),
+  }));
+  private readonly shifts = computed(() => {
+    const reach = this.side().displacementPx * this.scale();
+    if (!reach || !this.photo.hasValue()) return null;
+    const { width, height } = this.size();
+    const map = newLayer(this.size(), this.scale(), this.view());
+    map.drawImage(this.photo.value().displacement, 0, 0);
+    return readShifts(map.getImageData(0, 0, width, height), reach);
+  });
 
   // What can be grabbed, in pixels of the photo.
   protected readonly frame = computed(() => {
@@ -141,15 +164,16 @@ export class DesignStage {
     if (!context || !this.photo.hasValue()) return;
     const { base, mask, shading } = this.photo.value();
     const view = this.view();
-    const scale = Math.min(1, MAX_CANVAS / Math.max(view.width, view.height));
-    canvas.width = Math.round(view.width * scale);
-    canvas.height = Math.round(view.height * scale);
+    const scale = this.scale();
+    const size = this.size();
+    canvas.width = size.width;
+    canvas.height = size.height;
     context.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
     context.drawImage(base, 0, 0);
 
     const color = this.color();
     if (!color.baseUrls[side.name]) {
-      const tint = newLayer(canvas, scale, view);
+      const tint = newLayer(size, scale, view);
       tint.drawImage(mask, 0, 0);
       tint.globalCompositeOperation = 'source-in';
       tint.fillStyle = color.hex;
@@ -161,7 +185,7 @@ export class DesignStage {
     const design = this.design();
     if (!placement || !design || !this.art.hasValue()) return;
     const { a, b, c, d, e, f } = toPhoto(side);
-    const ink = newLayer(canvas, scale, view);
+    const ink = newLayer(size, scale, view);
     ink.save();
     ink.transform(a, b, c, d, e, f);
     ink.beginPath();
@@ -173,13 +197,18 @@ export class DesignStage {
     const height = heightMm(placement, design);
     ink.drawImage(this.art.value(), -widthMm / 2, -height / 2, widthMm, height);
     ink.restore();
+    const shifts = this.shifts();
+    if (shifts) {
+      const flat = ink.getImageData(0, 0, size.width, size.height);
+      ink.putImageData(new ImageData(bend(flat, shifts), size.width, size.height), 0, 0);
+    }
 
     // The shadows of the fabric, only where there is ink.
-    const shadow = newLayer(canvas, scale, view);
+    const shadow = newLayer(size, scale, view);
     shadow.drawImage(shading, 0, 0);
     combine(shadow, ink, 'destination-in');
     combine(ink, shadow, 'multiply');
-    const garment = newLayer(canvas, scale, view);
+    const garment = newLayer(size, scale, view);
     garment.drawImage(mask, 0, 0);
     combine(ink, garment, 'destination-in');
     combine(context, ink, 'source-over');

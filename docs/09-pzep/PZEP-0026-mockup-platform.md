@@ -114,8 +114,8 @@ The renderer is written in Go with `golang.org/x/image`, the one new library for
 rendering. It needs no C library in the containers. It sits behind an interface, in
 case speed requires libvips later.
 
-The browser preview uses canvas with steps 1, 2 and 4. It is close, not equal, so
-approval shows the server's images.
+The browser preview uses canvas with steps 1 to 4, in at most 1000 pixels and without
+perspective. It is close, not equal, so approval shows the server's images.
 
 ### Jobs
 Requests are rows in Postgres that workers claim with `FOR UPDATE SKIP LOCKED` and

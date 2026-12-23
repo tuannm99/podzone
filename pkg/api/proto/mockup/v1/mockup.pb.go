@@ -87,10 +87,14 @@ type TemplateSide struct {
 	PrintHeightMm float64  `protobuf:"fixed64,6,opt,name=print_height_mm,json=printHeightMm,proto3" json:"print_height_mm,omitempty"`
 	BaseUrl       string   `protobuf:"bytes,7,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
 	// Opaque where the garment is.
-	MaskUrl       string `protobuf:"bytes,8,opt,name=mask_url,json=maskUrl,proto3" json:"mask_url,omitempty"`
-	ShadingUrl    string `protobuf:"bytes,9,opt,name=shading_url,json=shadingUrl,proto3" json:"shading_url,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	MaskUrl    string `protobuf:"bytes,8,opt,name=mask_url,json=maskUrl,proto3" json:"mask_url,omitempty"`
+	ShadingUrl string `protobuf:"bytes,9,opt,name=shading_url,json=shadingUrl,proto3" json:"shading_url,omitempty"`
+	// Moves the design along folds: a pixel shows the point of the flat design that is
+	// (red - 128) / 127 * displacement_px to the right and as much for green further down.
+	DisplacementUrl string  `protobuf:"bytes,10,opt,name=displacement_url,json=displacementUrl,proto3" json:"displacement_url,omitempty"`
+	DisplacementPx  float64 `protobuf:"fixed64,11,opt,name=displacement_px,json=displacementPx,proto3" json:"displacement_px,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *TemplateSide) Reset() {
@@ -184,6 +188,20 @@ func (x *TemplateSide) GetShadingUrl() string {
 		return x.ShadingUrl
 	}
 	return ""
+}
+
+func (x *TemplateSide) GetDisplacementUrl() string {
+	if x != nil {
+		return x.DisplacementUrl
+	}
+	return ""
+}
+
+func (x *TemplateSide) GetDisplacementPx() float64 {
+	if x != nil {
+		return x.DisplacementPx
+	}
+	return 0
 }
 
 type TemplateColor struct {
@@ -1817,7 +1835,7 @@ const file_mockup_v1_mockup_proto_rawDesc = "" +
 	"\x16mockup/v1/mockup.proto\x12\x06mockup\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16common/v1/common.proto\"#\n" +
 	"\x05Point\x12\f\n" +
 	"\x01x\x18\x01 \x01(\x01R\x01x\x12\f\n" +
-	"\x01y\x18\x02 \x01(\x01R\x01y\"\xbf\x02\n" +
+	"\x01y\x18\x02 \x01(\x01R\x01y\"\x93\x03\n" +
 	"\fTemplateSide\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1f\n" +
 	"\vimage_width\x18\x02 \x01(\x05R\n" +
@@ -1829,7 +1847,10 @@ const file_mockup_v1_mockup_proto_rawDesc = "" +
 	"\bbase_url\x18\a \x01(\tR\abaseUrl\x12\x19\n" +
 	"\bmask_url\x18\b \x01(\tR\amaskUrl\x12\x1f\n" +
 	"\vshading_url\x18\t \x01(\tR\n" +
-	"shadingUrl\"\xb4\x01\n" +
+	"shadingUrl\x12)\n" +
+	"\x10displacement_url\x18\n" +
+	" \x01(\tR\x0fdisplacementUrl\x12'\n" +
+	"\x0fdisplacement_px\x18\v \x01(\x01R\x0edisplacementPx\"\xb4\x01\n" +
 	"\rTemplateColor\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03hex\x18\x02 \x01(\tR\x03hex\x12@\n" +

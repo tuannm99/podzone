@@ -103,6 +103,10 @@ message TemplateSide {
   // Opaque where the garment is.
   string mask_url = 8;
   string shading_url = 9;
+  // Moves the design along folds: a pixel shows the point of the flat design that is
+  // (red - 128) / 127 * displacement_px to the right and as much for green further down.
+  string displacement_url = 10;
+  double displacement_px = 11;
 }
 
 message TemplateColor {

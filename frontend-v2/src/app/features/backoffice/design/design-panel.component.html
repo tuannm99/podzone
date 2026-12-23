@@ -65,10 +65,7 @@
               />
             }
           }
-          <p class="page__note">
-            The dashed line is the print area. The generated mockup also follows the folds of the
-            fabric.
-          </p>
+          <p class="page__note">The dashed line is the print area.</p>
         </div>
       </app-card>
 
@@ -213,7 +210,13 @@
                         (click)="designs.place(side(), item)"
                       >
                         @if (item.previewUrl) {
-                          <img [src]="item.previewUrl" alt="" loading="lazy" />
+                          <!-- The editor loads the same address with CORS, and browsers may reuse this answer. -->
+                          <img
+                            [src]="item.previewUrl"
+                            crossorigin="anonymous"
+                            alt=""
+                            loading="lazy"
+                          />
                         } @else {
                           <span class="design-panel__status">{{ humanize(item.status) }}</span>
                         }

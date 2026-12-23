@@ -30,6 +30,8 @@ const side = (name: string) => ({
   baseUrl: 'http://files/base',
   maskUrl: 'http://files/mask',
   shadingUrl: 'http://files/shading',
+  displacementUrl: 'http://files/displacement',
+  displacementPx: 10,
 });
 
 const CATALOG = {

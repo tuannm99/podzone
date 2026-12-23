@@ -32,6 +32,8 @@ const SIDE: TemplateSide = {
   baseUrl: '',
   maskUrl: '',
   shadingUrl: '',
+  displacementUrl: '',
+  displacementPx: 0,
 };
 const WIDE = { width: 3000, height: 1000 };
 const PLACED: Placement = {

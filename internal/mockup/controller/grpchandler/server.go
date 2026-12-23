@@ -286,6 +286,7 @@ func (s *Server) template(ctx context.Context, template domain.Template) (*pbmoc
 		converted := &pbmockupv1.TemplateSide{
 			Name: side.Name, ImageWidth: int32(side.ImageWidth), ImageHeight: int32(side.ImageHeight),
 			PrintWidthMm: side.PrintWidthMM, PrintHeightMm: side.PrintHeightMM,
+			DisplacementPx: side.DisplacementPx,
 		}
 		for _, corner := range side.PrintCorners {
 			converted.PrintCorners = append(converted.PrintCorners, &pbmockupv1.Point{X: corner.X, Y: corner.Y})
@@ -297,6 +298,7 @@ func (s *Server) template(ctx context.Context, template domain.Template) (*pbmoc
 			{side.Layers.Base, &converted.BaseUrl},
 			{side.Layers.Mask, &converted.MaskUrl},
 			{side.Layers.Shading, &converted.ShadingUrl},
+			{side.Layers.Displacement, &converted.DisplacementUrl},
 		} {
 			var err error
 			if *layer.out, err = s.objects.DownloadURL(ctx, layer.key, ""); err != nil {

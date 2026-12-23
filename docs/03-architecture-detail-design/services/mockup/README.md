@@ -114,6 +114,10 @@ made by `scripts/mockup-templates`, not photos. The print on the mug wraps aroun
 
 ## Setup
 
+The bucket must allow `GET` and `PUT` from the origin of the web app (CORS): the browser
+uploads designs and reads the pixels of designs and template layers for the preview.
+SeaweedFS in Docker dev allows every origin.
+
 Docker dev creates the bucket and imports these templates with the one-time container
 `mockup-setup`. Postgres creates databases only when its volume is new. With an older
 volume, run this once:

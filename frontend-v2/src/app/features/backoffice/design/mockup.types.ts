@@ -14,6 +14,8 @@ export type TemplateSide = {
   baseUrl: string;
   maskUrl: string;
   shadingUrl: string;
+  displacementUrl: string;
+  displacementPx: number;
 };
 
 export type TemplateColor = {
