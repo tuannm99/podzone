@@ -152,5 +152,11 @@ W_ = np.asarray(Image.open(out + "-white.png").convert("L")).astype(float)
 _, _, k = quad(uvc, A)
 ref = np.percentile(W_[k], 80)
 Image.fromarray(np.uint8((W_ / ref * 255).clip(0, 255))).save(out + "-shading.png")
-g.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.012, 0.012, 0.013, 1)
-shot(sc, out + "-dark.png")
+# A tint would also darken the reflections, so every glaze has its own photo.
+for name, glaze in (
+    ("dark", (0.012, 0.012, 0.013)),
+    ("navy", (0.016, 0.028, 0.085)),
+    ("red", (0.42, 0.011, 0.021)),
+):
+    g.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*glaze, 1)
+    shot(sc, f"{out}-{name}.png")

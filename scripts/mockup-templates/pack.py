@@ -32,11 +32,20 @@ PRODUCTS = {
     "mug": ("Mug 11 oz", "Mug", [WHITE, BLACK, NAVY, RED], {"left": (3, 3), "right": (3, 3)}),
     "poster": ("Poster 12 x 18 in", "Poster", [WHITE], {"front": (12, 18)}),
 }
+# Colors with their own photo, where one was rendered; the others are a tint.
+PHOTOS = {"Black": "dark", "Navy": "navy", "Red": "red"}
 source, target = sys.argv[1:3]
 for product, (name, kind, colors, sides) in PRODUCTS.items():
     folder = os.path.join(target, product)
     os.makedirs(folder, exist_ok=True)
-    dark = any(c is BLACK for c in colors)
+    photos = {
+        c["name"]: PHOTOS[c["name"]]
+        for c in colors
+        if c["name"] in PHOTOS
+        and all(
+            os.path.exists(os.path.join(source, product, f"{s}-{PHOTOS[c['name']]}.png")) for s in sides
+        )
+    }
     manifest = {
         "key": "sample-" + product,
         "name": name,
@@ -52,9 +61,9 @@ for product, (name, kind, colors, sides) in PRODUCTS.items():
         layer("white").convert("RGB").save(
             os.path.join(folder, side + "-base.jpg"), quality=90, subsampling=0, optimize=True
         )
-        if dark:
-            layer("dark").convert("RGB").save(
-                os.path.join(folder, side + "-dark.jpg"), quality=90, subsampling=0, optimize=True
+        for n in photos.values():
+            layer(n).convert("RGB").save(
+                os.path.join(folder, f"{side}-{n}.jpg"), quality=90, subsampling=0, optimize=True
             )
         layer("shading").convert("L").save(
             os.path.join(folder, side + "-shading.jpg"), quality=88, optimize=True
@@ -79,9 +88,8 @@ for product, (name, kind, colors, sides) in PRODUCTS.items():
             }
         )
     for c in colors:
-        manifest["colors"].append(
-            {**c, "bases": {s: s + "-dark.jpg" for s in sides}} if c is BLACK else dict(c)
-        )
+        photo = photos.get(c["name"])
+        manifest["colors"].append({**c, "bases": {s: f"{s}-{photo}.jpg" for s in sides}} if photo else c)
     with open(os.path.join(folder, "manifest.json"), "w") as f:
         json.dump(manifest, f, indent=2)
         f.write("\n")

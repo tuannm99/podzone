@@ -81,11 +81,19 @@
     },
     {
       "name": "Navy",
-      "hex": "#27324f"
+      "hex": "#27324f",
+      "bases": {
+        "left": "left-navy.jpg",
+        "right": "right-navy.jpg"
+      }
     },
     {
       "name": "Red",
-      "hex": "#b3202c"
+      "hex": "#b3202c",
+      "bases": {
+        "left": "left-red.jpg",
+        "right": "right-red.jpg"
+      }
     }
   ]
 }
