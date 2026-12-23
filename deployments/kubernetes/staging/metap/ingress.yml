@@ -1,0 +1,25 @@
+# The base domain has sign-up and the trial of the design editor, and each workspace has a name below it.
+# DNS, or a local resolver such as dnsmasq, must send *.podzone.tuannm.uk to the ingress.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: podzone-edge
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: 'false'
+    # A design has up to 900 KB of settings.
+    nginx.ingress.kubernetes.io/proxy-body-size: 2m
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: podzone.tuannm.uk
+      http: &edge
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: podzone-edge
+                port:
+                  name: http
+    - host: '*.podzone.tuannm.uk'
+      http: *edge

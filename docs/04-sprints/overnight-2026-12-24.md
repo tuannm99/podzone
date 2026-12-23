@@ -15,7 +15,8 @@ The owner asked for work without questions until 9:00 (UTC+7), with each decisio
 | 6 | Changes in metap that step D needs: a queue for long jobs, signed links | done, open for review |
 | 7 | Step D, server: templates, designs, mockups on metap | done |
 | 8 | Step D, `editor/`: the design editor as a React project of its own, also for guests | done |
-| 9 | Docs and a report | |
+| 9 | Step E, first part: a proxy with the web pages in place of APISIX, and manifests for staging | done, not applied to a cluster |
+| 10 | Docs and a report | |
 
 ## Decisions
 
@@ -57,3 +58,8 @@ The owner asked for work without questions until 9:00 (UTC+7), with each decisio
 | 34 | Designs without a draft, from before there were drafts, are not supported in the new editor | On metap each revision comes from a design |
 | 35 | The old editor in `frontend-v2` stays until the old services go | It works with these services only |
 | 36 | When a session ends, the editor stays open and asks to sign in in another window | Going to the sign-in page would lose what is not saved yet |
+| 37 | Caddy serves the pages of `web/` and `editor/` and sends the rest to the services, in place of APISIX | The Docker stack uses Caddy already. One file with rules by path is enough, without etcd and seeding |
+| 38 | Its image takes pages that were built outside of it | A build inside needs the `@metap` packages on npm |
+| 39 | Staging gets its own domain, `podzone.tuannm.uk`, with a name for each workspace below it. The old services stay as they are | Both can run side by side until the owner has seen the new one |
+| 40 | Migrations run in a job before the services, `make k8s-metap` | Two copies of a service would migrate at once |
+| 41 | The staging manifests were tried with Docker, not with Kubernetes | The owner runs Kubernetes tests |

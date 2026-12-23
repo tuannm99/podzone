@@ -3,5 +3,7 @@ bin
 tmp
 **/node_modules
 **/dist
+!web/dist
+!editor/dist
 **/.angular
 **/.env

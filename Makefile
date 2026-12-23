@@ -280,6 +280,26 @@ k8s-image:
 	docker build -t tuannm99/podzone-$(SVC):$(ENV) --build-arg SERVICE_NAME=$(SVC) .
 	docker push tuannm99/podzone-$(SVC):$(ENV)
 
+BASE_DOMAIN ?= podzone.tuannm.uk
+
+# The pages of web/ and editor/ with their proxy. Needs the setup of web/README.md. BASE_DOMAIN is where the workspaces are.
+edge-image:
+	cd web && pnpm install --frozen-lockfile && VITE_BASE_DOMAIN=$(BASE_DOMAIN) pnpm build
+	cd editor && pnpm install --frozen-lockfile && VITE_BASE_DOMAIN=$(BASE_DOMAIN) pnpm build
+	docker build -t tuannm99/podzone-edge:$(ENV) -f deployments/edge/Dockerfile .
+
+# The new stack (PZEP-0031): builds and pushes both images, migrates, then starts the services.
+k8s-metap: edge-image
+	docker build -t tuannm99/podzone-metap:$(ENV) -f deployments/docker/metap/Dockerfile .
+	docker push tuannm99/podzone-metap:$(ENV)
+	docker push tuannm99/podzone-edge:$(ENV)
+	kubectl apply -f deployments/kubernetes/$(ENV)/metap/config.yml
+	kubectl delete job podzone-setup --ignore-not-found
+	kubectl apply -f deployments/kubernetes/$(ENV)/metap/setup.yml
+	kubectl wait --for=condition=complete --timeout=30m job/podzone-setup
+	kubectl apply -f deployments/kubernetes/$(ENV)/metap/services.yml -f deployments/kubernetes/$(ENV)/metap/ingress.yml
+	kubectl rollout restart deployment tenant-manager podzone podzone-worker podzone-edge
+
 k8s-ui:
 	@echo "📦 Building and deploying frontend..."
 	docker build -t tuannm99/podzone-frontend:$(ENV) \
@@ -342,4 +362,5 @@ help:
 	@echo "  make dev-pod-sample TENANT_ID=t1 - Seed infra, sample business data, and auth bootstrap together"
 	@echo "  make gql-backoffice                   - Generate backoffice graphql"
 	@echo "  make k8s ENV=${env} SVC=${service}    - Deploy service to k8s dev EG: make k8s ENV="staging" SVC="grpcgateway auth storefront backoffice""
+	@echo "  make k8s-metap ENV=staging            - Build, migrate and deploy the new stack on metap (BASE_DOMAIN=${domain})"
 	@echo "  make k8s-ui ENV=${env}                - Deploy frontend to k8s EG: make k8s-ui ENV=staging"
