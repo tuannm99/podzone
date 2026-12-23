@@ -11,7 +11,10 @@ The owner asked for work without questions until 9:00 (UTC+7), with each decisio
 | 2 | Step C, catalog: products and variants on metap | done |
 | 3 | Step C, orders: order, lines, routing, exceptions, shipments, settlement as records and actions | done |
 | 4 | Screens for 2 and 3 in `web/` | done |
-| 5 | Docs and a report | |
+| 5 | Measure with many workspaces, and fix what breaks | done |
+| 6 | Changes in metap that step D needs: a queue for long jobs, signed links | done, open for review |
+| 7 | Step D, server: templates, designs, mockups on metap | |
+| 8 | Docs and a report | |
 
 ## Decisions
 
@@ -32,3 +35,5 @@ The owner asked for work without questions until 9:00 (UTC+7), with each decisio
 | 13 | A product takes up to 200 variants, not 250 | metap gives at most 200 records at once. The order form and the check of prices need all of them |
 | 14 | A dialog for actions, names for values, and a form that starts with values went into `platform-ui`, not into `web/` | Each product on metap needs them |
 | 15 | The sentences that say why a partner was chosen stay in English in the Vietnamese app | They are stored with the order. A translation needs codes with values instead of sentences |
+| 16 | Podzone builds with commits of open pull requests in metap and tenant-manager | The owner can review them later, and the work does not wait. Do not delete these branches before a release |
+| 17 | Long jobs go to one table of the service, through the outbox of the workspace, without RabbitMQ | A worker then asks one database and not all. PZEP-0031 decided it |
