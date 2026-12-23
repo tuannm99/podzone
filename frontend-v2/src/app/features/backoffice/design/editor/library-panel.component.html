@@ -1,0 +1,81 @@
+@if (conflicts()) {
+  <p class="page__note" role="status">
+    This place shares a part of the product with: {{ conflicts() }}. Remove the design there to
+    print here.
+  </p>
+}
+<div>
+  <app-button
+    variant="stroked"
+    [loading]="editor.busy() === 'upload'"
+    [disabled]="blocked()"
+    (buttonClick)="file.click()"
+    >Upload PNG</app-button
+  >
+  <input
+    #file
+    type="file"
+    accept="image/png"
+    hidden
+    aria-label="Design file"
+    (change)="onFile($event)"
+  />
+</div>
+<app-collection-toolbar
+  searchPlaceholder="Search pictures"
+  [search]="library.query().search ?? ''"
+  (searchChange)="library.search($event)"
+/>
+@if (library.designs.error()) {
+  <app-error-alert>{{ library.designs.error()?.message }}</app-error-alert>
+  <div>
+    <app-button variant="stroked" (buttonClick)="library.designs.reload()">Try again</app-button>
+  </div>
+} @else if (!library.designs.hasValue()) {
+  <app-loading-inline label="Loading pictures…" />
+} @else {
+  @let page = library.designs.value();
+  @if (page.items.length === 0) {
+    <p class="page__note">
+      {{
+        library.query().search
+          ? 'No picture has this name.'
+          : 'Upload a PNG with a transparent background, at most 50 MB.'
+      }}
+    </p>
+  }
+  <ul class="library">
+    @for (item of page.items; track item.id) {
+      <li>
+        <button
+          type="button"
+          class="library__item"
+          [disabled]="blocked()"
+          [title]="item.name"
+          (click)="editor.addDesign(item)"
+        >
+          <!-- The editor loads the same address with CORS, and browsers may reuse this answer. -->
+          <img [src]="item.previewUrl" crossorigin="anonymous" alt="" loading="lazy" />
+          <span>{{ item.name }}</span>
+        </button>
+      </li>
+    }
+  </ul>
+  @if (page.pageInfo.totalPages > 1) {
+    <nav class="page__actions" aria-label="Pages of pictures">
+      <app-button
+        variant="stroked"
+        [disabled]="!page.pageInfo.hasPrevious"
+        (buttonClick)="library.showPage(page.pageInfo.page - 1)"
+        >Previous</app-button
+      >
+      <span class="page__note">{{ page.pageInfo.page }} of {{ page.pageInfo.totalPages }}</span>
+      <app-button
+        variant="stroked"
+        [disabled]="!page.pageInfo.hasNext"
+        (buttonClick)="library.showPage(page.pageInfo.page + 1)"
+        >Next</app-button
+      >
+    </nav>
+  }
+}

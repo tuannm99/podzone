@@ -141,12 +141,15 @@ func (r *Repository) RemoveUploads(
 		ids, keys := make([]string, 0, len(rows)), make([]string, 0, len(rows))
 		for _, row := range rows {
 			ids, keys = append(ids, row.ID), append(keys, row.UploadKey)
+			if row.Drawn && row.ImageKey != "" {
+				keys = append(keys, row.ImageKey, row.PreviewKey)
+			}
 		}
 		if err := remove(ctx, keys); err != nil {
 			return err
 		}
-		if _, err := execBuilder(ctx, tx, psql.Delete("designs").Where(sq.Eq{
-			"id": ids, "status": []string{domain.DesignUploading, domain.DesignRejected},
+		if _, err := execBuilder(ctx, tx, psql.Delete("designs").Where(sq.Eq{"id": ids}).Where(sq.Or{
+			sq.Eq{"status": []string{domain.DesignUploading, domain.DesignRejected}}, sq.Eq{"drawn": true},
 		})); err != nil {
 			return err
 		}

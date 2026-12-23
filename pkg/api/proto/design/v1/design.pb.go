@@ -35,8 +35,10 @@ type Design struct {
 	Width  int32  `protobuf:"varint,5,opt,name=width,proto3" json:"width,omitempty"`
 	Height int32  `protobuf:"varint,6,opt,name=height,proto3" json:"height,omitempty"`
 	// Smaller copy, empty until the design is ready.
-	PreviewUrl    string                 `protobuf:"bytes,7,opt,name=preview_url,json=previewUrl,proto3" json:"preview_url,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	PreviewUrl string                 `protobuf:"bytes,7,opt,name=preview_url,json=previewUrl,proto3" json:"preview_url,omitempty"`
+	CreatedAt  *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// The checked file itself, empty until the design is ready.
+	ImageUrl      string `protobuf:"bytes,9,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -127,12 +129,21 @@ func (x *Design) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Design) GetImageUrl() string {
+	if x != nil {
+		return x.ImageUrl
+	}
+	return ""
+}
+
 type CreateDesignUploadRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TenantId      string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
-	StoreId       string                 `protobuf:"bytes,2,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	SizeBytes     int64                  `protobuf:"varint,4,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	TenantId  string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	StoreId   string                 `protobuf:"bytes,2,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
+	Name      string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	SizeBytes int64                  `protobuf:"varint,4,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	// The editor drew this file for PublishDraft. It is not listed, and deleted after a day.
+	Drawn         bool `protobuf:"varint,5,opt,name=drawn,proto3" json:"drawn,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -193,6 +204,13 @@ func (x *CreateDesignUploadRequest) GetSizeBytes() int64 {
 		return x.SizeBytes
 	}
 	return 0
+}
+
+func (x *CreateDesignUploadRequest) GetDrawn() bool {
+	if x != nil {
+		return x.Drawn
+	}
+	return false
 }
 
 type CreateDesignUploadResponse struct {
@@ -480,118 +498,30 @@ func (x *GetDesignRequest) GetStoreId() string {
 	return ""
 }
 
-// Millimeters from the top left corner of the print area, as in mockup.Placement.
-type Placement struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	Side      string                 `protobuf:"bytes,1,opt,name=side,proto3" json:"side,omitempty"`
-	DesignId  string                 `protobuf:"bytes,2,opt,name=design_id,json=designId,proto3" json:"design_id,omitempty"`
-	CenterXMm float64                `protobuf:"fixed64,3,opt,name=center_x_mm,json=centerXMm,proto3" json:"center_x_mm,omitempty"`
-	CenterYMm float64                `protobuf:"fixed64,4,opt,name=center_y_mm,json=centerYMm,proto3" json:"center_y_mm,omitempty"`
-	WidthMm   float64                `protobuf:"fixed64,5,opt,name=width_mm,json=widthMm,proto3" json:"width_mm,omitempty"`
-	// Clockwise.
-	RotationDegrees float64 `protobuf:"fixed64,6,opt,name=rotation_degrees,json=rotationDegrees,proto3" json:"rotation_degrees,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
-}
-
-func (x *Placement) Reset() {
-	*x = Placement{}
-	mi := &file_design_v1_design_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Placement) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Placement) ProtoMessage() {}
-
-func (x *Placement) ProtoReflect() protoreflect.Message {
-	mi := &file_design_v1_design_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Placement.ProtoReflect.Descriptor instead.
-func (*Placement) Descriptor() ([]byte, []int) {
-	return file_design_v1_design_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *Placement) GetSide() string {
-	if x != nil {
-		return x.Side
-	}
-	return ""
-}
-
-func (x *Placement) GetDesignId() string {
-	if x != nil {
-		return x.DesignId
-	}
-	return ""
-}
-
-func (x *Placement) GetCenterXMm() float64 {
-	if x != nil {
-		return x.CenterXMm
-	}
-	return 0
-}
-
-func (x *Placement) GetCenterYMm() float64 {
-	if x != nil {
-		return x.CenterYMm
-	}
-	return 0
-}
-
-func (x *Placement) GetWidthMm() float64 {
-	if x != nil {
-		return x.WidthMm
-	}
-	return 0
-}
-
-func (x *Placement) GetRotationDegrees() float64 {
-	if x != nil {
-		return x.RotationDegrees
-	}
-	return 0
-}
-
-type CreateRevisionRequest struct {
+type GetDraftRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	TenantId      string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
-	StoreId       string                 `protobuf:"bytes,2,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	ProductId     string                 `protobuf:"bytes,3,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
-	TemplateId    string                 `protobuf:"bytes,4,opt,name=template_id,json=templateId,proto3" json:"template_id,omitempty"`
-	Placements    []*Placement           `protobuf:"bytes,5,rep,name=placements,proto3" json:"placements,omitempty"`
+	ProductId     string                 `protobuf:"bytes,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	TenantId      string                 `protobuf:"bytes,2,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	StoreId       string                 `protobuf:"bytes,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CreateRevisionRequest) Reset() {
-	*x = CreateRevisionRequest{}
-	mi := &file_design_v1_design_proto_msgTypes[8]
+func (x *GetDraftRequest) Reset() {
+	*x = GetDraftRequest{}
+	mi := &file_design_v1_design_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CreateRevisionRequest) String() string {
+func (x *GetDraftRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CreateRevisionRequest) ProtoMessage() {}
+func (*GetDraftRequest) ProtoMessage() {}
 
-func (x *CreateRevisionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_design_v1_design_proto_msgTypes[8]
+func (x *GetDraftRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_design_v1_design_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -602,47 +532,388 @@ func (x *CreateRevisionRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CreateRevisionRequest.ProtoReflect.Descriptor instead.
-func (*CreateRevisionRequest) Descriptor() ([]byte, []int) {
-	return file_design_v1_design_proto_rawDescGZIP(), []int{8}
+// Deprecated: Use GetDraftRequest.ProtoReflect.Descriptor instead.
+func (*GetDraftRequest) Descriptor() ([]byte, []int) {
+	return file_design_v1_design_proto_rawDescGZIP(), []int{7}
 }
 
-func (x *CreateRevisionRequest) GetTenantId() string {
-	if x != nil {
-		return x.TenantId
-	}
-	return ""
-}
-
-func (x *CreateRevisionRequest) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-func (x *CreateRevisionRequest) GetProductId() string {
+func (x *GetDraftRequest) GetProductId() string {
 	if x != nil {
 		return x.ProductId
 	}
 	return ""
 }
 
-func (x *CreateRevisionRequest) GetTemplateId() string {
+func (x *GetDraftRequest) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *GetDraftRequest) GetStoreId() string {
+	if x != nil {
+		return x.StoreId
+	}
+	return ""
+}
+
+type Draft struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	ProductId  string                 `protobuf:"bytes,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	TemplateId string                 `protobuf:"bytes,2,opt,name=template_id,json=templateId,proto3" json:"template_id,omitempty"`
+	// JSON, see docs/03-architecture-detail-design/services/design/document.md.
+	Document string `protobuf:"bytes,3,opt,name=document,proto3" json:"document,omitempty"`
+	// Goes up with each change.
+	Number int64 `protobuf:"varint,4,opt,name=number,proto3" json:"number,omitempty"`
+	// The revision that was made of exactly this draft, or empty.
+	RevisionId string                 `protobuf:"bytes,5,opt,name=revision_id,json=revisionId,proto3" json:"revision_id,omitempty"`
+	UpdatedAt  *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// The designs in the document.
+	Designs       []*Design `protobuf:"bytes,7,rep,name=designs,proto3" json:"designs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Draft) Reset() {
+	*x = Draft{}
+	mi := &file_design_v1_design_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Draft) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Draft) ProtoMessage() {}
+
+func (x *Draft) ProtoReflect() protoreflect.Message {
+	mi := &file_design_v1_design_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Draft.ProtoReflect.Descriptor instead.
+func (*Draft) Descriptor() ([]byte, []int) {
+	return file_design_v1_design_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *Draft) GetProductId() string {
+	if x != nil {
+		return x.ProductId
+	}
+	return ""
+}
+
+func (x *Draft) GetTemplateId() string {
 	if x != nil {
 		return x.TemplateId
 	}
 	return ""
 }
 
-func (x *CreateRevisionRequest) GetPlacements() []*Placement {
+func (x *Draft) GetDocument() string {
 	if x != nil {
-		return x.Placements
+		return x.Document
+	}
+	return ""
+}
+
+func (x *Draft) GetNumber() int64 {
+	if x != nil {
+		return x.Number
+	}
+	return 0
+}
+
+func (x *Draft) GetRevisionId() string {
+	if x != nil {
+		return x.RevisionId
+	}
+	return ""
+}
+
+func (x *Draft) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
 	}
 	return nil
 }
 
-type CreateRevisionResponse struct {
+func (x *Draft) GetDesigns() []*Design {
+	if x != nil {
+		return x.Designs
+	}
+	return nil
+}
+
+type SaveDraftRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	ProductId  string                 `protobuf:"bytes,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	TenantId   string                 `protobuf:"bytes,2,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	StoreId    string                 `protobuf:"bytes,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
+	TemplateId string                 `protobuf:"bytes,4,opt,name=template_id,json=templateId,proto3" json:"template_id,omitempty"`
+	Document   string                 `protobuf:"bytes,5,opt,name=document,proto3" json:"document,omitempty"`
+	// The number of the draft that was changed, 0 for the first one.
+	Number        int64 `protobuf:"varint,6,opt,name=number,proto3" json:"number,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveDraftRequest) Reset() {
+	*x = SaveDraftRequest{}
+	mi := &file_design_v1_design_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveDraftRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveDraftRequest) ProtoMessage() {}
+
+func (x *SaveDraftRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_design_v1_design_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveDraftRequest.ProtoReflect.Descriptor instead.
+func (*SaveDraftRequest) Descriptor() ([]byte, []int) {
+	return file_design_v1_design_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SaveDraftRequest) GetProductId() string {
+	if x != nil {
+		return x.ProductId
+	}
+	return ""
+}
+
+func (x *SaveDraftRequest) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *SaveDraftRequest) GetStoreId() string {
+	if x != nil {
+		return x.StoreId
+	}
+	return ""
+}
+
+func (x *SaveDraftRequest) GetTemplateId() string {
+	if x != nil {
+		return x.TemplateId
+	}
+	return ""
+}
+
+func (x *SaveDraftRequest) GetDocument() string {
+	if x != nil {
+		return x.Document
+	}
+	return ""
+}
+
+func (x *SaveDraftRequest) GetNumber() int64 {
+	if x != nil {
+		return x.Number
+	}
+	return 0
+}
+
+type SaveDraftResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Number        int64                  `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveDraftResponse) Reset() {
+	*x = SaveDraftResponse{}
+	mi := &file_design_v1_design_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveDraftResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveDraftResponse) ProtoMessage() {}
+
+func (x *SaveDraftResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_design_v1_design_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveDraftResponse.ProtoReflect.Descriptor instead.
+func (*SaveDraftResponse) Descriptor() ([]byte, []int) {
+	return file_design_v1_design_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *SaveDraftResponse) GetNumber() int64 {
+	if x != nil {
+		return x.Number
+	}
+	return 0
+}
+
+// A print place as the editor drew it: the whole print area at 300 DPI.
+type DrawnSide struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Side          string                 `protobuf:"bytes,1,opt,name=side,proto3" json:"side,omitempty"`
+	DesignId      string                 `protobuf:"bytes,2,opt,name=design_id,json=designId,proto3" json:"design_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DrawnSide) Reset() {
+	*x = DrawnSide{}
+	mi := &file_design_v1_design_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DrawnSide) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DrawnSide) ProtoMessage() {}
+
+func (x *DrawnSide) ProtoReflect() protoreflect.Message {
+	mi := &file_design_v1_design_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DrawnSide.ProtoReflect.Descriptor instead.
+func (*DrawnSide) Descriptor() ([]byte, []int) {
+	return file_design_v1_design_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *DrawnSide) GetSide() string {
+	if x != nil {
+		return x.Side
+	}
+	return ""
+}
+
+func (x *DrawnSide) GetDesignId() string {
+	if x != nil {
+		return x.DesignId
+	}
+	return ""
+}
+
+type PublishDraftRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProductId string                 `protobuf:"bytes,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	TenantId  string                 `protobuf:"bytes,2,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	StoreId   string                 `protobuf:"bytes,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
+	Number    int64                  `protobuf:"varint,4,opt,name=number,proto3" json:"number,omitempty"`
+	// Needed for each side that is more than one unchanged picture.
+	Drawn         []*DrawnSide `protobuf:"bytes,5,rep,name=drawn,proto3" json:"drawn,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublishDraftRequest) Reset() {
+	*x = PublishDraftRequest{}
+	mi := &file_design_v1_design_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishDraftRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishDraftRequest) ProtoMessage() {}
+
+func (x *PublishDraftRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_design_v1_design_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishDraftRequest.ProtoReflect.Descriptor instead.
+func (*PublishDraftRequest) Descriptor() ([]byte, []int) {
+	return file_design_v1_design_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *PublishDraftRequest) GetProductId() string {
+	if x != nil {
+		return x.ProductId
+	}
+	return ""
+}
+
+func (x *PublishDraftRequest) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *PublishDraftRequest) GetStoreId() string {
+	if x != nil {
+		return x.StoreId
+	}
+	return ""
+}
+
+func (x *PublishDraftRequest) GetNumber() int64 {
+	if x != nil {
+		return x.Number
+	}
+	return 0
+}
+
+func (x *PublishDraftRequest) GetDrawn() []*DrawnSide {
+	if x != nil {
+		return x.Drawn
+	}
+	return nil
+}
+
+type PublishDraftResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The id of a revision in MockupService.
 	RevisionId    string `protobuf:"bytes,1,opt,name=revision_id,json=revisionId,proto3" json:"revision_id,omitempty"`
@@ -650,21 +921,21 @@ type CreateRevisionResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CreateRevisionResponse) Reset() {
-	*x = CreateRevisionResponse{}
-	mi := &file_design_v1_design_proto_msgTypes[9]
+func (x *PublishDraftResponse) Reset() {
+	*x = PublishDraftResponse{}
+	mi := &file_design_v1_design_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CreateRevisionResponse) String() string {
+func (x *PublishDraftResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CreateRevisionResponse) ProtoMessage() {}
+func (*PublishDraftResponse) ProtoMessage() {}
 
-func (x *CreateRevisionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_design_v1_design_proto_msgTypes[9]
+func (x *PublishDraftResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_design_v1_design_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -675,12 +946,12 @@ func (x *CreateRevisionResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CreateRevisionResponse.ProtoReflect.Descriptor instead.
-func (*CreateRevisionResponse) Descriptor() ([]byte, []int) {
-	return file_design_v1_design_proto_rawDescGZIP(), []int{9}
+// Deprecated: Use PublishDraftResponse.ProtoReflect.Descriptor instead.
+func (*PublishDraftResponse) Descriptor() ([]byte, []int) {
+	return file_design_v1_design_proto_rawDescGZIP(), []int{13}
 }
 
-func (x *CreateRevisionResponse) GetRevisionId() string {
+func (x *PublishDraftResponse) GetRevisionId() string {
 	if x != nil {
 		return x.RevisionId
 	}
@@ -691,7 +962,7 @@ var File_design_v1_design_proto protoreflect.FileDescriptor
 
 const file_design_v1_design_proto_rawDesc = "" +
 	"\n" +
-	"\x16design/v1/design.proto\x12\x06design\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16common/v1/common.proto\"\xe4\x01\n" +
+	"\x16design/v1/design.proto\x12\x06design\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16common/v1/common.proto\"\x81\x02\n" +
 	"\x06Design\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -702,13 +973,15 @@ const file_design_v1_design_proto_rawDesc = "" +
 	"\vpreview_url\x18\a \x01(\tR\n" +
 	"previewUrl\x129\n" +
 	"\n" +
-	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x86\x01\n" +
+	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1b\n" +
+	"\timage_url\x18\t \x01(\tR\bimageUrl\"\x9c\x01\n" +
 	"\x19CreateDesignUploadRequest\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x19\n" +
 	"\bstore_id\x18\x02 \x01(\tR\astoreId\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x1d\n" +
 	"\n" +
-	"size_bytes\x18\x04 \x01(\x03R\tsizeBytes\"c\n" +
+	"size_bytes\x18\x04 \x01(\x03R\tsizeBytes\x12\x14\n" +
+	"\x05drawn\x18\x05 \x01(\bR\x05drawn\"c\n" +
 	"\x1aCreateDesignUploadResponse\x12&\n" +
 	"\x06design\x18\x01 \x01(\v2\x0e.design.DesignR\x06design\x12\x1d\n" +
 	"\n" +
@@ -729,33 +1002,56 @@ const file_design_v1_design_proto_rawDesc = "" +
 	"\x10GetDesignRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12\x19\n" +
-	"\bstore_id\x18\x03 \x01(\tR\astoreId\"\xc2\x01\n" +
-	"\tPlacement\x12\x12\n" +
-	"\x04side\x18\x01 \x01(\tR\x04side\x12\x1b\n" +
-	"\tdesign_id\x18\x02 \x01(\tR\bdesignId\x12\x1e\n" +
-	"\vcenter_x_mm\x18\x03 \x01(\x01R\tcenterXMm\x12\x1e\n" +
-	"\vcenter_y_mm\x18\x04 \x01(\x01R\tcenterYMm\x12\x19\n" +
-	"\bwidth_mm\x18\x05 \x01(\x01R\awidthMm\x12)\n" +
-	"\x10rotation_degrees\x18\x06 \x01(\x01R\x0frotationDegrees\"\xc2\x01\n" +
-	"\x15CreateRevisionRequest\x12\x1b\n" +
-	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x19\n" +
-	"\bstore_id\x18\x02 \x01(\tR\astoreId\x12\x1d\n" +
+	"\bstore_id\x18\x03 \x01(\tR\astoreId\"h\n" +
+	"\x0fGetDraftRequest\x12\x1d\n" +
 	"\n" +
-	"product_id\x18\x03 \x01(\tR\tproductId\x12\x1f\n" +
+	"product_id\x18\x01 \x01(\tR\tproductId\x12\x1b\n" +
+	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12\x19\n" +
+	"\bstore_id\x18\x03 \x01(\tR\astoreId\"\x81\x02\n" +
+	"\x05Draft\x12\x1d\n" +
+	"\n" +
+	"product_id\x18\x01 \x01(\tR\tproductId\x12\x1f\n" +
+	"\vtemplate_id\x18\x02 \x01(\tR\n" +
+	"templateId\x12\x1a\n" +
+	"\bdocument\x18\x03 \x01(\tR\bdocument\x12\x16\n" +
+	"\x06number\x18\x04 \x01(\x03R\x06number\x12\x1f\n" +
+	"\vrevision_id\x18\x05 \x01(\tR\n" +
+	"revisionId\x129\n" +
+	"\n" +
+	"updated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12(\n" +
+	"\adesigns\x18\a \x03(\v2\x0e.design.DesignR\adesigns\"\xbe\x01\n" +
+	"\x10SaveDraftRequest\x12\x1d\n" +
+	"\n" +
+	"product_id\x18\x01 \x01(\tR\tproductId\x12\x1b\n" +
+	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12\x19\n" +
+	"\bstore_id\x18\x03 \x01(\tR\astoreId\x12\x1f\n" +
 	"\vtemplate_id\x18\x04 \x01(\tR\n" +
-	"templateId\x121\n" +
+	"templateId\x12\x1a\n" +
+	"\bdocument\x18\x05 \x01(\tR\bdocument\x12\x16\n" +
+	"\x06number\x18\x06 \x01(\x03R\x06number\"+\n" +
+	"\x11SaveDraftResponse\x12\x16\n" +
+	"\x06number\x18\x01 \x01(\x03R\x06number\"<\n" +
+	"\tDrawnSide\x12\x12\n" +
+	"\x04side\x18\x01 \x01(\tR\x04side\x12\x1b\n" +
+	"\tdesign_id\x18\x02 \x01(\tR\bdesignId\"\xad\x01\n" +
+	"\x13PublishDraftRequest\x12\x1d\n" +
 	"\n" +
-	"placements\x18\x05 \x03(\v2\x11.design.PlacementR\n" +
-	"placements\"9\n" +
-	"\x16CreateRevisionResponse\x12\x1f\n" +
+	"product_id\x18\x01 \x01(\tR\tproductId\x12\x1b\n" +
+	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12\x19\n" +
+	"\bstore_id\x18\x03 \x01(\tR\astoreId\x12\x16\n" +
+	"\x06number\x18\x04 \x01(\x03R\x06number\x12'\n" +
+	"\x05drawn\x18\x05 \x03(\v2\x11.design.DrawnSideR\x05drawn\"7\n" +
+	"\x14PublishDraftResponse\x12\x1f\n" +
 	"\vrevision_id\x18\x01 \x01(\tR\n" +
-	"revisionId2\xb3\x04\n" +
+	"revisionId2\x88\x06\n" +
 	"\rDesignService\x12z\n" +
 	"\x12CreateDesignUpload\x12!.design.CreateDesignUploadRequest\x1a\".design.CreateDesignUploadResponse\"\x1d\x82\xd3\xe4\x93\x02\x17:\x01*\"\x12/design/v1/designs\x12x\n" +
 	"\x14CompleteDesignUpload\x12#.design.CompleteDesignUploadRequest\x1a\x0e.design.Design\"+\x82\xd3\xe4\x93\x02%:\x01*\" /design/v1/designs/{id}:complete\x12b\n" +
 	"\vListDesigns\x12\x1a.design.ListDesignsRequest\x1a\x1b.design.ListDesignsResponse\"\x1a\x82\xd3\xe4\x93\x02\x14\x12\x12/design/v1/designs\x12V\n" +
-	"\tGetDesign\x12\x18.design.GetDesignRequest\x1a\x0e.design.Design\"\x1f\x82\xd3\xe4\x93\x02\x19\x12\x17/design/v1/designs/{id}\x12p\n" +
-	"\x0eCreateRevision\x12\x1d.design.CreateRevisionRequest\x1a\x1e.design.CreateRevisionResponse\"\x1f\x82\xd3\xe4\x93\x02\x19:\x01*\"\x14/design/v1/revisionsB@Z>github.com/tuannm99/podzone/pkg/api/proto/design/v1;pbdesignv1b\x06proto3"
+	"\tGetDesign\x12\x18.design.GetDesignRequest\x1a\x0e.design.Design\"\x1f\x82\xd3\xe4\x93\x02\x19\x12\x17/design/v1/designs/{id}\x12Z\n" +
+	"\bGetDraft\x12\x17.design.GetDraftRequest\x1a\r.design.Draft\"&\x82\xd3\xe4\x93\x02 \x12\x1e/design/v1/drafts/{product_id}\x12k\n" +
+	"\tSaveDraft\x12\x18.design.SaveDraftRequest\x1a\x19.design.SaveDraftResponse\")\x82\xd3\xe4\x93\x02#:\x01*\x1a\x1e/design/v1/drafts/{product_id}\x12|\n" +
+	"\fPublishDraft\x12\x1b.design.PublishDraftRequest\x1a\x1c.design.PublishDraftResponse\"1\x82\xd3\xe4\x93\x02+:\x01*\"&/design/v1/drafts/{product_id}:publishB@Z>github.com/tuannm99/podzone/pkg/api/proto/design/v1;pbdesignv1b\x06proto3"
 
 var (
 	file_design_v1_design_proto_rawDescOnce sync.Once
@@ -769,7 +1065,7 @@ func file_design_v1_design_proto_rawDescGZIP() []byte {
 	return file_design_v1_design_proto_rawDescData
 }
 
-var file_design_v1_design_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_design_v1_design_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_design_v1_design_proto_goTypes = []any{
 	(*Design)(nil),                      // 0: design.Design
 	(*CreateDesignUploadRequest)(nil),   // 1: design.CreateDesignUploadRequest
@@ -778,35 +1074,45 @@ var file_design_v1_design_proto_goTypes = []any{
 	(*ListDesignsRequest)(nil),          // 4: design.ListDesignsRequest
 	(*ListDesignsResponse)(nil),         // 5: design.ListDesignsResponse
 	(*GetDesignRequest)(nil),            // 6: design.GetDesignRequest
-	(*Placement)(nil),                   // 7: design.Placement
-	(*CreateRevisionRequest)(nil),       // 8: design.CreateRevisionRequest
-	(*CreateRevisionResponse)(nil),      // 9: design.CreateRevisionResponse
-	(*timestamppb.Timestamp)(nil),       // 10: google.protobuf.Timestamp
-	(*v1.CollectionRequest)(nil),        // 11: common.CollectionRequest
-	(*v1.PageInfo)(nil),                 // 12: common.PageInfo
+	(*GetDraftRequest)(nil),             // 7: design.GetDraftRequest
+	(*Draft)(nil),                       // 8: design.Draft
+	(*SaveDraftRequest)(nil),            // 9: design.SaveDraftRequest
+	(*SaveDraftResponse)(nil),           // 10: design.SaveDraftResponse
+	(*DrawnSide)(nil),                   // 11: design.DrawnSide
+	(*PublishDraftRequest)(nil),         // 12: design.PublishDraftRequest
+	(*PublishDraftResponse)(nil),        // 13: design.PublishDraftResponse
+	(*timestamppb.Timestamp)(nil),       // 14: google.protobuf.Timestamp
+	(*v1.CollectionRequest)(nil),        // 15: common.CollectionRequest
+	(*v1.PageInfo)(nil),                 // 16: common.PageInfo
 }
 var file_design_v1_design_proto_depIdxs = []int32{
-	10, // 0: design.Design.created_at:type_name -> google.protobuf.Timestamp
+	14, // 0: design.Design.created_at:type_name -> google.protobuf.Timestamp
 	0,  // 1: design.CreateDesignUploadResponse.design:type_name -> design.Design
-	11, // 2: design.ListDesignsRequest.collection:type_name -> common.CollectionRequest
+	15, // 2: design.ListDesignsRequest.collection:type_name -> common.CollectionRequest
 	0,  // 3: design.ListDesignsResponse.designs:type_name -> design.Design
-	12, // 4: design.ListDesignsResponse.page_info:type_name -> common.PageInfo
-	7,  // 5: design.CreateRevisionRequest.placements:type_name -> design.Placement
-	1,  // 6: design.DesignService.CreateDesignUpload:input_type -> design.CreateDesignUploadRequest
-	3,  // 7: design.DesignService.CompleteDesignUpload:input_type -> design.CompleteDesignUploadRequest
-	4,  // 8: design.DesignService.ListDesigns:input_type -> design.ListDesignsRequest
-	6,  // 9: design.DesignService.GetDesign:input_type -> design.GetDesignRequest
-	8,  // 10: design.DesignService.CreateRevision:input_type -> design.CreateRevisionRequest
-	2,  // 11: design.DesignService.CreateDesignUpload:output_type -> design.CreateDesignUploadResponse
-	0,  // 12: design.DesignService.CompleteDesignUpload:output_type -> design.Design
-	5,  // 13: design.DesignService.ListDesigns:output_type -> design.ListDesignsResponse
-	0,  // 14: design.DesignService.GetDesign:output_type -> design.Design
-	9,  // 15: design.DesignService.CreateRevision:output_type -> design.CreateRevisionResponse
-	11, // [11:16] is the sub-list for method output_type
-	6,  // [6:11] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	16, // 4: design.ListDesignsResponse.page_info:type_name -> common.PageInfo
+	14, // 5: design.Draft.updated_at:type_name -> google.protobuf.Timestamp
+	0,  // 6: design.Draft.designs:type_name -> design.Design
+	11, // 7: design.PublishDraftRequest.drawn:type_name -> design.DrawnSide
+	1,  // 8: design.DesignService.CreateDesignUpload:input_type -> design.CreateDesignUploadRequest
+	3,  // 9: design.DesignService.CompleteDesignUpload:input_type -> design.CompleteDesignUploadRequest
+	4,  // 10: design.DesignService.ListDesigns:input_type -> design.ListDesignsRequest
+	6,  // 11: design.DesignService.GetDesign:input_type -> design.GetDesignRequest
+	7,  // 12: design.DesignService.GetDraft:input_type -> design.GetDraftRequest
+	9,  // 13: design.DesignService.SaveDraft:input_type -> design.SaveDraftRequest
+	12, // 14: design.DesignService.PublishDraft:input_type -> design.PublishDraftRequest
+	2,  // 15: design.DesignService.CreateDesignUpload:output_type -> design.CreateDesignUploadResponse
+	0,  // 16: design.DesignService.CompleteDesignUpload:output_type -> design.Design
+	5,  // 17: design.DesignService.ListDesigns:output_type -> design.ListDesignsResponse
+	0,  // 18: design.DesignService.GetDesign:output_type -> design.Design
+	8,  // 19: design.DesignService.GetDraft:output_type -> design.Draft
+	10, // 20: design.DesignService.SaveDraft:output_type -> design.SaveDraftResponse
+	13, // 21: design.DesignService.PublishDraft:output_type -> design.PublishDraftResponse
+	15, // [15:22] is the sub-list for method output_type
+	8,  // [8:15] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_design_v1_design_proto_init() }
@@ -820,7 +1126,7 @@ func file_design_v1_design_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_design_v1_design_proto_rawDesc), len(file_design_v1_design_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -4,8 +4,9 @@ package application
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
+	"maps"
+	"slices"
 
 	"github.com/tuannm99/podzone/internal/design/config"
 	"github.com/tuannm99/podzone/internal/design/domain"
@@ -13,12 +14,11 @@ import (
 	"github.com/tuannm99/podzone/pkg/ddd"
 )
 
-// More than any product has sides.
-const maxPlacements = 20
-
 type Usecase interface {
 	// CreateUpload returns the design and the URL to which its file goes.
-	CreateUpload(ctx context.Context, scope domain.Scope, name string, size int64) (*domain.Design, string, error)
+	CreateUpload(
+		ctx context.Context, scope domain.Scope, name string, size int64, drawn bool,
+	) (*domain.Design, string, error)
 	CompleteUpload(ctx context.Context, scope domain.Scope, id string) (*domain.Design, error)
 	ListDesigns(
 		ctx context.Context,
@@ -26,15 +26,36 @@ type Usecase interface {
 		query collection.Query,
 	) (collection.Page[domain.Design], error)
 	GetDesign(ctx context.Context, scope domain.Scope, id string) (*domain.Design, error)
-	// CreateRevision returns the id of the revision in the Mockup service.
-	CreateRevision(ctx context.Context, cmd CreateRevisionCmd) (string, error)
+
+	// GetDraft returns a draft with the number 0 when the product has none.
+	GetDraft(ctx context.Context, scope domain.Scope, productID string) (*OpenDraft, error)
+	// SaveDraft returns the new number.
+	SaveDraft(ctx context.Context, cmd SaveDraftCmd) (int64, error)
+	// PublishDraft returns the id of the revision in the Mockup service.
+	PublishDraft(ctx context.Context, cmd PublishDraftCmd) (string, error)
 }
 
-type CreateRevisionCmd struct {
+// OpenDraft has the designs of its document. Some may be missing.
+type OpenDraft struct {
+	domain.Draft
+	Designs []domain.Design
+}
+
+type SaveDraftCmd struct {
 	Scope      domain.Scope
 	ProductID  string
 	TemplateID string
-	Placements []domain.Placement
+	Document   string
+	// Number is that of the draft that was changed.
+	Number int64
+}
+
+type PublishDraftCmd struct {
+	Scope     domain.Scope
+	ProductID string
+	Number    int64
+	// Drawn are the designs that the editor drew, by side.
+	Drawn map[string]string
 }
 
 type Interactor struct {
@@ -64,12 +85,13 @@ func (i *Interactor) CreateUpload(
 	scope domain.Scope,
 	name string,
 	size int64,
+	drawn bool,
 ) (*domain.Design, string, error) {
 	id, err := i.ids.NewID("design")
 	if err != nil {
 		return nil, "", err
 	}
-	design, err := domain.NewDesign(id.String(), scope, name, size)
+	design, err := domain.NewDesign(id.String(), scope, name, size, drawn)
 	if err != nil {
 		return nil, "", err
 	}
@@ -116,20 +138,97 @@ func (i *Interactor) GetDesign(ctx context.Context, scope domain.Scope, id strin
 	return i.repo.GetDesign(ctx, scope, id)
 }
 
-func (i *Interactor) CreateRevision(ctx context.Context, cmd CreateRevisionCmd) (string, error) {
-	if len(cmd.Placements) == 0 || len(cmd.Placements) > maxPlacements {
-		return "", &domain.InvalidError{Message: "place a design on at least one side, and once on each"}
+func (i *Interactor) GetDraft(ctx context.Context, scope domain.Scope, productID string) (*OpenDraft, error) {
+	draft, err := i.repo.GetDraft(ctx, scope, productID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return &OpenDraft{Draft: domain.Draft{Scope: scope, ProductID: productID}}, nil
 	}
-	revision := domain.NewRevision{Scope: cmd.Scope, ProductID: cmd.ProductID, TemplateID: cmd.TemplateID}
-	for _, placement := range cmd.Placements {
-		design, err := i.repo.GetDesign(ctx, cmd.Scope, placement.DesignID)
-		if err != nil {
-			return "", err
-		}
-		if design.Status != domain.DesignReady {
-			return "", &domain.PreconditionError{Message: fmt.Sprintf("design %q is not ready", design.Name)}
-		}
-		revision.Placed = append(revision.Placed, domain.PlacedDesign{Placement: placement, Design: *design})
+	if err != nil {
+		return nil, err
 	}
-	return i.mockups.CreateRevision(ctx, revision)
+	ids := draft.Document.DesignIDs()
+	designs, err := i.repo.GetReadyDesigns(ctx, scope, ids)
+	if err != nil {
+		return nil, err
+	}
+	open := &OpenDraft{Draft: *draft}
+	for _, id := range ids {
+		if design, ok := designs[id]; ok {
+			open.Designs = append(open.Designs, design)
+		}
+	}
+	return open, nil
+}
+
+func (i *Interactor) SaveDraft(ctx context.Context, cmd SaveDraftCmd) (int64, error) {
+	document, err := domain.ParseDocument(cmd.Document)
+	if err != nil {
+		return 0, err
+	}
+	draft, err := domain.NewDraft(cmd.Scope, cmd.ProductID, cmd.TemplateID, *document, cmd.Number)
+	if err != nil {
+		return 0, err
+	}
+	designs, err := i.pictures(ctx, cmd.Scope, document.DesignIDs())
+	if err != nil {
+		return 0, err
+	}
+	for _, design := range designs {
+		if design.Drawn {
+			return 0, &domain.InvalidError{Message: "a layer cannot use a file that was drawn for printing"}
+		}
+	}
+	return i.repo.SaveDraft(ctx, *draft)
+}
+
+// pictures returns the designs, which must all belong to the store and be ready.
+func (i *Interactor) pictures(
+	ctx context.Context,
+	scope domain.Scope,
+	ids []string,
+) (map[string]domain.Design, error) {
+	designs, err := i.repo.GetReadyDesigns(ctx, scope, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		if _, ok := designs[id]; !ok {
+			return nil, &domain.InvalidError{Message: "a picture of the design does not exist any more; remove its layer"}
+		}
+	}
+	return designs, nil
+}
+
+func (i *Interactor) PublishDraft(ctx context.Context, cmd PublishDraftCmd) (string, error) {
+	draft, err := i.repo.GetDraft(ctx, cmd.Scope, cmd.ProductID)
+	if err != nil {
+		return "", err
+	}
+	if draft.Number != cmd.Number {
+		return "", domain.ErrDraftChanged
+	}
+	designs, err := i.pictures(ctx, cmd.Scope, slices.Concat(
+		draft.Document.DesignIDs(), slices.Collect(maps.Values(cmd.Drawn)),
+	))
+	if err != nil {
+		return "", err
+	}
+	template, err := i.mockups.GetTemplate(ctx, draft.TemplateID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return "", &domain.InvalidError{Message: "the product template does not exist any more; choose another one"}
+	}
+	if err != nil {
+		return "", err
+	}
+	placed, err := draft.Document.Placements(*template, designs, cmd.Drawn)
+	if err != nil {
+		return "", err
+	}
+	id, err := i.mockups.CreateRevision(ctx, domain.NewRevision{
+		Scope: cmd.Scope, ProductID: draft.ProductID, TemplateID: draft.TemplateID, Placed: placed,
+	})
+	if err != nil {
+		return "", err
+	}
+	return id, i.repo.SaveVersion(ctx, *draft, id)
 }

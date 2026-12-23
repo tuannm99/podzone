@@ -23,7 +23,9 @@ const (
 	DesignService_CompleteDesignUpload_FullMethodName = "/design.DesignService/CompleteDesignUpload"
 	DesignService_ListDesigns_FullMethodName          = "/design.DesignService/ListDesigns"
 	DesignService_GetDesign_FullMethodName            = "/design.DesignService/GetDesign"
-	DesignService_CreateRevision_FullMethodName       = "/design.DesignService/CreateRevision"
+	DesignService_GetDraft_FullMethodName             = "/design.DesignService/GetDraft"
+	DesignService_SaveDraft_FullMethodName            = "/design.DesignService/SaveDraft"
+	DesignService_PublishDraft_FullMethodName         = "/design.DesignService/PublishDraft"
 )
 
 // DesignServiceClient is the client API for DesignService service.
@@ -37,9 +39,13 @@ type DesignServiceClient interface {
 	CompleteDesignUpload(ctx context.Context, in *CompleteDesignUploadRequest, opts ...grpc.CallOption) (*Design, error)
 	ListDesigns(ctx context.Context, in *ListDesignsRequest, opts ...grpc.CallOption) (*ListDesignsResponse, error)
 	GetDesign(ctx context.Context, in *GetDesignRequest, opts ...grpc.CallOption) (*Design, error)
-	// Hands the designs to MockupService, which keeps copies of them for the product and makes
-	// the images on request.
-	CreateRevision(ctx context.Context, in *CreateRevisionRequest, opts ...grpc.CallOption) (*CreateRevisionResponse, error)
+	// The draft of a product. Without one, its number is 0.
+	GetDraft(ctx context.Context, in *GetDraftRequest, opts ...grpc.CallOption) (*Draft, error)
+	// Answers Aborted when the draft has another number, because somebody else changed it.
+	SaveDraft(ctx context.Context, in *SaveDraftRequest, opts ...grpc.CallOption) (*SaveDraftResponse, error)
+	// Hands the draft to MockupService as a revision, which keeps copies of its art and makes the
+	// images on request.
+	PublishDraft(ctx context.Context, in *PublishDraftRequest, opts ...grpc.CallOption) (*PublishDraftResponse, error)
 }
 
 type designServiceClient struct {
@@ -90,10 +96,30 @@ func (c *designServiceClient) GetDesign(ctx context.Context, in *GetDesignReques
 	return out, nil
 }
 
-func (c *designServiceClient) CreateRevision(ctx context.Context, in *CreateRevisionRequest, opts ...grpc.CallOption) (*CreateRevisionResponse, error) {
+func (c *designServiceClient) GetDraft(ctx context.Context, in *GetDraftRequest, opts ...grpc.CallOption) (*Draft, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(CreateRevisionResponse)
-	err := c.cc.Invoke(ctx, DesignService_CreateRevision_FullMethodName, in, out, cOpts...)
+	out := new(Draft)
+	err := c.cc.Invoke(ctx, DesignService_GetDraft_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *designServiceClient) SaveDraft(ctx context.Context, in *SaveDraftRequest, opts ...grpc.CallOption) (*SaveDraftResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SaveDraftResponse)
+	err := c.cc.Invoke(ctx, DesignService_SaveDraft_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *designServiceClient) PublishDraft(ctx context.Context, in *PublishDraftRequest, opts ...grpc.CallOption) (*PublishDraftResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PublishDraftResponse)
+	err := c.cc.Invoke(ctx, DesignService_PublishDraft_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -111,9 +137,13 @@ type DesignServiceServer interface {
 	CompleteDesignUpload(context.Context, *CompleteDesignUploadRequest) (*Design, error)
 	ListDesigns(context.Context, *ListDesignsRequest) (*ListDesignsResponse, error)
 	GetDesign(context.Context, *GetDesignRequest) (*Design, error)
-	// Hands the designs to MockupService, which keeps copies of them for the product and makes
-	// the images on request.
-	CreateRevision(context.Context, *CreateRevisionRequest) (*CreateRevisionResponse, error)
+	// The draft of a product. Without one, its number is 0.
+	GetDraft(context.Context, *GetDraftRequest) (*Draft, error)
+	// Answers Aborted when the draft has another number, because somebody else changed it.
+	SaveDraft(context.Context, *SaveDraftRequest) (*SaveDraftResponse, error)
+	// Hands the draft to MockupService as a revision, which keeps copies of its art and makes the
+	// images on request.
+	PublishDraft(context.Context, *PublishDraftRequest) (*PublishDraftResponse, error)
 	mustEmbedUnimplementedDesignServiceServer()
 }
 
@@ -136,8 +166,14 @@ func (UnimplementedDesignServiceServer) ListDesigns(context.Context, *ListDesign
 func (UnimplementedDesignServiceServer) GetDesign(context.Context, *GetDesignRequest) (*Design, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetDesign not implemented")
 }
-func (UnimplementedDesignServiceServer) CreateRevision(context.Context, *CreateRevisionRequest) (*CreateRevisionResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method CreateRevision not implemented")
+func (UnimplementedDesignServiceServer) GetDraft(context.Context, *GetDraftRequest) (*Draft, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetDraft not implemented")
+}
+func (UnimplementedDesignServiceServer) SaveDraft(context.Context, *SaveDraftRequest) (*SaveDraftResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SaveDraft not implemented")
+}
+func (UnimplementedDesignServiceServer) PublishDraft(context.Context, *PublishDraftRequest) (*PublishDraftResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PublishDraft not implemented")
 }
 func (UnimplementedDesignServiceServer) mustEmbedUnimplementedDesignServiceServer() {}
 func (UnimplementedDesignServiceServer) testEmbeddedByValue()                       {}
@@ -232,20 +268,56 @@ func _DesignService_GetDesign_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
-func _DesignService_CreateRevision_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(CreateRevisionRequest)
+func _DesignService_GetDraft_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetDraftRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(DesignServiceServer).CreateRevision(ctx, in)
+		return srv.(DesignServiceServer).GetDraft(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: DesignService_CreateRevision_FullMethodName,
+		FullMethod: DesignService_GetDraft_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(DesignServiceServer).CreateRevision(ctx, req.(*CreateRevisionRequest))
+		return srv.(DesignServiceServer).GetDraft(ctx, req.(*GetDraftRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DesignService_SaveDraft_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SaveDraftRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DesignServiceServer).SaveDraft(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DesignService_SaveDraft_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DesignServiceServer).SaveDraft(ctx, req.(*SaveDraftRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DesignService_PublishDraft_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PublishDraftRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DesignServiceServer).PublishDraft(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DesignService_PublishDraft_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DesignServiceServer).PublishDraft(ctx, req.(*PublishDraftRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -274,8 +346,16 @@ var DesignService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _DesignService_GetDesign_Handler,
 		},
 		{
-			MethodName: "CreateRevision",
-			Handler:    _DesignService_CreateRevision_Handler,
+			MethodName: "GetDraft",
+			Handler:    _DesignService_GetDraft_Handler,
+		},
+		{
+			MethodName: "SaveDraft",
+			Handler:    _DesignService_SaveDraft_Handler,
+		},
+		{
+			MethodName: "PublishDraft",
+			Handler:    _DesignService_PublishDraft_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

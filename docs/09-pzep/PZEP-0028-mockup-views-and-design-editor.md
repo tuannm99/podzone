@@ -3,7 +3,7 @@
 ## Status
 Implementing. Approved by the project owner on 2026-12-23.
 
-Slices 1 and 2 are built. The other slices are not.
+Slices 1 to 3 are built. The other slices are not.
 
 ## Date
 2026-12-23
@@ -130,6 +130,20 @@ allows it: V, T, U, C, B, E, W, Ctrl+Z, Ctrl+J, Ctrl+G, `[` and `]`.
 
 Every tool also works with the keyboard and number inputs, as the present editor does.
 
+### As Built In Slice 3
+- The route is `/t/{tenant}/backoffice/products/{product}/design`. The Design tab of a product shows
+  its images, the print files and the approval.
+- A place with one image that is not only moved, resized and turned is drawn as well, for example
+  with another opacity.
+- A group with the blend mode Normal passes the modes of its layers through, as Photoshop does by
+  default.
+- The browser starts the images with `RenderRevision` after `PublishDraft`, as before. Design does not
+  need to know colors and views.
+- A document with a small image can be saved. Generate refuses it.
+- Drawn files are deleted after a day, since the revision has its own copy.
+- A product that was designed before opens with its last revision as layers.
+- Text and pixel tools (T, U, C, B, E, W) come with slices 5 and 6.
+
 ## Part 3: A Service For Designs
 | | Design (new) | Mockup |
 |---|---|---|
@@ -217,10 +231,11 @@ sequenceDiagram
   Merchant->>E: Generate
   E->>E: draw each place at 300 DPI
   E->>S: upload the PNG files, which Design checks
-  E->>D: PublishDraft(files, colors, views)
+  E->>D: PublishDraft(files)
   D->>D: check layers, places and DPI
-  D->>M: CreateRevision(art), RenderRevision
+  D->>M: CreateRevision(art)
   M->>S: copy the art
+  E->>M: RenderRevision(colors, views)
   W->>S: mockups and print files
   E->>M: GetRevision until all images are ready
 ```
@@ -230,7 +245,6 @@ sequenceDiagram
 
 | Call | Permission |
 |---|---|
-| `CreateRevision` | `store_config:update`. Only until `PublishDraft` replaces it in slice 3 |
 | `CreateGuestSession` | none; limited at the gateway |
 | `CreateDesignUpload`, `CompleteDesignUpload`, `ListDesigns`, `GetDesign` | as today in Mockup, from where they move |
 | `GetDraft`, `SaveDraft` | `store_config:read`, `store_config:update` |
@@ -253,7 +267,7 @@ Database `design`, new:
 
 | Table | Content |
 |---|---|
-| `designs` | moved from `mockup`, with the state of their check. `kind`, `uploaded` or `drawn`, follows in slice 3 |
+| `designs` | moved from `mockup`, with the state of their check. `drawn` marks files that the editor made |
 | `design_drafts` | tenant, store, product, template, document, number, time. Unique `(tenant_id, store_id, product_id)` |
 | `design_versions` | the document of each revision, by revision id |
 

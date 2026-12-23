@@ -1,0 +1,41 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.images {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.images__item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font: var(--mat-sys-body-small);
+
+  img,
+  .images__waiting {
+    box-sizing: border-box;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 8px;
+    background-color: var(--mat-sys-surface-container);
+    object-fit: cover;
+  }
+}
+
+.images__waiting {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  text-align: center;
+}

@@ -64,20 +64,50 @@ func (a *Adapter) CreateRevision(ctx context.Context, revision domain.NewRevisio
 			},
 		})
 	}
+	ctx, cancel := asUser(ctx)
+	defer cancel()
+	created, err := a.client.CreateRevision(ctx, request)
+	if err != nil {
+		return "", a.errorOf(err)
+	}
+	return created.GetId(), nil
+}
+
+func (a *Adapter) GetTemplate(ctx context.Context, id string) (*domain.Template, error) {
+	ctx, cancel := asUser(ctx)
+	defer cancel()
+	found, err := a.client.GetTemplate(ctx, &pbmockupv1.GetTemplateRequest{Id: id})
+	if status.Code(err) == codes.NotFound {
+		return nil, domain.ErrNotFound
+	}
+	if err != nil {
+		return nil, a.errorOf(err)
+	}
+	template := &domain.Template{MinDPI: found.GetMinDpi(), Places: map[string]domain.PrintPlace{}}
+	for _, side := range found.GetSides() {
+		template.Places[side.GetName()] = domain.PrintPlace{
+			WidthMM: side.GetPrintWidthMm(), HeightMM: side.GetPrintHeightMm(),
+		}
+	}
+	return template, nil
+}
+
+// asUser passes the token of the request on.
+func asUser(ctx context.Context) (context.Context, context.CancelFunc) {
 	incoming, _ := metadata.FromIncomingContext(ctx)
 	for _, token := range incoming.Get("authorization") {
 		ctx = metadata.AppendToOutgoingContext(ctx, "authorization", token)
 	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	created, err := a.client.CreateRevision(ctx, request)
+	return context.WithTimeout(ctx, timeout)
+}
+
+// errorOf leaves out what the user should not see.
+func (a *Adapter) errorOf(err error) error {
 	switch status.Code(err) {
-	case codes.OK:
-		return created.GetId(), nil
 	case codes.InvalidArgument, codes.NotFound, codes.FailedPrecondition, codes.PermissionDenied,
 		codes.Unauthenticated:
-		return "", err
+		return err
 	}
 	a.logger.Error("mockup service failed", "err", err)
-	return "", status.Error(codes.Unavailable, "the mockup service does not answer at the moment")
+	return status.Error(codes.Unavailable, "the mockup service does not answer at the moment")
 }

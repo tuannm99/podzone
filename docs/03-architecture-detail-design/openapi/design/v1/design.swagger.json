@@ -200,15 +200,15 @@
         ]
       }
     },
-    "/design/v1/revisions": {
-      "post": {
-        "summary": "Hands the designs to MockupService, which keeps copies of them for the product and makes\nthe images on request.",
-        "operationId": "DesignService_CreateRevision",
+    "/design/v1/drafts/{productId}": {
+      "get": {
+        "summary": "The draft of a product. Without one, its number is 0.",
+        "operationId": "DesignService_GetDraft",
         "responses": {
           "200": {
             "description": "A successful response.",
             "schema": {
-              "$ref": "#/definitions/designCreateRevisionResponse"
+              "$ref": "#/definitions/designDraft"
             }
           },
           "default": {
@@ -220,11 +220,97 @@
         },
         "parameters": [
           {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "tenantId",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "storeId",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "DesignService"
+        ]
+      },
+      "put": {
+        "summary": "Answers Aborted when the draft has another number, because somebody else changed it.",
+        "operationId": "DesignService_SaveDraft",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/designSaveDraftResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
             "name": "body",
             "in": "body",
             "required": true,
             "schema": {
-              "$ref": "#/definitions/designCreateRevisionRequest"
+              "$ref": "#/definitions/DesignServiceSaveDraftBody"
+            }
+          }
+        ],
+        "tags": [
+          "DesignService"
+        ]
+      }
+    },
+    "/design/v1/drafts/{productId}:publish": {
+      "post": {
+        "summary": "Hands the draft to MockupService as a revision, which keeps copies of its art and makes the\nimages on request.",
+        "operationId": "DesignService_PublishDraft",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/designPublishDraftResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/DesignServicePublishDraftBody"
             }
           }
         ],
@@ -243,6 +329,51 @@
         },
         "storeId": {
           "type": "string"
+        }
+      }
+    },
+    "DesignServicePublishDraftBody": {
+      "type": "object",
+      "properties": {
+        "tenantId": {
+          "type": "string"
+        },
+        "storeId": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string",
+          "format": "int64"
+        },
+        "drawn": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/designDrawnSide"
+          },
+          "description": "Needed for each side that is more than one unchanged picture."
+        }
+      }
+    },
+    "DesignServiceSaveDraftBody": {
+      "type": "object",
+      "properties": {
+        "tenantId": {
+          "type": "string"
+        },
+        "storeId": {
+          "type": "string"
+        },
+        "templateId": {
+          "type": "string"
+        },
+        "document": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string",
+          "format": "int64",
+          "description": "The number of the draft that was changed, 0 for the first one."
         }
       }
     },
@@ -359,6 +490,10 @@
         "sizeBytes": {
           "type": "string",
           "format": "int64"
+        },
+        "drawn": {
+          "type": "boolean",
+          "description": "The editor drew this file for PublishDraft. It is not listed, and deleted after a day."
         }
       }
     },
@@ -371,39 +506,6 @@
         "uploadUrl": {
           "type": "string",
           "description": "Send the file here with PUT and Content-Type image/png."
-        }
-      }
-    },
-    "designCreateRevisionRequest": {
-      "type": "object",
-      "properties": {
-        "tenantId": {
-          "type": "string"
-        },
-        "storeId": {
-          "type": "string"
-        },
-        "productId": {
-          "type": "string"
-        },
-        "templateId": {
-          "type": "string"
-        },
-        "placements": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/designPlacement"
-          }
-        }
-      }
-    },
-    "designCreateRevisionResponse": {
-      "type": "object",
-      "properties": {
-        "revisionId": {
-          "type": "string",
-          "description": "The id of a revision in MockupService."
         }
       }
     },
@@ -439,8 +541,60 @@
         "createdAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "The checked file itself, empty until the design is ready."
         }
       }
+    },
+    "designDraft": {
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string"
+        },
+        "templateId": {
+          "type": "string"
+        },
+        "document": {
+          "type": "string",
+          "description": "JSON, see docs/03-architecture-detail-design/services/design/document.md."
+        },
+        "number": {
+          "type": "string",
+          "format": "int64",
+          "description": "Goes up with each change."
+        },
+        "revisionId": {
+          "type": "string",
+          "description": "The revision that was made of exactly this draft, or empty."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "designs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/designDesign"
+          },
+          "description": "The designs in the document."
+        }
+      }
+    },
+    "designDrawnSide": {
+      "type": "object",
+      "properties": {
+        "side": {
+          "type": "string"
+        },
+        "designId": {
+          "type": "string"
+        }
+      },
+      "description": "A print place as the editor drew it: the whole print area at 300 DPI."
     },
     "designListDesignsResponse": {
       "type": "object",
@@ -457,34 +611,23 @@
         }
       }
     },
-    "designPlacement": {
+    "designPublishDraftResponse": {
       "type": "object",
       "properties": {
-        "side": {
-          "type": "string"
-        },
-        "designId": {
-          "type": "string"
-        },
-        "centerXMm": {
-          "type": "number",
-          "format": "double"
-        },
-        "centerYMm": {
-          "type": "number",
-          "format": "double"
-        },
-        "widthMm": {
-          "type": "number",
-          "format": "double"
-        },
-        "rotationDegrees": {
-          "type": "number",
-          "format": "double",
-          "description": "Clockwise."
+        "revisionId": {
+          "type": "string",
+          "description": "The id of a revision in MockupService."
         }
-      },
-      "description": "Millimeters from the top left corner of the print area, as in mockup.Placement."
+      }
+    },
+    "designSaveDraftResponse": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "string",
+          "format": "int64"
+        }
+      }
     },
     "protobufAny": {
       "type": "object",

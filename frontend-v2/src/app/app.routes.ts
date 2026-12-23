@@ -46,6 +46,13 @@ export const routes: Routes = [
     component: StoreChooserPage,
     canActivate: [authGuard, tenantGuard],
   },
+  // The design editor fills the window, and is only loaded when it is opened — see PZEP-0028.
+  {
+    path: 't/:tenantId/backoffice/products/:productId/design',
+    canActivate: [authGuard, tenantGuard],
+    loadChildren: () =>
+      import('./features/backoffice/design/editor/editor.routes').then((file) => file.editorRoutes),
+  },
   {
     path: 't/:tenantId',
     component: Shell,

@@ -11,7 +11,9 @@ import (
 type Repository interface {
 	CreateDesign(ctx context.Context, design Design) error
 	GetDesign(ctx context.Context, scope Scope, id string) (*Design, error)
-	// ListReadyDesigns leaves out uploads and rejected files.
+	// GetReadyDesigns returns those that exist and passed their check, by id.
+	GetReadyDesigns(ctx context.Context, scope Scope, ids []string) (map[string]Design, error)
+	// ListReadyDesigns leaves out uploads, rejected files and drawn ones.
 	ListReadyDesigns(ctx context.Context, scope Scope, query collection.Query) (collection.Page[Design], error)
 
 	// StartCheck queues the check once; later calls change nothing.
@@ -25,8 +27,16 @@ type Repository interface {
 	// the design.
 	RetryCheck(ctx context.Context, design Design) error
 
+	// GetDraft returns ErrNotFound when the product has none.
+	GetDraft(ctx context.Context, scope Scope, productID string) (*Draft, error)
+	// SaveDraft returns the next number, or ErrDraftChanged when the draft has another number than
+	// the given one.
+	SaveDraft(ctx context.Context, draft Draft) (int64, error)
+	// SaveVersion keeps the document of a revision, and marks the draft if it is still the same.
+	SaveVersion(ctx context.Context, draft Draft, revisionID string) error
+
 	// RemoveUploads removes uploaded files that are no longer needed, and the designs that
-	// never became ready. The files go first: when that fails the rows stay, and the next
+	// never became ready or were drawn. The files go first: when that fails the rows stay, and the next
 	// cleanup tries again.
 	RemoveUploads(ctx context.Context, before time.Time, remove RemoveObjects) (removed int, err error)
 }
@@ -70,6 +80,8 @@ type NewRevision struct {
 }
 
 type MockupService interface {
+	// GetTemplate returns ErrNotFound for an unknown one.
+	GetTemplate(ctx context.Context, id string) (*Template, error)
 	// CreateRevision copies the designs and returns the id of the revision.
 	CreateRevision(ctx context.Context, revision NewRevision) (string, error)
 }

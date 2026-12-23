@@ -61,45 +61,59 @@ message Point {
   double y = 2;
 }
 
-// A place for a print, such as front or left-sleeve. The photo is the one of its main view.
+// A place for a print, such as front or left-sleeve.
 message TemplateSide {
   string name = 1;
-  int32 image_width = 2;
-  int32 image_height = 3;
-  // Top left, top right, bottom right and bottom left of the print area in the photo.
-  repeated Point print_corners = 4;
+  reserved 2 to 4, 7 to 12;
+  reserved "image_width", "image_height", "print_corners", "base_url", "mask_url", "shading_url";
+  reserved "displacement_url", "displacement_px", "product_mask_url";
   double print_width_mm = 5;
   double print_height_mm = 6;
-  string base_url = 7;
-  // Opaque where the side takes ink.
-  string mask_url = 8;
-  string shading_url = 9;
-  // Moves the design along folds: a pixel shows the point of the flat design that is
-  // (red - 128) / 127 * displacement_px to the right and as much for green further down.
-  string displacement_url = 10;
-  double displacement_px = 11;
-  // Opaque where the product is, which a color tints.
-  string product_mask_url = 12;
-  // The name of the view that shows the side in the editor. It is always made.
+  // The name of the view that shows the side as a whole. It is always made.
   string main_view = 13;
   // Sides that cannot have a design at the same time.
   repeated string overlaps = 14;
 }
 
+// One photo of the product. All its layers have the same size.
 message TemplateView {
   string name = 1;
   // angle, detail or scene.
   string kind = 2;
-  // The sides that the photo shows.
-  repeated string sides = 3;
+  reserved 3;
+  reserved "sides";
+  int32 image_width = 4;
+  int32 image_height = 5;
+  string base_url = 6;
+  // Photos of colors that do not tint the base, by the name of the color.
+  map<string, string> color_urls = 7;
+  // Opaque where the product is, which a color tints.
+  string mask_url = 8;
+  // Gray: white leaves a design as it is, darker is shadow.
+  string shading_url = 9;
+  repeated TemplateSurface surfaces = 10;
+}
+
+// Where a photo shows a side.
+message TemplateSurface {
+  string side = 1;
+  // Top left, top right, bottom right and bottom left of the print area. They are outside the
+  // photo when it shows only a part.
+  repeated Point print_corners = 2;
+  // Opaque where the side takes ink.
+  string mask_url = 3;
+  // Moves the design along folds: a pixel shows the point of the flat design that is
+  // (red - 128) / 127 * displacement_px to the right and as much for green further down.
+  string displacement_url = 4;
+  double displacement_px = 5;
 }
 
 message TemplateColor {
   string name = 1;
   // Such as #1a1a1a.
   string hex = 2;
-  // Photos of sides that this color does not tint, by side name.
-  map<string, string> base_urls = 3;
+  reserved 3;
+  reserved "base_urls";
 }
 
 message Template {
@@ -111,6 +125,8 @@ message Template {
   repeated TemplateSide sides = 6;
   repeated TemplateColor colors = 7;
   repeated TemplateView views = 8;
+  // Below this resolution a revision cannot be approved.
+  double min_dpi = 9;
 }
 
 message ListTemplatesRequest {}

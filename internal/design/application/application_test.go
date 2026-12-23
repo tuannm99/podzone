@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"io"
 	"io/fs"
 	"maps"
+	"strings"
 	"testing"
 	"time"
 
@@ -75,6 +77,15 @@ func (s *memoryStore) DownloadURL(_ context.Context, key string, _ string) (stri
 
 type mockups struct{ got []domain.NewRevision }
 
+// A small print place, so that drawings in tests have few pixels: 60 x 60.
+func (m *mockups) GetTemplate(_ context.Context, id string) (*domain.Template, error) {
+	if id != "shirt" {
+		return nil, domain.ErrNotFound
+	}
+	places := map[string]domain.PrintPlace{"front": {WidthMM: 5.08, HeightMM: 5.08}}
+	return &domain.Template{MinDPI: 100, Places: places}, nil
+}
+
 func (m *mockups) CreateRevision(_ context.Context, revision domain.NewRevision) (string, error) {
 	m.got = append(m.got, revision)
 	return "revision", nil
@@ -101,7 +112,7 @@ func setup(t *testing.T) *fixture {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	require.NoError(t, migrations.Apply(t.Context(), db.DB, "postgres"))
-	_, err = db.Exec(`TRUNCATE designs`)
+	_, err = db.Exec(`TRUNCATE designs, design_drafts, design_versions`)
 	require.NoError(t, err)
 
 	repo := repository.New(repository.Params{DB: db})
@@ -125,9 +136,11 @@ func (f *fixture) work() {
 	}
 }
 
-func (f *fixture) upload(data []byte) *domain.Design {
+func (f *fixture) upload(data []byte) *domain.Design { return f.send(data, false) }
+
+func (f *fixture) send(data []byte, drawn bool) *domain.Design {
 	f.t.Helper()
-	design, url, err := f.CreateUpload(f.t.Context(), scope, "Sun", int64(max(len(data), 1)))
+	design, url, err := f.CreateUpload(f.t.Context(), scope, "Sun", int64(max(len(data), 1)), drawn)
 	require.NoError(f.t, err)
 	require.Equal(f.t, "put:"+design.UploadKey, url)
 	require.NoError(f.t, f.store.Put(f.t.Context(), design.UploadKey, "", data))
@@ -206,7 +219,7 @@ func TestUnsuitableFilesAreRefusedAndTheWorkerGoesOn(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, page.Items, 1)
 
-	missing, _, err := f.CreateUpload(t.Context(), scope, "Sun", 10)
+	missing, _, err := f.CreateUpload(t.Context(), scope, "Sun", 10, false)
 	require.NoError(t, err)
 	var precondition *domain.PreconditionError
 	_, err = f.CompleteUpload(t.Context(), scope, missing.ID)
@@ -227,36 +240,108 @@ func TestACheckIsTriedAgainWhenTheStorageIsAway(t *testing.T) {
 	assert.Equal(t, domain.DesignReady, f.get(design.ID).Status)
 }
 
-func TestCreateRevision(t *testing.T) {
+const layer = `{"id":"%[1]s","type":"image","name":"%[1]s","hidden":false,"locked":false,"opacity":%[3]s,` +
+	`"blend":"normal","designId":"%[2]s","flipX":false,"flipY":false,"x":2,"y":3,"width":5,"height":5,"rotation":10}`
+
+func front(layers ...string) string {
+	return `{"version":1,"places":{"front":{"layers":[` + strings.Join(layers, ",") + `],"guides":[]}}}`
+}
+
+func (f *fixture) save(number int64, document string) (int64, error) {
+	return f.SaveDraft(f.t.Context(), application.SaveDraftCmd{
+		Scope: scope, ProductID: "p", TemplateID: "shirt", Document: document, Number: number,
+	})
+}
+
+func (f *fixture) publish(number int64, drawn map[string]string) (string, error) {
+	return f.PublishDraft(f.t.Context(), application.PublishDraftCmd{
+		Scope: scope, ProductID: "p", Number: number, Drawn: drawn,
+	})
+}
+
+func TestADraftWithOnePicturePrintsTheFileItself(t *testing.T) {
 	f := setup(t)
 	design := f.upload(squarePNG(t, 50))
-	create := func(scope domain.Scope, ids ...string) error {
-		cmd := application.CreateRevisionCmd{Scope: scope, ProductID: "p", TemplateID: "t"}
-		for _, id := range ids {
-			cmd.Placements = append(cmd.Placements, domain.Placement{Side: "front", DesignID: id, WidthMM: 5})
-		}
-		_, err := f.CreateRevision(t.Context(), cmd)
-		return err
-	}
-	require.NoError(t, create(scope, design.ID))
+	open, err := f.GetDraft(t.Context(), scope, "p")
+	require.NoError(t, err)
+	assert.Zero(t, open.Number)
+
+	number, err := f.save(0, front(fmt.Sprintf(layer, "a", design.ID, "1")))
+	require.NoError(t, err)
+	open, err = f.GetDraft(t.Context(), scope, "p")
+	require.NoError(t, err)
+	require.Len(t, open.Designs, 1)
+	assert.Equal(t, design.ID, open.Designs[0].ID)
+
+	revision, err := f.publish(number, nil)
+	require.NoError(t, err)
 	require.Len(t, f.mockups.got, 1)
+	require.Len(t, f.mockups.got[0].Placed, 1)
 	placed := f.mockups.got[0].Placed[0]
 	assert.Equal(t, design.Image, placed.Design.Image)
-	assert.InDelta(t, 5, placed.WidthMM, 0)
-
-	uploading, _, err := f.CreateUpload(t.Context(), scope, "Moon", 10)
+	assert.Equal(t, domain.Placement{
+		Side: "front", DesignID: design.ID, CenterXMM: 2, CenterYMM: 3, WidthMM: 5, RotationDegrees: 10,
+	}, placed.Placement)
+	open, err = f.GetDraft(t.Context(), scope, "p")
 	require.NoError(t, err)
-	var (
-		invalid      *domain.InvalidError
-		precondition *domain.PreconditionError
-	)
-	require.ErrorAs(t, create(scope), &invalid)
-	require.ErrorAs(t, create(scope, make([]string, 21)...), &invalid)
-	require.ErrorAs(t, create(scope, design.ID, uploading.ID), &precondition)
-	for _, other := range []domain.Scope{
-		{TenantID: "other", StoreID: "store_a"}, {TenantID: "tenant_a", StoreID: "other"},
-	} {
-		require.ErrorIs(t, create(other, design.ID), domain.ErrNotFound)
+	assert.Equal(t, revision, open.RevisionID)
+
+	_, err = f.publish(number+1, nil)
+	require.ErrorIs(t, err, domain.ErrDraftChanged)
+}
+
+func TestSeveralLayersNeedADrawing(t *testing.T) {
+	f := setup(t)
+	sun, small := f.upload(squarePNG(t, 50)), f.upload(squarePNG(t, 15))
+	layers := []string{fmt.Sprintf(layer, "a", sun.ID, "1"), fmt.Sprintf(layer, "b", sun.ID, "0.5")}
+	number, err := f.save(0, front(layers...))
+	require.NoError(t, err)
+
+	var precondition *domain.PreconditionError
+	wrongSize := f.send(squarePNG(t, 50), true)
+	for name, drawn := range map[string]string{"none": "", "an upload": sun.ID, "another size": wrongSize.ID} {
+		sides := map[string]string{}
+		if drawn != "" {
+			sides["front"] = drawn
+		}
+		_, err = f.publish(number, sides)
+		require.ErrorAs(t, err, &precondition, name)
 	}
-	assert.Len(t, f.mockups.got, 1)
+	drawing := f.send(squarePNG(t, 60), true)
+	_, err = f.publish(number, map[string]string{"front": drawing.ID})
+	require.NoError(t, err)
+	assert.Equal(t, domain.Placement{
+		Side: "front", DesignID: drawing.ID, CenterXMM: 2.54, CenterYMM: 2.54, WidthMM: 5.08,
+	}, f.mockups.got[0].Placed[0].Placement)
+
+	// Acceptance criterion 7 of PZEP-0028: the drawing has 300 DPI, but not what is in it.
+	number, err = f.save(number, front(append(layers, fmt.Sprintf(layer, "c", small.ID, "1"))...))
+	require.NoError(t, err)
+	_, err = f.publish(number, map[string]string{"front": drawing.ID})
+	require.ErrorAs(t, err, &precondition)
+	assert.Contains(t, precondition.Message, "76 DPI")
+
+	var invalid *domain.InvalidError
+	_, err = f.save(number, front(fmt.Sprintf(layer, "a", drawing.ID, "1")))
+	require.ErrorAs(t, err, &invalid, "a drawing is not kept")
+}
+
+func TestDraftsOnlyUsePicturesOfTheStore(t *testing.T) {
+	f := setup(t)
+	design := f.upload(squarePNG(t, 50))
+	var invalid *domain.InvalidError
+	_, err := f.save(0, front(fmt.Sprintf(layer, "a", "unknown", "1")))
+	require.ErrorAs(t, err, &invalid)
+	_, err = f.SaveDraft(t.Context(), application.SaveDraftCmd{
+		Scope: domain.Scope{TenantID: "other", StoreID: "store_a"}, ProductID: "p", TemplateID: "shirt",
+		Document: front(fmt.Sprintf(layer, "a", design.ID, "1")),
+	})
+	require.ErrorAs(t, err, &invalid)
+	_, err = f.publish(1, nil)
+	require.ErrorIs(t, err, domain.ErrNotFound)
+
+	number, err := f.save(0, front())
+	require.NoError(t, err)
+	_, err = f.publish(number, nil)
+	require.ErrorAs(t, err, &invalid, "nothing to print")
 }

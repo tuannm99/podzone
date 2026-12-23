@@ -35,6 +35,36 @@ func (f *fakeMockup) CreateRevision(
 	return &pbmockupv1.Revision{Id: "revision"}, nil
 }
 
+func (f *fakeMockup) GetTemplate(
+	ctx context.Context, request *pbmockupv1.GetTemplateRequest, _ ...grpc.CallOption,
+) (*pbmockupv1.Template, error) {
+	outgoing, _ := metadata.FromOutgoingContext(ctx)
+	f.token = outgoing.Get("authorization")
+	return &pbmockupv1.Template{Id: request.Id, MinDpi: 100, Sides: []*pbmockupv1.TemplateSide{
+		{Name: "front", PrintWidthMm: 10, PrintHeightMm: 20},
+	}}, f.err
+}
+
+func TestGetTemplate(t *testing.T) {
+	t.Parallel()
+	client := &fakeMockup{}
+	adapter := mockupservice.NewWithClient(client, pdlog.NopLogger{})
+	ctx := metadata.NewIncomingContext(t.Context(), metadata.Pairs("authorization", "Bearer user"))
+	template, err := adapter.GetTemplate(ctx, "shirt")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Bearer user"}, client.token)
+	assert.Equal(t, &domain.Template{
+		MinDPI: 100, Places: map[string]domain.PrintPlace{"front": {WidthMM: 10, HeightMM: 20}},
+	}, template)
+
+	client.err = status.Error(codes.NotFound, "")
+	_, err = adapter.GetTemplate(ctx, "shirt")
+	require.ErrorIs(t, err, domain.ErrNotFound)
+	client.err = status.Error(codes.Internal, "")
+	_, err = adapter.GetTemplate(ctx, "shirt")
+	assert.Equal(t, codes.Unavailable, status.Code(err))
+}
+
 func TestCreateRevision(t *testing.T) {
 	t.Parallel()
 	client := &fakeMockup{}

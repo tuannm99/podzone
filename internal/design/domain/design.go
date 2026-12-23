@@ -31,6 +31,8 @@ type Design struct {
 	Scope  Scope
 	Name   string
 	Status string
+	// Drawn files come from the editor and are only needed until the Mockup service has a copy.
+	Drawn bool
 	// Error says why the design was rejected.
 	Error string
 	// UploadKey is where the client writes. Nothing but the check reads it.
@@ -56,7 +58,7 @@ type DesignImage struct {
 	PreviewHeight int
 }
 
-func NewDesign(id string, scope Scope, name string, size int64) (*Design, error) {
+func NewDesign(id string, scope Scope, name string, size int64, drawn bool) (*Design, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len([]rune(name)) > maxDesignNameLength {
 		return nil, &InvalidError{
@@ -73,6 +75,7 @@ func NewDesign(id string, scope Scope, name string, size int64) (*Design, error)
 		Scope:     scope,
 		Name:      name,
 		Status:    DesignUploading,
+		Drawn:     drawn,
 		UploadKey: tenantPrefix(scope) + "uploads/" + id + ".png",
 		Bytes:     size,
 	}, nil

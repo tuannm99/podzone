@@ -11,14 +11,16 @@ Keeps what people draw and upload, before it is put on a product.
 ## Responsibilities
 
 - Uploaded files: upload, check, preview, list.
-- Handing finished designs to the Mockup service.
+- One draft for each product: a [document](./document.md) with layers for each print place.
+- Publishing a draft: checking it and handing one picture for each side to the Mockup service.
 
-Documents, drafts and guest sessions follow in later slices of PZEP-0028.
+Guest sessions, text, shapes and masks follow in later slices of PZEP-0028.
 
 ## Non-Responsibilities
 
-- Does not know products, templates or how an image is rendered. That is
-  [Mockup](../mockup/README.md).
+- Does not know products or how an image is rendered, and asks [Mockup](../mockup/README.md) for
+  the size of the print places.
+- Does not draw layers. The editor in the browser does, see [Document](./document.md#who-draws).
 - Does not decide what is approved. Backoffice does.
 
 ## Processes
@@ -82,18 +84,19 @@ Docker dev allows every origin.
 | Postgres `design` | DB | everything but files |
 | S3 storage | HTTP | files |
 | `auth`, `iam` | gRPC | session, membership and permission |
-| `mockup` | gRPC | puts designs on a product, with the token of the user |
+| `mockup` | gRPC | templates and new revisions, with the token of the user |
 
 ## Failure Modes
 
 | Failure | Expected Behavior |
 |---|---|
 | Missing token, ended session | `Unauthenticated`; the browser signs in again |
-| `auth`, `iam` or `mockup` away | `Unavailable`; without Mockup, uploads still work |
+| `auth`, `iam` or `mockup` away | `Unavailable`; without Mockup, uploads and drafts still work |
 | No permission, other workspace | `PermissionDenied`, or `NotFound` for ids of another store |
 | Worker dies | another one takes the check when its lease of 2 minutes ends |
 | A file stops the worker | rejected after 3 attempts |
 | One workspace uploads a lot | workspaces take turns; at most 200 of its files wait |
+| Two people or windows change a draft | the second save is refused with `Aborted`; the editor asks which one stays |
 | Design away | saved products can be opened, rendered, approved and ordered |
 
 ## Security

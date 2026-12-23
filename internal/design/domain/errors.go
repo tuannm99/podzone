@@ -5,6 +5,9 @@ import "errors"
 // ErrNotFound also covers an object of another workspace or store.
 var ErrNotFound = errors.New("not found")
 
+// ErrDraftChanged means that the draft has another number by now.
+var ErrDraftChanged = errors.New("the design was changed in another window")
+
 // ErrLeaseLost means that another worker has taken the check over.
 var ErrLeaseLost = errors.New("the lease of the check ended")
 

@@ -32,7 +32,7 @@ func setup(t *testing.T) (*repository.Repository, *sqlx.DB) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	require.NoError(t, migrations.Apply(t.Context(), db.DB, "postgres"))
-	exec(t, db, `TRUNCATE designs`)
+	exec(t, db, `TRUNCATE designs, design_drafts, design_versions`)
 	return repository.New(repository.Params{DB: db}), db
 }
 
@@ -44,7 +44,7 @@ func exec(t *testing.T, db *sqlx.DB, query string) {
 
 func newDesign(t *testing.T, repo *repository.Repository, scope domain.Scope, id string) domain.Design {
 	t.Helper()
-	design, err := domain.NewDesign(id, scope, "Design "+id, 10)
+	design, err := domain.NewDesign(id, scope, "Design "+id, 10, false)
 	require.NoError(t, err)
 	design.CreatedAt = time.Now()
 	require.NoError(t, repo.CreateDesign(t.Context(), *design))
@@ -237,4 +237,96 @@ func TestCleanup(t *testing.T) {
 	count, err = repo.RemoveUploads(t.Context(), soon, remove)
 	require.NoError(t, err)
 	assert.Zero(t, count)
+}
+
+func document(designID string) domain.Document {
+	return domain.Document{Version: 1, Places: map[string]domain.Place{"front": {
+		Guides: []domain.Guide{{Axis: "x", At: 5}},
+		Layers: []domain.Layer{
+			{ID: "g", Type: "group", Opacity: 1, Blend: "normal", Layers: []domain.Layer{}},
+			{
+				ID: "l", Type: "image", Opacity: 0.5, Blend: "multiply",
+				ImageLayer: &domain.ImageLayer{DesignID: designID, X: 1.25, Width: 2, Height: 3},
+			},
+		},
+	}}}
+}
+
+func TestDrafts(t *testing.T) {
+	repo, db := setup(t)
+	draft := domain.Draft{Scope: scopeA, ProductID: "p", TemplateID: "shirt", Document: document("d")}
+	_, err := repo.GetDraft(t.Context(), scopeA, "p")
+	require.ErrorIs(t, err, domain.ErrNotFound)
+
+	number, err := repo.SaveDraft(t.Context(), draft)
+	require.NoError(t, err)
+	assert.EqualValues(t, 1, number)
+	// Another window made the first draft too, or still has an old one.
+	_, err = repo.SaveDraft(t.Context(), draft)
+	require.ErrorIs(t, err, domain.ErrDraftChanged)
+
+	draft.Number = 1
+	require.NoError(t, repo.SaveVersion(t.Context(), draft, "revision_1"))
+	got, err := repo.GetDraft(t.Context(), scopeA, "p")
+	require.NoError(t, err)
+	assert.Equal(t, draft.Document, got.Document)
+	assert.Equal(t, "revision_1", got.RevisionID)
+
+	draft.TemplateID, draft.Document = "mug", document("other")
+	number, err = repo.SaveDraft(t.Context(), draft)
+	require.NoError(t, err)
+	assert.EqualValues(t, 2, number)
+	_, err = repo.SaveDraft(t.Context(), draft)
+	require.ErrorIs(t, err, domain.ErrDraftChanged)
+
+	// The draft was changed while its revision was made.
+	require.NoError(t, repo.SaveVersion(t.Context(), draft, "revision_2"))
+	got, err = repo.GetDraft(t.Context(), scopeA, "p")
+	require.NoError(t, err)
+	assert.Empty(t, got.RevisionID)
+	assert.Equal(t, "mug", got.TemplateID)
+	var versions int
+	require.NoError(t, db.Get(&versions, `SELECT COUNT(*) FROM design_versions`))
+	assert.Equal(t, 2, versions)
+
+	// Acceptance criterion 8 of PZEP-0028.
+	for _, scope := range []domain.Scope{scopeB, {TenantID: scopeA.TenantID, StoreID: "other"}} {
+		_, err = repo.GetDraft(t.Context(), scope, "p")
+		require.ErrorIs(t, err, domain.ErrNotFound)
+		other := draft
+		other.Scope, other.Number = scope, 2
+		_, err = repo.SaveDraft(t.Context(), other)
+		require.ErrorIs(t, err, domain.ErrDraftChanged)
+	}
+}
+
+func TestDrawnFilesAreNotListedAndNotKept(t *testing.T) {
+	repo, _ := setup(t)
+	design, err := domain.NewDesign("drawn", scopeA, "front", 10, true)
+	require.NoError(t, err)
+	design.CreatedAt = time.Now()
+	require.NoError(t, repo.CreateDesign(t.Context(), *design))
+	require.NoError(t, repo.StartCheck(t.Context(), scopeA, "drawn", 200))
+	finish(t, repo, *claim(t, repo))
+
+	ready, err := repo.GetReadyDesigns(t.Context(), scopeA, []string{"drawn", "unknown"})
+	require.NoError(t, err)
+	assert.Len(t, ready, 1)
+	assert.True(t, ready["drawn"].Drawn)
+	ready, err = repo.GetReadyDesigns(t.Context(), scopeB, []string{"drawn"})
+	require.NoError(t, err)
+	assert.Empty(t, ready)
+	page, err := repo.ListReadyDesigns(t.Context(), scopeA, collection.Query{})
+	require.NoError(t, err)
+	assert.Empty(t, page.Items)
+
+	var removed []string
+	_, err = repo.RemoveUploads(t.Context(), time.Now().Add(time.Hour), func(_ context.Context, keys []string) error {
+		removed = append(removed, keys...)
+		return nil
+	})
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{design.UploadKey, "k", "p"}, removed)
+	_, err = repo.GetDesign(t.Context(), scopeA, "drawn")
+	require.ErrorIs(t, err, domain.ErrNotFound)
 }

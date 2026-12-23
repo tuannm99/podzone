@@ -213,60 +213,53 @@ func (s *Server) CheckRevision(
 func (s *Server) template(ctx context.Context, template domain.Template) (*pbmockupv1.Template, error) {
 	out := &pbmockupv1.Template{
 		Id: template.ID, Key: template.Key, Version: int32(template.Version), Name: template.Name,
-		ProductType: template.ProductType,
+		ProductType: template.ProductType, MinDpi: s.cfg.MinDPI,
 	}
-	urls := make(map[string]map[string]string, len(template.Colors))
 	for _, color := range template.Colors {
-		urls[color.Name] = map[string]string{}
-		out.Colors = append(out.Colors, &pbmockupv1.TemplateColor{
-			Name: color.Name, Hex: color.Hex, BaseUrls: urls[color.Name],
-		})
+		out.Colors = append(out.Colors, &pbmockupv1.TemplateColor{Name: color.Name, Hex: color.Hex})
 	}
 	for _, side := range template.Sides {
-		view, _ := template.View(side.View)
-		surface, _ := view.Surface(side.Name)
-		converted := &pbmockupv1.TemplateSide{
-			Name: side.Name, ImageWidth: int32(view.ImageWidth), ImageHeight: int32(view.ImageHeight),
-			PrintWidthMm: side.PrintWidthMM, PrintHeightMm: side.PrintHeightMM,
-			DisplacementPx: surface.DisplacementPx, MainView: side.View, Overlaps: side.Overlaps,
-		}
-		for _, corner := range surface.PrintCorners {
-			converted.PrintCorners = append(converted.PrintCorners, &pbmockupv1.Point{X: corner.X, Y: corner.Y})
-		}
-		for _, layer := range []struct {
-			key string
-			out *string
-		}{
-			{view.Layers.Base, &converted.BaseUrl},
-			{view.Layers.Mask, &converted.ProductMaskUrl},
-			{view.Layers.Shading, &converted.ShadingUrl},
-			{surface.Mask, &converted.MaskUrl},
-			{surface.Displacement, &converted.DisplacementUrl},
-		} {
-			var err error
-			if *layer.out, err = s.objects.DownloadURL(ctx, layer.key, ""); err != nil {
-				return nil, err
-			}
-		}
-		for color, key := range view.Bases {
-			url, err := s.objects.DownloadURL(ctx, key, "")
-			if err != nil {
-				return nil, err
-			}
-			if colorURLs, ok := urls[color]; ok {
-				colorURLs[side.Name] = url
-			}
-		}
-		out.Sides = append(out.Sides, converted)
+		out.Sides = append(out.Sides, &pbmockupv1.TemplateSide{
+			Name: side.Name, PrintWidthMm: side.PrintWidthMM, PrintHeightMm: side.PrintHeightMM,
+			MainView: side.View, Overlaps: side.Overlaps,
+		})
 	}
 	for _, view := range template.Views {
-		converted := &pbmockupv1.TemplateView{Name: view.Name, Kind: view.Kind}
-		for _, surface := range view.Surfaces {
-			converted.Sides = append(converted.Sides, surface.Side)
+		converted, err := s.view(ctx, view)
+		if err != nil {
+			return nil, err
 		}
 		out.Views = append(out.Views, converted)
 	}
 	return out, nil
+}
+
+func (s *Server) view(ctx context.Context, view domain.TemplateView) (*pbmockupv1.TemplateView, error) {
+	var failure error
+	url := func(key string) string {
+		url, err := s.objects.DownloadURL(ctx, key, "")
+		failure = errors.Join(failure, err)
+		return url
+	}
+	out := &pbmockupv1.TemplateView{
+		Name: view.Name, Kind: view.Kind, ImageWidth: int32(view.ImageWidth), ImageHeight: int32(view.ImageHeight),
+		BaseUrl: url(view.Layers.Base), MaskUrl: url(view.Layers.Mask), ShadingUrl: url(view.Layers.Shading),
+		ColorUrls: make(map[string]string, len(view.Bases)),
+	}
+	for color, key := range view.Bases {
+		out.ColorUrls[color] = url(key)
+	}
+	for _, surface := range view.Surfaces {
+		converted := &pbmockupv1.TemplateSurface{
+			Side: surface.Side, MaskUrl: url(surface.Mask), DisplacementUrl: url(surface.Displacement),
+			DisplacementPx: surface.DisplacementPx,
+		}
+		for _, corner := range surface.PrintCorners {
+			converted.PrintCorners = append(converted.PrintCorners, &pbmockupv1.Point{X: corner.X, Y: corner.Y})
+		}
+		out.Surfaces = append(out.Surfaces, converted)
+	}
+	return out, failure
 }
 
 func (s *Server) revision(

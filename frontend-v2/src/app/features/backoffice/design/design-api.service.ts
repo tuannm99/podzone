@@ -1,4 +1,4 @@
-import { HttpBackend, HttpClient } from '@angular/common/http';
+import { HttpBackend, HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, type Observable } from 'rxjs';
 
@@ -9,7 +9,9 @@ import {
 } from '../../../shared/services/collection-types';
 import type { StoreScope } from '../store-scope';
 import { answerOf, scopeParams } from './answer';
-import type { Design, DesignPage, Placement } from './mockup.types';
+import type { Design, DesignPage, Draft } from './mockup.types';
+
+const CHECK_MS = 700;
 
 const BASE = `${environment.apiBaseUrl}/design/v1`;
 
@@ -32,13 +34,24 @@ export class DesignApiService {
     return send(this.http.get<Design>(`${BASE}/designs/${encodeURIComponent(id)}`, { params }));
   }
 
-  // Sends the file. The answer is still being checked.
-  async upload(scope: StoreScope, file: File): Promise<Design> {
+  // Sends the file and waits for its check. `drawn` files are only for publishing a draft.
+  async upload(scope: StoreScope, file: File, drawn = false): Promise<Design> {
+    let design = await this.send(scope, file, drawn);
+    while (design.status === 'uploading' || design.status === 'checking') {
+      await new Promise((resolve) => setTimeout(resolve, CHECK_MS));
+      design = await this.getDesign(scope, design.id);
+    }
+    if (design.status === 'rejected') throw new Error(`${design.name}: ${design.error}`);
+    return design;
+  }
+
+  private async send(scope: StoreScope, file: File, drawn: boolean): Promise<Design> {
     const { design, uploadUrl } = await send(
       this.http.post<{ design: Design; uploadUrl: string }>(`${BASE}/designs`, {
         ...scope,
         name: file.name,
         sizeBytes: file.size,
+        drawn,
       }),
     );
     try {
@@ -54,14 +67,51 @@ export class DesignApiService {
     );
   }
 
-  // Puts designs on a product. The answer is the id of a revision in the Mockup service.
-  async createRevision(
+  getDraft(scope: StoreScope, productId: string): Promise<Draft> {
+    const params = scopeParams(scope);
+    return send(this.http.get<Draft>(draftUrl(productId), { params }));
+  }
+
+  // The answer is the new number. It throws a DraftChangedError when somebody else changed it.
+  async saveDraft(
     scope: StoreScope,
-    revision: { productId: string; templateId: string; placements: Placement[] },
+    productId: string,
+    draft: Pick<Draft, 'templateId' | 'document' | 'number'>,
+  ): Promise<number> {
+    const { number } = await sendDraft(
+      this.http.put<{ number: string | number }>(draftUrl(productId), { ...scope, ...draft }),
+    );
+    return Number(number);
+  }
+
+  // The answer is the id of a revision in the Mockup service.
+  async publishDraft(
+    scope: StoreScope,
+    productId: string,
+    draft: { number: number; drawn: { side: string; designId: string }[] },
   ): Promise<string> {
-    const { revisionId } = await send(
-      this.http.post<{ revisionId: string }>(`${BASE}/revisions`, { ...scope, ...revision }),
+    const { revisionId } = await sendDraft(
+      this.http.post<{ revisionId: string }>(`${draftUrl(productId)}:publish`, {
+        ...scope,
+        ...draft,
+      }),
     );
     return revisionId;
+  }
+}
+
+export class DraftChangedError extends Error {}
+
+const draftUrl = (productId: string) => `${BASE}/drafts/${encodeURIComponent(productId)}`;
+
+async function sendDraft<T>(request: Observable<T>): Promise<T> {
+  try {
+    return await send(request);
+  } catch (error) {
+    const cause = error instanceof Error ? error.cause : undefined;
+    if (cause instanceof HttpErrorResponse && cause.status === 409) {
+      throw new DraftChangedError((error as Error).message, { cause });
+    }
+    throw error;
   }
 }
