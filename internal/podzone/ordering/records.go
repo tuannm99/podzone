@@ -113,6 +113,8 @@ type lineData struct {
 	UnitPrice     amount    `json:"unitPrice"`
 	UnitBaseCost  amount    `json:"unitBaseCost"`
 	Discount      amount    `json:"discount"`
+	// RevisionID is the design to print, nil when the product had none.
+	RevisionID *uuid.UUID `json:"revisionId"`
 }
 
 func (d lineData) line(currency string) orders.Line {

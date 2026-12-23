@@ -56,7 +56,7 @@ func (s service) recommend(ctx context.Context, a *action.Ctx, in recommendInput
 	if err != nil {
 		return recommendation{}, asError(err)
 	}
-	currency, routed, err := variantLines(ctx, a, in.StoreID, lines)
+	currency, routed, _, err := variantLines(ctx, a, in.StoreID, lines)
 	if err != nil {
 		return recommendation{}, err
 	}

@@ -1,6 +1,188 @@
 {
   "format": 1,
   "tables": {
+    "pod.pod_designs": {
+      "Table": "pod.pod_designs",
+      "HasLegacyData": false,
+      "LegacySyncTriggers": null,
+      "Columns": {
+        "code": {
+          "SQLType": "varchar(120)",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "created_at": {
+          "SQLType": "timestamptz",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "created_by": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "deleted": {
+          "SQLType": "boolean",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "document": {
+          "SQLType": "jsonb",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "id": {
+          "SQLType": "uuid",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "productId": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "revisionId": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "status": {
+          "SQLType": "varchar(80)",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "storeId": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "templateId": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "updated_at": {
+          "SQLType": "timestamptz",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "updated_by": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "version": {
+          "SQLType": "integer",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        }
+      },
+      "Indexes": {
+        "idx_pod_designs_productId": {
+          "Expression": "\"productId\"",
+          "Unique": false,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": ""
+        },
+        "idx_pod_designs_revisionId": {
+          "Expression": "\"revisionId\"",
+          "Unique": false,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": ""
+        },
+        "idx_pod_designs_storeId": {
+          "Expression": "\"storeId\"",
+          "Unique": false,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": ""
+        },
+        "uniq_pod_designs_storeId_productId": {
+          "Expression": "\"storeId\", \"productId\"",
+          "Unique": true,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": "deleted = false"
+        }
+      },
+      "ForeignKeys": {
+        "fk_pod_designs_productId": {
+          "Column": "productId",
+          "RefTable": "pod.pod_products",
+          "RefColumn": "id",
+          "ScopeColumn": "storeId",
+          "OnDelete": 0,
+          "Validated": true
+        },
+        "fk_pod_designs_revisionId": {
+          "Column": "revisionId",
+          "RefTable": "pod.pod_revisions",
+          "RefColumn": "id",
+          "ScopeColumn": "storeId",
+          "OnDelete": 0,
+          "Validated": true
+        },
+        "fk_pod_designs_storeId": {
+          "Column": "storeId",
+          "RefTable": "pod.pod_stores",
+          "RefColumn": "id",
+          "OnDelete": 0,
+          "Validated": true
+        }
+      },
+      "Uniques": {
+        "uniq_pod_designs_storeId_id": {
+          "Columns": [
+            "storeId",
+            "id"
+          ]
+        }
+      }
+    },
     "pod.pod_fulfillments": {
       "Table": "pod.pod_fulfillments",
       "HasLegacyData": false,
@@ -447,6 +629,204 @@
         }
       }
     },
+    "pod.pod_images": {
+      "Table": "pod.pod_images",
+      "HasLegacyData": false,
+      "LegacySyncTriggers": null,
+      "Columns": {
+        "code": {
+          "SQLType": "varchar(120)",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "color": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "created_at": {
+          "SQLType": "timestamptz",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "created_by": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "deleted": {
+          "SQLType": "boolean",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "hash": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "id": {
+          "SQLType": "uuid",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "kind": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "problem": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "revisionId": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "side": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "status": {
+          "SQLType": "varchar(80)",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "storeId": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "updated_at": {
+          "SQLType": "timestamptz",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "updated_by": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "version": {
+          "SQLType": "integer",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "view": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        }
+      },
+      "Indexes": {
+        "idx_pod_images_hash": {
+          "Expression": "\"hash\"",
+          "Unique": false,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": ""
+        },
+        "idx_pod_images_revisionId": {
+          "Expression": "\"revisionId\"",
+          "Unique": false,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": ""
+        },
+        "idx_pod_images_storeId": {
+          "Expression": "\"storeId\"",
+          "Unique": false,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": ""
+        },
+        "uniq_pod_images_storeId_revisionId_kind_side_view_color": {
+          "Expression": "\"storeId\", \"revisionId\", \"kind\", \"side\", \"view\", \"color\"",
+          "Unique": true,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": "deleted = false"
+        }
+      },
+      "ForeignKeys": {
+        "fk_pod_images_revisionId": {
+          "Column": "revisionId",
+          "RefTable": "pod.pod_revisions",
+          "RefColumn": "id",
+          "ScopeColumn": "storeId",
+          "OnDelete": 0,
+          "Validated": true
+        },
+        "fk_pod_images_storeId": {
+          "Column": "storeId",
+          "RefTable": "pod.pod_stores",
+          "RefColumn": "id",
+          "OnDelete": 0,
+          "Validated": true
+        }
+      },
+      "Uniques": {
+        "uniq_pod_images_storeId_id": {
+          "Columns": [
+            "storeId",
+            "id"
+          ]
+        }
+      }
+    },
     "pod.pod_order_contacts": {
       "Table": "pod.pod_order_contacts",
       "HasLegacyData": false,
@@ -747,6 +1127,14 @@
             "Backfilled": true
           }
         },
+        "revisionId": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
         "size": {
           "SQLType": "text",
           "Nullable": true,
@@ -858,6 +1246,13 @@
           "Valid": true,
           "WhereClause": ""
         },
+        "idx_pod_order_lines_revisionId": {
+          "Expression": "\"revisionId\"",
+          "Unique": false,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": ""
+        },
         "idx_pod_order_lines_storeId": {
           "Expression": "\"storeId\"",
           "Unique": false,
@@ -885,6 +1280,14 @@
         "fk_pod_order_lines_orderId": {
           "Column": "orderId",
           "RefTable": "pod.pod_orders",
+          "RefColumn": "id",
+          "ScopeColumn": "storeId",
+          "OnDelete": 0,
+          "Validated": true
+        },
+        "fk_pod_order_lines_revisionId": {
+          "Column": "revisionId",
+          "RefTable": "pod.pod_revisions",
           "RefColumn": "id",
           "ScopeColumn": "storeId",
           "OnDelete": 0,
@@ -1373,6 +1776,235 @@
       "ForeignKeys": {},
       "Uniques": {}
     },
+    "pod.pod_pictures": {
+      "Table": "pod.pod_pictures",
+      "HasLegacyData": false,
+      "LegacySyncTriggers": null,
+      "Columns": {
+        "bytes": {
+          "SQLType": "double precision",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "code": {
+          "SQLType": "varchar(120)",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "created_at": {
+          "SQLType": "timestamptz",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "created_by": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "deleted": {
+          "SQLType": "boolean",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "drawn": {
+          "SQLType": "boolean",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "height": {
+          "SQLType": "double precision",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "id": {
+          "SQLType": "uuid",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "name": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "previewHeight": {
+          "SQLType": "double precision",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "previewWidth": {
+          "SQLType": "double precision",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "problem": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "revisionId": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "sha256": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "status": {
+          "SQLType": "varchar(80)",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "storeId": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "updated_at": {
+          "SQLType": "timestamptz",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "updated_by": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "version": {
+          "SQLType": "integer",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "width": {
+          "SQLType": "double precision",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        }
+      },
+      "Indexes": {
+        "idx_pod_pictures_drawn": {
+          "Expression": "\"drawn\"",
+          "Unique": false,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": ""
+        },
+        "idx_pod_pictures_name": {
+          "Expression": "\"name\"",
+          "Unique": false,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": ""
+        },
+        "idx_pod_pictures_revisionId": {
+          "Expression": "\"revisionId\"",
+          "Unique": false,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": ""
+        },
+        "idx_pod_pictures_storeId": {
+          "Expression": "\"storeId\"",
+          "Unique": false,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": ""
+        },
+        "trgm_pod_pictures_name": {
+          "Expression": "\"name\" gin_trgm_ops",
+          "Unique": false,
+          "Using": "gin",
+          "Valid": true,
+          "WhereClause": ""
+        }
+      },
+      "ForeignKeys": {
+        "fk_pod_pictures_revisionId": {
+          "Column": "revisionId",
+          "RefTable": "pod.pod_revisions",
+          "RefColumn": "id",
+          "ScopeColumn": "storeId",
+          "OnDelete": 0,
+          "Validated": true
+        },
+        "fk_pod_pictures_storeId": {
+          "Column": "storeId",
+          "RefTable": "pod.pod_stores",
+          "RefColumn": "id",
+          "OnDelete": 0,
+          "Validated": true
+        }
+      },
+      "Uniques": {
+        "uniq_pod_pictures_storeId_id": {
+          "Columns": [
+            "storeId",
+            "id"
+          ]
+        }
+      }
+    },
     "pod.pod_products": {
       "Table": "pod.pod_products",
       "HasLegacyData": false,
@@ -1561,6 +2193,166 @@
       },
       "Uniques": {
         "uniq_pod_products_storeId_id": {
+          "Columns": [
+            "storeId",
+            "id"
+          ]
+        }
+      }
+    },
+    "pod.pod_revisions": {
+      "Table": "pod.pod_revisions",
+      "HasLegacyData": false,
+      "LegacySyncTriggers": null,
+      "Columns": {
+        "code": {
+          "SQLType": "varchar(120)",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "created_at": {
+          "SQLType": "timestamptz",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "created_by": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "deleted": {
+          "SQLType": "boolean",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "id": {
+          "SQLType": "uuid",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "placements": {
+          "SQLType": "jsonb",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "productId": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "status": {
+          "SQLType": "varchar(80)",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "storeId": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "templateId": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "title": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "updated_at": {
+          "SQLType": "timestamptz",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "updated_by": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "version": {
+          "SQLType": "integer",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        }
+      },
+      "Indexes": {
+        "idx_pod_revisions_productId": {
+          "Expression": "\"productId\"",
+          "Unique": false,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": ""
+        },
+        "idx_pod_revisions_storeId": {
+          "Expression": "\"storeId\"",
+          "Unique": false,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": ""
+        }
+      },
+      "ForeignKeys": {
+        "fk_pod_revisions_productId": {
+          "Column": "productId",
+          "RefTable": "pod.pod_products",
+          "RefColumn": "id",
+          "ScopeColumn": "storeId",
+          "OnDelete": 0,
+          "Validated": true
+        },
+        "fk_pod_revisions_storeId": {
+          "Column": "storeId",
+          "RefTable": "pod.pod_stores",
+          "RefColumn": "id",
+          "OnDelete": 0,
+          "Validated": true
+        }
+      },
+      "Uniques": {
+        "uniq_pod_revisions_storeId_id": {
           "Columns": [
             "storeId",
             "id"

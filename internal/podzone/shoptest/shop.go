@@ -1,0 +1,267 @@
+// Package shoptest gives tests a workspace with one store, as the service serves it.
+package shoptest
+
+import (
+	"context"
+	"encoding/json"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/metap-org/metap/pkg/action"
+	"github.com/metap-org/metap/pkg/db/migrate"
+	"github.com/metap-org/metap/pkg/jobs/queue"
+	"github.com/metap-org/metap/pkg/metadata"
+	"github.com/metap-org/metap/pkg/permission"
+	"github.com/metap-org/metap/pkg/permission/policypg"
+	"github.com/metap-org/metap/pkg/query"
+	"github.com/metap-org/metap/pkg/secrets"
+	"github.com/metap-org/metap/pkg/tenancy"
+	"github.com/metap-org/tenant-manager/provision"
+	"github.com/stretchr/testify/require"
+
+	"github.com/tuannm99/podzone/internal/podzone/entities"
+	"github.com/tuannm99/podzone/internal/podzone/guard"
+	"github.com/tuannm99/podzone/internal/podzone/media"
+	"github.com/tuannm99/podzone/internal/podzone/media/mediatest"
+	"github.com/tuannm99/podzone/internal/podzone/media/templates"
+	"github.com/tuannm99/podzone/internal/podzone/migrations"
+	"github.com/tuannm99/podzone/internal/podzone/ordering"
+	"github.com/tuannm99/podzone/internal/podzone/roles"
+	"github.com/tuannm99/podzone/pkg/testkit"
+)
+
+// Object is the JSON of a record or an input.
+type Object = map[string]any
+
+// Shop is the workspace.
+type Shop struct {
+	T       *testing.T
+	Tenant  uuid.UUID
+	Store   uuid.UUID
+	Records action.Backend
+	Actions *action.Registry
+	Admin   *permission.RequestContext
+	Files   *mediatest.Files
+	Catalog *templates.Catalog
+	Pool    *pgxpool.Pool
+
+	worker *queue.Worker
+}
+
+// New makes a workspace in a new database.
+func New(t *testing.T, database string) *Shop {
+	t.Helper()
+	ctx := context.Background()
+	testkit.EnsurePostgresDB(t, database)
+	dsn := testkit.PostgresDSNWithDB(t, database)
+	require.NoError(t, provision.ProductMigrations(migrate.Product{Name: "podzone", FS: migrations.FS})(ctx, dsn))
+	pool, err := pgxpool.New(ctx, dsn)
+	require.NoError(t, err)
+	t.Cleanup(pool.Close)
+
+	registry := metadata.NewMetadataRegistry()
+	require.NoError(t, registry.RegisterAllSubmitted())
+	var current atomic.Pointer[metadata.MetadataRegistry]
+	current.Store(registry)
+	router := tenancy.NewSingleDatabaseRouter(pool, secrets.EnvStore{})
+	service := action.NewService(router, &current,
+		permission.NewPermissionService(policypg.NewPostgresPolicyStore(router)))
+
+	s := &Shop{
+		T: t, Tenant: uuid.New(), Records: guard.All(service), Actions: action.NewRegistry(),
+		Files: &mediatest.Files{}, Catalog: &templates.Catalog{Pool: pool}, Pool: pool,
+	}
+	deps := action.Deps{Records: service, Sink: action.NewSink(router)}
+	require.NoError(t, ordering.Register(s.Actions, deps, router))
+	designs := &media.Service{Files: s.Files, Templates: s.Catalog, Locker: router, Records: service.Trusted()}
+	require.NoError(t, designs.Register(s.Actions, deps))
+	s.worker = &queue.Worker{Pool: pool, Handlers: designs.Jobs(), RetryPause: time.Millisecond}
+	for _, entity := range registry.Definitions() {
+		for _, declared := range entity.Actions {
+			require.True(
+				t,
+				s.Actions.Has(entity.Name, declared.Name),
+				"%s.%s has no handler",
+				entity.Name,
+				declared.Name,
+			)
+		}
+	}
+	s.Admin = &permission.RequestContext{
+		TenantID: s.Tenant.String(), UserID: uuid.NewString(), Roles: []string{"admin"}, HasRoles: true,
+	}
+	s.Store = s.Add(entities.Stores, Object{"name": "Main"})
+	return s
+}
+
+// As is a person who has only this role in the store.
+func (s *Shop) As(role string) *permission.RequestContext {
+	return &permission.RequestContext{
+		TenantID: s.Tenant.String(), UserID: uuid.NewString(), Roles: []string{roles.Member}, HasRoles: true,
+		ScopedRoles: []permission.ScopedRole{{
+			Role: role, ScopeType: entities.ScopeStore, ScopeID: s.Store.String(),
+		}},
+	}
+}
+
+// Data is v as metap takes it.
+func Data(v any) action.Object {
+	out, err := action.ToObject(v, nil)
+	if err != nil {
+		panic(err)
+	}
+	return out
+}
+
+// Plain is v as a client gets it.
+func Plain(t *testing.T, v any) Object {
+	t.Helper()
+	raw, err := json.Marshal(v)
+	require.NoError(t, err)
+	var out Object
+	require.NoError(t, json.Unmarshal(raw, &out))
+	return out
+}
+
+// Add creates a record.
+func (s *Shop) Add(entity string, v Object) uuid.UUID {
+	s.T.Helper()
+	record, err := s.Records.Create(context.Background(), entity, Data(v), s.Admin, nil)
+	require.NoError(s.T, err)
+	return record.ID
+}
+
+// Move runs a step of the workflow.
+func (s *Shop) Move(entity string, id uuid.UUID, to string) error {
+	record, err := s.Records.Get(context.Background(), entity, id, s.Admin)
+	require.NoError(s.T, err)
+	_, err = s.Records.Transition(context.Background(), entity, id,
+		action.Move{Action: to, ExpectedVersion: record.Record.Version}, nil, s.Admin, nil)
+	return err
+}
+
+// Set changes fields.
+func (s *Shop) Set(entity string, id uuid.UUID, v Object) error {
+	record, err := s.Records.Get(context.Background(), entity, id, s.Admin)
+	require.NoError(s.T, err)
+	_, err = s.Records.Update(context.Background(), entity, id, record.Record.Version, Data(v), s.Admin, nil)
+	return err
+}
+
+// Get reads a record.
+func (s *Shop) Get(entity string, id uuid.UUID) Object {
+	s.T.Helper()
+	got, err := s.Records.Get(context.Background(), entity, id, s.Admin)
+	require.NoError(s.T, err)
+	return Plain(s.T, got.Record.Data)
+}
+
+// List reads the records that have id in field.
+func (s *Shop) List(entity, field string, id uuid.UUID) []action.Record {
+	s.T.Helper()
+	list, err := s.Records.List(context.Background(), entity, query.ListInput{
+		Limit: 100, Filters: [][2]string{{field, id.String()}},
+	}, s.Admin)
+	require.NoError(s.T, err)
+	return list.Data
+}
+
+// Run runs an action.
+func (s *Shop) Run(who *permission.RequestContext, entity, name string, id uuid.UUID, in Object) (Object, error) {
+	out, err := s.Actions.Invoke(context.Background(), action.Call{
+		Entity: entity, Name: name, ID: id, Input: Data(in), RC: who,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return Plain(s.T, out), nil
+}
+
+// Work does all jobs that wait.
+func (s *Shop) Work() {
+	s.T.Helper()
+	ctx := context.Background()
+	for {
+		_, err := queue.Move(ctx, s.Pool, s.Pool, 100)
+		require.NoError(s.T, err)
+		worked, err := s.worker.RunOne(ctx)
+		require.NoError(s.T, err)
+		if !worked {
+			return
+		}
+	}
+}
+
+// Product makes an active product with one variant for each color, and returns the variants after it.
+func (s *Shop) Product(
+	title, kind, cost, price string, more Object, colors ...string,
+) (product uuid.UUID, variants []uuid.UUID) {
+	s.T.Helper()
+	data := Object{"storeId": s.Store, "title": title, "productType": kind, "currency": "USD"}
+	for field, value := range more {
+		data[field] = value
+	}
+	product = s.Add(entities.Products, data)
+	if len(colors) == 0 {
+		colors = []string{""}
+	}
+	for _, color := range colors {
+		variant := Object{
+			"storeId": s.Store, "productId": product, "sku": title + color, "retailPrice": json.Number(price),
+		}
+		if color != "" {
+			variant["color"] = color
+		}
+		if cost != "" {
+			variant["baseCost"] = json.Number(cost)
+		}
+		variants = append(variants, s.Add(entities.Variants, variant))
+	}
+	require.NoError(s.T, s.Move(entities.Products, product, entities.ActivateProduct))
+	return product, variants
+}
+
+// Partner makes a partner that ships to the US.
+func (s *Shop) Partner(name, cost string, shipping string, types ...string) uuid.UUID {
+	s.T.Helper()
+	return s.Add(entities.Partners, Object{
+		"name": name, "partnerType": "print_on_demand", "baseFulfillmentCost": json.Number(cost),
+		"supportedProductTypes": types, "slaDays": 3,
+		"shippingCostRules": []Object{{"region": "us", "cost": json.Number(shipping)}},
+	})
+}
+
+// Order is the input of an order of one piece of each variant.
+func (s *Shop) Order(variants ...uuid.UUID) Object {
+	lines := []Object{}
+	for _, id := range variants {
+		lines = append(lines, Object{"variantId": id, "quantity": 1})
+	}
+	return Object{
+		"storeId": s.Store, "requestId": uuid.NewString(), "customerName": "Alex POD",
+		"email": "alex@example.com", "phone": "555", "addressLine1": "1 Main St", "city": "Austin",
+		"country": "us", "lines": lines,
+	}
+}
+
+// Place makes an order.
+func (s *Shop) Place(in Object) uuid.UUID {
+	s.T.Helper()
+	out, err := s.Run(s.As(roles.Operator), entities.Orders, entities.ActionPlace, uuid.Nil, in)
+	require.NoError(s.T, err)
+	return uuid.MustParse(out["id"].(string))
+}
+
+// RequireError checks the status of a refusal and the field that it is about.
+func RequireError(t *testing.T, err error, status int, field string, args ...any) {
+	t.Helper()
+	failure, ok := action.AsError(err)
+	require.True(t, ok, "%v %v", err, args)
+	require.EqualValues(t, status, failure.Status, "%v %v", failure, args)
+	if field != "" {
+		require.Contains(t, failure.FieldErrors, field, args...)
+	}
+}

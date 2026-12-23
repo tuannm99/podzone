@@ -8,7 +8,8 @@ if [ ! -f "$JWKS_KEYS_DIR/signing-kid" ]; then
 	dev-tools gen-jwks-key "$JWKS_KEYS_DIR" dev
 fi
 "$1" migrate up
-if [ "$1" = tenant-manager ]; then
-	tenant-manager migrate-tenants
-fi
+case "$1" in
+tenant-manager) tenant-manager migrate-tenants ;;
+podzone) podzone import-templates /mockup-templates/* ;;
+esac
 exec "$1"

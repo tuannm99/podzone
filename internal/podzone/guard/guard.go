@@ -12,6 +12,7 @@ func All(records action.Backend) action.Backend {
 		Backend: StoreRecord{Backend: Partner{Backend: Catalog{Backend: records}}},
 		Entities: []string{
 			entities.Orders, entities.OrderContacts, entities.OrderLines, entities.Fulfillments,
+			entities.Pictures, entities.Designs, entities.Revisions, entities.Images,
 		},
 	}
 }

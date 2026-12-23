@@ -5,10 +5,20 @@
 //
 //	TENANT_MANAGER_DATABASE_URL  the database of tenant-manager
 //	TENANT_DSN_TEMPLATE          connection string of a workspace, with {database}
+//	S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY
+//	                             the storage of pictures and images
+//	S3_PUBLIC_ENDPOINT           the same storage as browsers reach it, if that is another address
+//	S3_REGION                    us-east-1 if it is not set
+//
+// Commands, besides `podzone migrate`:
+//
+//	podzone import-templates <folder>...   stores the blank products that designs are printed on
 package main
 
 import (
+	"cmp"
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
 
@@ -17,8 +27,10 @@ import (
 	"github.com/metap-org/metap/pkg/action"
 	"github.com/metap-org/metap/pkg/app"
 	"github.com/metap-org/metap/pkg/config"
+	"github.com/metap-org/metap/pkg/jobs/queue"
 	"github.com/metap-org/metap/pkg/kit/env"
 	"github.com/metap-org/metap/pkg/secrets"
+	"github.com/metap-org/metap/pkg/storage/s3store"
 	"github.com/metap-org/metap/pkg/tenancy"
 	"github.com/metap-org/metap/pkg/web"
 	"github.com/metap-org/tenant-manager/dsn"
@@ -27,6 +39,8 @@ import (
 
 	_ "github.com/tuannm99/podzone/internal/podzone/entities"
 	"github.com/tuannm99/podzone/internal/podzone/guard"
+	"github.com/tuannm99/podzone/internal/podzone/media"
+	"github.com/tuannm99/podzone/internal/podzone/media/templates"
 	"github.com/tuannm99/podzone/internal/podzone/migrations"
 	"github.com/tuannm99/podzone/internal/podzone/ordering"
 	_ "github.com/tuannm99/podzone/internal/podzone/roles"
@@ -34,6 +48,14 @@ import (
 
 func main() {
 	config.MustLoadFileFromEnv()
+	if len(os.Args) > 1 && os.Args[1] == "import-templates" {
+		if err := importTemplates(context.Background(), os.Args[2:]); err != nil {
+			slog.Error("podzone: importing the product templates", "error", err)
+			os.Exit(1)
+		}
+		return
+	}
+	designs := &media.Service{}
 	options := app.Options{
 		Name:          "podzone",
 		Migrations:    migrations.FS,
@@ -44,7 +66,22 @@ func main() {
 		// The actions write orders behind the guards, which refuse every other write to them.
 		Actions: func(state *web.State, registry *action.Registry) error {
 			deps := action.Deps{Records: state.Crud, Sink: action.NewSink(state.Router)}
-			return ordering.Register(registry, deps, state.Router)
+			if err := ordering.Register(registry, deps, state.Router); err != nil {
+				return err
+			}
+			return designs.Register(registry, deps)
+		},
+		Jobs:   func(*web.State) (map[string]queue.Handler, error) { return designs.Jobs(), nil },
+		Routes: func(r *web.Router, state *web.State) { designs.Mount(r, state) },
+		Configure: func(state *web.State) error {
+			files, err := openStorage(context.Background())
+			if err != nil {
+				return err
+			}
+			state.ObjectStore = files
+			designs.Files, designs.Templates = files, &templates.Catalog{Pool: state.Pool}
+			designs.Locker, designs.Records = state.Router, state.Crud.Trusted()
+			return nil
 		},
 	}
 	// Writing and running migrations needs no workspace.
@@ -55,6 +92,54 @@ func main() {
 		}
 	}
 	app.Main(options)
+}
+
+func openStorage(ctx context.Context) (*s3store.S3ObjectStore, error) {
+	settings := s3store.S3ObjectStoreConfig{
+		PublicEndpointURL: os.Getenv("S3_PUBLIC_ENDPOINT"),
+		Region:            cmp.Or(os.Getenv("S3_REGION"), "us-east-1"),
+		ForcePathStyle:    true,
+	}
+	for name, target := range map[string]*string{
+		"S3_ENDPOINT": &settings.EndpointURL, "S3_BUCKET": &settings.Bucket,
+		"S3_ACCESS_KEY": &settings.AccessKey, "S3_SECRET_KEY": &settings.SecretKey,
+	} {
+		value, err := env.Require(name)
+		if err != nil {
+			return nil, err
+		}
+		*target = value
+	}
+	files, err := s3store.NewS3ObjectStore(ctx, settings)
+	if err != nil {
+		return nil, err
+	}
+	return files, files.EnsureBucket(ctx)
+}
+
+func importTemplates(ctx context.Context, folders []string) error {
+	url, err := env.Require("DATABASE_URL")
+	if err != nil {
+		return err
+	}
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	files, err := openStorage(ctx)
+	if err != nil {
+		return err
+	}
+	catalog := &templates.Catalog{Pool: pool}
+	for _, folder := range folders {
+		created, err := catalog.Import(ctx, files, folder)
+		if err != nil {
+			return fmt.Errorf("%s: %w", folder, err)
+		}
+		slog.Info("podzone: product template", "folder", folder, "new", created)
+	}
+	return nil
 }
 
 // useWorkspaces serves the workspaces of tenant-manager, each from its own database.

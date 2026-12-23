@@ -43,6 +43,16 @@ func Declaration() bootstrap.Bootstrap {
 			grants = append(grants, bootstrap.Grant{Role: role, Entities: []string{entity}, Actions: []string{"read"}})
 		}
 	}
+	for _, entity := range []string{entities.Pictures, entities.Designs, entities.Revisions, entities.Images} {
+		for _, role := range InStore {
+			grants = append(grants, bootstrap.Grant{Role: role, Entities: []string{entity}, Actions: []string{"read"}})
+		}
+		for _, role := range []string{StoreManager, Designer} {
+			grants = append(grants, bootstrap.Grant{
+				Role: role, Entities: []string{entity}, Actions: []string{"create", "update"},
+			})
+		}
+	}
 	for _, role := range []string{StoreManager, Operator} {
 		grants = append(grants,
 			// Nothing deletes an order.

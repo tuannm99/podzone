@@ -1,0 +1,230 @@
+package media
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"image"
+	_ "image/jpeg" // Photos of a template may be JPEG.
+	_ "image/png"
+
+	"github.com/google/uuid"
+	"github.com/metap-org/metap/pkg/permission"
+
+	"github.com/tuannm99/podzone/internal/podzone/domain/design"
+	"github.com/tuannm99/podzone/internal/podzone/entities"
+	"github.com/tuannm99/podzone/internal/podzone/media/render"
+	"github.com/tuannm99/podzone/internal/podzone/media/templates"
+	"github.com/tuannm99/podzone/internal/podzone/records"
+)
+
+// makeImage is the job of one image. An equal one of the store is used again.
+func (s *Service) makeImage(ctx context.Context, rc *permission.RequestContext, id uuid.UUID) error {
+	record, err := records.One[imageData](ctx, s.Records, rc, entities.Images, id)
+	if err != nil || record.Data.Status != design.ImageQueued {
+		return err
+	}
+	tenant := uuid.MustParse(rc.TenantID)
+	if made, err := s.finish(ctx, rc, id, nil); made || err != nil {
+		return err
+	}
+	revision, err := records.One[revisionData](ctx, s.Records, rc, entities.Revisions, record.Data.RevisionID)
+	if err != nil {
+		return err
+	}
+	template, err := s.Templates.Get(ctx, revision.Data.TemplateID)
+	if err != nil {
+		return err
+	}
+	used, err := printable(ctx, s.Records, rc, revision.Data.StoreID, picturesOf(revision.Data.Placements))
+	if err != nil {
+		return err
+	}
+	work := drawing{
+		files: s.Files, tenant: tenant, template: template, placements: revision.Data.Placements, pictures: used,
+	}
+	var encoded []byte
+	if record.Data.Kind == design.KindPrint {
+		encoded, err = work.print(ctx, record.Data.Side)
+	} else {
+		encoded, err = work.mockup(ctx, record.Data.View, record.Data.Color)
+	}
+	if err != nil {
+		return err
+	}
+	_, err = s.finish(ctx, rc, id, encoded)
+	return err
+}
+
+// finish marks the image as done when its file is there. It stores the file first if it is given. The lock
+// keeps the clean-up from deleting a file that the image is about to use.
+func (s *Service) finish(
+	ctx context.Context, rc *permission.RequestContext, id uuid.UUID, file []byte,
+) (bool, error) {
+	record, err := records.One[imageData](ctx, s.Records, rc, entities.Images, id)
+	if err != nil {
+		return false, err
+	}
+	tenant, done := uuid.MustParse(rc.TenantID), false
+	err = s.Locker.WithKeyLock(ctx, tenant, imagesLock(record.Data.StoreID), func(ctx context.Context) error {
+		key := record.Data.key()
+		if file != nil {
+			contentType := jpegType
+			if record.Data.Kind == design.KindPrint {
+				contentType = pngType
+			}
+			if err := s.Files.Put(ctx, tenant, key, file, contentType); err != nil {
+				return err
+			}
+			done = true
+		} else if done, err = s.Files.Exists(ctx, tenant, key); err != nil || !done {
+			return err
+		}
+		record.Data.Status, record.Data.Problem = design.ImageDone, ""
+		_, err := s.Records.Update(ctx, entities.Images, id, record.Version, records.Object(record.Data), rc, nil)
+		return err
+	})
+	return done, err
+}
+
+func (s *Service) imageFailed(
+	ctx context.Context, rc *permission.RequestContext, id uuid.UUID, reason string,
+) error {
+	record, err := records.One[imageData](ctx, s.Records, rc, entities.Images, id)
+	if err != nil || record.Data.Status != design.ImageQueued {
+		return err
+	}
+	record.Data.Status, record.Data.Problem = design.ImageFailed, reason
+	_, err = s.Records.Update(ctx, entities.Images, id, record.Version, records.Object(record.Data), rc, nil)
+	return err
+}
+
+// drawing makes the images of one revision.
+type drawing struct {
+	files      Files
+	tenant     uuid.UUID
+	template   design.Template
+	placements []design.Placement
+	pictures   map[string]design.Picture
+	// decoded are the files so far. Places of a photo may share them.
+	decoded map[string]image.Image
+}
+
+func (d *drawing) placement(side string) (design.Placement, bool) {
+	for _, placement := range d.placements {
+		if placement.Side == side {
+			return placement, true
+		}
+	}
+	return design.Placement{}, false
+}
+
+func (d *drawing) print(ctx context.Context, sideName string) ([]byte, error) {
+	placement, placed := d.placement(sideName)
+	side, known := d.template.Side(sideName)
+	if !placed || !known {
+		return nil, fmt.Errorf("revision or template has no side %q", sideName)
+	}
+	art, err := d.picture(ctx, placement.PictureID, false)
+	if err != nil {
+		return nil, err
+	}
+	return render.EncodePrintFile(render.Print(art, placement, side))
+}
+
+func (d *drawing) mockup(ctx context.Context, viewName, colorName string) ([]byte, error) {
+	color, known := d.template.Color(colorName)
+	view, found := d.template.View(viewName)
+	if !known || !found {
+		return nil, fmt.Errorf("template has no color %q or no view %q", colorName, viewName)
+	}
+	var input render.Input
+	baseKey := view.Bases[color.Name]
+	if baseKey == "" {
+		baseKey = view.Base
+		tint, err := render.ParseHex(color.Hex)
+		if err != nil {
+			return nil, err
+		}
+		input.Tint = &tint
+	}
+	for key, target := range map[string]*image.Image{
+		baseKey: &input.Base, view.Mask: &input.Mask, view.Shading: &input.Shading,
+	} {
+		var err error
+		if *target, err = d.layer(ctx, key); err != nil {
+			return nil, err
+		}
+	}
+	for _, surface := range view.Surfaces {
+		placement, placed := d.placement(surface.Side)
+		if !placed {
+			continue
+		}
+		side, known := d.template.Side(surface.Side)
+		if !known {
+			return nil, fmt.Errorf("template has no side %q", surface.Side)
+		}
+		print := render.PrintInput{Side: side, Surface: surface, Placement: placement}
+		var err error
+		if print.Mask, err = d.layer(ctx, surface.Mask); err != nil {
+			return nil, err
+		}
+		if print.Displacement, err = d.layer(ctx, surface.Displacement); err != nil {
+			return nil, err
+		}
+		small := render.PreviewIsEnough(placement, side, surface, d.pictures[placement.PictureID])
+		if print.Picture, err = d.picture(ctx, placement.PictureID, small); err != nil {
+			return nil, err
+		}
+		input.Prints = append(input.Prints, print)
+	}
+	result, err := render.Mockup(input)
+	if err != nil {
+		return nil, err
+	}
+	return render.EncodeJPEG(result)
+}
+
+func (d *drawing) layer(ctx context.Context, key string) (image.Image, error) {
+	return d.load(ctx, templates.Owner, key, func(data []byte) (image.Image, error) {
+		decoded, _, err := image.Decode(bytes.NewReader(data))
+		return decoded, err
+	})
+}
+
+func (d *drawing) picture(ctx context.Context, id string, small bool) (image.Image, error) {
+	parsed, err := uuid.Parse(id)
+	if err != nil {
+		return nil, err
+	}
+	key := originalKey(parsed)
+	if small {
+		key = previewKey(parsed)
+	}
+	return d.load(ctx, d.tenant, key, render.DecodeDesign)
+}
+
+func (d *drawing) load(
+	ctx context.Context, owner uuid.UUID, key string, decode func([]byte) (image.Image, error),
+) (image.Image, error) {
+	if known, ok := d.decoded[key]; ok {
+		return known, nil
+	}
+	data, found, err := d.files.Get(ctx, owner, key)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, fmt.Errorf("the file %q is missing", key)
+	}
+	decoded, err := decode(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", key, err)
+	}
+	if d.decoded == nil {
+		d.decoded = map[string]image.Image{}
+	}
+	d.decoded[key] = decoded
+	return decoded, nil
+}

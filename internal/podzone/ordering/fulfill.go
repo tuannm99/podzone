@@ -11,6 +11,7 @@ import (
 
 	"github.com/tuannm99/podzone/internal/podzone/domain/orders"
 	"github.com/tuannm99/podzone/internal/podzone/entities"
+	"github.com/tuannm99/podzone/internal/podzone/records"
 )
 
 // work is the fulfillment that an action changes: its rules, and the record around them.
@@ -54,11 +55,11 @@ func apply[In any](
 		return changed{}, err
 	}
 	w := &work{Fulfillment: data.fulfillment(), data: data}
-	before := object(data.with(w.Fulfillment))
+	before := records.Object(data.with(w.Fulfillment))
 	if err := fn(ctx, a, w, in); err != nil {
 		return changed{}, err
 	}
-	after := object(w.data.with(w.Fulfillment))
+	after := records.Object(w.data.with(w.Fulfillment))
 	if err := update(ctx, a, entities.Fulfillments, a.ID, a.Current.Version, before, after); err != nil {
 		return changed{}, err
 	}
@@ -72,11 +73,11 @@ func followOrder(ctx context.Context, a *action.Ctx, id uuid.UUID) (string, erro
 	if err != nil {
 		return "", err
 	}
-	order, err := read[orderData](got.Record)
+	order, err := records.Read[orderData](got.Record)
 	if err != nil {
 		return "", err
 	}
-	parts, err := all[fulfillmentData](ctx, a.Records, a.RC, entities.Fulfillments, "",
+	parts, err := records.All[fulfillmentData](ctx, a.Records, a.RC, entities.Fulfillments, "",
 		[2]string{entities.OrderField, id.String()})
 	if err != nil {
 		return "", err
@@ -95,7 +96,15 @@ func followOrder(ctx context.Context, a *action.Ctx, id uuid.UUID) (string, erro
 		orders.OrderStatus(work),
 		amountOf(orders.OrderMargin(order.Data.ShippingCharged.in(currency), work)),
 	}
-	return after.Status, update(ctx, a, entities.Orders, id, order.Version, object(before), object(after))
+	return after.Status, update(
+		ctx,
+		a,
+		entities.Orders,
+		id,
+		order.Version,
+		records.Object(before),
+		records.Object(after),
+	)
 }
 
 // update writes the fields that changed. The history of a record then names these only.
