@@ -1,7 +1,7 @@
 # ADR-0007: `frontend-v2` becomes the sole actively developed app; `frontend/` is frozen, kept for reference only
 
 ## Status
-Accepted
+Superseded by [ADR-0011](./ADR-0011-web-app-react-on-platform-ui.md), 2026-12-23
 
 ## Date
 2026-07-25

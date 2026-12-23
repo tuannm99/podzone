@@ -1,0 +1,5 @@
+# Until the two packages are on npm: checkouts of metap-org/design-system and metap-org/platform-ui
+# next to this repository. Remove this file then, and run `pnpm install` (ADR-0011).
+overrides:
+  "@metap/platform-ui": "link:../../platform-ui"
+  "@metap/ui": "link:../../design-system"
