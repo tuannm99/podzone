@@ -205,7 +205,7 @@ old services go after step C, not before it, because the Backoffice needs Auth a
 
 ## Step C
 
-**Backend done, screens in progress.** The records and actions are in the
+**Backend and screens done.** The records and actions are in the
 [description of the service](../03-architecture-detail-design/services/podzone/README.md). The rules came over with their
 tests. Different from the old Backoffice:
 

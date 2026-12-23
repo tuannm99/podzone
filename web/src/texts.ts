@@ -1,4 +1,5 @@
-import { entityLabelOverrides, i18n } from "@metap/platform-ui";
+import { i18n } from "@metap/platform-ui";
+import "./labels";
 
 /** The texts of this app, next to those of platform-ui. The server sends labels in English. */
 const en = {
@@ -31,6 +32,44 @@ const en = {
   storeRoles: "Roles in stores",
   storeRolesHint: "Work only in the store that is picked. The person also needs the role Member.",
   addStore: "Add a store",
+  products: "Products",
+  orders: "Orders",
+  order: "Order",
+  fulfillments: "Fulfillments",
+  partner: "Partner",
+  status: "Status",
+  issue: "Issue",
+  shipment: "Shipment",
+  margin: "Margin",
+  marginUnknown: "A cost is not known yet",
+  total: "Total",
+  pieces: "Pieces",
+  lines: "Lines",
+  amounts: "Amounts",
+  contact: "How to reach the buyer",
+  history: "History",
+  work: "Work",
+  costs: "Costs",
+  sum: "Sum",
+  noIssue: "There is no issue.",
+  nobodyYet: "Nobody yet",
+  noPartner: "There is no partner yet.",
+  blocked: "Nobody can make this",
+  startWork: "Start production",
+  markShipped: "Mark as shipped",
+  choose: "Choose",
+  newOrder: "New order",
+  placeOrder: "Place the order",
+  buyer: "Buyer",
+  addProduct: "Add a product",
+  addProductHint: "Type a name",
+  noActiveProduct: "This store has no active product yet.",
+  variant: "Variant",
+  remove: "Remove",
+  typeToSearch: "Type to search",
+  checkFields: "Check the marked fields.",
+  whoMakesIt: "Who makes it",
+  compareHint: "Pick products, pieces and a country to compare the partners.",
 };
 
 const vi: typeof en = {
@@ -63,38 +102,48 @@ const vi: typeof en = {
   storeRoles: "Vai trò theo store",
   storeRolesHint: "Chỉ có hiệu lực trong store được chọn. Người này cũng cần vai trò Member.",
   addStore: "Thêm store",
+  products: "Sản phẩm",
+  orders: "Đơn hàng",
+  order: "Đơn hàng",
+  fulfillments: "Phần việc",
+  partner: "Đối tác",
+  status: "Trạng thái",
+  issue: "Sự cố",
+  shipment: "Giao hàng",
+  margin: "Lãi",
+  marginUnknown: "Còn chi phí chưa biết",
+  total: "Tổng tiền",
+  pieces: "Số chiếc",
+  lines: "Các dòng hàng",
+  amounts: "Tiền",
+  contact: "Liên hệ người mua",
+  history: "Lịch sử",
+  work: "Công việc",
+  costs: "Chi phí",
+  sum: "Thành tiền",
+  noIssue: "Không có sự cố.",
+  nobodyYet: "Chưa có ai nhận",
+  noPartner: "Chưa có đối tác nào.",
+  blocked: "Chưa đối tác nào làm được",
+  startWork: "Bắt đầu sản xuất",
+  markShipped: "Đánh dấu đã gửi",
+  choose: "Chọn",
+  newOrder: "Tạo đơn hàng",
+  placeOrder: "Đặt đơn",
+  buyer: "Người mua",
+  addProduct: "Thêm sản phẩm",
+  addProductHint: "Gõ tên sản phẩm",
+  noActiveProduct: "Store này chưa có sản phẩm nào đang bán.",
+  variant: "Biến thể",
+  remove: "Bỏ",
+  typeToSearch: "Gõ để tìm",
+  checkFields: "Hãy kiểm tra các ô báo đỏ.",
+  whoMakesIt: "Ai sẽ làm",
+  compareHint: "Chọn sản phẩm, số lượng và quốc gia để so sánh đối tác.",
 };
 
 i18n.addResourceBundle("en", "translation", { podzone: en }, true);
 i18n.addResourceBundle("vi", "translation", { podzone: vi }, true);
-
-entityLabelOverrides.vi = {
-  ...entityLabelOverrides.vi,
-  "pod.stores": {
-    entity: "Store",
-    fields: { name: "Tên", description: "Mô tả", status: "Trạng thái" },
-    transitions: { activate: "Kích hoạt", deactivate: "Ngừng", reactivate: "Kích hoạt lại" },
-  },
-  "pod.partners": {
-    entity: "Đối tác",
-    fields: {
-      partnerCode: "Mã",
-      name: "Tên",
-      partnerType: "Loại",
-      contactName: "Người liên hệ",
-      contactEmail: "Email liên hệ",
-      notes: "Ghi chú",
-      supportedProductTypes: "Loại sản phẩm",
-      supportedRegions: "Khu vực",
-      slaDays: "Thời hạn xử lý (ngày)",
-      routingPriority: "Độ ưu tiên",
-      baseFulfillmentCost: "Chi phí xử lý cơ bản",
-      shippingCostRules: "Phí vận chuyển",
-      status: "Trạng thái",
-    },
-    transitions: { activate: "Kích hoạt", deactivate: "Ngừng" },
-  },
-};
 
 /** A key of this app. */
 export type Text = keyof typeof en;

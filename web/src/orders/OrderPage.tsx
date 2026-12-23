@@ -1,0 +1,163 @@
+import {
+  ApiErrorMessage,
+  AuditTrail,
+  formatDateTime,
+  useCanAccessEntity,
+  useLocale,
+  useNavigationAdapter,
+  useRecord,
+  useRecords,
+} from "@metap/platform-ui";
+import {
+  PageHeader,
+  SectionCard,
+  Spinner,
+  StatTile,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@metap/ui";
+import { useText } from "../useText";
+import { countryName } from "./draft";
+import { formatMoney, type Amount } from "./money";
+import { BackLink, Facts, Lines, Value } from "./parts";
+
+const ORDERS = "pod.orders";
+const WORK = "pod.fulfillments";
+const CONTACTS = "pod.order_contacts";
+
+export function OrderPage({ id }: { id: string }) {
+  const text = useText();
+  const { locale } = useLocale();
+  const nav = useNavigationAdapter();
+  const { data: order, error } = useRecord(ORDERS, id);
+  if (error) return <ApiErrorMessage error={error} />;
+  if (!order) return <Spinner />;
+
+  const currency = String(order.data.currency);
+  const money = (name: string) => formatMoney(order.data[name] as Amount, currency, locale);
+  return (
+    <div className="mx-auto flex max-w-5xl flex-col gap-4 py-4">
+      <BackLink to={nav.toRecordList(ORDERS)}>{text("orders")}</BackLink>
+      <PageHeader
+        className="mb-0"
+        title={String(order.data.title)}
+        description={[
+          order.data.customerName,
+          countryName(String(order.data.country), locale),
+          formatDateTime(order.createdAt, locale),
+        ].join(" · ")}
+        actions={<Value entity={ORDERS} record={order} field="status" />}
+      />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatTile label={text("total")} value={money("total")} />
+        <StatTile
+          label={text("margin")}
+          value={money("margin")}
+          tone={Number(order.data.margin ?? 0) < 0 ? "danger" : "default"}
+          hint={order.data.margin == null ? text("marginUnknown") : undefined}
+        />
+        <StatTile label={text("pieces")} value={String(order.data.pieces)} />
+      </div>
+      <Work order={id} currency={currency} />
+      <SectionCard title={text("lines")}>
+        <Lines by="orderId" id={id} currency={currency} />
+      </SectionCard>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <SectionCard title={text("amounts")}>
+          <Facts
+            entity={ORDERS}
+            record={order}
+            fields={["subtotal", "discount", "shippingCharged", "tax", "total", "storeId"]}
+          />
+        </SectionCard>
+        <Contact order={id} />
+      </div>
+      <SectionCard title={text("history")}>
+        <AuditTrail entityName={ORDERS} recordId={id} />
+      </SectionCard>
+    </div>
+  );
+}
+
+/** What each partner does for the order. */
+function Work({ order, currency }: { order: string; currency: string }) {
+  const text = useText();
+  const { locale } = useLocale();
+  const nav = useNavigationAdapter();
+  const { data: parts = [] } = useRecords(WORK, { orderId: order }, 100);
+  return (
+    <SectionCard title={text("fulfillments")}>
+      <div className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{text("partner")}</TableHead>
+              <TableHead>{text("products")}</TableHead>
+              <TableHead>{text("status")}</TableHead>
+              <TableHead>{text("issue")}</TableHead>
+              <TableHead>{text("shipment")}</TableHead>
+              <TableHead className="text-right">{text("margin")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {parts.map((part) => (
+              <TableRow key={part.id}>
+                <TableCell>
+                  <nav.Link
+                    to={nav.toRecordDetail(WORK, part.id)}
+                    className="font-medium hover:underline"
+                  >
+                    {part.relatedDisplay?.partnerId ?? text("nobodyYet")}
+                  </nav.Link>
+                </TableCell>
+                <TableCell>{String(part.data.title)}</TableCell>
+                <TableCell>
+                  <Value entity={WORK} record={part} field="status" />
+                </TableCell>
+                <TableCell>
+                  <Value entity={WORK} record={part} field="issueStatus" />
+                </TableCell>
+                <TableCell>
+                  <Value entity={WORK} record={part} field="shipmentStatus" />
+                </TableCell>
+                <TableCell className="text-right">
+                  {formatMoney(part.data.margin as Amount, currency, locale)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </SectionCard>
+  );
+}
+
+/** Only those who work on orders may read how to reach the buyer. */
+function Contact({ order }: { order: string }) {
+  const text = useText();
+  const allowed = useCanAccessEntity(CONTACTS);
+  const { data } = useRecords(CONTACTS, { orderId: order }, 1, allowed);
+  const contact = data?.[0];
+  if (!contact) return null;
+  return (
+    <SectionCard title={text("contact")}>
+      <Facts
+        entity={CONTACTS}
+        record={contact}
+        fields={[
+          "email",
+          "phone",
+          "addressLine1",
+          "addressLine2",
+          "city",
+          "region",
+          "postalCode",
+        ].filter((field) => contact.data[field])}
+      />
+    </SectionCard>
+  );
+}

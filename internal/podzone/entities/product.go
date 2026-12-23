@@ -41,8 +41,8 @@ const (
 // ActivateProduct is the change of status that needs variants with a price.
 const ActivateProduct = "activate"
 
-// MaxVariants is how many variants a product takes. A list shows them all.
-const MaxVariants = 250
+// MaxVariants is how many variants a product takes. One page of a list holds them all: metap gives 200.
+const MaxVariants = 200
 
 // ProductEntity is a product of a store. guard.Catalog holds its rules.
 func ProductEntity() metadata.EntityDefinition {

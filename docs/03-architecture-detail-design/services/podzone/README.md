@@ -123,7 +123,7 @@ this is refused with 409 `rule_refused`.
 
 | Field | Type | Rule |
 |---|---|---|
-| `productId` | product of the same store | Required, cannot change. A product has up to 250 variants |
+| `productId` | product of the same store | Required, cannot change. A product has up to 200 variants |
 | `sku` | text | Required, up to 64 characters, stored in upper case, unique in the store |
 | `color`, `size` | text | Up to 64 characters. The pair is unique in the product, upper and lower case are the same |
 | `baseCost`, `retailPrice` | money | 0 or more, with the decimals of the currency. Empty is unknown, not free |

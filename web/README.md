@@ -5,7 +5,8 @@ The web app for the service on metap, see [ADR-0011](../docs/08-adr/ADR-0011-web
 ## Run
 
 Until `@metap/ui` and `@metap/platform-ui` are on npm, check out `metap-org/design-system` and `metap-org/platform-ui`
-next to this repository, on the branches of their pull requests 12 and 44 until those are merged. Then:
+next to this repository, on the branches `claude/inspiring-goldberg-eo7zya-clear` and
+`claude/inspiring-goldberg-eo7zya-actions` until their pull requests are merged. Then:
 
 ```bash
 (cd ../../design-system && pnpm install && pnpm build)
@@ -24,7 +25,9 @@ Before a commit: `pnpm format:check && pnpm lint && pnpm test && pnpm build`.
 
 - A page puts parts of `platform-ui` together. A button or an input comes from `@metap/ui`.
 - Calls go through `apiFetch` or the hooks of `platform-ui`.
-- Texts are in `src/texts.ts`, in English and Vietnamese. So are the Vietnamese labels of our entities.
+- Texts are in `src/texts.ts`, in English and Vietnamese. Names of entities, fields and values are in `src/labels.ts`.
+- Products, stores and partners have the screens that `platform-ui` makes from metadata. Orders and fulfillments change
+  through actions only, so they have pages of their own in `src/orders`.
 - `/admin/*` and `/signup/*` are pages and API at the same time. A browser that asks for HTML gets the page.
 
 `VITE_BASE_DOMAIN` is the domain the addresses are under, `localhost` when not set. It is `TENANT_BASE_DOMAIN` of

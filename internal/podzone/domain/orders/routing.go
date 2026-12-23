@@ -203,6 +203,8 @@ func evaluatePartner(
 	}
 	option.Margin = revenue.Sub(option.FulfillmentCost).Sub(option.ShippingCost)
 	switch {
+	case !option.Eligible:
+		// What it would earn does not matter.
 	case !option.Margin.IsKnown():
 		option.Reason += "; expected margin unavailable"
 	case option.Margin.IsNegative():
