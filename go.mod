@@ -52,7 +52,7 @@ require (
 	github.com/stretchr/testify v1.12.1
 	github.com/testcontainers/testcontainers-go v0.45.0
 	github.com/vektah/gqlparser/v2 v2.5.30
-	go.mongodb.org/mongo-driver v1.17.7
+	go.mongodb.org/mongo-driver v1.17.10
 	go.uber.org/fx v1.23.0
 	golang.org/x/crypto v0.60.0
 	golang.org/x/image v0.49.0
