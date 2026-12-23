@@ -280,6 +280,30 @@
           "mask": "above-right-area.png",
           "displacement": "above-right-displacement.png",
           "displacementPx": 87.22
+        },
+        {
+          "side": "around",
+          "corners": [
+            {
+              "x": -1235.3,
+              "y": 214.6
+            },
+            {
+              "x": 1098.0,
+              "y": 1012.6
+            },
+            {
+              "x": 1150.2,
+              "y": 1788.8
+            },
+            {
+              "x": -1183.2,
+              "y": 990.8
+            }
+          ],
+          "mask": "above-around-area.png",
+          "displacement": "above-around-displacement.png",
+          "displacementPx": 79.57
         }
       ]
     },
