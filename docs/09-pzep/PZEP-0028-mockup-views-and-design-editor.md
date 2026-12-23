@@ -3,7 +3,7 @@
 ## Status
 Implementing. Approved by the project owner on 2026-12-23.
 
-Slices 1 to 3 are built. The other slices are not.
+Slices 1 to 4 are built. The other slices are not.
 
 ## Date
 2026-12-23
@@ -175,6 +175,20 @@ Approval stays between Backoffice and Mockup.
 A guest can start again after the end, or remove the mark with effort, since both happen in
 their browser. This costs us only template photos, whose URLs end with the session. The mark is
 an invitation and not a protection.
+
+### As Built In Slice 4
+- The visitor presses Start and then chooses the product, because the token that starts the time is
+  also what opens the list of products.
+- `/design` begins a session through APISIX, where the limit is. The other calls go to the gRPC
+  gateway like those of the rest of the web app.
+- A reload goes on with the session. After the end a reload shows only what is kept and until
+  when, since the token no longer opens the photos.
+- Starting again deletes the design of the last trial, after saying so.
+- Photo addresses may work up to 15 minutes longer than the session, like every signed address.
+- The store screens offer to take the design over. That makes a draft product without variants.
+  A second try goes on where a failed one stopped, and does not make a second product.
+- `design` logs started sessions. Ended sessions and new accounts are not counted: nothing tells the
+  server about them.
 
 ## Part 5: Drawing And Data
 

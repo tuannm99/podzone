@@ -59,7 +59,7 @@ func (s *Server) ListTemplates(
 	ctx context.Context,
 	_ *pbmockupv1.ListTemplatesRequest,
 ) (*pbmockupv1.ListTemplatesResponse, error) {
-	if err := s.authz.RequireUser(ctx); err != nil {
+	if err := s.authz.RequireViewer(ctx); err != nil {
 		return nil, err
 	}
 	templates, err := s.usecase.ListTemplates(ctx)
@@ -81,7 +81,7 @@ func (s *Server) GetTemplate(
 	ctx context.Context,
 	req *pbmockupv1.GetTemplateRequest,
 ) (*pbmockupv1.Template, error) {
-	if err := s.authz.RequireUser(ctx); err != nil {
+	if err := s.authz.RequireViewer(ctx); err != nil {
 		return nil, err
 	}
 	template, err := s.usecase.GetTemplate(ctx, req.Id)

@@ -10,21 +10,14 @@ import {
   untracked,
 } from '@angular/core';
 
-import { ProductService } from '../../product-page/product.service';
-import type { StoreScope } from '../../store-scope';
-import { DesignApiService, DraftChangedError } from '../design-api.service';
-import { MockupApiService } from '../mockup-api.service';
 import {
-  MAX_DESIGN_BYTES,
   sameName,
   words,
   type Design,
-  type Revision,
   type Template,
   type TemplateSide,
   type TemplateView,
 } from '../mockup.types';
-import { RevisionService } from '../revision.service';
 import * as commands from './core/commands';
 import {
   allLayers,
@@ -34,7 +27,6 @@ import {
   isImage,
   isLocked,
   placeOf,
-  plainImage,
   selectedImages,
   tooLarge,
   visibleImages,
@@ -45,18 +37,15 @@ import {
 } from './core/document';
 import { boundsOf, boxOf, coverage, dpiOf, fitBox } from './core/geometry';
 import { current, go, push, startHistory } from './core/history';
-import { printFile } from './core/print';
-import { Pictures, loadImage } from './pictures';
+import { DraftChangedError, EditorHome, type Work } from './editor-home';
+import { Pictures } from './pictures';
 
 const SAVE_AFTER_MS = 1000;
 // Steps of the same kind belong together when they follow each other this fast.
 const MERGE_MS = 800;
 // Addresses of photos work for 15 minutes, and people work for longer.
 const RENEW_AFTER_MS = 10 * 60 * 1000;
-// The server deletes drawn files after a day.
-const REUSE_DRAWN_MS = 60 * 60 * 1000;
 
-export type Work = { templateId: string; document: DesignDocument };
 export type SaveState = 'saved' | 'waiting' | 'saving' | 'failed' | 'changed-elsewhere';
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -78,53 +67,17 @@ function samePrint(a: Work, b: Work): boolean {
   );
 }
 
-// Owns the draft of the product of the page (PZEP-0028): its steps, what is selected, saving, and
-// making a revision of it.
+// Owns what is drawn for a product (PZEP-0028): its steps, what is selected, and saving.
 @Injectable()
 export class EditorService {
-  private readonly api = inject(DesignApiService);
-  private readonly mockups = inject(MockupApiService);
-  private readonly products = inject(ProductService);
-  private readonly revisions = inject(RevisionService);
+  private readonly home = inject(EditorHome);
   readonly pictures = inject(Pictures);
-  readonly canEdit = this.products.canEdit;
-
-  readonly product = computed(() =>
-    this.products.product.hasValue() ? this.products.product.value() : undefined,
-  );
-
-  // ---- What is opened: the draft, or what was generated before drafts existed.
+  readonly title = this.home.title;
+  readonly canEdit = this.home.canEdit;
 
   readonly opened = resource({
-    params: () => {
-      const scope = this.products.scope();
-      const productId = this.products.productId();
-      return scope && productId && this.revisions.saved.hasValue()
-        ? { scope, productId, revision: this.revisions.saved.value() }
-        : undefined;
-    },
-    loader: async ({ params: { scope, productId, revision } }) => {
-      const [catalog, draft] = await Promise.all([
-        this.mockups.listTemplates(),
-        this.api.getDraft(scope, productId),
-      ]);
-      const number = Number(draft.number);
-      const saved = number > 0 ? draft : undefined;
-      const templateId = saved?.templateId ?? revision?.templateId;
-      // Usually an older version of a template in the catalog.
-      const older =
-        templateId && !catalog.templates.some((item) => item.id === templateId)
-          ? await this.mockups.getTemplate(templateId)
-          : undefined;
-      const document = saved
-        ? (JSON.parse(saved.document) as DesignDocument)
-        : revision
-          ? documentOf(revision)
-          : emptyDocument;
-      const designs = saved ? (saved.designs ?? []) : (revision?.placements ?? []).map(designOf);
-      const published = !!revision && (!saved || saved.revisionId === revision.id);
-      return { at: Date.now(), catalog, older, templateId, document, designs, number, published };
-    },
+    params: () => this.home.request(),
+    loader: async () => ({ at: Date.now(), ...(await this.home.open()) }),
   });
   private readonly loaded = computed(() =>
     this.opened.hasValue() ? this.opened.value() : undefined,
@@ -140,11 +93,9 @@ export class EditorService {
       : catalog.templates;
   });
 
-  // Not the product itself, which changes with an approval. That must not begin a new history.
-  private readonly productType = computed(() => this.product()?.productType ?? '');
   private readonly opening = computed<Work>(() => {
     const loaded = this.loaded();
-    const type = this.productType();
+    const type = this.home.productType();
     const templates = this.templates();
     const usual = templates.find((item) => sameName(item.productType, type)) ?? templates[0];
     return {
@@ -161,7 +112,7 @@ export class EditorService {
     const now = Date.now();
     if (!id || now - (this.loaded()?.at ?? 0) < RENEW_AFTER_MS) return view;
     if (this.fresh?.id !== id || now - this.fresh.at >= RENEW_AFTER_MS) {
-      this.fresh = { id, at: now, template: this.mockups.getTemplate(id) };
+      this.fresh = { id, at: now, template: this.home.getTemplate(id) };
     }
     let views = this.template()?.views ?? [];
     try {
@@ -212,11 +163,10 @@ export class EditorService {
     const known = this.template()?.colors ?? [];
     const matched: string[] = [];
     const missing: string[] = [];
-    for (const variant of this.product()?.variants ?? []) {
-      if (variant.archived || !variant.color) continue;
-      const color = known.find((item) => sameName(item.name, variant.color))?.name;
+    for (const wanted of this.home.productColors()) {
+      const color = known.find((item) => sameName(item.name, wanted))?.name;
       const list = color ? matched : missing;
-      const name = color ?? variant.color;
+      const name = color ?? wanted;
       if (!list.some((item) => sameName(item, name))) list.push(name);
     }
     return { matched, missing };
@@ -452,10 +402,13 @@ export class EditorService {
     return !published || !samePrint(published, this.committed());
   });
 
+  markPublished(work: Work) {
+    this.published.set(work);
+  }
+
   private readonly madeViews = computed(() => {
-    const revision = this.revisions.revision();
-    const made = revision?.templateId === this.template()?.id ? revision?.renders : undefined;
-    return new Set(made?.map((render) => render.view).filter(Boolean));
+    const made = this.home.made();
+    return new Set(made?.templateId === this.template()?.id ? made?.views : undefined);
   });
   // What was switched on or off by hand, by the name of the view.
   private readonly viewChoices = linkedSignal<string | undefined, Record<string, boolean>>({
@@ -496,7 +449,6 @@ export class EditorService {
   // ---- Saving. The draft is saved a moment after each step.
 
   private readonly savedWork = linkedSignal(() => this.opening());
-  private readonly number = linkedSignal(() => this.loaded()?.number ?? 0);
   private readonly saveProblem = signal<{ work: Work; text: string } | undefined>(undefined);
   private readonly changedElsewhere = signal(false);
   private saving: Promise<void> | undefined;
@@ -523,17 +475,10 @@ export class EditorService {
   }
 
   private async saveOnce(work: Work): Promise<void> {
-    const scope = this.products.scope();
-    if (!scope) return;
     this.saveProblem.set(undefined);
     this.isSaving.set(true);
     try {
-      const number = await this.api.saveDraft(scope, this.products.productId(), {
-        templateId: work.templateId,
-        document: JSON.stringify(work.document),
-        number: this.number(),
-      });
-      this.number.set(number);
+      await this.home.save(work);
       this.savedWork.set(work);
     } catch (error) {
       if (error instanceof DraftChangedError) this.changedElsewhere.set(true);
@@ -547,17 +492,14 @@ export class EditorService {
   loadOther() {
     this.changedElsewhere.set(false);
     this.saveProblem.set(undefined);
-    this.revisions.saved.reload();
+    this.home.reopen();
     this.opened.reload();
   }
 
   // This window wins.
   async keepMine(): Promise<void> {
-    const scope = this.products.scope();
-    if (!scope) return;
     try {
-      const other = await this.api.getDraft(scope, this.products.productId());
-      this.number.set(Number(other.number));
+      await this.home.ignoreOther();
       this.saveProblem.set(undefined);
       this.changedElsewhere.set(false);
       await this.save();
@@ -574,90 +516,21 @@ export class EditorService {
 
   // Returns whether the picture is on the product now.
   upload(file: File): Promise<boolean> {
-    return this.run('upload', async (scope) => {
+    return this.run('upload', async () => {
       if (file.type !== 'image/png') throw new Error('Choose a PNG file.');
-      if (file.size > MAX_DESIGN_BYTES) throw new Error('The file is larger than 50 MB.');
       this.progress.set('Uploading and checking the file…');
-      const design = await this.api.upload(scope, file);
+      const design = await this.home.upload(file);
       if (!this.destroyed) this.addDesign(design);
     });
   }
 
-  private readonly drawnFiles = new Map<string, { layers: string; designId: string; at: number }>();
-
-  // Draws the sides that the server cannot make from one file, and returns the ids of the files.
-  private async drawSides(scope: StoreScope): Promise<{ side: string; designId: string }[]> {
-    const drawn: { side: string; designId: string }[] = [];
-    for (const side of this.template()?.sides ?? []) {
-      const place = placeOf(this.committed().document, side.name);
-      const images = visibleImages(place.layers);
-      if (images.length === 0 || plainImage(place, this.sizeOf)) continue;
-      const layers = this.committed().templateId + JSON.stringify(place.layers);
-      const earlier = this.drawnFiles.get(side.name);
-      if (earlier?.layers === layers && Date.now() - earlier.at < REUSE_DRAWN_MS) {
-        drawn.push({ side: side.name, designId: earlier.designId });
-        continue;
-      }
-      this.progress.set(`Drawing the ${words(side.name)}…`);
-      const originals = new Map<string, HTMLImageElement>();
-      for (const id of new Set(images.map((layer) => layer.designId))) {
-        // A new address, because the one from before may have expired.
-        const { imageUrl } = await this.api.getDesign(scope, id);
-        const image = await loadImage(imageUrl);
-        await image.decode();
-        originals.set(id, image);
-      }
-      const blob = await printFile(place, areaOf(side), (id) => originals.get(id));
-      if (blob.size > MAX_DESIGN_BYTES) {
-        throw new Error(`The drawing of the ${words(side.name)} is larger than 50 MB.`);
-      }
-      this.progress.set(`Uploading the ${words(side.name)}…`);
-      const file = new File([blob], `${side.name}.png`, { type: 'image/png' });
-      const { id } = await this.api.upload(scope, file, true);
-      this.drawnFiles.set(side.name, { layers, designId: id, at: Date.now() });
-      drawn.push({ side: side.name, designId: id });
-    }
-    return drawn;
-  }
-
-  // Makes a revision if something changed, and starts every image that is missing.
-  generate(): Promise<boolean> {
-    return this.run('generate', async (scope) => {
-      const refusal = this.cannotGenerate();
-      if (refusal) throw new Error(refusal);
-      const views = this.views().filter((item) => item.chosen);
-      let revision = this.revisions.revision();
-      if (!revision || this.outdated()) {
-        const work = this.committed();
-        const productId = this.products.productId();
-        this.progress.set('Saving…');
-        if (!(await this.save())) throw new Error(this.saveError());
-        const drawn = await this.drawSides(scope);
-        this.progress.set('Starting the images…');
-        const id = await this.api.publishDraft(scope, productId, { number: this.number(), drawn });
-        revision = await this.mockups.getRevision(scope, id);
-        this.revisions.revision.set(revision);
-        this.published.set(work);
-      }
-      const { matched } = this.colors();
-      const colors = matched.length > 0 ? matched : [this.colorName()];
-      const names = views.map((item) => item.view.name);
-      this.revisions.revision.set(
-        await this.mockups.renderRevision(scope, revision.id, colors, names),
-      );
-    });
-  }
-
-  private async run(
-    name: 'upload' | 'generate',
-    action: (scope: StoreScope) => Promise<void>,
-  ): Promise<boolean> {
-    const scope = this.products.scope();
-    if (!scope || this.busy() || !this.canEdit()) return false;
+  // Does one thing at a time, and shows what went wrong.
+  async run(name: 'upload' | 'generate', action: () => Promise<void>): Promise<boolean> {
+    if (this.busy() || !this.canEdit()) return false;
     this.failure.set('');
     this.busy.set(name);
     try {
-      await action(scope);
+      await action();
       return true;
     } catch (error) {
       if (error instanceof DraftChangedError) this.changedElsewhere.set(true);
@@ -670,8 +543,7 @@ export class EditorService {
   }
 
   private async renew(designId: string): Promise<string> {
-    const scope = this.products.scope();
-    return scope ? (await this.api.getDesign(scope, designId)).previewUrl : '';
+    return (await this.home.getDesign(designId)).previewUrl;
   }
 
   private destroyed = false;
@@ -695,25 +567,4 @@ export class EditorService {
       onCleanup(() => clearTimeout(timer));
     });
   }
-}
-
-type SavedPlacement = Revision['placements'][number];
-
-// The pictures of a revision. The Design service has the files themselves.
-function designOf({ designId, art }: SavedPlacement): Design {
-  return { ...art, id: designId, status: 'ready', error: '', imageUrl: '' };
-}
-
-function documentOf(revision: Revision): DesignDocument {
-  return revision.placements.reduce((document, placement) => {
-    const { side, designId, art, widthMm, centerXMm, centerYMm, rotationDegrees } = placement;
-    const layer = imageLayer(designId, art.name.replace(/\.png$/i, ''), {
-      x: centerXMm,
-      y: centerYMm,
-      width: widthMm,
-      height: Math.round(((widthMm * art.height) / art.width) * 100) / 100,
-      rotation: rotationDegrees,
-    });
-    return withPlace(document, side, { layers: [layer], guides: [] });
-  }, emptyDocument);
 }

@@ -30,6 +30,9 @@ and print files itself.
 - An order line keeps the revision that was approved when the order was placed.
 - A product without an approved design can be ordered. Its lines have no print file.
 - A template cannot be imported without the source and license of its photos.
+- A visitor without an account can use the editor for a limited time (30 minutes), with small
+  previews that carry a mark and without print files. Their pictures and their design stay in
+  their browser, for a day after that time. A store of theirs can take the design over as a draft.
 - A workspace cannot reach designs, revisions or files of another one.
 
 Linked docs:

@@ -47,6 +47,9 @@ var ServerModule = fx.Options(
 	fx.Provide(
 		func(cfg config.Config) pdstoreauth.Config { return pdstoreauth.Config{Auth: cfg.Auth, IAM: cfg.IAM} },
 		pdstoreauth.New,
+		func(cfg config.Config) (*pdstoreauth.Guests, error) {
+			return pdstoreauth.NewGuests(cfg.GuestSecret, cfg.Auth.JWTSecret)
+		},
 		fx.Annotate(mockupservice.New, fx.As(new(domain.MockupService))),
 		fx.Annotate(application.NewInteractor, fx.As(new(application.Usecase))),
 		grpchandler.NewServer,

@@ -2,12 +2,15 @@ package grpchandler
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/tuannm99/podzone/internal/design/config"
 	pbdesignv1 "github.com/tuannm99/podzone/pkg/api/proto/design/v1"
 	"github.com/tuannm99/podzone/pkg/pdlog"
 	"github.com/tuannm99/podzone/pkg/pdstoreauth"
@@ -19,7 +22,9 @@ type denyAll struct {
 	tenant, store, permission string
 }
 
-func (d *denyAll) RequireUser(context.Context) error { return status.Error(codes.PermissionDenied, "") }
+func (d *denyAll) RequireViewer(context.Context) error {
+	return status.Error(codes.PermissionDenied, "")
+}
 
 func (d *denyAll) RequireStore(_ context.Context, tenant string, store string, permission string) error {
 	d.tenant, d.store, d.permission = tenant, store, permission
@@ -30,7 +35,7 @@ func (d *denyAll) RequireStore(_ context.Context, tenant string, store string, p
 func TestEveryCallNeedsPermission(t *testing.T) {
 	t.Parallel()
 	authz := &denyAll{}
-	server := NewServer(nil, authz, nil, pdlog.NopLogger{})
+	server := NewServer(nil, authz, nil, nil, config.Config{}, pdlog.NopLogger{})
 	for name, test := range map[string]struct {
 		call       func() error
 		permission string
@@ -69,4 +74,21 @@ func TestEveryCallNeedsPermission(t *testing.T) {
 		assert.Equal(t, codes.PermissionDenied, status.Code(test.call()), name)
 		assert.Equal(t, denyAll{tenant: "t", store: "s", permission: test.permission}, *authz, name)
 	}
+}
+
+func TestCreateGuestSession(t *testing.T) {
+	t.Parallel()
+	server := func(secret string) *Server {
+		guests, err := pdstoreauth.NewGuests(secret, "users")
+		require.NoError(t, err)
+		return NewServer(nil, nil, nil, guests, config.Config{GuestMinutes: 30}, pdlog.NopLogger{})
+	}
+	_, err := server("").CreateGuestSession(t.Context(), &pbdesignv1.CreateGuestSessionRequest{})
+	assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+	session, err := server(
+		strings.Repeat("s", 32),
+	).CreateGuestSession(t.Context(), &pbdesignv1.CreateGuestSessionRequest{})
+	require.NoError(t, err)
+	assert.NotEmpty(t, session.Token)
+	assert.EqualValues(t, 1800, session.LifetimeSeconds)
 }

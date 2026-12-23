@@ -6,11 +6,12 @@ import { Card } from '../../../shared/ui/card/card.component';
 import { EmptyBlock } from '../../../shared/ui/empty-block/empty-block.component';
 import { ErrorAlert } from '../../../shared/ui/error-alert/error-alert.component';
 import { LoadingBlock } from '../../../shared/ui/loading-block/loading-block.component';
+import { TrialOffer } from '../design/trial/trial-offer.component';
 import { TenantHomeService } from './tenant-home.service';
 
 @Component({
   selector: 'app-tenant-home-page',
-  imports: [Card, Badge, LoadingBlock, ErrorAlert, EmptyBlock],
+  imports: [Card, Badge, LoadingBlock, ErrorAlert, EmptyBlock, TrialOffer],
   providers: [TenantHomeService],
   templateUrl: './tenant-home-page.component.html',
   styleUrl: './tenant-home-page.component.scss',

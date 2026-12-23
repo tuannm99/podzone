@@ -3,11 +3,12 @@
 Parent: [Design Service](./README.md). Contract: `api/proto/design/v1/design.proto`.
 Generated description: `../../openapi/design/v1/`.
 
-REST paths are under `/design/v1` on the gRPC gateway. Every request names `tenant_id` and
-`store_id`.
+REST paths are under `/design/v1` on the gRPC gateway. Every request but the first names `tenant_id`
+and `store_id`.
 
 | RPC | REST | Permission |
 |---|---|---|
+| `CreateGuestSession` | `POST /guest-sessions` | none; limited at the gateway |
 | `CreateDesignUpload` | `POST /designs` | `store_config:update` |
 | `CompleteDesignUpload` | `POST /designs/{id}:complete` | `store_config:update` |
 | `ListDesigns`, `GetDesign` | `GET /designs`, `/designs/{id}` | `store_config:read` |
@@ -15,6 +16,7 @@ REST paths are under `/design/v1` on the gRPC gateway. Every request names `tena
 | `SaveDraft` | `PUT /drafts/{product_id}` | `store_config:update` |
 | `PublishDraft` | `POST /drafts/{product_id}:publish` | `store_config:update` |
 
+- `CreateGuestSession` answers with a token and the seconds that it works for.
 - `ListDesigns` can search by name and sort by `name` or `createdAt`.
 - The file goes to `upload_url` with `PUT` and `Content-Type: image/png`, without the
   token of the session.
@@ -33,7 +35,7 @@ REST paths are under `/design/v1` on the gRPC gateway. Every request names `tena
 | Code | When |
 |---|---|
 | `InvalidArgument` | not allowed values; a document that is not valid, or names a design of another store; what Mockup refuses, such as a placement outside the print area |
-| `FailedPrecondition` | file not uploaded, design not ready, a picture below the minimum resolution, a side without its drawn file or with one of another size |
+| `FailedPrecondition` | file not uploaded, design not ready, a picture below the minimum resolution, a side without its drawn file or with one of another size; guest sessions are switched off |
 | `Aborted` (409) | the draft has another number, because it was changed elsewhere |
 | `ResourceExhausted` | 200 files of the workspace wait already |
 | `NotFound` | also for ids of another workspace or store |

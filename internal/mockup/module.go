@@ -47,7 +47,9 @@ var ServerModule = fx.Options(
 	fx.Provide(
 		fx.Annotate(application.NewInteractor, fx.As(new(application.Usecase))),
 		fx.Annotate(designfiles.New, fx.As(new(domain.DesignFiles))),
-		func(cfg config.Config) pdstoreauth.Config { return pdstoreauth.Config{Auth: cfg.Auth, IAM: cfg.IAM} },
+		func(cfg config.Config) pdstoreauth.Config {
+			return pdstoreauth.Config{Auth: cfg.Auth, IAM: cfg.IAM, GuestSecret: cfg.GuestSecret}
+		},
 		pdstoreauth.New,
 		grpchandler.NewServer,
 	),

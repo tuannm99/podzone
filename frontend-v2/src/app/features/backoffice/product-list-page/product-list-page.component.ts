@@ -13,6 +13,7 @@ import {
   type DataTableSort,
 } from '../../../shared/ui/data-table/data-table.component';
 import { EmptyBlock } from '../../../shared/ui/empty-block/empty-block.component';
+import { TrialOffer } from '../design/trial/trial-offer.component';
 import { PRODUCT_STATUS, productFieldSpec, type Product } from '../product.types';
 import { ProductListService } from './product-list.service';
 
@@ -30,6 +31,7 @@ type ProductCell = TemplateRef<{ $implicit: Product }>;
     EmptyBlock,
     MatButtonModule,
     RouterLink,
+    TrialOffer,
   ],
   providers: [ProductListService],
   templateUrl: './product-list-page.component.html',

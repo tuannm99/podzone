@@ -7,6 +7,9 @@
     <app-badge tone="neutral">Tenant {{ tenantId().slice(0, 8) }}</app-badge>
   </div>
 
+  @if (home.scope(); as scope) {
+    <app-trial-offer [scope]="scope" />
+  }
   @if (home.counts.isLoading()) {
     <app-loading-block label="Loading products…" />
   } @else if (home.counts.error()) {

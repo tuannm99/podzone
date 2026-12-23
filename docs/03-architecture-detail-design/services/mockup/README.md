@@ -175,7 +175,7 @@ docker compose -f deployments/docker/infras.yml exec postgres createdb -U postgr
 
 ## Security
 
-- Every call but the template ones is authorized for the store in the request, and
+- Guests can only read templates. Every other call is authorized for the store in the request, and
   every query is limited to that workspace and store.
 - The bucket is private. Download URLs work for 15 minutes. Anybody who has a URL can use it until then.
 - `CreateRevision` has no HTTP route, because it trusts the size that comes with the art. It
@@ -186,7 +186,8 @@ docker compose -f deployments/docker/infras.yml exec postgres createdb -U postgr
 
 `mockup.*`: `warn_dpi`, `min_dpi`, `max_waiting_jobs`, `auth`, `iam`, and `storage`
 with `endpoint`, `public_endpoint` (the same storage as browsers reach it), `region`,
-`bucket`, `access_key` and `secret_key`. `design_bucket` is the bucket of the Design service
+`bucket`, `access_key` and `secret_key`. `guest_secret` is that of the Design
+service; without it, guests cannot read templates. `design_bucket` is the bucket of the Design service
 in the same storage. In production the values come from the
 environment.
 

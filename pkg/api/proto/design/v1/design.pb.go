@@ -24,6 +24,94 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type CreateGuestSessionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateGuestSessionRequest) Reset() {
+	*x = CreateGuestSessionRequest{}
+	mi := &file_design_v1_design_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateGuestSessionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateGuestSessionRequest) ProtoMessage() {}
+
+func (x *CreateGuestSessionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_design_v1_design_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateGuestSessionRequest.ProtoReflect.Descriptor instead.
+func (*CreateGuestSessionRequest) Descriptor() ([]byte, []int) {
+	return file_design_v1_design_proto_rawDescGZIP(), []int{0}
+}
+
+type GuestSession struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Token           string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	LifetimeSeconds int32                  `protobuf:"varint,2,opt,name=lifetime_seconds,json=lifetimeSeconds,proto3" json:"lifetime_seconds,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *GuestSession) Reset() {
+	*x = GuestSession{}
+	mi := &file_design_v1_design_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GuestSession) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GuestSession) ProtoMessage() {}
+
+func (x *GuestSession) ProtoReflect() protoreflect.Message {
+	mi := &file_design_v1_design_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GuestSession.ProtoReflect.Descriptor instead.
+func (*GuestSession) Descriptor() ([]byte, []int) {
+	return file_design_v1_design_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *GuestSession) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+func (x *GuestSession) GetLifetimeSeconds() int32 {
+	if x != nil {
+		return x.LifetimeSeconds
+	}
+	return 0
+}
+
 type Design struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -45,7 +133,7 @@ type Design struct {
 
 func (x *Design) Reset() {
 	*x = Design{}
-	mi := &file_design_v1_design_proto_msgTypes[0]
+	mi := &file_design_v1_design_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -57,7 +145,7 @@ func (x *Design) String() string {
 func (*Design) ProtoMessage() {}
 
 func (x *Design) ProtoReflect() protoreflect.Message {
-	mi := &file_design_v1_design_proto_msgTypes[0]
+	mi := &file_design_v1_design_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -70,7 +158,7 @@ func (x *Design) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Design.ProtoReflect.Descriptor instead.
 func (*Design) Descriptor() ([]byte, []int) {
-	return file_design_v1_design_proto_rawDescGZIP(), []int{0}
+	return file_design_v1_design_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Design) GetId() string {
@@ -150,7 +238,7 @@ type CreateDesignUploadRequest struct {
 
 func (x *CreateDesignUploadRequest) Reset() {
 	*x = CreateDesignUploadRequest{}
-	mi := &file_design_v1_design_proto_msgTypes[1]
+	mi := &file_design_v1_design_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -162,7 +250,7 @@ func (x *CreateDesignUploadRequest) String() string {
 func (*CreateDesignUploadRequest) ProtoMessage() {}
 
 func (x *CreateDesignUploadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_design_v1_design_proto_msgTypes[1]
+	mi := &file_design_v1_design_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -175,7 +263,7 @@ func (x *CreateDesignUploadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateDesignUploadRequest.ProtoReflect.Descriptor instead.
 func (*CreateDesignUploadRequest) Descriptor() ([]byte, []int) {
-	return file_design_v1_design_proto_rawDescGZIP(), []int{1}
+	return file_design_v1_design_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *CreateDesignUploadRequest) GetTenantId() string {
@@ -224,7 +312,7 @@ type CreateDesignUploadResponse struct {
 
 func (x *CreateDesignUploadResponse) Reset() {
 	*x = CreateDesignUploadResponse{}
-	mi := &file_design_v1_design_proto_msgTypes[2]
+	mi := &file_design_v1_design_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -236,7 +324,7 @@ func (x *CreateDesignUploadResponse) String() string {
 func (*CreateDesignUploadResponse) ProtoMessage() {}
 
 func (x *CreateDesignUploadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_design_v1_design_proto_msgTypes[2]
+	mi := &file_design_v1_design_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -249,7 +337,7 @@ func (x *CreateDesignUploadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateDesignUploadResponse.ProtoReflect.Descriptor instead.
 func (*CreateDesignUploadResponse) Descriptor() ([]byte, []int) {
-	return file_design_v1_design_proto_rawDescGZIP(), []int{2}
+	return file_design_v1_design_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *CreateDesignUploadResponse) GetDesign() *Design {
@@ -277,7 +365,7 @@ type CompleteDesignUploadRequest struct {
 
 func (x *CompleteDesignUploadRequest) Reset() {
 	*x = CompleteDesignUploadRequest{}
-	mi := &file_design_v1_design_proto_msgTypes[3]
+	mi := &file_design_v1_design_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -289,7 +377,7 @@ func (x *CompleteDesignUploadRequest) String() string {
 func (*CompleteDesignUploadRequest) ProtoMessage() {}
 
 func (x *CompleteDesignUploadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_design_v1_design_proto_msgTypes[3]
+	mi := &file_design_v1_design_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -302,7 +390,7 @@ func (x *CompleteDesignUploadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteDesignUploadRequest.ProtoReflect.Descriptor instead.
 func (*CompleteDesignUploadRequest) Descriptor() ([]byte, []int) {
-	return file_design_v1_design_proto_rawDescGZIP(), []int{3}
+	return file_design_v1_design_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CompleteDesignUploadRequest) GetId() string {
@@ -337,7 +425,7 @@ type ListDesignsRequest struct {
 
 func (x *ListDesignsRequest) Reset() {
 	*x = ListDesignsRequest{}
-	mi := &file_design_v1_design_proto_msgTypes[4]
+	mi := &file_design_v1_design_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -349,7 +437,7 @@ func (x *ListDesignsRequest) String() string {
 func (*ListDesignsRequest) ProtoMessage() {}
 
 func (x *ListDesignsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_design_v1_design_proto_msgTypes[4]
+	mi := &file_design_v1_design_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -362,7 +450,7 @@ func (x *ListDesignsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDesignsRequest.ProtoReflect.Descriptor instead.
 func (*ListDesignsRequest) Descriptor() ([]byte, []int) {
-	return file_design_v1_design_proto_rawDescGZIP(), []int{4}
+	return file_design_v1_design_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListDesignsRequest) GetTenantId() string {
@@ -396,7 +484,7 @@ type ListDesignsResponse struct {
 
 func (x *ListDesignsResponse) Reset() {
 	*x = ListDesignsResponse{}
-	mi := &file_design_v1_design_proto_msgTypes[5]
+	mi := &file_design_v1_design_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -408,7 +496,7 @@ func (x *ListDesignsResponse) String() string {
 func (*ListDesignsResponse) ProtoMessage() {}
 
 func (x *ListDesignsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_design_v1_design_proto_msgTypes[5]
+	mi := &file_design_v1_design_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -421,7 +509,7 @@ func (x *ListDesignsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDesignsResponse.ProtoReflect.Descriptor instead.
 func (*ListDesignsResponse) Descriptor() ([]byte, []int) {
-	return file_design_v1_design_proto_rawDescGZIP(), []int{5}
+	return file_design_v1_design_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListDesignsResponse) GetDesigns() []*Design {
@@ -449,7 +537,7 @@ type GetDesignRequest struct {
 
 func (x *GetDesignRequest) Reset() {
 	*x = GetDesignRequest{}
-	mi := &file_design_v1_design_proto_msgTypes[6]
+	mi := &file_design_v1_design_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -461,7 +549,7 @@ func (x *GetDesignRequest) String() string {
 func (*GetDesignRequest) ProtoMessage() {}
 
 func (x *GetDesignRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_design_v1_design_proto_msgTypes[6]
+	mi := &file_design_v1_design_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -474,7 +562,7 @@ func (x *GetDesignRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDesignRequest.ProtoReflect.Descriptor instead.
 func (*GetDesignRequest) Descriptor() ([]byte, []int) {
-	return file_design_v1_design_proto_rawDescGZIP(), []int{6}
+	return file_design_v1_design_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetDesignRequest) GetId() string {
@@ -509,7 +597,7 @@ type GetDraftRequest struct {
 
 func (x *GetDraftRequest) Reset() {
 	*x = GetDraftRequest{}
-	mi := &file_design_v1_design_proto_msgTypes[7]
+	mi := &file_design_v1_design_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -521,7 +609,7 @@ func (x *GetDraftRequest) String() string {
 func (*GetDraftRequest) ProtoMessage() {}
 
 func (x *GetDraftRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_design_v1_design_proto_msgTypes[7]
+	mi := &file_design_v1_design_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -534,7 +622,7 @@ func (x *GetDraftRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDraftRequest.ProtoReflect.Descriptor instead.
 func (*GetDraftRequest) Descriptor() ([]byte, []int) {
-	return file_design_v1_design_proto_rawDescGZIP(), []int{7}
+	return file_design_v1_design_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetDraftRequest) GetProductId() string {
@@ -577,7 +665,7 @@ type Draft struct {
 
 func (x *Draft) Reset() {
 	*x = Draft{}
-	mi := &file_design_v1_design_proto_msgTypes[8]
+	mi := &file_design_v1_design_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -589,7 +677,7 @@ func (x *Draft) String() string {
 func (*Draft) ProtoMessage() {}
 
 func (x *Draft) ProtoReflect() protoreflect.Message {
-	mi := &file_design_v1_design_proto_msgTypes[8]
+	mi := &file_design_v1_design_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -602,7 +690,7 @@ func (x *Draft) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Draft.ProtoReflect.Descriptor instead.
 func (*Draft) Descriptor() ([]byte, []int) {
-	return file_design_v1_design_proto_rawDescGZIP(), []int{8}
+	return file_design_v1_design_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Draft) GetProductId() string {
@@ -669,7 +757,7 @@ type SaveDraftRequest struct {
 
 func (x *SaveDraftRequest) Reset() {
 	*x = SaveDraftRequest{}
-	mi := &file_design_v1_design_proto_msgTypes[9]
+	mi := &file_design_v1_design_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -681,7 +769,7 @@ func (x *SaveDraftRequest) String() string {
 func (*SaveDraftRequest) ProtoMessage() {}
 
 func (x *SaveDraftRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_design_v1_design_proto_msgTypes[9]
+	mi := &file_design_v1_design_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -694,7 +782,7 @@ func (x *SaveDraftRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveDraftRequest.ProtoReflect.Descriptor instead.
 func (*SaveDraftRequest) Descriptor() ([]byte, []int) {
-	return file_design_v1_design_proto_rawDescGZIP(), []int{9}
+	return file_design_v1_design_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SaveDraftRequest) GetProductId() string {
@@ -748,7 +836,7 @@ type SaveDraftResponse struct {
 
 func (x *SaveDraftResponse) Reset() {
 	*x = SaveDraftResponse{}
-	mi := &file_design_v1_design_proto_msgTypes[10]
+	mi := &file_design_v1_design_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -760,7 +848,7 @@ func (x *SaveDraftResponse) String() string {
 func (*SaveDraftResponse) ProtoMessage() {}
 
 func (x *SaveDraftResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_design_v1_design_proto_msgTypes[10]
+	mi := &file_design_v1_design_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -773,7 +861,7 @@ func (x *SaveDraftResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveDraftResponse.ProtoReflect.Descriptor instead.
 func (*SaveDraftResponse) Descriptor() ([]byte, []int) {
-	return file_design_v1_design_proto_rawDescGZIP(), []int{10}
+	return file_design_v1_design_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SaveDraftResponse) GetNumber() int64 {
@@ -794,7 +882,7 @@ type DrawnSide struct {
 
 func (x *DrawnSide) Reset() {
 	*x = DrawnSide{}
-	mi := &file_design_v1_design_proto_msgTypes[11]
+	mi := &file_design_v1_design_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -806,7 +894,7 @@ func (x *DrawnSide) String() string {
 func (*DrawnSide) ProtoMessage() {}
 
 func (x *DrawnSide) ProtoReflect() protoreflect.Message {
-	mi := &file_design_v1_design_proto_msgTypes[11]
+	mi := &file_design_v1_design_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -819,7 +907,7 @@ func (x *DrawnSide) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DrawnSide.ProtoReflect.Descriptor instead.
 func (*DrawnSide) Descriptor() ([]byte, []int) {
-	return file_design_v1_design_proto_rawDescGZIP(), []int{11}
+	return file_design_v1_design_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *DrawnSide) GetSide() string {
@@ -850,7 +938,7 @@ type PublishDraftRequest struct {
 
 func (x *PublishDraftRequest) Reset() {
 	*x = PublishDraftRequest{}
-	mi := &file_design_v1_design_proto_msgTypes[12]
+	mi := &file_design_v1_design_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -862,7 +950,7 @@ func (x *PublishDraftRequest) String() string {
 func (*PublishDraftRequest) ProtoMessage() {}
 
 func (x *PublishDraftRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_design_v1_design_proto_msgTypes[12]
+	mi := &file_design_v1_design_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -875,7 +963,7 @@ func (x *PublishDraftRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishDraftRequest.ProtoReflect.Descriptor instead.
 func (*PublishDraftRequest) Descriptor() ([]byte, []int) {
-	return file_design_v1_design_proto_rawDescGZIP(), []int{12}
+	return file_design_v1_design_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *PublishDraftRequest) GetProductId() string {
@@ -923,7 +1011,7 @@ type PublishDraftResponse struct {
 
 func (x *PublishDraftResponse) Reset() {
 	*x = PublishDraftResponse{}
-	mi := &file_design_v1_design_proto_msgTypes[13]
+	mi := &file_design_v1_design_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -935,7 +1023,7 @@ func (x *PublishDraftResponse) String() string {
 func (*PublishDraftResponse) ProtoMessage() {}
 
 func (x *PublishDraftResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_design_v1_design_proto_msgTypes[13]
+	mi := &file_design_v1_design_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -948,7 +1036,7 @@ func (x *PublishDraftResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishDraftResponse.ProtoReflect.Descriptor instead.
 func (*PublishDraftResponse) Descriptor() ([]byte, []int) {
-	return file_design_v1_design_proto_rawDescGZIP(), []int{13}
+	return file_design_v1_design_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *PublishDraftResponse) GetRevisionId() string {
@@ -962,7 +1050,11 @@ var File_design_v1_design_proto protoreflect.FileDescriptor
 
 const file_design_v1_design_proto_rawDesc = "" +
 	"\n" +
-	"\x16design/v1/design.proto\x12\x06design\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16common/v1/common.proto\"\x81\x02\n" +
+	"\x16design/v1/design.proto\x12\x06design\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16common/v1/common.proto\"\x1b\n" +
+	"\x19CreateGuestSessionRequest\"O\n" +
+	"\fGuestSession\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\x12)\n" +
+	"\x10lifetime_seconds\x18\x02 \x01(\x05R\x0flifetimeSeconds\"\x81\x02\n" +
 	"\x06Design\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -1043,8 +1135,9 @@ const file_design_v1_design_proto_rawDesc = "" +
 	"\x05drawn\x18\x05 \x03(\v2\x11.design.DrawnSideR\x05drawn\"7\n" +
 	"\x14PublishDraftResponse\x12\x1f\n" +
 	"\vrevision_id\x18\x01 \x01(\tR\n" +
-	"revisionId2\x88\x06\n" +
-	"\rDesignService\x12z\n" +
+	"revisionId2\xfd\x06\n" +
+	"\rDesignService\x12s\n" +
+	"\x12CreateGuestSession\x12!.design.CreateGuestSessionRequest\x1a\x14.design.GuestSession\"$\x82\xd3\xe4\x93\x02\x1e:\x01*\"\x19/design/v1/guest-sessions\x12z\n" +
 	"\x12CreateDesignUpload\x12!.design.CreateDesignUploadRequest\x1a\".design.CreateDesignUploadResponse\"\x1d\x82\xd3\xe4\x93\x02\x17:\x01*\"\x12/design/v1/designs\x12x\n" +
 	"\x14CompleteDesignUpload\x12#.design.CompleteDesignUploadRequest\x1a\x0e.design.Design\"+\x82\xd3\xe4\x93\x02%:\x01*\" /design/v1/designs/{id}:complete\x12b\n" +
 	"\vListDesigns\x12\x1a.design.ListDesignsRequest\x1a\x1b.design.ListDesignsResponse\"\x1a\x82\xd3\xe4\x93\x02\x14\x12\x12/design/v1/designs\x12V\n" +
@@ -1065,51 +1158,55 @@ func file_design_v1_design_proto_rawDescGZIP() []byte {
 	return file_design_v1_design_proto_rawDescData
 }
 
-var file_design_v1_design_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_design_v1_design_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_design_v1_design_proto_goTypes = []any{
-	(*Design)(nil),                      // 0: design.Design
-	(*CreateDesignUploadRequest)(nil),   // 1: design.CreateDesignUploadRequest
-	(*CreateDesignUploadResponse)(nil),  // 2: design.CreateDesignUploadResponse
-	(*CompleteDesignUploadRequest)(nil), // 3: design.CompleteDesignUploadRequest
-	(*ListDesignsRequest)(nil),          // 4: design.ListDesignsRequest
-	(*ListDesignsResponse)(nil),         // 5: design.ListDesignsResponse
-	(*GetDesignRequest)(nil),            // 6: design.GetDesignRequest
-	(*GetDraftRequest)(nil),             // 7: design.GetDraftRequest
-	(*Draft)(nil),                       // 8: design.Draft
-	(*SaveDraftRequest)(nil),            // 9: design.SaveDraftRequest
-	(*SaveDraftResponse)(nil),           // 10: design.SaveDraftResponse
-	(*DrawnSide)(nil),                   // 11: design.DrawnSide
-	(*PublishDraftRequest)(nil),         // 12: design.PublishDraftRequest
-	(*PublishDraftResponse)(nil),        // 13: design.PublishDraftResponse
-	(*timestamppb.Timestamp)(nil),       // 14: google.protobuf.Timestamp
-	(*v1.CollectionRequest)(nil),        // 15: common.CollectionRequest
-	(*v1.PageInfo)(nil),                 // 16: common.PageInfo
+	(*CreateGuestSessionRequest)(nil),   // 0: design.CreateGuestSessionRequest
+	(*GuestSession)(nil),                // 1: design.GuestSession
+	(*Design)(nil),                      // 2: design.Design
+	(*CreateDesignUploadRequest)(nil),   // 3: design.CreateDesignUploadRequest
+	(*CreateDesignUploadResponse)(nil),  // 4: design.CreateDesignUploadResponse
+	(*CompleteDesignUploadRequest)(nil), // 5: design.CompleteDesignUploadRequest
+	(*ListDesignsRequest)(nil),          // 6: design.ListDesignsRequest
+	(*ListDesignsResponse)(nil),         // 7: design.ListDesignsResponse
+	(*GetDesignRequest)(nil),            // 8: design.GetDesignRequest
+	(*GetDraftRequest)(nil),             // 9: design.GetDraftRequest
+	(*Draft)(nil),                       // 10: design.Draft
+	(*SaveDraftRequest)(nil),            // 11: design.SaveDraftRequest
+	(*SaveDraftResponse)(nil),           // 12: design.SaveDraftResponse
+	(*DrawnSide)(nil),                   // 13: design.DrawnSide
+	(*PublishDraftRequest)(nil),         // 14: design.PublishDraftRequest
+	(*PublishDraftResponse)(nil),        // 15: design.PublishDraftResponse
+	(*timestamppb.Timestamp)(nil),       // 16: google.protobuf.Timestamp
+	(*v1.CollectionRequest)(nil),        // 17: common.CollectionRequest
+	(*v1.PageInfo)(nil),                 // 18: common.PageInfo
 }
 var file_design_v1_design_proto_depIdxs = []int32{
-	14, // 0: design.Design.created_at:type_name -> google.protobuf.Timestamp
-	0,  // 1: design.CreateDesignUploadResponse.design:type_name -> design.Design
-	15, // 2: design.ListDesignsRequest.collection:type_name -> common.CollectionRequest
-	0,  // 3: design.ListDesignsResponse.designs:type_name -> design.Design
-	16, // 4: design.ListDesignsResponse.page_info:type_name -> common.PageInfo
-	14, // 5: design.Draft.updated_at:type_name -> google.protobuf.Timestamp
-	0,  // 6: design.Draft.designs:type_name -> design.Design
-	11, // 7: design.PublishDraftRequest.drawn:type_name -> design.DrawnSide
-	1,  // 8: design.DesignService.CreateDesignUpload:input_type -> design.CreateDesignUploadRequest
-	3,  // 9: design.DesignService.CompleteDesignUpload:input_type -> design.CompleteDesignUploadRequest
-	4,  // 10: design.DesignService.ListDesigns:input_type -> design.ListDesignsRequest
-	6,  // 11: design.DesignService.GetDesign:input_type -> design.GetDesignRequest
-	7,  // 12: design.DesignService.GetDraft:input_type -> design.GetDraftRequest
-	9,  // 13: design.DesignService.SaveDraft:input_type -> design.SaveDraftRequest
-	12, // 14: design.DesignService.PublishDraft:input_type -> design.PublishDraftRequest
-	2,  // 15: design.DesignService.CreateDesignUpload:output_type -> design.CreateDesignUploadResponse
-	0,  // 16: design.DesignService.CompleteDesignUpload:output_type -> design.Design
-	5,  // 17: design.DesignService.ListDesigns:output_type -> design.ListDesignsResponse
-	0,  // 18: design.DesignService.GetDesign:output_type -> design.Design
-	8,  // 19: design.DesignService.GetDraft:output_type -> design.Draft
-	10, // 20: design.DesignService.SaveDraft:output_type -> design.SaveDraftResponse
-	13, // 21: design.DesignService.PublishDraft:output_type -> design.PublishDraftResponse
-	15, // [15:22] is the sub-list for method output_type
-	8,  // [8:15] is the sub-list for method input_type
+	16, // 0: design.Design.created_at:type_name -> google.protobuf.Timestamp
+	2,  // 1: design.CreateDesignUploadResponse.design:type_name -> design.Design
+	17, // 2: design.ListDesignsRequest.collection:type_name -> common.CollectionRequest
+	2,  // 3: design.ListDesignsResponse.designs:type_name -> design.Design
+	18, // 4: design.ListDesignsResponse.page_info:type_name -> common.PageInfo
+	16, // 5: design.Draft.updated_at:type_name -> google.protobuf.Timestamp
+	2,  // 6: design.Draft.designs:type_name -> design.Design
+	13, // 7: design.PublishDraftRequest.drawn:type_name -> design.DrawnSide
+	0,  // 8: design.DesignService.CreateGuestSession:input_type -> design.CreateGuestSessionRequest
+	3,  // 9: design.DesignService.CreateDesignUpload:input_type -> design.CreateDesignUploadRequest
+	5,  // 10: design.DesignService.CompleteDesignUpload:input_type -> design.CompleteDesignUploadRequest
+	6,  // 11: design.DesignService.ListDesigns:input_type -> design.ListDesignsRequest
+	8,  // 12: design.DesignService.GetDesign:input_type -> design.GetDesignRequest
+	9,  // 13: design.DesignService.GetDraft:input_type -> design.GetDraftRequest
+	11, // 14: design.DesignService.SaveDraft:input_type -> design.SaveDraftRequest
+	14, // 15: design.DesignService.PublishDraft:input_type -> design.PublishDraftRequest
+	1,  // 16: design.DesignService.CreateGuestSession:output_type -> design.GuestSession
+	4,  // 17: design.DesignService.CreateDesignUpload:output_type -> design.CreateDesignUploadResponse
+	2,  // 18: design.DesignService.CompleteDesignUpload:output_type -> design.Design
+	7,  // 19: design.DesignService.ListDesigns:output_type -> design.ListDesignsResponse
+	2,  // 20: design.DesignService.GetDesign:output_type -> design.Design
+	10, // 21: design.DesignService.GetDraft:output_type -> design.Draft
+	12, // 22: design.DesignService.SaveDraft:output_type -> design.SaveDraftResponse
+	15, // 23: design.DesignService.PublishDraft:output_type -> design.PublishDraftResponse
+	16, // [16:24] is the sub-list for method output_type
+	8,  // [8:16] is the sub-list for method input_type
 	8,  // [8:8] is the sub-list for extension type_name
 	8,  // [8:8] is the sub-list for extension extendee
 	0,  // [0:8] is the sub-list for field type_name
@@ -1126,7 +1223,7 @@ func file_design_v1_design_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_design_v1_design_proto_rawDesc), len(file_design_v1_design_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -24,6 +24,8 @@ import (
 type Config struct {
 	Auth RPCConfig
 	IAM  RPCConfig
+	// GuestSecret lets guests through RequireViewer. It is optional.
+	GuestSecret string
 }
 
 type RPCConfig struct {
@@ -37,13 +39,14 @@ func (c RPCConfig) Address() string { return net.JoinHostPort(c.GRPCHost, c.GRPC
 
 // Authorizer returns gRPC status errors.
 type Authorizer interface {
-	// RequireUser only asks for a user who is signed in.
-	RequireUser(ctx context.Context) error
+	// RequireViewer only asks for a user who is signed in, or a guest.
+	RequireViewer(ctx context.Context) error
 	RequireTenant(ctx context.Context, tenantID string, permission string) error
 	RequireStore(ctx context.Context, tenantID string, storeID string, permission string) error
 }
 
 type iamAuthorizer struct {
+	guests   *Guests
 	verifier *pdauthn.Verifier
 	auth     pbauthv1.AuthServiceClient
 	iam      pbiamv1.IAMQueryServiceClient
@@ -52,6 +55,10 @@ type iamAuthorizer struct {
 func New(lifecycle fx.Lifecycle, cfg Config) (Authorizer, error) {
 	if cfg.Auth.JWTSecret == "" {
 		return nil, errors.New("missing config: auth.jwt_secret")
+	}
+	guests, err := NewGuests(cfg.GuestSecret, cfg.Auth.JWTSecret)
+	if err != nil {
+		return nil, err
 	}
 	insecureTransport := grpc.WithTransportCredentials(insecure.NewCredentials())
 	authConn, err := grpc.NewClient(cfg.Auth.Address(), insecureTransport)
@@ -67,13 +74,17 @@ func New(lifecycle fx.Lifecycle, cfg Config) (Authorizer, error) {
 		return errors.Join(authConn.Close(), iamConn.Close())
 	}})
 	return &iamAuthorizer{
+		guests:   guests,
 		verifier: pdauthn.NewVerifier(pdauthn.Config{JWTSecret: cfg.Auth.JWTSecret, JWTKey: cfg.Auth.JWTKey}),
 		auth:     pbauthv1.NewAuthServiceClient(authConn),
 		iam:      pbiamv1.NewIAMQueryServiceClient(iamConn),
 	}, nil
 }
 
-func (a *iamAuthorizer) RequireUser(ctx context.Context) error {
+func (a *iamAuthorizer) RequireViewer(ctx context.Context) error {
+	if token, ok := bearer(ctx); ok && a.guests.accepts(token) {
+		return nil
+	}
 	_, _, err := a.session(ctx)
 	return err
 }
@@ -131,22 +142,27 @@ var (
 	errDenied    = status.Error(codes.PermissionDenied, "permission denied")
 )
 
-// session checks the token and that its session is still active in this workspace.
-func (a *iamAuthorizer) session(ctx context.Context) (context.Context, *pdauthn.Claims, error) {
+func bearer(ctx context.Context) (string, bool) {
 	incoming, _ := metadata.FromIncomingContext(ctx)
 	headers := incoming.Get("authorization")
 	if len(headers) == 0 {
-		return nil, nil, errSignedOut
+		return "", false
 	}
 	token, ok := strings.CutPrefix(headers[0], "Bearer ")
+	return strings.TrimSpace(token), ok
+}
+
+// session checks the token and that its session is still active in this workspace.
+func (a *iamAuthorizer) session(ctx context.Context) (context.Context, *pdauthn.Claims, error) {
+	token, ok := bearer(ctx)
 	if !ok {
 		return nil, nil, errSignedOut
 	}
-	claims, err := a.verifier.ClaimsFromTokenString(strings.TrimSpace(token))
+	claims, err := a.verifier.ClaimsFromTokenString(token)
 	if err != nil || claims.UserID == 0 || claims.SessionID == "" {
 		return nil, nil, errSignedOut
 	}
-	ctx = metadata.AppendToOutgoingContext(ctx, "authorization", headers[0])
+	ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+token)
 	answer, err := a.auth.GetSession(ctx, &pbauthv1.GetSessionRequest{SessionId: claims.SessionID})
 	if err != nil {
 		return nil, nil, remoteError(err, errSignedOut)

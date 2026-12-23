@@ -318,6 +318,39 @@
           "DesignService"
         ]
       }
+    },
+    "/design/v1/guest-sessions": {
+      "post": {
+        "summary": "Lets a visitor without an account use the editor for a while. The token only opens the\ntemplates of MockupService. The gateway limits how often one address may ask.",
+        "operationId": "DesignService_CreateGuestSession",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/designGuestSession"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/designCreateGuestSessionRequest"
+            }
+          }
+        ],
+        "tags": [
+          "DesignService"
+        ]
+      }
     }
   },
   "definitions": {
@@ -509,6 +542,9 @@
         }
       }
     },
+    "designCreateGuestSessionRequest": {
+      "type": "object"
+    },
     "designDesign": {
       "type": "object",
       "properties": {
@@ -595,6 +631,18 @@
         }
       },
       "description": "A print place as the editor drew it: the whole print area at 300 DPI."
+    },
+    "designGuestSession": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string"
+        },
+        "lifetimeSeconds": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
     },
     "designListDesignsResponse": {
       "type": "object",
