@@ -2,6 +2,7 @@
   #frame
   class="stage"
   [class.stage--hand]="hand()"
+  [class.stage--draw]="!hand() && tool() !== 'move'"
   (wheel)="wheel($event)"
   (pointerdown)="down($event)"
   (pointermove)="move($event)"

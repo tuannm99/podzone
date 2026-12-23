@@ -19,11 +19,13 @@ import {
   isLocked,
   pathTo,
   placeOf,
-  visibleImages,
+  visibleArt,
   type Box,
   type Guide,
   type Place,
+  type ShapeLayer,
 } from './core/document';
+import type { ShapeKind } from './core/art';
 import { drawLayers } from './core/draw';
 import {
   apply,
@@ -35,6 +37,7 @@ import {
   pointOf,
   resizeBox,
   round,
+  tidy,
   toPhoto,
   turnTowards,
   type Handle,
@@ -47,7 +50,7 @@ import { EditorService, areaOf } from './editor.service';
 import { loadImage } from './pictures';
 
 export type StageMode = 'flat' | 'product';
-export type StageTool = 'move' | 'hand';
+export type StageTool = 'move' | 'hand' | 'text' | 'shape';
 
 // Limits the work for one picture on large screens.
 const MAX_PIXELS = 1_400_000;
@@ -74,10 +77,41 @@ type Drag =
   | { kind: 'resize'; handle: Handle; start: Place; box: Box; targets: Targets; offset: Point }
   | { kind: 'turn'; start: Place; box: Box }
   | { kind: 'select'; from: Point; to: Point; kept: string[] }
+  | { kind: 'shape'; from: Point; start: Place; layer: ShapeLayer; drawn: boolean }
   | { kind: 'guide'; axis: Guide['axis']; index: number; start: Place }
   | { kind: 'pinch'; distance: number; zoom: number };
 
 const pathOf = (points: Point[]) => points.map(({ x, y }) => `${x},${y}`).join(' ');
+
+const roundPoint = ({ x, y }: Point): Point => ({ x: round(x), y: round(y) });
+
+const LINE_MM = 2;
+
+function boxBetween(
+  kind: ShapeKind,
+  from: Point,
+  to: Point,
+  { shiftKey, altKey }: { shiftKey: boolean; altKey: boolean },
+): Box {
+  const [x, y] = [to.x - from.x, to.y - from.y];
+  if (kind === 'line') {
+    const turned = (Math.atan2(y, x) * 180) / Math.PI;
+    const rotation = shiftKey ? Math.round(turned / 15) * 15 : turned;
+    const width = Math.hypot(x, y) * (altKey ? 2 : 1);
+    const end = pointOf({ ...from, width, height: LINE_MM, rotation }, altKey ? 0 : 1, 0);
+    return { ...end, width, height: LINE_MM, rotation };
+  }
+  const equal = Math.max(Math.abs(x), Math.abs(y));
+  const [width, height] = shiftKey ? [equal, equal] : [Math.abs(x), Math.abs(y)];
+  if (altKey) return { ...from, width: width * 2, height: height * 2, rotation: 0 };
+  return {
+    x: from.x + (Math.sign(x) * width) / 2,
+    y: from.y + (Math.sign(y) * height) / 2,
+    width,
+    height,
+    rotation: 0,
+  };
+}
 
 // The layers of one side, flat or on a photo of the product, and the pointer. The panels do the
 // same with inputs for the keyboard.
@@ -94,6 +128,8 @@ export class Stage {
 
   readonly mode = signal<StageMode>('product');
   readonly tool = signal<StageTool>('move');
+  // What the shape tool draws.
+  readonly shapeKind = signal<ShapeKind>('rectangle');
   readonly grid = signal(false);
   readonly snapping = signal(true);
   readonly picked = output();
@@ -134,7 +170,8 @@ export class Stage {
       new ProductPainter(await loadPhoto(await this.editor.photoOf(view), color, loadImage)),
   });
   protected readonly failure = computed(
-    () => this.photo.error()?.message ?? this.editor.pictures.failure(),
+    () =>
+      this.photo.error()?.message || this.editor.pictures.failure() || this.editor.fonts.failure(),
   );
 
   // ---- The camera. The world has millimeters in the flat mode, and pixels of the photo in the
@@ -262,7 +299,7 @@ export class Stage {
     const matrix = this.toScreen();
     const box = this.editor.box();
     if (!box) return undefined;
-    const images = this.editor.selectedImages();
+    const images = this.editor.selectedArt();
     const screen = (point: Point) => apply(matrix, point);
     const top = screen(pointOf(box, 0, -1));
     const middle = screen(box);
@@ -349,7 +386,7 @@ export class Stage {
     const size = { width: Math.round(width * density), height: Math.round(height * density) };
     if (canvas.width !== size.width) canvas.width = size.width;
     if (canvas.height !== size.height) canvas.height = size.height;
-    const images = this.editor.pictures.get;
+    const sources = this.editor.sources;
     if (this.mode() === 'product') {
       if (!this.photo.hasValue()) return;
       const { x, y } = this.origin();
@@ -360,7 +397,7 @@ export class Stage {
         const side = template?.sides.find((item) => item.name === name);
         return side && { area: areaOf(side), layers: placeOf(document, name).layers };
       };
-      this.photo.value().paint(canvas, camera, color, printOf, images);
+      this.photo.value().paint(canvas, camera, color, printOf, sources);
       return;
     }
     const context = canvas.getContext('2d');
@@ -386,7 +423,7 @@ export class Stage {
     flat.beginPath();
     flat.rect(0, 0, area.width, area.height);
     flat.clip();
-    drawLayers(flat, this.editor.place().layers, images);
+    drawLayers(flat, this.editor.place().layers, sources);
     context.save();
     context.resetTransform();
     context.clearRect(0, 0, size.width, size.height);
@@ -468,6 +505,14 @@ export class Stage {
         targets: this.targets(),
         offset: { x: corner.x - from.x, y: corner.y - from.y },
       });
+    } else if (this.tool() === 'text') {
+      // It is typed in the panel, and the next click selects again.
+      void this.editor.addText(roundPoint(this.mm(at)));
+      this.tool.set('move');
+    } else if (this.tool() === 'shape') {
+      if (this.editor.readOnly()) return;
+      const layer = this.editor.makeShape(this.shapeKind());
+      this.drag.set({ kind: 'shape', from: at, start, layer, drawn: false });
     } else {
       this.pick(event, at);
     }
@@ -499,7 +544,7 @@ export class Stage {
   // `inside` takes the picture itself and not its group.
   private layerAt(point: Point, inside: boolean): string | undefined {
     const { layers } = this.editor.place();
-    const hit = visibleImages(layers)
+    const hit = visibleArt(layers)
       .reverse()
       .find((image) => contains(image, point) && !isLocked(layers, image.id));
     if (!hit) return undefined;
@@ -512,11 +557,13 @@ export class Stage {
     const bounds = this.frame().nativeElement.getBoundingClientRect();
     const at = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
     const hit = this.hand() ? undefined : this.layerAt(this.mm(at), true);
-    if (hit) this.editor.select([hit]);
+    if (!hit) return;
+    this.editor.select([hit]);
+    if (this.editor.single()?.type === 'text') this.editor.textToType.set(hit);
   }
 
   private targets(): Targets {
-    const moving = new Set(this.editor.selectedImages().map((image) => image.id));
+    const moving = new Set(this.editor.selectedArt().map((image) => image.id));
     return targetsOf(this.editor.place(), this.editor.area(), moving);
   }
 
@@ -570,6 +617,9 @@ export class Stage {
       case 'resize':
         this.dragResize(drag, at, event, snapping);
         break;
+      case 'shape':
+        this.dragShape(drag, at, event);
+        break;
       case 'turn': {
         const degrees = turnTowards(drag.box, this.mm(at)) - drag.box.rotation;
         const step = event.shiftKey ? Math.round(degrees / 15) * 15 : degrees;
@@ -595,7 +645,7 @@ export class Stage {
     else if (straight) by.x = 0;
     const ids = this.editor.selection();
     const area = this.editor.area();
-    const bounds = boundsOf(this.imagesOf(drag.start));
+    const bounds = boundsOf(this.artOf(drag.start));
     if (snapping && bounds) {
       const { left, right, top, bottom } = bounds;
       const moved = {
@@ -614,9 +664,31 @@ export class Stage {
     this.editor.preview(commands.moveBy(drag.start, ids, by, area));
   }
 
-  private imagesOf(place: Place) {
-    const ids = new Set(this.editor.selectedImages().map((image) => image.id));
-    return visibleImages(place.layers).filter((image) => ids.has(image.id));
+  // Alt draws from the middle, and Shift with equal sides or in steps of 15 degrees.
+  private dragShape(
+    drag: Extract<Drag, { kind: 'shape' }>,
+    at: Point,
+    keys: { shiftKey: boolean; altKey: boolean },
+  ) {
+    if (!drag.drawn && Math.hypot(at.x - drag.from.x, at.y - drag.from.y) < DRAG_PX) return;
+    const [from, to] = [this.mm(drag.from), this.mm(at)];
+    const layer = { ...drag.layer, ...boxBetween(drag.layer.shape.kind, from, to, keys) };
+    this.drag.set({ ...drag, layer, drawn: true });
+    this.editor.preview(commands.add(drag.start, [layer]));
+  }
+
+  private finishShape({ layer, from, drawn }: Extract<Drag, { kind: 'shape' }>) {
+    this.editor.preview(undefined);
+    // A click without dragging makes one of a usual size.
+    this.editor.addArt(
+      drawn ? tidy(layer, this.editor.area()) : { ...layer, ...roundPoint(this.mm(from)) },
+    );
+    this.tool.set('move');
+  }
+
+  private artOf(place: Place) {
+    const ids = new Set(this.editor.selectedArt().map((image) => image.id));
+    return visibleArt(place.layers).filter((image) => ids.has(image.id));
   }
 
   private dragResize(
@@ -668,7 +740,7 @@ export class Stage {
       top: Math.min(...points.map((point) => point.y)),
       bottom: Math.max(...points.map((point) => point.y)),
     };
-    const hits = visibleImages(layers).filter(
+    const hits = visibleArt(layers).filter(
       (image) => !isLocked(layers, image.id) && overlap(boundsOf([image])!, frame),
     );
     return [...new Set(hits.map((image) => pathTo(layers, image.id)[0].id))];
@@ -679,6 +751,7 @@ export class Stage {
     const drag = this.drag();
     this.drag.set(undefined);
     this.snapLines.set([]);
+    if (drag?.kind === 'shape') return this.finishShape(drag);
     const place = this.editor.place();
     if (!drag || !('start' in drag)) return;
     if (place === drag.start) return;

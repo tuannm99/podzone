@@ -3,7 +3,7 @@
 ## Status
 Implementing. Approved by the project owner on 2026-12-23.
 
-Slices 1 to 4 are built. The other slices are not.
+Slices 1 to 5 are built. The other slices are not.
 
 ## Date
 2026-12-23
@@ -143,6 +143,17 @@ Every tool also works with the keyboard and number inputs, as the present editor
 - Drawn files are deleted after a day, since the revision has its own copy.
 - A product that was designed before opens with its last revision as layers.
 - Text and pixel tools (T, U, C, B, E, W) come with slices 5 and 6.
+
+### As Built In Slice 5
+- 16 font families with Vietnamese letters, 2.3 MB in `frontend-v2/public/fonts`. A browser loads only
+  those of a design. Their licenses are next to them.
+- Text is typed in the panel on the right, not on the product. A handle on the stage scales it, also
+  without its proportions.
+- Each letter of a curved or spaced text is placed alone. Letters made of several characters, as in
+  Vietnamese, stay whole.
+- Colors offered again are those used in this design. A list of colors of the store is not built.
+- The eyedropper appears only in browsers that have one (Chrome, Edge).
+- Generate waits for the fonts and stops with a message if one does not load.
 
 ## Part 3: A Service For Designs
 | | Design (new) | Mockup |

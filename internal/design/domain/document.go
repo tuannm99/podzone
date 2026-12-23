@@ -28,6 +28,8 @@ const (
 	mmPerInch        = 25.4
 	printDPI         = 300
 	layerImage       = "image"
+	layerText        = "text"
+	layerShape       = "shape"
 	layerGroup       = "group"
 	normalBlend      = "normal"
 	maxProductID     = 100
@@ -66,18 +68,21 @@ type Layer struct {
 	Locked  bool    `json:"locked"`
 	Opacity float64 `json:"opacity"`
 	Blend   string  `json:"blend"`
-	*ImageLayer
+	// Every layer but a group has a box and exactly one of the contents below it.
+	*Box
+	DesignID string `json:"designId,omitzero"`
+	Text     *Text  `json:"text,omitzero"`
+	Shape    *Shape `json:"shape,omitzero"`
 	// Layers are only in a group.
 	Layers []Layer `json:"layers,omitzero"`
 }
 
-// ImageLayer is where a picture is: its center, its size before turning, and the rotation.
-type ImageLayer struct {
-	DesignID string  `json:"designId"`
-	X        float64 `json:"x"`
-	Y        float64 `json:"y"`
-	Width    float64 `json:"width"`
-	Height   float64 `json:"height"`
+// Box is where a layer is: its center, its size before turning, and the rotation.
+type Box struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	Width  float64 `json:"width"`
+	Height float64 `json:"height"`
 	// Rotation is clockwise, in degrees.
 	Rotation float64 `json:"rotation"`
 	FlipX    bool    `json:"flipX"`
@@ -163,27 +168,41 @@ func (l Layer) check() error {
 	if !slices.Contains(blends, l.Blend) {
 		return invalidf("layer %q has the unknown blend mode %q", l.Name, l.Blend)
 	}
-	switch l.Type {
-	case layerGroup:
-		if l.ImageLayer != nil {
-			return invalidf("group %q has settings of a picture", l.Name)
-		}
-		if l.Layers == nil {
-			return invalidf("group %q has no layers", l.Name)
-		}
-		return nil
-	case layerImage:
-		if l.ImageLayer == nil || l.DesignID == "" || len(l.DesignID) > maxIDLength || l.Layers != nil {
-			return invalidf("layer %q has no picture", l.Name)
-		}
-	default:
+	contents := map[string]bool{
+		layerGroup: l.Layers != nil,
+		layerImage: l.DesignID != "",
+		layerText:  l.Text != nil,
+		layerShape: l.Shape != nil,
+	}
+	if _, known := contents[l.Type]; !known {
 		return invalidf("layer %q has the unknown type %q", l.Name, l.Type)
+	}
+	for kind, present := range contents {
+		if present != (kind == l.Type) {
+			return invalidf("layer %q must have the content of its type and no other", l.Name)
+		}
+	}
+	if (l.Box == nil) != (l.Type == layerGroup) {
+		return invalidf("layer %q has no position, or is a group with one", l.Name)
+	}
+	if l.Type == layerGroup {
+		return nil
 	}
 	if math.Abs(l.X) > maxMillimeters || math.Abs(l.Y) > maxMillimeters || math.Abs(l.Rotation) > 360 ||
 		l.Width < minLayerMM || l.Height < minLayerMM || l.Width > maxMillimeters || l.Height > maxMillimeters {
 		return invalidf("the position or size of layer %q is not valid", l.Name)
 	}
-	return nil
+	switch l.Type {
+	case layerText:
+		return l.Text.check(l.Name)
+	case layerShape:
+		return l.Shape.check(l.Name)
+	default:
+		if len(l.DesignID) > maxIDLength {
+			return invalidf("layer %q has no picture", l.Name)
+		}
+		return nil
+	}
 }
 
 // DesignIDs are the pictures in the document, also the hidden ones, in order.
@@ -192,7 +211,7 @@ func (d Document) DesignIDs() []string {
 	var collect func(layers []Layer)
 	collect = func(layers []Layer) {
 		for _, layer := range layers {
-			if layer.ImageLayer != nil {
+			if layer.DesignID != "" {
 				ids = append(ids, layer.DesignID)
 			}
 			collect(layer.Layers)
@@ -207,14 +226,14 @@ func (d Document) DesignIDs() []string {
 
 func (l Layer) visible() bool { return !l.Hidden && l.Opacity > 0 }
 
-// visibleImages are the pictures that are printed, without their groups.
-func visibleImages(layers []Layer) []Layer {
+// visibleArt is what is printed, without the groups.
+func visibleArt(layers []Layer) []Layer {
 	var out []Layer
 	for _, layer := range layers {
 		switch {
 		case !layer.visible():
 		case layer.Type == layerGroup:
-			out = append(out, visibleImages(layer.Layers)...)
+			out = append(out, visibleArt(layer.Layers)...)
 		default:
 			out = append(out, layer)
 		}
@@ -243,8 +262,8 @@ func (p Place) plainImage(designs map[string]Design) (Layer, bool) {
 	return layer, math.Abs(height-layer.Height) <= plainToleranceMM
 }
 
-func (l ImageLayer) dpi(image DesignImage) float64 {
-	return min(float64(image.Width)/l.Width, float64(image.Height)/l.Height) * mmPerInch
+func (b Box) dpi(image DesignImage) float64 {
+	return min(float64(image.Width)/b.Width, float64(image.Height)/b.Height) * mmPerInch
 }
 
 // PrintPlace is a print place of a product, from the Mockup service.
@@ -279,8 +298,8 @@ func (d Document) Placements(
 	slices.Sort(sides)
 	for _, side := range sides {
 		place := d.Places[side]
-		images := visibleImages(place.Layers)
-		if len(images) == 0 {
+		art := visibleArt(place.Layers)
+		if len(art) == 0 {
 			continue
 		}
 		area, ok := template.Places[side]
@@ -288,7 +307,10 @@ func (d Document) Placements(
 			return nil, invalidf("the product has no side %q", side)
 		}
 		// A drawn file always has the full resolution, so the pictures in it are checked.
-		for _, layer := range images {
+		for _, layer := range art {
+			if layer.Type != layerImage {
+				continue
+			}
 			if dpi := layer.dpi(designs[layer.DesignID].Image); dpi < template.MinDPI {
 				return nil, &PreconditionError{Message: fmt.Sprintf(
 					"%q on side %q has %.0f DPI, but a print needs at least %.0f; make it smaller or use a larger file",

@@ -40,6 +40,13 @@
   object-fit: contain;
 }
 
+.layers__kind {
+  flex: none;
+  width: 2rem;
+  text-align: center;
+  color: var(--mat-sys-on-surface-variant);
+}
+
 .layers__name {
   flex: 1;
   min-width: 0;

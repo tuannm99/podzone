@@ -2,7 +2,7 @@
 import type { TemplateColor, TemplateView } from '../../mockup.types';
 import { bend, readShifts, type Pixels, type Shifts } from './bend';
 import type { Layer, Size } from './document';
-import { drawLayers, type Images } from './draw';
+import { drawLayers, type Sources } from './draw';
 import { toPhoto } from './geometry';
 
 type Picture = CanvasImageSource;
@@ -75,7 +75,7 @@ export class ProductPainter {
     camera: Camera,
     color: TemplateColor,
     printOf: (side: string) => Print | undefined,
-    images: Images,
+    sources: Sources,
   ) {
     const { view, base, mask, colored } = this.photo;
     const size = { width: canvas.width, height: canvas.height };
@@ -94,11 +94,11 @@ export class ProductPainter {
     }
     view.surfaces.forEach((surface, index) => {
       const print = printOf(surface.side);
-      if (print && print.layers.length > 0) this.ink(context, camera, index, print, images);
+      if (print && print.layers.length > 0) this.ink(context, camera, index, print, sources);
     });
   }
 
-  private ink(context: Context, camera: Camera, index: number, print: Print, images: Images) {
+  private ink(context: Context, camera: Camera, index: number, print: Print, sources: Sources) {
     const { view, surfaces } = this.photo;
     const surface = view.surfaces[index];
     const size = { width: context.canvas.width, height: context.canvas.height };
@@ -110,7 +110,7 @@ export class ProductPainter {
     ink.beginPath();
     ink.rect(0, 0, print.area.width, print.area.height);
     ink.clip();
-    drawLayers(ink, print.layers, images);
+    drawLayers(ink, print.layers, sources);
     const flat = ink.getImageData(0, 0, ink.canvas.width, ink.canvas.height);
     const { shading, shifts } = this.foldsFor(camera, size, index, reach);
     const printed = bend(flat, shifts, shading, margin);

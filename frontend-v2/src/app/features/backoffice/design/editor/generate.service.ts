@@ -4,7 +4,7 @@ import { DesignApiService } from '../design-api.service';
 import { MockupApiService } from '../mockup-api.service';
 import { MAX_DESIGN_BYTES, words } from '../mockup.types';
 import { RevisionService } from '../revision.service';
-import { placeOf, plainImage, visibleImages } from './core/document';
+import { isImage, placeOf, plainImage, visibleArt } from './core/document';
 import { printFile } from './core/print';
 import { EditorService, areaOf } from './editor.service';
 import { loadImage } from './pictures';
@@ -58,8 +58,8 @@ export class GenerateService {
     const drawn: { side: string; designId: string }[] = [];
     for (const side of editor.template()?.sides ?? []) {
       const place = placeOf(document, side.name);
-      const images = visibleImages(place.layers);
-      if (images.length === 0 || plainImage(place, editor.sizeOf)) continue;
+      const art = visibleArt(place.layers);
+      if (art.length === 0 || plainImage(place, editor.sizeOf)) continue;
       const layers = templateId + JSON.stringify(place.layers);
       const earlier = this.drawnFiles.get(side.name);
       if (earlier?.layers === layers && Date.now() - earlier.at < REUSE_DRAWN_MS) {
@@ -68,14 +68,18 @@ export class GenerateService {
       }
       editor.progress.set(`Drawing the ${words(side.name)}…`);
       const originals = new Map<string, HTMLImageElement>();
-      for (const id of new Set(images.map((layer) => layer.designId))) {
+      for (const id of new Set(art.filter(isImage).map((layer) => layer.designId))) {
         // A new address, because the one from before may have expired.
         const { imageUrl } = await this.home.getDesign(id);
         const image = await loadImage(imageUrl);
         await image.decode();
         originals.set(id, image);
       }
-      const blob = await printFile(place, areaOf(side), (id) => originals.get(id));
+      for (const layer of art) if (layer.type === 'text') await editor.fonts.load(layer.text);
+      const blob = await printFile(place, areaOf(side), {
+        image: (id) => originals.get(id),
+        text: editor.fonts.get,
+      });
       if (blob.size > MAX_DESIGN_BYTES) {
         throw new Error(`The drawing of the ${words(side.name)} is larger than 50 MB.`);
       }

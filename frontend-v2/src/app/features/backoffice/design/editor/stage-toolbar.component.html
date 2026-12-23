@@ -69,6 +69,28 @@
     <button
       type="button"
       class="icon-button"
+      aria-label="Text"
+      title="Text (T): click where it should be"
+      [attr.aria-pressed]="stage().tool() === 'text'"
+      [disabled]="editor.readOnly()"
+      (click)="stage().tool.set('text')"
+    >
+      <mat-icon>title</mat-icon>
+    </button>
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Shape"
+      title="Shape (U): drag from one corner to the other"
+      [attr.aria-pressed]="stage().tool() === 'shape'"
+      [disabled]="editor.readOnly()"
+      (click)="stage().tool.set('shape')"
+    >
+      <mat-icon>category</mat-icon>
+    </button>
+    <button
+      type="button"
+      class="icon-button"
       aria-label="Grid"
       title="Grid of 10 mm"
       [attr.aria-pressed]="stage().grid()"
@@ -116,3 +138,25 @@
     </button>
   </div>
 </div>
+@switch (stage().tool()) {
+  @case ('text') {
+    <div class="toolbar toolbar__options">
+      <span>Click on the product where the text should be, or</span>
+      <button type="button" class="page__toggle" (click)="addText()">Add it in the middle</button>
+    </div>
+  }
+  @case ('shape') {
+    <div class="toolbar toolbar__options">
+      <label class="toolbar__select">
+        Shape
+        <select #kinds class="page__control" (change)="stage().shapeKind.set($any(kinds.value))">
+          @for (kind of shapes; track kind) {
+            <option [value]="kind" [selected]="kind === stage().shapeKind()">{{ kind }}</option>
+          }
+        </select>
+      </label>
+      <span>Drag on the product, or</span>
+      <button type="button" class="page__toggle" (click)="addShape()">Add it in the middle</button>
+    </div>
+  }
+}

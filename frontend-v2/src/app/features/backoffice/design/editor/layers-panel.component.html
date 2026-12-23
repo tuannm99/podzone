@@ -61,7 +61,9 @@
   </button>
 </div>
 @if (rows().length === 0) {
-  <p class="layers__empty">Nothing is printed on this side. Add a picture to begin.</p>
+  <p class="layers__empty">
+    Nothing is printed on this side. Add a picture, a text or a shape to begin.
+  </p>
 }
 <ul class="layers" cdkDropList (cdkDropListDropped)="dropped($event)">
   @for (row of rows(); track row.layer.id) {
@@ -96,6 +98,8 @@
         >
           <mat-icon>{{ isOpen(layer.id) ? 'expand_more' : 'chevron_right' }}</mat-icon>
         </button>
+      } @else if (layer.type !== 'image') {
+        <mat-icon class="layers__kind">{{ layer.type === 'text' ? 'title' : 'category' }}</mat-icon>
       } @else {
         <img class="layers__picture" [src]="previewOf(layer)" crossorigin="anonymous" alt="" />
       }

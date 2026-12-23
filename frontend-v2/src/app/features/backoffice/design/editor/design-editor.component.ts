@@ -190,12 +190,19 @@ export class DesignEditor {
       case 'Escape':
         return () => {
           if (stage.cancel()) return;
-          if (this.panel()) this.panel.set('');
+          if (stage.tool() !== 'move') stage.tool.set('move');
+          else if (this.panel()) this.panel.set('');
           else editor.select([]);
         };
       case 'v':
       case 'V':
         return () => stage.tool.set('move');
+      case 't':
+      case 'T':
+        return () => !editor.readOnly() && stage.tool.set('text');
+      case 'u':
+      case 'U':
+        return () => !editor.readOnly() && stage.tool.set('shape');
       case 'h':
       case 'H':
         return () => stage.tool.set('hand');

@@ -1,6 +1,7 @@
 // What a person draws for a product (PZEP-0028): layers for every print place. Lengths are
 // millimeters from the top left corner of the place, angles are degrees clockwise.
 // internal/design/domain/document.go reads the same format.
+import type { Shape, Text } from './art';
 
 export const BLENDS = [
   'normal',
@@ -30,10 +31,14 @@ type LayerSettings = {
   opacity: number;
   blend: Blend;
 };
-export type ImageLayer = LayerSettings &
-  Box & { type: 'image'; designId: string; flipX: boolean; flipY: boolean };
+type ArtSettings = LayerSettings & Box & { flipX: boolean; flipY: boolean };
+export type ImageLayer = ArtSettings & { type: 'image'; designId: string };
+export type TextLayer = ArtSettings & { type: 'text'; text: Text };
+export type ShapeLayer = ArtSettings & { type: 'shape'; shape: Shape };
+// What is seen and has a place of its own.
+export type Art = ImageLayer | TextLayer | ShapeLayer;
 export type GroupLayer = LayerSettings & { type: 'group'; layers: Layer[] };
-export type Layer = ImageLayer | GroupLayer;
+export type Layer = Art | GroupLayer;
 
 // A line across the place. An x guide is vertical.
 export type Guide = { axis: 'x' | 'y'; at: number };
@@ -58,21 +63,35 @@ export function withPlace(document: DesignDocument, side: string, place: Place):
   return { ...document, places: { ...document.places, [side]: place } };
 }
 
-export function imageLayer(designId: string, name: string, box: Box): ImageLayer {
+function newArt(name: string, box: Box): ArtSettings {
   return {
     id: crypto.randomUUID(),
-    type: 'image',
     name: name.slice(0, MAX_NAME),
     hidden: false,
     locked: false,
     opacity: 1,
     blend: 'normal',
-    designId,
     flipX: false,
     flipY: false,
     ...box,
   };
 }
+
+export const imageLayer = (designId: string, name: string, box: Box): ImageLayer => ({
+  ...newArt(name, box),
+  type: 'image',
+  designId,
+});
+export const textLayer = (text: Text, name: string, box: Box): TextLayer => ({
+  ...newArt(name, box),
+  type: 'text',
+  text,
+});
+export const shapeLayer = (shape: Shape, name: string, box: Box): ShapeLayer => ({
+  ...newArt(name, box),
+  type: 'shape',
+  shape,
+});
 
 // ---- The tree of layers.
 
@@ -84,6 +103,7 @@ export function subtree(layer: Layer): Layer[] {
 export const allLayers = (layers: Layer[]) => layers.flatMap(subtree);
 
 export const isImage = (layer: Layer): layer is ImageLayer => layer.type === 'image';
+export const isArt = (layer: Layer): layer is Art => layer.type !== 'group';
 
 // The layer after the groups that it is in.
 export function pathTo(layers: Layer[], id: string): Layer[] {
@@ -106,9 +126,9 @@ export function selectedRoots(layers: Layer[], ids: readonly string[]): Layer[] 
   });
 }
 
-// The pictures that a change of the selection moves.
-export const selectedImages = (layers: Layer[], ids: readonly string[]): ImageLayer[] =>
-  allLayers(selectedRoots(layers, ids)).filter(isImage);
+// The layers that a change of the selection moves.
+export const selectedArt = (layers: Layer[], ids: readonly string[]): Art[] =>
+  allLayers(selectedRoots(layers, ids)).filter(isArt);
 
 // A layer is also locked by its group, and a group by what is in it.
 export function isLocked(layers: Layer[], id: string): boolean {
@@ -118,10 +138,10 @@ export function isLocked(layers: Layer[], id: string): boolean {
 }
 
 // What is seen and printed, without groups.
-export function visibleImages(layers: Layer[]): ImageLayer[] {
+export function visibleArt(layers: Layer[]): Art[] {
   return layers
     .filter((layer) => !layer.hidden && layer.opacity > 0)
-    .flatMap((layer) => (layer.type === 'group' ? visibleImages(layer.layers) : [layer]));
+    .flatMap((layer) => (layer.type === 'group' ? visibleArt(layer.layers) : [layer]));
 }
 
 // Calls `change` for every list of layers, the inner ones first.

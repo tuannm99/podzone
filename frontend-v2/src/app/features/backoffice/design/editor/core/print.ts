@@ -1,5 +1,5 @@
 import type { Place, Size } from './document';
-import { drawLayers, type Images } from './draw';
+import { drawLayers, type Sources } from './draw';
 import { encodePng, type Strip } from './png';
 
 export const PRINT_DPI = 300;
@@ -12,7 +12,7 @@ export const printSize = (area: Size): Size => ({
 });
 
 // The print area with its layers, in the resolution of the print.
-export function printFile(place: Place, area: Size, images: Images): Promise<Blob> {
+export function printFile(place: Place, area: Size, sources: Sources): Promise<Blob> {
   const size = printSize(area);
   const canvas = document.createElement('canvas');
   canvas.width = size.width;
@@ -25,7 +25,7 @@ export function printFile(place: Place, area: Size, images: Images): Promise<Blo
       context.resetTransform();
       context.clearRect(0, 0, size.width, STRIP_ROWS);
       context.setTransform(size.width / area.width, 0, 0, size.height / area.height, 0, -top);
-      drawLayers(context, place.layers, images);
+      drawLayers(context, place.layers, sources);
       yield context.getImageData(0, 0, size.width, rows);
     }
   }

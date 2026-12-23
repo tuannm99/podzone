@@ -3,6 +3,7 @@ import { MatIconModule } from '@angular/material/icon';
 
 import { humanize } from '../../order.types';
 import { words } from '../mockup.types';
+import { SHAPES } from './core/art';
 import { EditorService } from './editor.service';
 import type { Stage } from './stage.component';
 
@@ -19,4 +20,15 @@ export class StageToolbar {
   protected readonly words = words;
   protected readonly humanize = humanize;
   protected readonly Math = Math;
+  protected readonly shapes = SHAPES;
+
+  protected addText() {
+    void this.editor.addText();
+    this.stage().tool.set('move');
+  }
+
+  protected addShape() {
+    this.editor.addShape(this.stage().shapeKind());
+    this.stage().tool.set('move');
+  }
 }

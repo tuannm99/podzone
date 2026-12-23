@@ -23,7 +23,7 @@ import {
   plainImage,
   selectedRoots,
   tooLarge,
-  visibleImages,
+  visibleArt,
   withPlace,
   type Box,
   type ImageLayer,
@@ -117,7 +117,7 @@ describe('layers', () => {
     expect(isLocked(locked.layers, 'b')).toBe(false);
     expect(isLocked(change(place, [id], { locked: true }).layers, 'b')).toBe(true);
     const hidden = change(place, [id], { hidden: true });
-    expect(visibleImages(hidden.layers).map((l) => l.id)).toEqual(['c']);
+    expect(visibleArt(hidden.layers).map((l) => l.id)).toEqual(['c']);
   });
 
   it('finds documents that the server refuses', () => {

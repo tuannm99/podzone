@@ -120,8 +120,8 @@ describe('trial of the design editor', () => {
     await vi.waitFor(async () => {
       await page.settle();
       expect(page.text()).toContain('The trial is over');
+      expect(page.text()).toContain('Read only');
     }, 4000);
-    expect(page.text()).toContain('Read only');
     expect(page.button('Upload PNG').disabled).toBe(true);
     expect(memory.kept?.document.places['left'].layers).toHaveLength(1);
     expect(page.root().querySelector('a[href="/register"]')).not.toBeNull();

@@ -25,6 +25,10 @@
   }
 }
 
+.stage--draw {
+  cursor: crosshair;
+}
+
 .stage__layer {
   position: absolute;
   inset: 0;

@@ -26,7 +26,10 @@ export class TrialOfferService {
   });
   readonly work = () => {
     const work = this.stored.hasValue() ? this.stored.value() : null;
-    return work?.templateId && usedPictures(work.document).size > 0 ? work : undefined;
+    const used = Object.values(work?.document.places ?? {}).some(
+      (place) => place.layers.length > 0,
+    );
+    return work?.templateId && used ? work : undefined;
   };
   readonly progress = signal('');
 

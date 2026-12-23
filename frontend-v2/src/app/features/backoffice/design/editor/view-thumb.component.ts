@@ -120,8 +120,9 @@ export class ViewThumb {
       const sides = this.editor.template()?.sides ?? [];
       const color = this.editor.color();
       const canvas = this.canvas().nativeElement;
-      // Reads the pictures, so that a loaded one is drawn.
-      this.editor.pictures.get('');
+      // Reads what has loaded, so that it is drawn again when more arrives.
+      this.editor.sources.image('');
+      this.editor.fonts.loaded();
       if (!color) return;
       const timer = setTimeout(() => {
         canvas.width = size;
@@ -131,7 +132,7 @@ export class ViewThumb {
           const side = sides.find((item) => item.name === name);
           return side && { area: areaOf(side), layers: placeOf(document, name).layers };
         };
-        painter.paint(canvas, camera, color, printOf, this.editor.pictures.get);
+        painter.paint(canvas, camera, color, printOf, this.editor.sources);
         if (mark) drawMark(canvas, mark);
       }, DRAW_AFTER_MS);
       onCleanup(() => clearTimeout(timer));

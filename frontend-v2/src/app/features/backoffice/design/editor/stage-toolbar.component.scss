@@ -48,3 +48,8 @@
     color: var(--mat-sys-on-secondary-container);
   }
 }
+
+.toolbar__options {
+  color: var(--mat-sys-on-surface-variant);
+  white-space: nowrap;
+}

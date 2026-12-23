@@ -20,6 +20,16 @@ import {
 } from '../mockup.types';
 import * as commands from './core/commands';
 import {
+  colorsOfFill,
+  newShape,
+  newText,
+  solid,
+  type Shape,
+  type ShapeKind,
+  type Text,
+} from './core/art';
+import type { Sources } from './core/draw';
+import {
   allLayers,
   emptyDocument,
   findLayer,
@@ -27,17 +37,35 @@ import {
   isImage,
   isLocked,
   placeOf,
-  selectedImages,
+  selectedArt,
   tooLarge,
-  visibleImages,
+  visibleArt,
   withPlace,
   type DesignDocument,
   type Place,
   type Size,
+  type Art,
+  type Box,
+  type ImageLayer,
+  type ShapeLayer,
+  type TextLayer,
+  shapeLayer,
+  textLayer,
 } from './core/document';
-import { boundsOf, boxOf, coverage, dpiOf, fitBox } from './core/geometry';
+import {
+  boundsOf,
+  boxOf,
+  coverage,
+  dpiOf,
+  fitBox,
+  pointOf,
+  round,
+  type Point,
+} from './core/geometry';
+import type { TextLayout } from './core/text';
 import { current, go, push, startHistory } from './core/history';
 import { DraftChangedError, EditorHome, type Work } from './editor-home';
+import { Fonts } from './fonts';
 import { Pictures } from './pictures';
 
 const SAVE_AFTER_MS = 1000;
@@ -54,6 +82,9 @@ export const areaOf = (side: TemplateSide): Size => ({
   width: side.printWidthMm,
   height: side.printHeightMm,
 });
+
+// A text is called like its beginning until somebody gives it another name.
+const nameFor = (text: Text) => text.content.trim().replace(/\s+/g, ' ').slice(0, 40);
 
 // Guides are saved, but they change nothing that is printed.
 function samePrint(a: Work, b: Work): boolean {
@@ -72,6 +103,9 @@ function samePrint(a: Work, b: Work): boolean {
 export class EditorService {
   private readonly home = inject(EditorHome);
   readonly pictures = inject(Pictures);
+  readonly fonts = inject(Fonts);
+  // What the layers are drawn with.
+  readonly sources: Sources = { image: this.pictures.get, text: this.fonts.get };
   readonly title = this.home.title;
   readonly canEdit = this.home.canEdit;
 
@@ -231,20 +265,20 @@ export class EditorService {
   readonly selection = computed(() =>
     this.chosen().filter((id) => findLayer(this.place().layers, id)),
   );
-  readonly selectedImages = computed(() => selectedImages(this.place().layers, this.selection()));
-  // One picture, alone or in a selected group.
+  readonly selectedArt = computed(() => selectedArt(this.place().layers, this.selection()));
+  // One layer, alone or in a selected group.
   readonly single = computed(() => {
-    const images = this.selectedImages();
-    return images.length === 1 ? images[0] : undefined;
+    const art = this.selectedArt();
+    return art.length === 1 ? art[0] : undefined;
   });
   readonly locked = computed(() =>
     this.selection().some((id) => isLocked(this.place().layers, id)),
   );
-  // The frame around the selection. That of a single picture is turned with it.
+  // The frame around the selection. That of a single layer is turned with it.
   readonly box = computed(() => {
     const single = this.single();
     if (single) return single;
-    const bounds = boundsOf(this.selectedImages());
+    const bounds = boundsOf(this.selectedArt());
     return bounds && boxOf(bounds);
   });
 
@@ -281,11 +315,18 @@ export class EditorService {
 
   fit() {
     const layer = this.single();
-    const size = layer && this.sizeOf(layer.designId);
-    if (!layer || !size) return;
+    if (!layer) return;
+    // A layer that was stretched gets its own shape back if it has one.
+    const size = this.naturalSize(layer) ?? layer;
     this.change('Fit', (place, _, area) =>
       commands.setBox(place, layer.id, fitBox(size, area), area),
     );
+  }
+
+  // The shape of a picture or a text without stretching.
+  private naturalSize(layer: Art): Size | undefined {
+    if (layer.type === 'image') return this.sizeOf(layer.designId);
+    return layer.type === 'text' ? this.fonts.get(layer.text)?.layout : undefined;
   }
 
   remove() {
@@ -338,7 +379,7 @@ export class EditorService {
     const side = this.template()?.sides.find((item) => item.name === sideName);
     const { document } = this.committed();
     return (side?.overlaps ?? []).filter(
-      (name) => visibleImages(placeOf(document, name).layers).length > 0,
+      (name) => visibleArt(placeOf(document, name).layers).length > 0,
     );
   }
 
@@ -361,9 +402,150 @@ export class EditorService {
     }
   }
 
+  // ---- Text, shapes and their colors.
+
+  // Of what was drawn last, for the next one.
+  private lastColor = '';
+
+  // One that can be seen on the product, until somebody chooses another.
+  private nextColor(): string {
+    if (this.lastColor) return this.lastColor;
+    const [red, green, blue] = [1, 3, 5].map((at) =>
+      parseInt((this.color()?.hex ?? '#ffffff').slice(at, at + 2), 16),
+    );
+    return red * 0.3 + green * 0.59 + blue * 0.11 > 128 ? '#1a1a1a' : '#ffffff';
+  }
+
+  // The text layer whose content somebody is about to type.
+  readonly textToType = signal('');
+
+  // The colors of the design, for using them again.
+  readonly usedColors = computed(() => {
+    const colors = Object.values(this.committed().document.places).flatMap((place) =>
+      allLayers(place.layers).flatMap((layer) => {
+        if (layer.type === 'text') {
+          return [...colorsOfFill(layer.text.fill), layer.text.outline?.color];
+        }
+        if (layer.type === 'shape') {
+          return [...colorsOfFill(layer.shape.fill), layer.shape.border?.color];
+        }
+        return [];
+      }),
+    );
+    return [...new Set(colors.filter((color) => color !== undefined))].slice(0, 12);
+  });
+
+  addArt(layer: Art): boolean {
+    const [conflict] = this.conflicts(this.sideName());
+    if (conflict) {
+      this.failure.set(
+        `The ${words(this.sideName())} shares a part of the product with the ${words(conflict)}. Remove the design there first.`,
+      );
+      return false;
+    }
+    const place = commands.add(this.place(), [layer]);
+    const added = this.step(`Add ${layer.name}`, this.with(place));
+    if (added) this.select([layer.id]);
+    return added;
+  }
+
+  // In the middle of the area, or at a point.
+  async addText(at?: Point): Promise<boolean> {
+    if (this.readOnly()) return false;
+    const text = newText(this.nextColor());
+    const area = this.area();
+    const side = this.sideName();
+    const layout = await this.layoutOf(text);
+    if (!layout || side !== this.sideName()) return false;
+    const width = area.width * 0.6;
+    const layer = textLayer(text, text.content, {
+      x: at?.x ?? round(area.width / 2),
+      y: at?.y ?? round(area.height / 2),
+      width: round(width),
+      height: round((width * layout.height) / layout.width),
+      rotation: 0,
+    });
+    const added = this.addArt(layer);
+    if (added) this.textToType.set(layer.id);
+    return added;
+  }
+
+  private async layoutOf(text: Text): Promise<TextLayout | undefined> {
+    try {
+      await this.fonts.load(text);
+      return this.fonts.get(text)?.layout;
+    } catch (error) {
+      this.failure.set(message(error));
+      return undefined;
+    }
+  }
+
+  // The letters keep their size, so the box changes. Without waiting when the font is there, as
+  // typing is faster than that.
+  changeText(label: string, id: string, change: (text: Text) => Text, merge = false) {
+    const current = this.single();
+    if (current?.type !== 'text' || current.id !== id || this.locked()) return;
+    const text = change(current.text);
+    if (!text.content.trim()) return;
+    const before = this.fonts.get(current.text)?.layout;
+    const after = this.fonts.get(text)?.layout;
+    if (!before || !after) {
+      void Promise.all([this.layoutOf(current.text), this.layoutOf(text)]).then((loaded) => {
+        if (loaded.every(Boolean)) this.changeText(label, id, change, merge);
+      });
+      return;
+    }
+    if (text.fill.kind === 'solid') this.lastColor = text.fill.color;
+    const width = (current.width / before.width) * after.width;
+    const height = (current.height / before.height) * after.height;
+    // The side that the lines begin at stays.
+    const side = text.arc !== 0 || text.align === 'center' ? 0 : text.align === 'left' ? -1 : 1;
+    const anchor = pointOf(current, side, 0);
+    const middle = pointOf({ ...current, x: 0, y: 0, width, height }, side, 0);
+    const name = current.name === nameFor(current.text) ? nameFor(text) : current.name;
+    const box = { x: anchor.x - middle.x, y: anchor.y - middle.y, width, height };
+    const place = commands.setArt(
+      this.place(),
+      id,
+      (item) => ({ ...item, ...box, name, text }) as TextLayer,
+      this.area(),
+    );
+    this.commit(label, place, merge);
+  }
+
+  makeShape(kind: ShapeKind, box?: Box): ShapeLayer {
+    const area = this.area();
+    const size = Math.min(area.width, area.height) / 2;
+    return shapeLayer(
+      newShape(kind, this.nextColor()),
+      kind[0].toUpperCase() + kind.slice(1),
+      box ?? {
+        x: round(area.width / 2),
+        y: round(area.height / 2),
+        width: round(size),
+        height: kind === 'line' ? 2 : round(size),
+        rotation: 0,
+      },
+    );
+  }
+
+  addShape(kind: ShapeKind): boolean {
+    return this.addArt(this.makeShape(kind));
+  }
+
+  changeShape(label: string, layer: ShapeLayer, settings: Partial<Shape>, merge = false) {
+    if (this.locked()) return;
+    const shape = { ...layer.shape, ...settings };
+    if (shape.fill?.kind === 'solid') this.lastColor = shape.fill.color;
+    // Something has to be left to see.
+    if (!shape.fill && !shape.border) shape.fill = solid(this.nextColor());
+    const change = (item: Art) => ({ ...item, shape }) as ShapeLayer;
+    this.commit(label, commands.setArt(this.place(), layer.id, change, this.area()), merge);
+  }
+
   // ---- Problems of the print.
 
-  quality(layer: { designId: string; width: number; height: number }): number {
+  quality(layer: ImageLayer): number {
     const size = this.sizeOf(layer.designId);
     return size ? Math.floor(dpiOf(layer, size)) : 0;
   }
@@ -373,22 +555,22 @@ export class EditorService {
     if (!template) return 'Choose a product template first.';
     let used = false;
     for (const side of template.sides) {
-      const images = visibleImages(placeOf(this.work().document, side.name).layers);
-      if (images.length === 0) continue;
+      const art = visibleArt(placeOf(this.work().document, side.name).layers);
+      if (art.length === 0) continue;
       used = true;
-      if (images.every((layer) => coverage(layer, areaOf(side)) === 'outside')) {
+      if (art.every((layer) => coverage(layer, areaOf(side)) === 'outside')) {
         return `The design on the ${words(side.name)} is outside the print area.`;
       }
       const [conflict] = this.conflicts(side.name);
       if (conflict) {
         return `The ${words(side.name)} and the ${words(conflict)} share a part of the product. Use one of them.`;
       }
-      const coarse = images.find((layer) => this.quality(layer) < this.minDpi());
+      const coarse = art.filter(isImage).find((layer) => this.quality(layer) < this.minDpi());
       if (coarse) {
         return `“${coarse.name}” on the ${words(side.name)} has ${this.quality(coarse)} DPI. A print needs at least ${this.minDpi()}: make it smaller or use a larger file.`;
       }
     }
-    return used ? '' : 'Add a picture first.';
+    return used ? '' : 'Add a picture, a text or a shape first.';
   });
 
   // ---- The photos to make.
@@ -419,7 +601,7 @@ export class EditorService {
     () =>
       new Set(
         Object.entries(this.committed().document.places)
-          .filter(([, place]) => visibleImages(place.layers).length > 0)
+          .filter(([, place]) => visibleArt(place.layers).length > 0)
           .map(([side]) => side),
       ),
     { equal: (a, b) => a.size === b.size && [...a].every((side) => b.has(side)) },
@@ -552,10 +734,16 @@ export class EditorService {
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
     effect(() => {
       const designs = this.designs();
-      const wanted = Object.values(this.work().document.places).flatMap((place) =>
-        allLayers(place.layers).filter(isImage),
+      const layers = Object.values(this.work().document.places).flatMap((place) =>
+        allLayers(place.layers),
       );
-      for (const { designId } of wanted) {
+      for (const layer of layers) {
+        if (layer.type === 'text') {
+          // What went wrong is in `fonts.failure`.
+          untracked(() => this.fonts.load(layer.text).catch(() => undefined));
+        }
+        if (layer.type !== 'image') continue;
+        const { designId } = layer;
         const url = designs[designId]?.previewUrl;
         if (url) untracked(() => this.pictures.load(designId, url, () => this.renew(designId)));
       }

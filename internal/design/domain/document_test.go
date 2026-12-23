@@ -75,8 +75,8 @@ func TestDocumentsFromABrowserAreReadStrictly(t *testing.T) {
 func TestPlainPictures(t *testing.T) {
 	t.Parallel()
 	designs := map[string]Design{"d": {ID: "d", Image: DesignImage{Width: 100, Height: 200}}}
-	plain := Layer{ID: "a", Type: layerImage, Opacity: 1, Blend: normalBlend, ImageLayer: &ImageLayer{
-		DesignID: "d", Width: 10, Height: 20.04,
+	plain := Layer{ID: "a", Type: layerImage, Opacity: 1, Blend: normalBlend, DesignID: "d", Box: &Box{
+		Width: 10, Height: 20.04,
 	}}
 	hidden := plain
 	hidden.Hidden = true
@@ -84,9 +84,9 @@ func TestPlainPictures(t *testing.T) {
 	assert.True(t, ok)
 
 	stretched, faded, mirrored := plain, plain, plain
-	stretched.ImageLayer = &ImageLayer{DesignID: "d", Width: 10, Height: 21}
+	stretched.Box = &Box{Width: 10, Height: 21}
 	faded.Opacity = 0.9
-	mirrored.ImageLayer = &ImageLayer{DesignID: "d", Width: 10, Height: 20, FlipX: true}
+	mirrored.Box = &Box{Width: 10, Height: 20, FlipX: true}
 	for name, layers := range map[string][]Layer{
 		"two": {plain, plain}, "stretched": {stretched}, "faded": {faded}, "mirrored": {mirrored}, "none": {hidden},
 	} {
