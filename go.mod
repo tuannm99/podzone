@@ -43,7 +43,7 @@ require (
 	github.com/knadh/koanf/parsers/yaml v1.1.0
 	github.com/knadh/koanf/providers/env v1.1.0
 	github.com/knadh/koanf/providers/rawbytes v1.0.0
-	github.com/knadh/koanf/v2 v2.3.2
+	github.com/knadh/koanf/v2 v2.4.1
 	github.com/lib/pq v1.11.2
 	github.com/moby/moby/api v1.56.1
 	github.com/pressly/goose/v3 v3.26.0
