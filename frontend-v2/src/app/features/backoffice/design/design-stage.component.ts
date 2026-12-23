@@ -90,13 +90,15 @@ export class DesignStage {
 
   protected readonly photo = resource({
     params: () => {
-      const { baseUrl, maskUrl, shadingUrl, displacementUrl, name } = this.side();
+      const { baseUrl, productMaskUrl, maskUrl, shadingUrl, displacementUrl, name } = this.side();
       const base = this.color().baseUrls[name] || baseUrl;
-      return { urls: [base, maskUrl, shadingUrl, displacementUrl] };
+      return { urls: [base, productMaskUrl, maskUrl, shadingUrl, displacementUrl] };
     },
     loader: async ({ params }) => {
-      const [base, mask, shading, displacement] = await Promise.all(params.urls.map(loadImage));
-      return { base, mask, shading, displacement };
+      const [base, product, mask, shading, displacement] = await Promise.all(
+        params.urls.map(loadImage),
+      );
+      return { base, product, mask, shading, displacement };
     },
   });
   private readonly artUrl = computed(() => this.design()?.previewUrl);
@@ -167,7 +169,7 @@ export class DesignStage {
     const context = canvas.getContext('2d');
     const fabric = this.fabric();
     if (!context || !fabric || !this.photo.hasValue()) return;
-    const { base, mask } = this.photo.value();
+    const { base, product, mask } = this.photo.value();
     const view = this.view();
     const scale = this.scale();
     const size = this.size();
@@ -179,7 +181,7 @@ export class DesignStage {
     const color = this.color();
     if (!color.baseUrls[side.name]) {
       const tint = newLayer(size, scale, view);
-      tint.drawImage(mask, 0, 0);
+      tint.drawImage(product, 0, 0);
       tint.globalCompositeOperation = 'source-in';
       tint.fillStyle = color.hex;
       tint.fillRect(0, 0, side.imageWidth, side.imageHeight);
@@ -205,9 +207,9 @@ export class DesignStage {
     const flat = ink.getImageData(0, 0, size.width, size.height);
     const printed = bend(flat, fabric.shifts, fabric.shading);
     ink.putImageData(new ImageData(printed, size.width, size.height), 0, 0);
-    const garment = newLayer(size, scale, view);
-    garment.drawImage(mask, 0, 0);
-    combine(ink, garment, 'destination-in');
+    const area = newLayer(size, scale, view);
+    area.drawImage(mask, 0, 0);
+    combine(ink, area, 'destination-in');
     combine(context, ink, 'source-over');
   }
 

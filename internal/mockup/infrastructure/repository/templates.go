@@ -26,17 +26,35 @@ type templateRow struct {
 }
 
 type templateSideRow struct {
-	TemplateID     string  `db:"template_id"`
-	Name           string  `db:"name"`
-	Position       int     `db:"position"`
-	ImageWidth     int     `db:"image_width"`
-	ImageHeight    int     `db:"image_height"`
-	PrintCorners   []byte  `db:"print_corners"`
-	PrintWidthMM   float64 `db:"print_width_mm"`
-	PrintHeightMM  float64 `db:"print_height_mm"`
-	Layers         []byte  `db:"layers"`
-	DisplacementPx float64 `db:"displacement_px"`
-	Scenes         []byte  `db:"scenes"`
+	TemplateID    string  `db:"template_id"`
+	Name          string  `db:"name"`
+	Position      int     `db:"position"`
+	PrintWidthMM  float64 `db:"print_width_mm"`
+	PrintHeightMM float64 `db:"print_height_mm"`
+	MainView      string  `db:"main_view"`
+	Overlaps      []byte  `db:"overlapping_sides"`
+}
+
+type templateViewRow struct {
+	TemplateID  string `db:"template_id"`
+	Name        string `db:"name"`
+	Position    int    `db:"position"`
+	Kind        string `db:"kind"`
+	ImageWidth  int    `db:"image_width"`
+	ImageHeight int    `db:"image_height"`
+	Layers      []byte `db:"layers"`
+	Bases       []byte `db:"bases"`
+}
+
+type viewSurfaceRow struct {
+	TemplateID      string  `db:"template_id"`
+	View            string  `db:"view"`
+	Side            string  `db:"side"`
+	Position        int     `db:"position"`
+	PrintCorners    []byte  `db:"print_corners"`
+	MaskKey         string  `db:"mask_key"`
+	DisplacementKey string  `db:"displacement_key"`
+	DisplacementPx  float64 `db:"displacement_px"`
 }
 
 type templateColorRow struct {
@@ -44,7 +62,6 @@ type templateColorRow struct {
 	Name       string `db:"name"`
 	Position   int    `db:"position"`
 	Hex        string `db:"hex"`
-	Bases      []byte `db:"bases"`
 }
 
 func (r *Repository) SaveTemplate(
@@ -88,39 +105,52 @@ func insertTemplate(ctx context.Context, tx *sqlx.Tx, template domain.Template) 
 		)); err != nil {
 		return err
 	}
+	sides := psql.Insert("mockup_template_sides").Columns(
+		"template_id", "name", "position", "print_width_mm", "print_height_mm", "main_view", "overlapping_sides",
+	)
 	for position, side := range template.Sides {
-		corners, err := toJSON(side.PrintCorners)
+		overlaps, err := toJSON(append([]string{}, side.Overlaps...))
 		if err != nil {
 			return err
 		}
-		layers, err := toJSON(side.Layers)
+		sides = sides.Values(
+			template.ID, side.Name, position, side.PrintWidthMM, side.PrintHeightMM, side.View, overlaps,
+		)
+	}
+	views := psql.Insert("mockup_template_views").
+		Columns("template_id", "name", "position", "kind", "image_width", "image_height", "layers", "bases")
+	surfaces := psql.Insert("mockup_view_surfaces").Columns(
+		"template_id", "view", "side", "position", "print_corners", "mask_key", "displacement_key", "displacement_px",
+	)
+	for position, view := range template.Views {
+		layers, err := toJSON(view.Layers)
 		if err != nil {
 			return err
 		}
-		scenes, err := toJSON(append([]domain.Scene{}, side.Scenes...))
+		bases, err := toJSON(view.Bases)
 		if err != nil {
 			return err
 		}
-		if _, err := execBuilder(ctx, tx, psql.Insert("mockup_template_sides").
-			Columns(
-				"template_id", "name", "position", "image_width", "image_height", "print_corners",
-				"print_width_mm", "print_height_mm", "layers", "displacement_px", "scenes",
-			).
-			Values(
-				template.ID, side.Name, position, side.ImageWidth, side.ImageHeight, corners,
-				side.PrintWidthMM, side.PrintHeightMM, layers, side.DisplacementPx, scenes,
-			)); err != nil {
-			return err
+		views = views.Values(
+			template.ID, view.Name, position, view.Kind, view.ImageWidth, view.ImageHeight, layers, bases,
+		)
+		for position, surface := range view.Surfaces {
+			corners, err := toJSON(surface.PrintCorners)
+			if err != nil {
+				return err
+			}
+			surfaces = surfaces.Values(
+				template.ID, view.Name, surface.Side, position, corners, surface.Mask, surface.Displacement,
+				surface.DisplacementPx,
+			)
 		}
 	}
+	colors := psql.Insert("mockup_template_colors").Columns("template_id", "name", "position", "hex")
 	for position, color := range template.Colors {
-		bases, err := toJSON(color.Bases)
-		if err != nil {
-			return err
-		}
-		if _, err := execBuilder(ctx, tx, psql.Insert("mockup_template_colors").
-			Columns("template_id", "name", "position", "hex", "bases").
-			Values(template.ID, color.Name, position, color.Hex, bases)); err != nil {
+		colors = colors.Values(template.ID, color.Name, position, color.Hex)
+	}
+	for _, insert := range []sq.InsertBuilder{views, sides, surfaces, colors} {
+		if _, err := execBuilder(ctx, tx, insert); err != nil {
 			return err
 		}
 	}
@@ -163,41 +193,66 @@ func (r *Repository) withParts(ctx context.Context, rows []templateRow) ([]domai
 		ids[index] = row.ID
 	}
 
+	parts := func(rows any, table string) error {
+		return selectBuilder(ctx, r.db, rows, psql.Select("*").From(table).
+			Where(sq.Eq{"template_id": ids}).OrderBy("position"))
+	}
 	var sides []templateSideRow
-	if err := selectBuilder(ctx, r.db, &sides, psql.Select("*").From("mockup_template_sides").
-		Where(sq.Eq{"template_id": ids}).OrderBy("position")); err != nil {
+	if err := parts(&sides, "mockup_template_sides"); err != nil {
 		return nil, err
 	}
 	for _, row := range sides {
 		side := domain.TemplateSide{
-			Name: row.Name, ImageWidth: row.ImageWidth, ImageHeight: row.ImageHeight,
-			PrintWidthMM: row.PrintWidthMM, PrintHeightMM: row.PrintHeightMM, DisplacementPx: row.DisplacementPx,
+			Name: row.Name, PrintWidthMM: row.PrintWidthMM, PrintHeightMM: row.PrintHeightMM, View: row.MainView,
 		}
-		if err := json.Unmarshal(row.PrintCorners, &side.PrintCorners); err != nil {
-			return nil, err
-		}
-		if err := json.Unmarshal(row.Layers, &side.Layers); err != nil {
-			return nil, err
-		}
-		if err := json.Unmarshal(row.Scenes, &side.Scenes); err != nil {
+		if err := json.Unmarshal(row.Overlaps, &side.Overlaps); err != nil {
 			return nil, err
 		}
 		template := byID[row.TemplateID]
 		template.Sides = append(template.Sides, side)
 	}
 
-	var colors []templateColorRow
-	if err := selectBuilder(ctx, r.db, &colors, psql.Select("*").From("mockup_template_colors").
-		Where(sq.Eq{"template_id": ids}).OrderBy("position")); err != nil {
+	var surfaceRows []viewSurfaceRow
+	if err := parts(&surfaceRows, "mockup_view_surfaces"); err != nil {
 		return nil, err
 	}
-	for _, row := range colors {
-		color := domain.TemplateColor{Name: row.Name, Hex: row.Hex}
-		if err := json.Unmarshal(row.Bases, &color.Bases); err != nil {
+	surfaces := map[[2]string][]domain.Surface{}
+	for _, row := range surfaceRows {
+		surface := domain.Surface{
+			Side: row.Side, Mask: row.MaskKey, Displacement: row.DisplacementKey, DisplacementPx: row.DisplacementPx,
+		}
+		if err := json.Unmarshal(row.PrintCorners, &surface.PrintCorners); err != nil {
+			return nil, err
+		}
+		view := [2]string{row.TemplateID, row.View}
+		surfaces[view] = append(surfaces[view], surface)
+	}
+	var views []templateViewRow
+	if err := parts(&views, "mockup_template_views"); err != nil {
+		return nil, err
+	}
+	for _, row := range views {
+		view := domain.TemplateView{
+			Name: row.Name, Kind: row.Kind, ImageWidth: row.ImageWidth, ImageHeight: row.ImageHeight,
+			Surfaces: surfaces[[2]string{row.TemplateID, row.Name}],
+		}
+		if err := json.Unmarshal(row.Layers, &view.Layers); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(row.Bases, &view.Bases); err != nil {
 			return nil, err
 		}
 		template := byID[row.TemplateID]
-		template.Colors = append(template.Colors, color)
+		template.Views = append(template.Views, view)
+	}
+
+	var colors []templateColorRow
+	if err := parts(&colors, "mockup_template_colors"); err != nil {
+		return nil, err
+	}
+	for _, row := range colors {
+		template := byID[row.TemplateID]
+		template.Colors = append(template.Colors, domain.TemplateColor{Name: row.Name, Hex: row.Hex})
 	}
 	return templates, nil
 }

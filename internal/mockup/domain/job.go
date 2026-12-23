@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"strings"
 )
 
 const (
@@ -30,10 +31,11 @@ type Job struct {
 	InputHash string
 	// RevisionID is the revision that asked first. Others may share the image.
 	RevisionID string
-	Side       string
+	// Side is set for a print file.
+	Side string
+	// View and Color are set for a mockup.
+	View       string
 	Color      string
-	// Scene is empty for the photo of the side itself.
-	Scene      string
 	Status     string
 	Attempts   int
 	LeaseToken string
@@ -41,32 +43,52 @@ type Job struct {
 	Error      string
 }
 
-// NewRenderJob describes the image of one placement. color and scene are empty for a print
-// file.
-func NewRenderJob(
-	id string,
-	kind string,
-	revision Revision,
-	placement Placement,
-	color string,
-	scene string,
-) Job {
-	parts := []any{
+func NewPrintJob(id string, revision Revision, placement Placement) Job {
+	job := newJob(id, JobPrint, revision, legacyParts(JobPrint, revision, placement, ""))
+	job.Side = placement.Side
+	return job
+}
+
+// NewMockupJob describes the photo with every print of the revision that it shows.
+func NewMockupJob(id string, revision Revision, view TemplateView, color string) Job {
+	job := newJob(id, JobMockup, revision, mockupParts(revision, view, color))
+	job.View, job.Color = view.Name, color
+	return job
+}
+
+func newJob(id string, kind string, revision Revision, parts []any) Job {
+	return Job{
+		ID: id, Scope: revision.Scope, Kind: kind, InputHash: hashOf(parts...), RevisionID: revision.ID,
+	}
+}
+
+// mockupParts keeps the hash that images had when a photo showed one side: then its name was
+// that of the side, and maybe of a scene after it.
+func mockupParts(revision Revision, view TemplateView, color string) []any {
+	placements := view.placements(revision)
+	if len(placements) == 1 {
+		side := placements[0].Side
+		if scene, ok := strings.CutPrefix(view.Name, side+"-"); ok {
+			return append(legacyParts(JobMockup, revision, placements[0], color), scene)
+		}
+		if view.Name == side {
+			return legacyParts(JobMockup, revision, placements[0], color)
+		}
+	}
+	prints := make([]any, 0, 2*len(placements))
+	for _, placement := range placements {
+		prints = append(prints, placement, placement.Art.SHA256)
+	}
+	return []any{
+		JobMockup, RendererVersion, revision.Scope.StoreID, revision.TemplateID,
+		map[string]any{"view": view.Name, "prints": prints}, color,
+	}
+}
+
+func legacyParts(kind string, revision Revision, placement Placement, color string) []any {
+	return []any{
 		kind, RendererVersion, revision.Scope.StoreID, revision.TemplateID, placement, color,
 		placement.Art.SHA256,
-	}
-	if scene != "" {
-		parts = append(parts, scene)
-	}
-	return Job{
-		ID:         id,
-		Scope:      revision.Scope,
-		Kind:       kind,
-		InputHash:  hashOf(parts...),
-		RevisionID: revision.ID,
-		Side:       placement.Side,
-		Color:      color,
-		Scene:      scene,
 	}
 }
 

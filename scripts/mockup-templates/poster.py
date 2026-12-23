@@ -1,7 +1,13 @@
 from studio import *
+from places import Panel
+from mathutils import Matrix
 
+# poster.py view size
 # a sheet of 12 x 18 inches held by two wooden strips, on a plaster wall beside a window
-size = int(sys.argv[1])
+# view: the middle of the photo, its width, and degrees from the right and from below
+VIEWS = {"front": ((0, 0), W, 0, 0), "corner": ((0.62, -1.18), 1.15, 28, 24), "side": ((0.05, 0.05), 3.9, 40, 0)}
+view, size = sys.argv[1], int(sys.argv[2])
+middle, width, right, below = VIEWS[view]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 rng = np.random.default_rng(4)
@@ -49,7 +55,10 @@ for o in list(sc.objects):
     if o.type == "LIGHT":
         bpy.data.objects.remove(o)
 co = bpy.data.objects["c"]
-co.data.ortho_scale = W
+co.data.ortho_scale = width
+turn = Matrix.Rotation(math.radians(right), 3, "Y") @ Matrix.Rotation(math.radians(below), 3, "X")
+co.location = Vector((*middle, 0.08)) + turn @ Vector((0, 0, 10))
+co.rotation_euler = turn.to_euler()
 f = bpy.data.materials["floor"]
 nt = f.node_tree
 b = nt.nodes["Principled BSDF"]
@@ -145,22 +154,8 @@ slab(-9, 9, 1.5, 1.62)
 slab(-2.2, -2.08, -9, 9)
 slab(2.0, 2.12, -9, 9)
 sc.world.node_tree.nodes["Background"].inputs[1].default_value = 0.5
-out = "out/poster/front"
+out = "out/poster/" + view
 os.makedirs("out/poster", exist_ok=True)
-sc.render.image_settings.file_format = "PNG"
 sc.cycles.max_bounces = 3
 l, t = 0.5 - PW / W / 2, 0.5 - PH / W / 2
-A = (l, t, 1 - l, 1 - t)
-uvc = data_pass(sc, ob, out + ".exr", size)
-c_, q, m = layers(uvc, A)
-Image.fromarray(q).save(out + "-displacement.png")
-Image.fromarray(np.uint8(np.round(uvc[..., 2].clip(0, 1) * 255))).save(out + "-mask.png")
-json.dump({"corners": c_.round(1).tolist(), "px": m}, open(out + ".json", "w"))
-print("shift", m)
-shot(sc, out + "-white.png")
-W_ = np.asarray(Image.open(out + "-white.png").convert("L")).astype(float)
-_, _, k = quad(uvc, A)
-ref = np.percentile(W_[k], 90)
-print("ref", ref)
-Image.fromarray(np.uint8((W_ / ref * 255).clip(0, 255))).save(out + "-shading.png")
-Image.open(out + "-white.png").save(out + "-dark.png")
+product_layers(sc, ob, out, size, {"front": Panel((l, t, 1 - l, 1 - t), "front")}, smooth=1 / 110, bright=90)

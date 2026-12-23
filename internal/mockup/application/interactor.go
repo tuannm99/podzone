@@ -30,11 +30,14 @@ type Usecase interface {
 		query collection.Query,
 	) (collection.Page[RenderedRevision], error)
 	GetRevision(ctx context.Context, scope domain.Scope, id string) (*RenderedRevision, error)
+	// RenderRevision makes the photo of each side that has a design, and the views. Without
+	// views it adds one scene.
 	RenderRevision(
 		ctx context.Context,
 		scope domain.Scope,
 		id string,
 		colors []string,
+		views []string,
 	) (*RenderedRevision, error)
 	PrintFiles(ctx context.Context, scope domain.Scope, id string) ([]domain.Job, error)
 	// CheckRevision returns why the revision cannot be approved. When nothing speaks
@@ -197,6 +200,7 @@ func (i *Interactor) RenderRevision(
 	scope domain.Scope,
 	id string,
 	colors []string,
+	views []string,
 ) (*RenderedRevision, error) {
 	revision, err := i.repo.GetRevision(ctx, scope, id)
 	if err != nil {
@@ -215,26 +219,26 @@ func (i *Interactor) RenderRevision(
 			Message: fmt.Sprintf("choose between 1 and %d colors", maxColorsPerRequest),
 		}
 	}
-	jobs := make([]domain.Job, 0, len(revision.Placements)*(len(names)+1))
-	add := func(kind string, placement domain.Placement, color string, scene string) error {
-		jobID, err := i.ids.NewID("job")
-		if err != nil {
-			return err
+	photos, err := template.ViewsFor(*revision, views)
+	if err != nil {
+		return nil, err
+	}
+	jobs := make([]domain.Job, 0, len(photos)*len(names)+len(revision.Placements))
+	for _, view := range photos {
+		for _, name := range names {
+			jobID, err := i.ids.NewID("job")
+			if err != nil {
+				return nil, err
+			}
+			jobs = append(jobs, domain.NewMockupJob(jobID.String(), *revision, view, name))
 		}
-		jobs = append(jobs, domain.NewRenderJob(jobID.String(), kind, *revision, placement, color, scene))
-		return nil
 	}
 	for _, placement := range revision.Placements {
-		for _, scene := range scenesOf(*template, placement.Side) {
-			for _, name := range names {
-				if err := add(domain.JobMockup, placement, name, scene); err != nil {
-					return nil, err
-				}
-			}
-		}
-		if err := add(domain.JobPrint, placement, "", ""); err != nil {
+		jobID, err := i.ids.NewID("job")
+		if err != nil {
 			return nil, err
 		}
+		jobs = append(jobs, domain.NewPrintJob(jobID.String(), *revision, placement))
 	}
 	if err := i.repo.QueueRenders(ctx, *revision, jobs, i.cfg.MaxWaitingJobs); err != nil {
 		return nil, err
@@ -249,7 +253,7 @@ func (i *Interactor) PrintFiles(ctx context.Context, scope domain.Scope, id stri
 	}
 	files := make([]domain.Job, 0, len(revision.Placements))
 	for _, placement := range revision.Placements {
-		file, ok := revision.finished(domain.JobPrint, placement.Side, "", "")
+		file, ok := revision.printFile(placement.Side)
 		if !ok {
 			return nil, &domain.PreconditionError{Message: "the print files are not ready"}
 		}
@@ -276,7 +280,6 @@ func (i *Interactor) CheckRevision(ctx context.Context, cmd CheckRevisionCmd) ([
 	if len(unknown) > 0 {
 		problems = append(problems, missingColors(unknown))
 	}
-	images := 0
 	for _, placement := range revision.Placements {
 		if placement.DPI < i.cfg.MinDPI {
 			problems = append(problems, fmt.Sprintf(
@@ -284,40 +287,31 @@ func (i *Interactor) CheckRevision(ctx context.Context, cmd CheckRevisionCmd) ([
 				placement.Side, placement.DPI, i.cfg.MinDPI,
 			))
 		}
-		var missing []string
-		scenes := scenesOf(*template, placement.Side)
-		for _, color := range colors {
-			if slices.ContainsFunc(scenes, func(scene string) bool {
-				_, ok := revision.finished(domain.JobMockup, placement.Side, color, scene)
-				return !ok
-			}) {
-				missing = append(missing, color)
-			}
-		}
-		if len(missing) > 0 {
-			problems = append(problems, fmt.Sprintf(
-				"side %q does not have all mockups yet in %s", placement.Side, strings.Join(missing, ", "),
-			))
-		}
-		if _, ok := revision.finished(domain.JobPrint, placement.Side, "", ""); !ok {
+		if _, ok := revision.printFile(placement.Side); !ok {
 			problems = append(problems, fmt.Sprintf("the print file of side %q is not ready", placement.Side))
 		}
-		images += len(colors)*len(scenes) + 1
+	}
+	main := template.MainViews(revision.Revision)
+	for _, view := range template.Views {
+		if missing := revision.unfinished(view.Name, colors, slices.Contains(main, view.Name)); len(missing) > 0 {
+			problems = append(problems, fmt.Sprintf(
+				"the mockup %q is not ready in %s", view.Name, strings.Join(missing, ", "),
+			))
+		}
 	}
 	if len(problems) > 0 {
 		return problems, nil
 	}
-	err = i.repo.KeepRevision(ctx, cmd.Scope, revision.ID, images)
+	err = i.repo.KeepRevision(ctx, cmd.Scope, revision.ID, len(revision.Renders))
 	if errors.Is(err, domain.ErrNotFound) {
 		return []string{"the images were too old and are gone; generate them again"}, nil
 	}
 	return nil, err
 }
 
-func (r RenderedRevision) finished(kind, side, color, scene string) (domain.Job, bool) {
+func (r RenderedRevision) printFile(side string) (domain.Job, bool) {
 	index := slices.IndexFunc(r.Renders, func(job domain.Job) bool {
-		return job.Kind == kind && job.Side == side && job.Color == color && job.Scene == scene &&
-			job.Status == domain.JobDone
+		return job.Kind == domain.JobPrint && job.Side == side && job.Status == domain.JobDone
 	})
 	if index < 0 {
 		return domain.Job{}, false
@@ -325,14 +319,19 @@ func (r RenderedRevision) finished(kind, side, color, scene string) (domain.Job,
 	return r.Renders[index], true
 }
 
-// scenesOf returns the names of all photos of a side. The empty one is the side itself.
-func scenesOf(template domain.Template, sideName string) []string {
-	names := []string{""}
-	side, _ := template.Side(sideName)
-	for _, scene := range side.Scenes {
-		names = append(names, scene.Name)
+// unfinished returns the colors in which the photo is not done. A photo that is not needed
+// counts only if somebody asked for it.
+func (r RenderedRevision) unfinished(view string, colors []string, needed bool) []string {
+	var out []string
+	for _, color := range colors {
+		index := slices.IndexFunc(r.Renders, func(job domain.Job) bool {
+			return job.Kind == domain.JobMockup && job.View == view && job.Color == color
+		})
+		if index < 0 && needed || index >= 0 && r.Renders[index].Status != domain.JobDone {
+			out = append(out, color)
+		}
 	}
-	return names
+	return out
 }
 
 // templateColors returns the names as the template writes them, each once.

@@ -19,7 +19,7 @@ const retryPause = 5 * time.Second
 
 var jobColumns = []string{
 	"id", "tenant_id", "store_id", "kind", "input_hash", "COALESCE(revision_id, '') AS revision_id",
-	"side", "color", "scene", "status", "attempts", "lease_token", "result_key", "error",
+	"side", "color", "view", "status", "attempts", "lease_token", "result_key", "error",
 }
 
 type jobRow struct {
@@ -31,7 +31,7 @@ type jobRow struct {
 	RevisionID string `db:"revision_id"`
 	Side       string `db:"side"`
 	Color      string `db:"color"`
-	Scene      string `db:"scene"`
+	View       string `db:"view"`
 	Status     string `db:"status"`
 	Attempts   int    `db:"attempts"`
 	LeaseToken string `db:"lease_token"`
@@ -48,7 +48,7 @@ func (row jobRow) toDomain() domain.Job {
 		RevisionID: row.RevisionID,
 		Side:       row.Side,
 		Color:      row.Color,
-		Scene:      row.Scene,
+		View:       row.View,
 		Status:     row.Status,
 		Attempts:   row.Attempts,
 		LeaseToken: row.LeaseToken,
@@ -121,7 +121,7 @@ func insertJob(ctx context.Context, tx *sqlx.Tx, job domain.Job) (string, error)
 	var id string
 	err := tx.GetContext(ctx, &id, `
 		INSERT INTO render_jobs AS jobs (
-			id, tenant_id, store_id, kind, input_hash, revision_id, side, color, scene, status
+			id, tenant_id, store_id, kind, input_hash, revision_id, side, color, view, status
 		) VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), $7, $8, $9, 'queued')
 		ON CONFLICT (tenant_id, input_hash) DO UPDATE SET
 			updated_at   = NOW(),
@@ -131,7 +131,7 @@ func insertJob(ctx context.Context, tx *sqlx.Tx, job domain.Job) (string, error)
 			error        = CASE jobs.status WHEN 'failed' THEN '' ELSE jobs.error END
 		RETURNING id`,
 		job.ID, job.Scope.TenantID, job.Scope.StoreID, job.Kind, job.InputHash, job.RevisionID, job.Side,
-		job.Color, job.Scene,
+		job.Color, job.View,
 	)
 	return id, err
 }
@@ -158,7 +158,7 @@ func (r *Repository) RendersOf(
 		From("revision_renders links").
 		Join("render_jobs jobs ON jobs.id = links.job_id").
 		Where(sq.Eq{"links.revision_id": revisionIDs}).
-		OrderBy("jobs.kind", "jobs.side", "jobs.scene", "jobs.color")); err != nil {
+		OrderBy("jobs.kind", "jobs.side", "jobs.view", "jobs.color")); err != nil {
 		return nil, err
 	}
 	out := make(map[string][]domain.Job, len(revisionIDs))
@@ -215,7 +215,7 @@ func nextJob(ctx context.Context, tx *sqlx.Tx) (*domain.Job, error) {
 	var row jobRow
 	err := tx.GetContext(ctx, &row, `
 		SELECT jobs.id, jobs.tenant_id, jobs.store_id, jobs.kind, jobs.input_hash,
-			COALESCE(jobs.revision_id, '') AS revision_id, jobs.side, jobs.color, jobs.scene, jobs.status,
+			COALESCE(jobs.revision_id, '') AS revision_id, jobs.side, jobs.color, jobs.view, jobs.status,
 			jobs.attempts, jobs.lease_token, jobs.result_key, jobs.error
 		FROM render_jobs jobs
 		LEFT JOIN render_turns turns ON turns.tenant_id = jobs.tenant_id

@@ -61,6 +61,7 @@ message Point {
   double y = 2;
 }
 
+// A place for a print, such as front or left-sleeve. The photo is the one of its main view.
 message TemplateSide {
   string name = 1;
   int32 image_width = 2;
@@ -70,13 +71,27 @@ message TemplateSide {
   double print_width_mm = 5;
   double print_height_mm = 6;
   string base_url = 7;
-  // Opaque where the garment is.
+  // Opaque where the side takes ink.
   string mask_url = 8;
   string shading_url = 9;
   // Moves the design along folds: a pixel shows the point of the flat design that is
   // (red - 128) / 127 * displacement_px to the right and as much for green further down.
   string displacement_url = 10;
   double displacement_px = 11;
+  // Opaque where the product is, which a color tints.
+  string product_mask_url = 12;
+  // The name of the view that shows the side in the editor. It is always made.
+  string main_view = 13;
+  // Sides that cannot have a design at the same time.
+  repeated string overlaps = 14;
+}
+
+message TemplateView {
+  string name = 1;
+  // angle, detail or scene.
+  string kind = 2;
+  // The sides that the photo shows.
+  repeated string sides = 3;
 }
 
 message TemplateColor {
@@ -95,6 +110,7 @@ message Template {
   string product_type = 5;
   repeated TemplateSide sides = 6;
   repeated TemplateColor colors = 7;
+  repeated TemplateView views = 8;
 }
 
 message ListTemplatesRequest {}
@@ -148,6 +164,7 @@ message Placement {
 message Render {
   // mockup or print.
   string kind = 1;
+  // Empty for mockups, which may show several sides.
   string side = 2;
   // Empty for print files.
   string color = 3;
@@ -155,8 +172,10 @@ message Render {
   string status = 4;
   string error = 5;
   string url = 6;
-  // Such as worn or desk. Empty for print files and the photo that the editor shows.
-  string scene = 7;
+  reserved 7;
+  reserved "scene";
+  // The name of the photo, such as front or front-worn. Empty for print files.
+  string view = 8;
 }
 
 message Revision {
@@ -201,6 +220,8 @@ message RenderRevisionRequest {
   string store_id = 3;
   // Names of template colors. Print files do not depend on the color.
   repeated string colors = 4;
+  // Views to make besides the main view of each side with a design. None means one scene.
+  repeated string views = 5;
 }
 
 message GetPrintFilesRequest {

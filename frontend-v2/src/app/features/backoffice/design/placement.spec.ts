@@ -31,9 +31,12 @@ const SIDE: TemplateSide = {
   printHeightMm: 400,
   baseUrl: '',
   maskUrl: '',
+  productMaskUrl: '',
   shadingUrl: '',
   displacementUrl: '',
   displacementPx: 0,
+  mainView: 'front',
+  overlaps: [],
 };
 const WIDE = { width: 3000, height: 1000 };
 const PLACED: Placement = {

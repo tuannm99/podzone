@@ -15,7 +15,7 @@ import { TokenStorageService } from '../../../core/storage/token-storage.service
 import { OrderPage } from '../order-page/order-page.component';
 import { ProductPage } from '../product-page/product-page.component';
 
-const side = (name: string) => ({
+const side = (name: string, overlaps: string[] = [], mainView = name) => ({
   name,
   imageWidth: 2000,
   imageHeight: 2000,
@@ -29,10 +29,14 @@ const side = (name: string) => ({
   printHeightMm: 400,
   baseUrl: 'http://files/base',
   maskUrl: 'http://files/mask',
+  productMaskUrl: 'http://files/product',
   shadingUrl: 'http://files/shading',
   displacementUrl: 'http://files/displacement',
   displacementPx: 10,
+  mainView,
+  overlaps,
 });
+const view = (name: string, kind: string, ...sides: string[]) => ({ name, kind, sides });
 
 const CATALOG = {
   warnDpi: 150,
@@ -42,14 +46,23 @@ const CATALOG = {
       id: 'mug-1',
       name: 'Mug',
       productType: 'mug',
-      sides: [side('wrap')],
+      sides: [side('left', ['around']), side('around', ['left'], 'front')],
+      views: [view('left', 'angle', 'left', 'around'), view('front', 'angle', 'around')],
       colors: [{ name: 'White', hex: '#ffffff', baseUrls: {} }],
     },
     {
       id: 'tee-2',
       name: 'Basic Tee',
       productType: 'T-Shirt',
-      sides: [side('front'), side('back')],
+      sides: [side('front'), side('back'), side('left-sleeve')],
+      views: [
+        view('front', 'angle', 'front', 'left-sleeve'),
+        view('back', 'angle', 'back'),
+        view('left-sleeve', 'angle', 'left-sleeve'),
+        view('collar', 'detail', 'front'),
+        view('front-worn', 'scene', 'front', 'left-sleeve'),
+        view('back-worn', 'scene', 'back'),
+      ],
       colors: [
         { name: 'White', hex: '#ffffff', baseUrls: {} },
         { name: 'Black', hex: '#1a1a1a', baseUrls: {} },
@@ -77,10 +90,10 @@ const PLACEMENT = {
   rotationDegrees: 0,
 };
 
-const render = (kind: string, color: string, status: string, error = '', scene = '') => ({
+const render = (kind: string, color: string, status: string, error = '', view = 'front') => ({
   kind,
-  side: 'front',
-  scene,
+  side: kind === 'print' ? 'front' : '',
+  view: kind === 'print' ? '' : view,
   color,
   status,
   error,
@@ -235,6 +248,7 @@ describe('design tab', () => {
     const queued = [render('mockup', 'Black', 'queued'), render('print', '', 'running')];
     const rendered = await answer('POST', '/revisions/r1:render', revision('r1', ...queued));
     expect(rendered.body.colors).toEqual(['Black']);
+    expect(rendered.body.views).toEqual(['front', 'front-worn']);
     expect(text()).toContain('Making images: 0 of 2 ready…');
     expect(text()).toContain('Wait until all images are ready.');
 
@@ -253,11 +267,11 @@ describe('design tab', () => {
     expect(button('Approve').disabled).toBe(true);
     button('Try again').click();
     // The placement did not change, so there is no other revision.
-    const worn = render('mockup', 'Black', 'done', '', 'worn');
+    const worn = render('mockup', 'Black', 'done', '', 'front-worn');
     await answer('POST', '/revisions/r1:render', revision('r1', ...READY.renders, worn));
-    expect(root().querySelector('img[alt="Mockup of the front in Black"]')).toBeTruthy();
-    expect(root().querySelector('img[alt="Mockup of the front, worn in Black"]')).toBeTruthy();
-    expect(text()).toContain('Black, front, worn');
+    expect(root().querySelector('img[alt="Mockup front in Black"]')).toBeTruthy();
+    expect(root().querySelector('img[alt="Mockup front worn in Black"]')).toBeTruthy();
+    expect(text()).toContain('Black, front worn');
 
     button('Approve').click();
     const approval = await answer('POST', '/graphql', {
@@ -269,6 +283,69 @@ describe('design tab', () => {
     expect(button('Approve')).toBeUndefined();
     // It waits for two rounds of asking for the state, 2 seconds each.
   }, 15_000);
+
+  it('makes the chosen photos of a print on the sleeve', async () => {
+    await open();
+    const boxes = () =>
+      [...root().querySelectorAll<HTMLInputElement>('input[type=checkbox]')].map(
+        (box) =>
+          `${box.closest('label')!.textContent!.trim()}${box.checked ? ' x' : ''}${box.disabled ? ' fixed' : ''}`,
+      );
+    expect(boxes()).toEqual([]);
+    await click('Left sleeve');
+    await click('moon.png');
+    // Its own photo is always made, and a photo of another side is not offered.
+    expect(boxes()).toEqual(['Front', 'Left sleeve x fixed', 'Front worn x']);
+    await click('Front');
+    await click('moon.png');
+    expect(boxes()).toEqual(['Front x fixed', 'Left sleeve x fixed', 'Collar', 'Front worn x']);
+    for (const label of ['Collar', 'Front worn']) {
+      input(label).click();
+      await settle();
+    }
+
+    button('Generate').click();
+    const created = await answer('POST', '/design/v1/revisions', { revisionId: 'r1' });
+    expect(created.body.placements.map((placed: { side: string }) => placed.side)).toEqual([
+      'left-sleeve',
+      'front',
+    ]);
+    const saved = {
+      ...revision('r1'),
+      placements: created.body.placements.map((placed: object) => ({
+        ...placed,
+        art: READY.placements[0].art,
+      })),
+    };
+    await answer('GET', '/mockup/v1/revisions/r1', saved);
+    const made = ['front', 'left-sleeve', 'collar'];
+    const rendered = await answer('POST', '/revisions/r1:render', {
+      ...saved,
+      renders: made.map((name) => render('mockup', 'Black', 'done', '', name)),
+    });
+    expect(rendered.body.views).toEqual(made);
+    // One more photo of the same placement can be added later.
+    expect(boxes()).toEqual([
+      'Front x fixed',
+      'Left sleeve x fixed',
+      'Collar x fixed',
+      'Front worn',
+    ]);
+  });
+
+  it('refuses two prints that share a part of the product', async () => {
+    await open({ product: { ...PRODUCT, productType: 'mug' } });
+    await click('moon.png');
+    await click('Around');
+    expect(text()).toContain('This place shares a part of the product with: left.');
+    expect(button('moon.png').disabled).toBe(true);
+    expect(button('Upload PNG').disabled).toBe(true);
+    await click('Left');
+    await click('Remove from this side');
+    await click('Around');
+    await click('moon.png');
+    expect(input('Width').value).toBe('300');
+  });
 
   it('asks for new images after a change and warns about the print', async () => {
     await open({ product: { ...PRODUCT, approvedDesignRevisionId: 'r1' }, saved: READY });

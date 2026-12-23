@@ -1,5 +1,6 @@
 from sew import *
 from maps import *
+from places import *
 import maps
 
 S = maps.MAP
@@ -50,6 +51,8 @@ class Top:
     bump = 0.0028
     thick = 0.01
     args = dict(shrink=-0.042, p=4.0, bend=1.0)
+    backarea = (0.35, 0.24, 0.65, 0.64)
+    sleeve = (0.115, 0.10, 0.10)  # where a print starts below the shoulder, its length and its width
 
     def __init__(s, back):
         s.isback = back
@@ -187,24 +190,15 @@ class Top:
                 e = np.array([-1 if q[0] > 0.5 else 1, 0])
                 d = dist_to(np.array([q + e * 0.004 + [0, 0.004], q + e * 0.019 + [0, 0.004]]))
                 h += np.where(d < 0.0022, np.sin(xx * 2 * np.pi / 0.0016) * 0.5 + 1.3, 0)
-        i = s.label(front)
-        if i is not None:
-            d = ndimage.distance_transform_edt(i) / S
-            h = np.where(
-                i,
-                0.9
-                + 0.25 * np.sin(xx * 2 * np.pi / 0.0014) * np.sin(yy * 2 * np.pi / 0.0014)
-                + rows(d, 0.0025),
-                h,
-            )
         return h
 
-    def label(s, front):
-        """inside of the back neck, seen through the opening"""
-        if front or s.isback or s.hood:
-            return None
-        y = s.backneck + 0.026
-        return raster([(0.466, y), (0.534, y), (0.534, y + 0.030), (0.466, y + 0.030)], S)
+    def places(s):
+        """every place to print, for a garment that was made with its front on top"""
+        return {
+            "front": Panel(s.area, "front"),
+            "back": Panel(s.backarea, "back"),
+            **{n: Fold(short(s.side())[40:80], side, *s.sleeve) for n, side in (("left-sleeve", 1), ("right-sleeve", -1))},
+        }
 
     def cords(s):
         return []
@@ -219,6 +213,10 @@ class TShirt(Top):
     area = (0.35, 0.24, 0.65, 0.64)
     cuff = np.array([(0.935, 0.405), (0.805, 0.462)])
     arm = bezier((0.742, 0.365), (0.722, 0.29), (0.722, 0.20), (0.748, 0.142))
+
+    def places(s):
+        y = s.backneck + 0.027
+        return {**super().places(), "inside-neck": Label((0.4625, y, 0.5375, y + 0.0375))}
 
     def side(s):
         return path(
@@ -241,6 +239,7 @@ class Sweatshirt(Top):
     pivot = (0.74, 0.17)
     area = (0.35, 0.24, 0.65, 0.64)
     rib = 0.045
+    sleeve = (0.12, 0.35, 0.10)
     turn = -7
     weave = 0.16
     thick = 0.016
@@ -271,14 +270,16 @@ class Hoodie(Sweatshirt):
     hem = 0.955
     pivot = (0.745, 0.245)
     area = (0.35, 0.325, 0.65, 0.625)
+    backarea = (0.35, 0.31, 0.65, 0.71)
     backneck = frontneck = 0
     cuff = np.array([(0.96, 0.84), (0.871, 0.864)])
     arm = bezier((0.757, 0.47), (0.732, 0.37), (0.732, 0.28), (0.762, 0.215))
     args = dict(shrink=-0.045, p=4.6, bend=1.8)
 
-    def __init__(s, back):
-        super().__init__(back)
-        s.area = (0.35, 0.31, 0.65, 0.71) if back else s.area
+    def places(s):
+        edge = s.necks(0)
+        edge = edge[(edge[:, 1] > 0.065) & (edge[:, 1] < 0.18)]
+        return {**super().places(), "hood": Fold(edge, 1, 0.006, 0.10, 0.10, 0.02)}
 
     def cords(s):
         """from the eyelets down, in pattern coordinates"""
@@ -341,10 +342,11 @@ class Tote:
     args = dict(shrink=-0.012, p=1.6, bend=3.0)
 
     def __init__(s, back):
-        pass
+        if back:  # the same bag, with folds of its own
+            s.args = dict(shrink=-0.014, p=1.9, bend=2.6)
 
-    def label(s, front):
-        return None
+    def places(s):
+        return {"front": Panel(s.area, "front"), "back": Panel(s.area, "back")}
 
     def cords(s):
         return []

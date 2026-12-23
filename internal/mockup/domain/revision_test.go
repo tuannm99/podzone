@@ -10,11 +10,29 @@ import (
 )
 
 func testTemplate() Template {
+	shows := func(name string, kind string, sides ...string) TemplateView {
+		view := TemplateView{Name: name, Kind: kind}
+		for _, side := range sides {
+			view.Surfaces = append(view.Surfaces, Surface{Side: side})
+		}
+		return view
+	}
 	return Template{
 		ID: "template_1",
 		Sides: []TemplateSide{
-			{Name: "front", PrintWidthMM: 300, PrintHeightMM: 400},
-			{Name: "back", PrintWidthMM: 300, PrintHeightMM: 400},
+			{Name: "front", View: "front", PrintWidthMM: 300, PrintHeightMM: 400},
+			{Name: "back", View: "back", PrintWidthMM: 300, PrintHeightMM: 400},
+			{Name: "sleeve", View: "sleeve", PrintWidthMM: 300, PrintHeightMM: 400},
+			{Name: "around", View: "front", PrintWidthMM: 900, PrintHeightMM: 400, Overlaps: []string{"front"}},
+		},
+		Views: []TemplateView{
+			shows("front", ViewAngle, "front", "sleeve", "around"),
+			shows("back", ViewAngle, "back", "sleeve"),
+			shows("sleeve", ViewAngle, "sleeve"),
+			shows("collar", ViewDetail, "front"),
+			shows("back-worn", ViewScene, "back"),
+			shows("front-worn", ViewScene, "front", "sleeve"),
+			shows("front-desk", ViewScene, "front"),
 		},
 		Colors: []TemplateColor{{Name: "White", Hex: "#ffffff"}, {Name: "Dark Navy", Hex: "#000033"}},
 	}
@@ -43,7 +61,7 @@ func TestNewRevision(t *testing.T) {
 		target     any
 	}{
 		"no placement":      {nil, &invalid},
-		"unknown side":      {with(func(p *Placement) { p.Side = "sleeve" }), &invalid},
+		"unknown side":      {with(func(p *Placement) { p.Side = "hood" }), &invalid},
 		"side twice":        {[]Placement{good, good}, &invalid},
 		"not a number":      {with(func(p *Placement) { p.CenterXMM = math.NaN() }), &invalid},
 		"no width":          {with(func(p *Placement) { p.WidthMM = 0 }), &invalid},
@@ -63,6 +81,57 @@ func TestNewRevision(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestSidesThatShareAPartOfTheProduct(t *testing.T) {
+	t.Parallel()
+	place := func(sides ...string) error {
+		placements := make([]Placement, 0, len(sides))
+		for _, side := range sides {
+			placements = append(placements, Placement{
+				Side: side, CenterXMM: 150, CenterYMM: 200, WidthMM: 100, Art: Art{Width: 10, Height: 10},
+			})
+		}
+		_, err := NewRevision("r", Scope{}, "p", testTemplate(), placements)
+		return err
+	}
+	require.NoError(t, place("front", "back", "sleeve"))
+	require.NoError(t, place("around", "back"))
+	var invalid *InvalidError
+	require.ErrorAs(t, place("front", "around"), &invalid)
+	require.ErrorAs(t, place("around", "front"), &invalid)
+}
+
+// Acceptance criterion 3 of slice 2 of PZEP-0028.
+func TestViewsToMake(t *testing.T) {
+	t.Parallel()
+	with := func(sides ...string) Revision {
+		var revision Revision
+		for _, side := range sides {
+			revision.Placements = append(revision.Placements, Placement{Side: side})
+		}
+		return revision
+	}
+	names := func(revision Revision, chosen ...string) []string {
+		views, err := testTemplate().ViewsFor(revision, chosen)
+		require.NoError(t, err)
+		var out []string
+		for _, view := range views {
+			out = append(out, view.Name)
+		}
+		return out
+	}
+	assert.Equal(t, []string{"front", "front-worn"}, names(with("front")))
+	assert.Equal(t, []string{"back", "back-worn"}, names(with("back")))
+	assert.Equal(t, []string{"back", "sleeve", "front-worn"}, names(with("sleeve", "back"), "front-worn"))
+	assert.Equal(t, []string{"front", "collar"}, names(with("front"), "collar", "front", "collar"))
+	assert.Equal(t, []string{"front"}, names(with("around")), "no scene shows it")
+
+	var invalid *InvalidError
+	for _, view := range []string{"moon", "back"} {
+		_, err := testTemplate().ViewsFor(with("front"), []string{view})
+		require.ErrorAs(t, err, &invalid, view)
+	}
+}
+
 func TestTemplateColorIgnoresCase(t *testing.T) {
 	t.Parallel()
 	color, ok := testTemplate().Color(" dark NAVY ")
@@ -72,32 +141,62 @@ func TestTemplateColorIgnoresCase(t *testing.T) {
 	assert.False(t, ok)
 }
 
+func viewOf(name string, sides ...string) TemplateView {
+	view := TemplateView{Name: name}
+	for _, side := range sides {
+		view.Surfaces = append(view.Surfaces, Surface{Side: side})
+	}
+	return view
+}
+
 func TestRenderJobHashCoversEverythingThatChangesTheImage(t *testing.T) {
 	t.Parallel()
-	revision := Revision{ID: "r1", Scope: Scope{TenantID: "t", StoreID: "s"}, TemplateID: "template_1"}
 	placement := Placement{Side: "front", DesignID: "d", CenterXMM: 1, CenterYMM: 2, WidthMM: 3, Art: Art{SHA256: "sha"}}
-	base := NewRenderJob("a", JobMockup, revision, placement, "White", "")
+	sleeve := placement
+	sleeve.Side = "sleeve"
+	with := func(change func(*Revision), placements ...Placement) Revision {
+		revision := Revision{
+			ID: "r1", Scope: Scope{TenantID: "t", StoreID: "s"}, TemplateID: "template_1", Placements: placements,
+		}
+		if change != nil {
+			change(&revision)
+		}
+		return revision
+	}
+	front, both := viewOf("front", "front"), viewOf("front", "front", "sleeve")
+	hash := func(revision Revision, view TemplateView, color string) string {
+		return NewMockupJob("a", revision, view, color).InputHash
+	}
+	base := hash(with(nil, placement), front, "White")
 
-	// Another revision and another job id give the same image.
-	again := revision
-	again.ID = "r2"
-	assert.Equal(t, base.InputHash, NewRenderJob("b", JobMockup, again, placement, "White", "").InputHash)
+	// Another revision and another job id give the same image, and so does a design that the
+	// photo does not show.
+	assert.Equal(t, base, NewMockupJob("b", with(func(r *Revision) { r.ID = "r2" }, placement), front, "White").InputHash)
+	assert.Equal(t, base, hash(with(nil, placement, sleeve), front, "White"))
+	assert.Equal(t, base, hash(with(nil, placement), both, "White"))
+	assert.Equal(t,
+		hash(with(nil, placement, sleeve), both, "White"), hash(with(nil, sleeve, placement), both, "White"),
+	)
 
-	moved, redrawn, otherTemplate, otherStore := placement, placement, revision, revision
+	moved, redrawn, movedSleeve := placement, placement, sleeve
 	redrawn.Art.SHA256 = "sha2"
-	moved.RotationDegrees = 0.5
-	otherTemplate.TemplateID = "template_2"
-	otherStore.Scope.StoreID = "s2"
-	for name, job := range map[string]Job{
-		"kind":      NewRenderJob("a", JobPrint, revision, placement, "White", ""),
-		"placement": NewRenderJob("a", JobMockup, revision, moved, "White", ""),
-		"color":     NewRenderJob("a", JobMockup, revision, placement, "Black", ""),
-		"scene":     NewRenderJob("a", JobMockup, revision, placement, "White", "worn"),
-		"design":    NewRenderJob("a", JobMockup, revision, redrawn, "White", ""),
-		"template":  NewRenderJob("a", JobMockup, otherTemplate, placement, "White", ""),
-		"store":     NewRenderJob("a", JobMockup, otherStore, placement, "White", ""),
+	moved.RotationDegrees, movedSleeve.RotationDegrees = 0.5, 0.5
+	seen := map[string]string{base: "base"}
+	for name, other := range map[string]string{
+		"kind":           NewPrintJob("a", with(nil, placement), placement).InputHash,
+		"placement":      hash(with(nil, moved), front, "White"),
+		"color":          hash(with(nil, placement), front, "Black"),
+		"scene":          hash(with(nil, placement), viewOf("front-worn", "front"), "White"),
+		"other view":     hash(with(nil, placement), viewOf("left", "front"), "White"),
+		"design":         hash(with(nil, redrawn), front, "White"),
+		"template":       hash(with(func(r *Revision) { r.TemplateID = "template_2" }, placement), front, "White"),
+		"store":          hash(with(func(r *Revision) { r.Scope.StoreID = "s2" }, placement), front, "White"),
+		"two designs":    hash(with(nil, placement, sleeve), both, "White"),
+		"second design":  hash(with(nil, placement, movedSleeve), both, "White"),
+		"two, elsewhere": hash(with(nil, placement, sleeve), viewOf("left", "front", "sleeve"), "White"),
 	} {
-		assert.NotEqual(t, base.InputHash, job.InputHash, name)
+		assert.Empty(t, seen[other], name)
+		seen[other] = name
 	}
 }
 
@@ -105,16 +204,19 @@ func TestRenderJobHashCoversEverythingThatChangesTheImage(t *testing.T) {
 // RendererVersion.
 func TestRenderJobHashStaysTheSame(t *testing.T) {
 	t.Parallel()
-	revision := Revision{ID: "r1", Scope: Scope{TenantID: "t", StoreID: "s"}, TemplateID: "template_1"}
 	placement := Placement{
 		Side: "front", DesignID: "d", CenterXMM: 1, CenterYMM: 2, WidthMM: 3, DPI: 200,
 		Art: Art{Name: "Sun", Key: "k", PreviewKey: "p", SHA256: "sha", Width: 10, Height: 10},
 	}
-	for scene, want := range map[string]string{
-		"":     "71af31cb639c87a08d72e0c93ed4a8f2c06c3fe96dce9f0611619bfb18a59c05",
-		"worn": "d990405a76e0ccd290ca3b03dd1b86fa6ea6f37e0598b1cfc02ffbcf38f688e4",
+	revision := Revision{
+		ID: "r1", Scope: Scope{TenantID: "t", StoreID: "s"}, TemplateID: "template_1",
+		Placements: []Placement{placement},
+	}
+	for view, want := range map[string]string{
+		"front":      "71af31cb639c87a08d72e0c93ed4a8f2c06c3fe96dce9f0611619bfb18a59c05",
+		"front-worn": "d990405a76e0ccd290ca3b03dd1b86fa6ea6f37e0598b1cfc02ffbcf38f688e4",
 	} {
-		assert.Equal(t, want, NewRenderJob("a", JobMockup, revision, placement, "White", scene).InputHash)
+		assert.Equal(t, want, NewMockupJob("a", revision, viewOf(view, "front"), "White").InputHash)
 	}
 }
 

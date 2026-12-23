@@ -11,8 +11,10 @@ import (
 	"image/png"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -174,24 +176,33 @@ func squarePNG(t *testing.T, size int, fill color.Color) []byte {
 
 const templatesFolder = "../../../deployments/mockup-templates"
 
-// shirtFolder is a copy of the T-shirt that a test may change. It has no scenes, so that
-// tests render fewer images.
+// shirtFolder is a copy of the T-shirt that a test may change. It has only the photos that the
+// editor shows, so that tests render fewer images.
 func shirtFolder(t *testing.T) string {
 	t.Helper()
 	folder := t.TempDir()
 	require.NoError(t, os.CopyFS(folder, os.DirFS(filepath.Join(templatesFolder, "t-shirt"))))
+	changeManifest(t, folder, func(manifest *application.Manifest) {
+		manifest.Views = slices.DeleteFunc(manifest.Views, func(view application.ManifestView) bool {
+			return !slices.ContainsFunc(manifest.Sides, func(side application.ManifestSide) bool {
+				return side.View == view.Name
+			})
+		})
+	})
+	return folder
+}
+
+func changeManifest(t *testing.T, folder string, edit func(*application.Manifest)) {
+	t.Helper()
 	path := filepath.Join(folder, application.ManifestName)
 	data, err := os.ReadFile(path)
 	require.NoError(t, err)
 	var manifest application.Manifest
 	require.NoError(t, json.Unmarshal(data, &manifest))
-	for index := range manifest.Sides {
-		manifest.Sides[index].Scenes = nil
-	}
+	edit(&manifest)
 	data, err = json.Marshal(manifest)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(path, data, 0o600))
-	return folder
 }
 
 func TestEveryTemplateCanBeImported(t *testing.T) {
@@ -205,49 +216,63 @@ func TestEveryTemplateCanBeImported(t *testing.T) {
 		require.NoError(t, err, folder)
 		assert.True(t, created, folder)
 		assert.NotEmpty(t, template.Colors)
-		for _, side := range template.Sides {
-			assert.InDelta(t, 1, f.checkPrintArea(template.Key, side), 0.05, "%s %s", template.Key, side.Name)
-			assert.Len(t, side.Scenes, 1, "%s %s", template.Key, side.Name)
-			for _, scene := range side.Scenes {
-				photo, _, ok := side.In(scene.Name)
+		assert.GreaterOrEqual(t, len(template.Views), 4, folder)
+		for _, view := range template.Views {
+			for _, surface := range view.Surfaces {
+				side, ok := template.Side(surface.Side)
 				require.True(t, ok)
-				squeeze := f.checkPrintArea(template.Key+" "+scene.Name, photo)
-				// Folds hang down, so they hide a part of the width and never of the height.
-				assert.Greater(t, squeeze, 0.95, "%s %s %s", template.Key, side.Name, scene.Name)
-				assert.Less(t, squeeze, 1.3, "%s %s %s", template.Key, side.Name, scene.Name)
+				squeeze, whole := f.checkSurface(side, surface)
+				name := template.Key + " " + view.Name + " " + side.Name
+				if !whole || side.Name == "around" {
+					continue
+				}
+				switch {
+				case view.Name == "front" || view.Name == "back":
+					if side.Name == view.Name {
+						assert.InDelta(t, 1, squeeze, 0.05, name)
+					}
+				case view.Kind == domain.ViewScene && (side.Name == "front" || side.Name == "back"):
+					// Folds hang down, so they hide a part of the width and never of the height.
+					assert.Greater(t, squeeze, 0.95, name)
+					assert.Less(t, squeeze, 1.3, name)
+				}
 			}
 		}
 	}
 }
 
-// checkPrintArea makes sure that the print area is on the product. It returns how much higher
-// than wide a square of the design looks in the middle of it.
-func (f *fixture) checkPrintArea(key string, side domain.TemplateSide) float64 {
+// checkSurface makes sure that the ink can only be where the template has the product, and near
+// the print area. It returns how much higher than wide a square of the design looks in the middle
+// of it, and whether the photo shows the whole print area.
+func (f *fixture) checkSurface(side domain.TemplateSide, surface domain.Surface) (float64, bool) {
 	f.t.Helper()
 	layer := func(name string) image.Image {
 		decoded, err := png.Decode(bytes.NewReader(f.store.objects[name]))
 		require.NoError(f.t, err)
 		return decoded
 	}
-	mask, displacement := layer(side.Layers.Mask), layer(side.Layers.Displacement)
-	corners := side.PrintCorners
+	mask, displacement := layer(surface.Mask), layer(surface.Displacement)
+	corners := surface.PrintCorners
 	at := func(u, v float64) (int, int) {
-		const margin = 0.02
+		const margin = 0.03
 		u, v = margin+u*(1-2*margin), margin+v*(1-2*margin)
-		return int(corners[0].X + u*(corners[1].X-corners[0].X)), int(corners[0].Y + v*(corners[3].Y-corners[0].Y))
+		return int(corners[0].X + u*(corners[1].X-corners[0].X) + v*(corners[3].X-corners[0].X)),
+			int(corners[0].Y + u*(corners[1].Y-corners[0].Y) + v*(corners[3].Y-corners[0].Y))
 	}
+	covered := 0
 	for u := 0.0; u <= 1; u += 0.25 {
 		for v := 0.0; v <= 1; v += 0.25 {
-			_, _, _, alpha := mask.At(at(u, v)).RGBA()
-			assert.Equal(f.t, uint32(0xffff), alpha, "%s %s at %.2f %.2f", key, side.Name, u, v)
+			if _, _, _, alpha := mask.At(at(u, v)).RGBA(); alpha == 0xffff {
+				covered++
+			}
 		}
 	}
-
 	const reach = 100
 	x, y := at(0.5, 0.5)
 	shift := func(x, y int) (float64, float64) {
 		pixel, _ := color.RGBAModel.Convert(displacement.At(x, y)).(color.RGBA)
-		return (float64(pixel.R) - 128) / 127 * side.DisplacementPx, (float64(pixel.G) - 128) / 127 * side.DisplacementPx
+		return (float64(pixel.R) - 128) / 127 * surface.DisplacementPx,
+			(float64(pixel.G) - 128) / 127 * surface.DisplacementPx
 	}
 	left, _ := shift(x-reach, y)
 	right, _ := shift(x+reach, y)
@@ -255,94 +280,74 @@ func (f *fixture) checkPrintArea(key string, side domain.TemplateSide) float64 {
 	_, bottom := shift(x, y+reach)
 	across := (2*reach + right - left) * side.PrintWidthMM / (corners[1].X - corners[0].X)
 	down := (2*reach + bottom - top) * side.PrintHeightMM / (corners[3].Y - corners[0].Y)
-	return across / down
+	return across / down, covered == 25
 }
 
-func TestScenesAreMoreMockupsOfASide(t *testing.T) {
+// Acceptance criteria 1 and 3 of slice 2 of PZEP-0028.
+func TestAPrintOnTheSleeve(t *testing.T) {
 	f := setup(t)
-	folder := shirtFolder(t)
-	path := filepath.Join(folder, application.ManifestName)
-	data, err := os.ReadFile(path)
+	template, _, err := f.importer.Import(t.Context(), filepath.Join(templatesFolder, "t-shirt"))
 	require.NoError(t, err)
-	var manifest application.Manifest
-	require.NoError(t, json.Unmarshal(data, &manifest))
-	write := func(scenes ...application.ManifestScene) {
-		manifest.Sides[0].Scenes = scenes
-		data, err := json.Marshal(manifest)
-		require.NoError(t, err)
-		require.NoError(t, os.WriteFile(path, data, 0o600))
-	}
-	front := manifest.Sides[0]
-	// The print area of the scene is further down, so its images can be told apart.
-	scene := application.ManifestScene{
-		Name: "worn", ManifestLayers: front.ManifestLayers, Corners: front.PrintArea.Corners,
-		Bases: map[string]string{"Black": front.Base},
-	}
-	for index := range scene.Corners {
-		scene.Corners[index].Y += 200
-	}
-
-	unknownColor := scene
-	unknownColor.Bases = map[string]string{"Purple": front.Base}
-	write(unknownColor)
-	_, _, err = f.importer.Import(t.Context(), folder)
-	require.ErrorContains(t, err, "Purple")
-	write(scene, scene)
-	_, _, err = f.importer.Import(t.Context(), folder)
-	require.ErrorContains(t, err, "a name of its own")
-
-	write(scene)
-	template, _, err := f.importer.Import(t.Context(), folder)
-	require.NoError(t, err)
-	require.Len(t, template.Sides[0].Scenes, 1)
-	assert.Empty(t, template.Sides[1].Scenes)
-
-	placement := f.design(1000, color.NRGBA{B: 255, A: 255})
-	placement.Side, placement.CenterXMM, placement.CenterYMM, placement.WidthMM = "front", 152.4, 50, 100
+	blue := f.design(1000, color.NRGBA{B: 255, A: 255})
+	front, sleeve := blue, blue
+	front.Side, front.CenterXMM, front.CenterYMM, front.WidthMM = "front", 152.4, 203.2, 250
+	sleeve.Side, sleeve.CenterXMM, sleeve.CenterYMM, sleeve.WidthMM = "left-sleeve", 50.8, 50.8, 90
 	revision, err := f.CreateRevision(t.Context(), application.CreateRevisionCmd{
 		Scope: testScope, ProductID: "product_1", TemplateID: template.ID,
-		Placements: []domain.Placement{placement},
+		Placements: []domain.Placement{front, sleeve},
 	})
 	require.NoError(t, err)
-	_, err = f.RenderRevision(t.Context(), testScope, revision.ID, []string{"White", "Black"})
+	var invalid *domain.InvalidError
+	_, err = f.RenderRevision(t.Context(), testScope, revision.ID, []string{"White"}, []string{"moon"})
+	require.ErrorAs(t, err, &invalid)
+	_, err = f.RenderRevision(t.Context(), testScope, revision.ID, []string{"White"}, []string{"left", "collar"})
 	require.NoError(t, err)
 	f.work()
 	rendered, err := f.GetRevision(t.Context(), testScope, revision.ID)
 	require.NoError(t, err)
-	require.Len(t, rendered.Renders, 5)
-	blueAt := func(job domain.Job, x, y int) bool {
-		decoded, _, err := image.Decode(bytes.NewReader(f.store.objects[job.ResultKey]))
-		require.NoError(t, err)
-		r, _, b, _ := decoded.At(x, y).RGBA()
-		return b > 2*r
-	}
-	var sceneJob string
+
+	made := map[string]image.Image{}
 	for _, job := range rendered.Renders {
 		require.Equal(t, domain.JobDone, job.Status, job.Error)
-		if job.Kind == domain.JobPrint {
-			continue
-		}
-		center := int(front.PrintArea.Corners[0].Y) + 100
-		assert.Equal(t, job.Scene == "", blueAt(job, 1000, center), "%s %q", job.Color, job.Scene)
-		assert.Equal(t, job.Scene == "worn", blueAt(job, 1000, center+200), "%s %q", job.Color, job.Scene)
-		if job.Scene == "worn" && job.Color == "Black" {
-			sceneJob = job.ID
+		decoded, _, err := image.Decode(bytes.NewReader(f.store.objects[job.ResultKey]))
+		require.NoError(t, err)
+		made[job.Kind+" "+job.Side+job.View] = decoded
+	}
+	names := slices.Sorted(maps.Keys(made))
+	assert.Equal(t, []string{
+		"mockup collar", "mockup front", "mockup left", "mockup left-sleeve", "print front", "print left-sleeve",
+	}, names)
+	assert.Equal(t, image.Pt(1200, 1200), made["print left-sleeve"].Bounds().Size())
+	for _, name := range []string{"front", "left"} {
+		view, ok := template.View(name)
+		require.True(t, ok)
+		for _, side := range []string{"front", "left-sleeve"} {
+			surface, ok := view.Surface(side)
+			require.True(t, ok, "%s %s", name, side)
+			x := (surface.PrintCorners[0].X + surface.PrintCorners[2].X) / 2
+			y := (surface.PrintCorners[0].Y + surface.PrintCorners[2].Y) / 2
+			if name == "front" && side == "left-sleeve" {
+				// The front shows the half that is nearer to the chest.
+				x = surface.PrintCorners[0].X*0.4 + surface.PrintCorners[2].X*0.6 - 40
+			}
+			r, _, b, _ := made["mockup "+name].At(int(x), int(y)).RGBA()
+			assert.Greater(t, b, 2*r, "%s shows the print on %s", name, side)
 		}
 	}
 
 	check := func() []string {
 		problems, err := f.CheckRevision(t.Context(), application.CheckRevisionCmd{
-			Scope: testScope, RevisionID: revision.ID, ProductID: "product_1", Colors: []string{"White", "Black"},
+			Scope: testScope, RevisionID: revision.ID, ProductID: "product_1", Colors: []string{"White"},
 		})
 		require.NoError(t, err)
 		return problems
 	}
-	assert.Empty(t, check())
-	_, err = f.db.Exec(`UPDATE render_jobs SET status = 'failed' WHERE id = $1`, sceneJob)
+	assert.Empty(t, check(), "views that nobody chose are not missing")
+	_, err = f.db.Exec(`UPDATE render_jobs SET status = 'failed' WHERE view = 'collar'`)
 	require.NoError(t, err)
 	problems := check()
 	require.Len(t, problems, 1)
-	assert.Contains(t, problems[0], "all mockups yet in Black")
+	assert.Contains(t, problems[0], `the mockup "collar" is not ready in White`)
 }
 
 func TestFromRevisionToApproval(t *testing.T) {
@@ -381,17 +386,17 @@ func TestFromRevisionToApproval(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, problems, 3)
 	assert.Contains(t, problems[0], "Purple")
-	assert.Contains(t, problems[1], "all mockups yet in White")
-	assert.Contains(t, problems[2], "print file")
+	assert.Contains(t, problems[1], "print file")
+	assert.Contains(t, problems[2], `the mockup "front" is not ready in White`)
 	_, err = check(revision.ID, "product_2", "white")
 	require.ErrorIs(t, err, domain.ErrNotFound)
 
 	var precondition *domain.PreconditionError
 	_, err = f.PrintFiles(t.Context(), testScope, revision.ID)
 	require.ErrorAs(t, err, &precondition)
-	_, err = f.RenderRevision(t.Context(), testScope, revision.ID, []string{"Purple"})
+	_, err = f.RenderRevision(t.Context(), testScope, revision.ID, []string{"Purple"}, nil)
 	require.ErrorAs(t, err, &precondition)
-	_, err = f.RenderRevision(t.Context(), testScope, revision.ID, []string{"WHITE", "white", "Black"})
+	_, err = f.RenderRevision(t.Context(), testScope, revision.ID, []string{"WHITE", "white", "Black"}, nil)
 	require.NoError(t, err)
 	f.work()
 
@@ -424,7 +429,7 @@ func TestFromRevisionToApproval(t *testing.T) {
 	// 1000 pixels on 10.2 inches are below 100 DPI.
 	f.clock.now = f.clock.now.Add(time.Second)
 	coarse := place(260)
-	_, err = f.RenderRevision(t.Context(), testScope, coarse.ID, []string{"White"})
+	_, err = f.RenderRevision(t.Context(), testScope, coarse.ID, []string{"White"}, nil)
 	require.NoError(t, err)
 	f.work()
 	problems, err = check(coarse.ID, "product_1", "White")
@@ -463,7 +468,7 @@ func TestARenderThatFailsIsTriedAgain(t *testing.T) {
 	key := revision.Placements[0].Art.Key
 	original := f.store.objects[key]
 	delete(f.store.objects, key)
-	_, err = f.RenderRevision(t.Context(), testScope, revision.ID, []string{"Red"})
+	_, err = f.RenderRevision(t.Context(), testScope, revision.ID, []string{"Red"}, nil)
 	require.NoError(t, err)
 	for range domain.MaxJobAttempts {
 		f.work()
@@ -484,7 +489,7 @@ func TestARenderThatFailsIsTriedAgain(t *testing.T) {
 	assert.Equal(t, domain.JobDone, status()[domain.JobMockup].Status, "the preview is enough for a small mockup")
 
 	f.store.objects[key] = original
-	_, err = f.RenderRevision(t.Context(), testScope, revision.ID, []string{"Red"})
+	_, err = f.RenderRevision(t.Context(), testScope, revision.ID, []string{"Red"}, nil)
 	require.NoError(t, err)
 	f.work()
 	assert.Equal(t, domain.JobDone, status()[domain.JobPrint].Status)
@@ -539,7 +544,7 @@ func TestImportTemplate(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, created)
 	assert.Equal(t, 2, second.Version)
-	mask, err := png.Decode(bytes.NewReader(f.store.objects[first.Sides[0].Layers.Mask]))
+	mask, err := png.Decode(bytes.NewReader(f.store.objects[first.Views[0].Layers.Mask]))
 	require.NoError(t, err)
 	assert.Equal(t, color.NRGBA{R: 255, G: 255, B: 255}, color.NRGBAModel.Convert(mask.At(5, 5)))
 	assert.Equal(t, color.NRGBA{R: 255, G: 255, B: 255, A: 255}, color.NRGBAModel.Convert(mask.At(1000, 1000)))
@@ -550,23 +555,29 @@ func TestImportTemplate(t *testing.T) {
 		reason string
 	}{
 		// Acceptance criterion 8.
-		"no source":    {func(m *application.Manifest) { m.Source = " " }, "source is required"},
-		"no license":   {func(m *application.Manifest) { m.License = "" }, "license is required"},
-		"key":          {func(m *application.Manifest) { m.Key = "../x" }, "key takes"},
-		"no color":     {func(m *application.Manifest) { m.Colors = nil }, "color"},
-		"color twice":  {func(m *application.Manifest) { m.Colors[1].Name = "WHITE" }, "name of its own"},
-		"wrong color":  {func(m *application.Manifest) { m.Colors[1].Hex = "black" }, "#1a1a1a"},
-		"unknown side": {func(m *application.Manifest) { m.Colors[1].Bases["sleeve"] = "a.png" }, "unknown side"},
-		"side twice":   {func(m *application.Manifest) { m.Sides[1].Name = "front" }, "name of its own"},
+		"no source":     {func(m *application.Manifest) { m.Source = " " }, "source is required"},
+		"no license":    {func(m *application.Manifest) { m.License = "" }, "license is required"},
+		"key":           {func(m *application.Manifest) { m.Key = "../x" }, "key takes"},
+		"no color":      {func(m *application.Manifest) { m.Colors = nil }, "color"},
+		"color twice":   {func(m *application.Manifest) { m.Colors[1].Name = "WHITE" }, "name of its own"},
+		"wrong color":   {func(m *application.Manifest) { m.Colors[1].Hex = "black" }, "#1a1a1a"},
+		"unknown color": {func(m *application.Manifest) { m.Views[0].Bases["Purple"] = "a.png" }, "unknown color"},
+		"unknown side":  {func(m *application.Manifest) { m.Views[0].Surfaces[0].Side = "x" }, "unknown side"},
+		"unknown kind":  {func(m *application.Manifest) { m.Views[0].Kind = "x" }, "unknown kind"},
+		"side twice":    {func(m *application.Manifest) { m.Sides[1].Name = "front" }, "name of its own"},
+		"view twice":    {func(m *application.Manifest) { m.Views[1].Name = "front" }, "name of its own"},
+		"empty view":    {func(m *application.Manifest) { m.Views[0].Surfaces = nil }, "shows no side"},
+		"main view":     {func(m *application.Manifest) { m.Sides[1].View = "collar" }, "does not show it"},
+		"overlap":       {func(m *application.Manifest) { m.Sides[1].Overlaps = []string{"x"} }, "overlaps"},
 		"corners": {func(m *application.Manifest) {
-			corners := &m.Sides[0].PrintArea.Corners
+			corners := &m.Views[0].Surfaces[0].Corners
 			corners[0], corners[1] = corners[1], corners[0]
 		}, "corners"},
-		"outside photo":  {func(m *application.Manifest) { m.Sides[0].PrintArea.Corners[2].X = 2001 }, "corners"},
-		"print size":     {func(m *application.Manifest) { m.Sides[0].PrintArea.WidthMM = 5000 }, "million pixels"},
-		"missing file":   {func(m *application.Manifest) { m.Sides[0].Base = "none.png" }, "none.png"},
-		"outside folder": {func(m *application.Manifest) { m.Sides[0].Base = "../../etc/passwd" }, "escapes"},
-		"image size":     {func(m *application.Manifest) { m.Sides[0].Shading = "small.png" }, "2000 x 2000"},
+		"far from photo": {func(m *application.Manifest) { m.Views[0].Surfaces[0].Corners[2].X = 20001 }, "corners"},
+		"print size":     {func(m *application.Manifest) { m.Sides[0].WidthMM = 5000 }, "million pixels"},
+		"missing file":   {func(m *application.Manifest) { m.Views[0].Base = "none.png" }, "none.png"},
+		"outside folder": {func(m *application.Manifest) { m.Views[0].Base = "../../etc/passwd" }, "escapes"},
+		"image size":     {func(m *application.Manifest) { m.Views[0].Shading = "small.png" }, "2000 x 2000"},
 	} {
 		_, _, err := change(test.edit)
 		require.ErrorContains(t, err, test.reason, name)

@@ -144,9 +144,15 @@ export class DesignService {
     );
   }
 
+  // Sides with a design that share a part of the product with this one.
+  conflicts(sideName: string): string[] {
+    const side = this.template()?.sides.find((item) => item.name === sideName);
+    return side?.overlaps.filter((name) => this.sides()[name]) ?? [];
+  }
+
   place(sideName: string, design: Design) {
     const side = this.template()?.sides.find((item) => item.name === sideName);
-    if (!side || design.status !== 'ready') return;
+    if (!side || design.status !== 'ready' || this.conflicts(sideName).length > 0) return;
     const placement = fit(design.id, design, side);
     this.sides.update((current) => ({ ...current, [sideName]: { design, placement } }));
   }
@@ -160,6 +166,38 @@ export class DesignService {
 
   clear(sideName: string) {
     this.sides.update(({ [sideName]: _removed, ...rest }) => rest);
+  }
+
+  // ---- The photos to make.
+
+  private readonly madeViews = computed(() => {
+    const revision = this.revision();
+    const made = revision?.templateId === this.template()?.id ? revision?.renders : undefined;
+    return new Set(made?.map((render) => render.view).filter(Boolean));
+  });
+  // What was switched on or off by hand, by the name of the view.
+  private readonly viewChoices = linkedSignal<string | undefined, Record<string, boolean>>({
+    source: () => this.template()?.id,
+    computation: () => ({}),
+  });
+  // Every photo that shows a design. A fixed one is made in any case, or was made already.
+  readonly views = computed(() => {
+    const template = this.template();
+    const placed = this.sides();
+    const made = this.madeViews();
+    const main = template?.sides.filter((side) => placed[side.name]).map((side) => side.mainView);
+    const shown = (template?.views ?? []).filter((view) => view.sides.some((name) => placed[name]));
+    const scene = shown.find((view) => view.kind === 'scene');
+    return shown.map((view) => {
+      const fixed = !!main?.includes(view.name) || (made.has(view.name) && !this.dirty());
+      const usual = made.size > 0 ? made.has(view.name) : view === scene;
+      const chosen = fixed || (this.viewChoices()[view.name] ?? usual);
+      return { name: view.name, fixed, chosen };
+    });
+  });
+
+  chooseView(name: string, chosen: boolean) {
+    this.viewChoices.update((choices) => ({ ...choices, [name]: chosen }));
   }
 
   // ---- The designs of the store.
@@ -220,6 +258,7 @@ export class DesignService {
     return this.run('generate', async (scope) => {
       let revision = this.revision();
       const template = this.template();
+      const views = this.views().filter((view) => view.chosen);
       if (!template) return 'Choose a product template first.';
       if (!revision || this.dirty()) {
         const id = await this.designApi.createRevision(scope, {
@@ -232,7 +271,14 @@ export class DesignService {
       }
       const { matched } = this.colors();
       const colors = matched.length > 0 ? matched : [shownColor];
-      this.revision.set(await this.mockups.renderRevision(scope, revision.id, colors));
+      this.revision.set(
+        await this.mockups.renderRevision(
+          scope,
+          revision.id,
+          colors,
+          views.map((view) => view.name),
+        ),
+      );
       return '';
     });
   }

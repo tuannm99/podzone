@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -49,20 +50,34 @@ func exec(t *testing.T, db *sqlx.DB, query string, args ...any) {
 	require.NoError(t, err)
 }
 
+func testView(name string, kind string, sides ...string) domain.TemplateView {
+	view := domain.TemplateView{
+		Name: name, Kind: kind, ImageWidth: 100, ImageHeight: 100, Bases: map[string]string{"Black": name + "-dark"},
+		Layers: domain.Layers{Base: name + "-base", Mask: name + "-mask", Shading: name + "-shading"},
+	}
+	for _, side := range sides {
+		view.Surfaces = append(view.Surfaces, domain.Surface{
+			Side: side, Mask: name + "-" + side, Displacement: name + "-" + side + "-map", DisplacementPx: 3,
+			PrintCorners: [4]domain.Point{{X: 1, Y: 2}, {X: 3, Y: 4}, {X: 5, Y: 6}, {X: -7, Y: 8.5}},
+		})
+	}
+	return view
+}
+
 func saveTemplate(t *testing.T, repo *repository.Repository, hash string) *domain.Template {
 	t.Helper()
 	template, _, err := repo.SaveTemplate(t.Context(), domain.Template{
 		ID: "template_" + hash, Key: "shirt", ContentHash: hash, Name: "Shirt", ProductType: "T-Shirt",
 		Source: "us", License: "ours",
 		Sides: []domain.TemplateSide{{
-			Name: "front", ImageWidth: 100, ImageHeight: 100, PrintWidthMM: 300, PrintHeightMM: 400,
-			PrintCorners: [4]domain.Point{{X: 1, Y: 2}, {X: 3, Y: 4}, {X: 5, Y: 6}, {X: 7, Y: 8.5}},
-			Layers:       domain.Layers{Base: "b", Mask: "m", Shading: "s", Displacement: "d"}, DisplacementPx: 3,
+			Name: "front", PrintWidthMM: 300, PrintHeightMM: 400, View: "front", Overlaps: []string{"around"},
+		}, {
+			Name: "around", PrintWidthMM: 900, PrintHeightMM: 400, View: "front", Overlaps: []string{},
 		}},
-		Colors: []domain.TemplateColor{
-			{Name: "White", Hex: "#ffffff", Bases: map[string]string{}},
-			{Name: "Black", Hex: "#000000", Bases: map[string]string{"front": "dark"}},
+		Views: []domain.TemplateView{
+			testView("front", domain.ViewAngle, "front", "around"), testView("front-worn", domain.ViewScene, "front"),
 		},
+		Colors: []domain.TemplateColor{{Name: "White", Hex: "#ffffff"}, {Name: "Black", Hex: "#000000"}},
 	})
 	require.NoError(t, err)
 	return template
@@ -88,9 +103,9 @@ func saveRevision(
 func renderJobs(revision domain.Revision, prefix string, count int) []domain.Job {
 	jobs := make([]domain.Job, 0, count)
 	for index := range count {
-		jobs = append(jobs, domain.NewRenderJob(
-			fmt.Sprintf("job_%s_%d", prefix, index), domain.JobMockup, revision, revision.Placements[0],
-			fmt.Sprintf("Color %d", index), "",
+		jobs = append(jobs, domain.NewMockupJob(
+			fmt.Sprintf("job_%s_%d", prefix, index), revision, testView("front", domain.ViewAngle, "front"),
+			fmt.Sprintf("Color %d", index),
 		))
 	}
 	return jobs
@@ -100,9 +115,12 @@ func TestTemplateVersions(t *testing.T) {
 	repo, _ := setup(t)
 	first := saveTemplate(t, repo, "one")
 	assert.Equal(t, 1, first.Version)
-	assert.InDelta(t, 8.5, first.Sides[0].PrintCorners[3].Y, 0)
-	assert.Equal(t, "dark", first.Colors[1].Bases["front"])
-	assert.Equal(t, "d", first.Sides[0].Layers.Displacement)
+	assert.Equal(t, []domain.TemplateView{
+		testView("front", domain.ViewAngle, "front", "around"), testView("front-worn", domain.ViewScene, "front"),
+	}, first.Views)
+	assert.Equal(t, []string{"around"}, first.Sides[0].Overlaps)
+	assert.Equal(t, "front", first.Sides[1].View)
+	assert.Equal(t, "Black", first.Colors[1].Name)
 
 	assert.Equal(t, first.ID, saveTemplate(t, repo, "one").ID, "the same content is the same version")
 	second := saveTemplate(t, repo, "two")
@@ -334,8 +352,9 @@ func TestCleanup(t *testing.T) {
 	assert.Equal(t, 1, left)
 }
 
-// Old products must keep their images when designs leave this database (ADR-0010).
-func TestDesignsOfOldRevisionsAreCopied(t *testing.T) {
+// Old products must keep their images when designs leave this database (ADR-0010), and when
+// photos get tables of their own (PZEP-0028).
+func TestOldRevisionsKeepTheirImages(t *testing.T) {
 	name := "mockup_migration_test"
 	testkit.EnsurePostgresDB(t, name)
 	db, err := sqlx.Connect("postgres", testkit.PostgresDSNWithDB(t, name))
@@ -344,37 +363,99 @@ func TestDesignsOfOldRevisionsAreCopied(t *testing.T) {
 	exec(t, db, `DROP SCHEMA public CASCADE; CREATE SCHEMA public`)
 	require.NoError(t, migrations.Apply(t.Context(), db.DB, "postgres"))
 	repo := repository.New(repository.Params{DB: db})
-	template := saveTemplate(t, repo, "one")
+
+	// The way down is tested with a template that the new tables made.
+	newer := saveTemplate(t, repo, "newer")
+	revision := saveRevision(t, repo, newer, scopeA, "newer")
+	worn := domain.NewMockupJob("worn", revision, newer.Views[1], "Black")
+	other := domain.NewMockupJob("other", revision, testView("above", domain.ViewAngle, "front"), "Black")
+	require.NoError(t, repo.QueueRenders(t.Context(), revision, []domain.Job{worn, other}, 200))
+	require.NoError(t, goose.DownToContext(t.Context(), db.DB, "sql", 3))
+	var scenes []string
+	require.NoError(t, db.Select(&scenes, `SELECT side || ' ' || scene FROM render_jobs`))
+	assert.Equal(t, []string{"front worn"}, scenes)
+	require.NoError(t, migrations.Apply(t.Context(), db.DB, "postgres"))
+	again, err := repo.GetTemplate(t.Context(), newer.ID)
+	require.NoError(t, err)
+	kept := newer.Views[1]
+	kept.Surfaces[0].Mask = kept.Layers.Mask // version 3 has one mask for a photo
+	assert.Equal(t, kept, again.Views[len(again.Views)-1])
+	renders, err := repo.RendersOf(t.Context(), []string{"newer"})
+	require.NoError(t, err)
+	require.Len(t, renders["newer"], 1)
+	assert.Equal(t, "front-worn", renders["newer"][0].View)
+	exec(t, db, `TRUNCATE mockup_templates, design_revisions, render_jobs, render_turns CASCADE`)
 
 	require.NoError(t, goose.DownToContext(t.Context(), db.DB, "sql", 2))
+	exec(t, db, `INSERT INTO mockup_templates (id, key, version, content_hash, name, product_type, source, license)
+		VALUES ('template', 'shirt', 1, 'hash', 'Shirt', 'T-Shirt', 'us', 'ours')`)
+	const corners = `[{"x":1,"y":2},{"x":3,"y":4},{"x":5,"y":6},{"x":-7,"y":8.5}]`
+	exec(t, db, `INSERT INTO mockup_template_sides (template_id, name, position, image_width, image_height,
+			print_corners, print_width_mm, print_height_mm, layers, displacement_px, scenes)
+		VALUES ('template', 'front', 0, 100, 100, $1, 300, 400,
+				'{"base":"front-base","mask":"front-mask","shading":"front-shading","displacement":"front-map"}', 3, $2),
+			('template', 'back', 1, 100, 100, $1, 300, 400,
+				'{"base":"back-base","mask":"back-mask","shading":"back-shading","displacement":"back-map"}', 3, '[]')`,
+		corners, `[{"name":"worn","printCorners":`+corners+`,"displacementPx":3,"bases":{"Black":"worn-dark"},"layers":
+			{"base":"worn-base","mask":"worn-mask","shading":"worn-shading","displacement":"worn-map"}}]`)
+	exec(t, db, `INSERT INTO mockup_template_colors VALUES
+		('template', 'White', 0, '#ffffff', '{}'), ('template', 'Black', 1, '#000000', '{"front":"front-dark"}')`)
 	exec(t, db, `
 		INSERT INTO designs (id, tenant_id, store_id, name, status, upload_key, upload_bytes, image_key,
 			preview_key, sha256, width, height, preview_width, preview_height)
 		VALUES ('design', 'tenant_a', 'store_a', 'Sun', 'ready', '', 1, 'k', 'p', 'sha', 100, 50, 10, 5),
 			('new', 'tenant_a', 'store_a', 'Moon', 'checking', 'u', 1, '', '', '', 0, 0, 0, 0)`)
 	exec(t, db, `INSERT INTO design_revisions (id, tenant_id, store_id, product_id, template_id)
-		VALUES ('old', 'tenant_a', 'store_a', 'product', $1)`, template.ID)
+		VALUES ('old', 'tenant_a', 'store_a', 'product', 'template')`)
 	exec(t, db, `INSERT INTO design_placements VALUES
 		('old', 'tenant_a', 'store_a', 'front', 0, 'design', 100, 100, 50, 5, 50.8)`)
 	exec(t, db, `ALTER TABLE design_placements ADD CONSTRAINT design_placements_design_id_fkey
 		FOREIGN KEY (design_id) REFERENCES designs (id)`)
 	exec(t, db, `INSERT INTO render_jobs (id, tenant_id, store_id, kind, input_hash, design_id, revision_id, side,
-			color, status, result_key)
-		VALUES ('job', 'tenant_a', 'store_a', 'mockup', 'hash', 'design', 'old', 'front', 'Red', 'done', 'image'),
-			('check', 'tenant_a', 'store_a', 'check', 'other', 'new', NULL, '', '', 'queued', '')`)
-	exec(t, db, `INSERT INTO revision_renders VALUES ('old', 'job', 'tenant_a', 'store_a')`)
+			color, scene, status, result_key)
+		VALUES ('job', 'tenant_a', 'store_a', 'mockup', 'hash', 'design', 'old', 'front', 'Red', '', 'done', 'image'),
+			('worn', 'tenant_a', 'store_a', 'mockup', 'worn', 'design', 'old', 'front', 'Red', 'worn', 'done', 'i2'),
+			('print', 'tenant_a', 'store_a', 'print', 'print', 'design', 'old', 'front', '', '', 'done', 'file'),
+			('check', 'tenant_a', 'store_a', 'check', 'other', 'new', NULL, '', '', '', 'queued', '')`)
+	exec(t, db, `INSERT INTO revision_renders SELECT 'old', id, tenant_id, store_id FROM render_jobs
+		WHERE kind <> 'check'`)
 
 	require.NoError(t, migrations.Apply(t.Context(), db.DB, "postgres"))
-	revision, err := repo.GetRevision(t.Context(), scopeA, "old")
+	migrated, err := repo.GetRevision(t.Context(), scopeA, "old")
 	require.NoError(t, err)
-	require.Len(t, revision.Placements, 1)
-	assert.Equal(t, art, revision.Placements[0].Art)
-	assert.Equal(t, "design", revision.Placements[0].DesignID)
-	renders, err := repo.RendersOf(t.Context(), []string{"old"})
+	require.Len(t, migrated.Placements, 1)
+	assert.Equal(t, art, migrated.Placements[0].Art)
+	assert.Equal(t, "design", migrated.Placements[0].DesignID)
+	renders, err = repo.RendersOf(t.Context(), []string{"old"})
 	require.NoError(t, err)
-	require.Len(t, renders["old"], 1)
-	assert.Equal(t, "image", renders["old"][0].ResultKey)
+	var images []string
+	for _, job := range renders["old"] {
+		images = append(images, strings.Join([]string{job.Kind, job.Side, job.View, job.ResultKey}, "|"))
+	}
+	assert.Equal(t, []string{"mockup||front|image", "mockup||front-worn|i2", "print|front||file"}, images)
 	job, err := repo.ClaimJob(t.Context(), lease)
 	require.NoError(t, err)
 	assert.Nil(t, job, "nothing is made again, and checks are gone")
+
+	template, err := repo.GetTemplate(t.Context(), "template")
+	require.NoError(t, err)
+	assert.Equal(t, []domain.TemplateSide{
+		{Name: "front", PrintWidthMM: 300, PrintHeightMM: 400, View: "front", Overlaps: []string{}},
+		{Name: "back", PrintWidthMM: 300, PrintHeightMM: 400, View: "back", Overlaps: []string{}},
+	}, template.Sides)
+	view := func(name, kind, files, side string, bases map[string]string) domain.TemplateView {
+		return domain.TemplateView{
+			Name: name, Kind: kind, ImageWidth: 100, ImageHeight: 100, Bases: bases,
+			Layers: domain.Layers{Base: files + "-base", Mask: files + "-mask", Shading: files + "-shading"},
+			Surfaces: []domain.Surface{{
+				Side: side, Mask: files + "-mask", Displacement: files + "-map", DisplacementPx: 3,
+				PrintCorners: newer.Views[0].Surfaces[0].PrintCorners,
+			}},
+		}
+	}
+	assert.Equal(t, []domain.TemplateView{
+		view("front", domain.ViewAngle, "front", "front", map[string]string{"Black": "front-dark"}),
+		view("back", domain.ViewAngle, "back", "back", map[string]string{}),
+		view("front-worn", domain.ViewScene, "worn", "front", map[string]string{"Black": "worn-dark"}),
+	}, template.Views)
 }

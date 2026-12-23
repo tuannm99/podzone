@@ -27,12 +27,7 @@ const testPhotoSize = 400
 
 var testArea = [4]domain.Point{{X: 140, Y: 96}, {X: 260, Y: 96}, {X: 260, Y: 256}, {X: 140, Y: 256}}
 
-func testSide(corners [4]domain.Point) domain.TemplateSide {
-	return domain.TemplateSide{
-		Name: "front", ImageWidth: testPhotoSize, ImageHeight: testPhotoSize,
-		PrintCorners: corners, PrintWidthMM: 300, PrintHeightMM: 400,
-	}
-}
+var testSide = domain.TemplateSide{Name: "front", PrintWidthMM: 300, PrintHeightMM: 400}
 
 // markedDesign is red with one blue quarter at the top left, so that a turn shows.
 func markedDesign(width, height int) *image.NRGBA {
@@ -49,20 +44,23 @@ func markedDesign(width, height int) *image.NRGBA {
 	return out
 }
 
-func plainInput(side domain.TemplateSide, design image.Image, placement domain.Placement) domain.MockupInput {
-	fill := func(c color.Color) image.Image {
-		out := image.NewRGBA(image.Rect(0, 0, testPhotoSize, testPhotoSize))
-		for y := range testPhotoSize {
-			for x := range testPhotoSize {
-				out.Set(x, y, c)
-			}
-		}
-		return out
-	}
-	return domain.MockupInput{
-		Side: side, Base: fill(color.White), Mask: fill(color.White), Shading: fill(color.White),
-		Displacement: fill(color.RGBA{R: 128, G: 128, B: 128, A: 255}),
+func filled(c color.Color) image.Image {
+	out := image.NewRGBA(image.Rect(0, 0, testPhotoSize, testPhotoSize))
+	draw.Draw(out, out.Rect, image.NewUniform(c), image.Point{}, draw.Src)
+	return out
+}
+
+func plainPrint(corners [4]domain.Point, design image.Image, placement domain.Placement) domain.PrintInput {
+	return domain.PrintInput{
+		Side: testSide, Surface: domain.Surface{Side: "front", PrintCorners: corners}, Mask: filled(color.White),
+		Displacement: filled(color.RGBA{R: 128, G: 128, B: 128, A: 255}),
 		Design:       design, Placement: placement,
+	}
+}
+
+func plainInput(prints ...domain.PrintInput) domain.MockupInput {
+	return domain.MockupInput{
+		Base: filled(color.White), Mask: filled(color.White), Shading: filled(color.White), Prints: prints,
 	}
 }
 
@@ -94,10 +92,9 @@ func TestMockupAndPrintFileShowTheSamePlacement(t *testing.T) {
 			{CenterXMM: 90, CenterYMM: 130, WidthMM: 120, RotationDegrees: 30},
 			{CenterXMM: 210, CenterYMM: 300, WidthMM: 100, RotationDegrees: -90},
 		} {
-			side := testSide(corners)
 			design := markedDesign(800, 400)
-			printed := New().Print(design, placement, side)
-			mockup, err := New().Mockup(plainInput(side, design, placement))
+			printed := New().Print(design, placement, testSide)
+			mockup, err := New().Mockup(plainInput(plainPrint(corners, design, placement)))
 			require.NoError(t, err)
 
 			// Where the middle of the blue quarter belongs, in millimeters.
@@ -151,7 +148,7 @@ func withoutEdge(source *image.RGBA, x, y int, u, v float64) color.RGBA {
 // Acceptance criterion 3.
 func TestPrintFile(t *testing.T) {
 	t.Parallel()
-	side := testSide(testArea)
+	side := testSide
 	side.PrintWidthMM, side.PrintHeightMM = 254, 127
 	// The design hangs over the right edge and is cut there.
 	placement := domain.Placement{CenterXMM: 254, CenterYMM: 63.5, WidthMM: 50.8}
@@ -177,12 +174,11 @@ func TestPrintFile(t *testing.T) {
 
 func TestMockupLayers(t *testing.T) {
 	t.Parallel()
-	side := testSide(testArea)
 	design := markedDesign(300, 400)
 	full := domain.Placement{CenterXMM: 150, CenterYMM: 200, WidthMM: 300}
 	inside := image.Pt(220, 220)
 
-	input := plainInput(side, design, full)
+	input := plainInput(plainPrint(testArea, design, full))
 	input.Tint = &[3]uint8{0, 128, 0}
 	mask := image.NewNRGBA(image.Rect(0, 0, testPhotoSize, testPhotoSize))
 	for y := range testPhotoSize {
@@ -190,7 +186,7 @@ func TestMockupLayers(t *testing.T) {
 			mask.SetNRGBA(x, y, color.NRGBA{R: 255, G: 255, B: 255, A: 255})
 		}
 	}
-	input.Mask = mask
+	input.Mask, input.Prints[0].Mask = mask, mask
 	shading := image.NewGray(image.Rect(0, 0, testPhotoSize, testPhotoSize))
 	for index := range shading.Pix {
 		shading.Pix[index] = 102
@@ -204,16 +200,15 @@ func TestMockupLayers(t *testing.T) {
 	assert.Equal(t, color.RGBA{R: 255, G: 255, B: 255, A: 255}, out.RGBAAt(250, 220), "design is cut at the mask")
 
 	// The map says 10 pixels to the right, so the design appears 10 pixels to the left.
-	input = plainInput(side, design, full)
-	side.DisplacementPx = 10
-	input.Side = side
+	input = plainInput(plainPrint(testArea, design, full))
+	input.Prints[0].Surface.DisplacementPx = 10
 	shifted := image.NewRGBA(image.Rect(0, 0, testPhotoSize, testPhotoSize))
 	for y := range testPhotoSize {
 		for x := range testPhotoSize {
 			shifted.SetRGBA(x, y, color.RGBA{R: 255, G: 128, A: 255})
 		}
 	}
-	input.Displacement = shifted
+	input.Prints[0].Displacement = shifted
 	out, err = New().Mockup(input)
 	require.NoError(t, err)
 	assert.True(t, isBlue(out.RGBAAt(132, 120)))
@@ -222,6 +217,65 @@ func TestMockupLayers(t *testing.T) {
 	input.Shading = image.NewGray(image.Rect(0, 0, 10, 10))
 	_, err = New().Mockup(input)
 	require.Error(t, err)
+}
+
+// Acceptance criterion 1 of slice 2 of PZEP-0028.
+func TestAPhotoShowsTwoPrints(t *testing.T) {
+	t.Parallel()
+	sleeve := [4]domain.Point{{X: 300, Y: 100}, {X: 360, Y: 100}, {X: 360, Y: 180}, {X: 300, Y: 180}}
+	full := domain.Placement{CenterXMM: 150, CenterYMM: 200, WidthMM: 300}
+	half := image.NewNRGBA(image.Rect(0, 0, testPhotoSize, testPhotoSize))
+	draw.Draw(half, image.Rect(0, 0, 330, testPhotoSize), image.Opaque, image.Point{}, draw.Src)
+	second := plainPrint(sleeve, markedDesign(300, 400), full)
+	second.Mask = half
+	input := plainInput(plainPrint(testArea, markedDesign(300, 400), full), second)
+	input.Tint = &[3]uint8{0, 128, 0}
+	out, err := New().Mockup(input)
+	require.NoError(t, err)
+	assert.True(t, isBlue(out.RGBAAt(150, 120)))
+	assert.True(t, isBlue(out.RGBAAt(310, 110)))
+	assert.True(t, isRed(out.RGBAAt(310, 170)))
+	assert.Equal(t, color.RGBA{G: 128, A: 255}, out.RGBAAt(280, 140), "one tint between them")
+	assert.Equal(t, color.RGBA{G: 128, A: 255}, out.RGBAAt(345, 140), "each print has a mask of its own")
+}
+
+// A close-up draws only what it shows, and that must be what the whole design has there.
+func TestACloseUpIsAPartOfTheDesign(t *testing.T) {
+	t.Parallel()
+	const zoom = 6
+	design := markedDesign(900, 1200)
+	placement := domain.Placement{CenterXMM: 140, CenterYMM: 190, WidthMM: 260, RotationDegrees: 20}
+	corners := testArea
+	for index := range corners {
+		corners[index].X = 200 + (corners[index].X-200)*zoom
+		corners[index].Y = 200 + (corners[index].Y-200)*zoom
+	}
+	shown := plainPrint(corners, design, placement)
+	closeUp, err := New().Mockup(plainInput(shown))
+	require.NoError(t, err)
+
+	printed := New().Print(design, placement, testSide)
+	different := 0
+	for y := range testPhotoSize {
+		for x := range testPhotoSize {
+			u := (float64(x) + 0.5 - corners[0].X) / (corners[1].X - corners[0].X)
+			v := (float64(y) + 0.5 - corners[0].Y) / (corners[3].Y - corners[0].Y)
+			ink := printed.RGBAAt(int(u*float64(printed.Rect.Dx())), int(v*float64(printed.Rect.Dy())))
+			got := closeUp.RGBAAt(x, y)
+			if isBlue(ink) != isBlue(got) || isRed(ink) != isRed(got) {
+				different++
+			}
+		}
+	}
+	assert.Less(t, different, 4*testPhotoSize, "only edges differ")
+	whole := flatSize(shown.Surface)
+	assert.Equal(t, image.Pt(120*zoom*3/2, 160*zoom*3/2), whole)
+
+	shown.Surface.PrintCorners[0].X -= 1e5
+	shown.Surface.PrintCorners[3].X -= 1e5
+	shown.Mask = image.NewNRGBA(image.Rect(0, 0, testPhotoSize, testPhotoSize))
+	_, err = New().Mockup(plainInput(shown))
+	require.NoError(t, err, "a print that does not show")
 }
 
 // The layers of the T-shirt, in the size that merchants get.
@@ -235,37 +289,40 @@ func shirtInput(t *testing.T) domain.MockupInput {
 		require.NoError(t, err)
 		return decoded
 	}
+	alpha := func(name string) image.Image {
+		gray := layer(name)
+		mask := image.NewNRGBA(gray.Bounds())
+		for y := range mask.Rect.Dy() {
+			for x := range mask.Rect.Dx() {
+				value, _, _, _ := gray.At(x, y).RGBA()
+				mask.SetNRGBA(x, y, color.NRGBA{A: uint8(value >> 8)})
+			}
+		}
+		return mask
+	}
 	var manifest struct {
-		Sides []struct {
-			DisplacementPx float64 `json:"displacementPx"`
-			PrintArea      struct {
-				Corners  [4]domain.Point `json:"corners"`
-				WidthMM  float64         `json:"widthMm"`
-				HeightMM float64         `json:"heightMm"`
-			} `json:"printArea"`
-		} `json:"sides"`
+		Views []struct {
+			Name     string `json:"name"`
+			Surfaces []struct {
+				Side           string          `json:"side"`
+				Corners        [4]domain.Point `json:"corners"`
+				DisplacementPx float64         `json:"displacementPx"`
+			} `json:"surfaces"`
+		} `json:"views"`
 	}
 	data, err := os.ReadFile(folder + "manifest.json")
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(data, &manifest))
-	front := manifest.Sides[0]
+	front := manifest.Views[0].Surfaces[0]
+	require.Equal(t, "front", front.Side)
 
-	gray := layer("front-mask.png")
-	mask := image.NewNRGBA(gray.Bounds())
-	for y := range mask.Rect.Dy() {
-		for x := range mask.Rect.Dx() {
-			value, _, _, _ := gray.At(x, y).RGBA()
-			mask.SetNRGBA(x, y, color.NRGBA{A: uint8(value >> 8)})
-		}
-	}
 	return domain.MockupInput{
-		Side: domain.TemplateSide{
-			Name: "front", ImageWidth: mask.Rect.Dx(), ImageHeight: mask.Rect.Dy(),
-			PrintCorners: front.PrintArea.Corners, DisplacementPx: front.DisplacementPx,
-			PrintWidthMM: front.PrintArea.WidthMM, PrintHeightMM: front.PrintArea.HeightMM,
-		},
-		Base: layer("front-base.jpg"), Mask: mask, Shading: layer("front-shading.jpg"),
-		Displacement: layer("front-displacement.png"),
+		Base: layer("front-base.jpg"), Mask: alpha("front-mask.png"), Shading: layer("front-shading.jpg"),
+		Prints: []domain.PrintInput{{
+			Side:    domain.TemplateSide{Name: "front", PrintWidthMM: 304.8, PrintHeightMM: 406.4},
+			Surface: domain.Surface{PrintCorners: front.Corners, DisplacementPx: front.DisplacementPx},
+			Mask:    alpha("front-front-area.png"), Displacement: layer("front-front-displacement.png"),
+		}},
 	}
 }
 
@@ -273,8 +330,8 @@ func TestMockupOfTheShirtLooksAsExpected(t *testing.T) {
 	t.Parallel()
 	input := shirtInput(t)
 	input.Tint = &[3]uint8{0xb3, 0x20, 0x2c}
-	input.Design = markedDesign(1200, 1200)
-	input.Placement = domain.Placement{CenterXMM: 152, CenterYMM: 175, WidthMM: 220, RotationDegrees: 12}
+	input.Prints[0].Design = markedDesign(1200, 1200)
+	input.Prints[0].Placement = domain.Placement{CenterXMM: 152, CenterYMM: 175, WidthMM: 220, RotationDegrees: 12}
 	full, err := New().Mockup(input)
 	require.NoError(t, err)
 	out := image.NewRGBA(image.Rect(0, 0, testPhotoSize, testPhotoSize))
@@ -302,9 +359,9 @@ func TestMockupOfTheShirtLooksAsExpected(t *testing.T) {
 
 func TestPreviewIsEnough(t *testing.T) {
 	t.Parallel()
-	side := testSide(testArea)
+	surface := domain.Surface{PrintCorners: testArea}
 	placement := domain.Placement{WidthMM: 300, Art: domain.Art{Width: 5000, PreviewWidth: 2000}}
-	assert.True(t, PreviewIsEnough(placement, side))
-	side.PrintCorners = [4]domain.Point{{}, {X: 2000}, {X: 2000, Y: 2000}, {Y: 2000}}
-	assert.False(t, PreviewIsEnough(placement, side))
+	assert.True(t, PreviewIsEnough(placement, testSide, surface))
+	surface.PrintCorners = [4]domain.Point{{}, {X: 2000}, {X: 2000, Y: 2000}, {Y: 2000}}
+	assert.False(t, PreviewIsEnough(placement, testSide, surface))
 }

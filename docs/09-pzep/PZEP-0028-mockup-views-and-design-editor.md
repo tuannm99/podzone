@@ -3,7 +3,7 @@
 ## Status
 Implementing. Approved by the project owner on 2026-12-23.
 
-Slice 1 is built. The other slices are not.
+Slices 1 and 2 are built. The other slices are not.
 
 ## Date
 2026-12-23
@@ -63,13 +63,22 @@ left sleeve. Today a scene belongs to one side, so the model changes:
 
 - A template has **views**. A view has a base photo, photos of colors, a kind (`angle`,
   `detail`, `scene`) and one or more **surfaces**.
-- A surface is the part of a view that shows one print place: corners, mask, shading,
-  displacement. The renderer runs its present steps once for each surface.
+- A surface is the part of a view that shows one print place: corners, mask,
+  displacement. The renderer tints the photo once and puts ink on each surface. Shading belongs
+  to the view, since the light falls on the photo as a whole.
 - The photo that the editor uses, and scenes, become views with one surface. Old template
   versions stay readable, so old revisions render as before.
 - `print all around` of the mug is another place than `left` and `right`. Places name what
   they overlap, and a revision cannot use two that overlap.
 
+### As Built
+- The sleeve hem of the T-shirt is seen in the photo of the sleeve and has none of its own.
+- A close-up enlarges the print area far beyond the photo. The renderer draws only the part that
+  shows, so memory stays the same.
+- The largest shift of the new photos is below the limit of 100 pixels, so the limit stays and no
+  place needs more than one quad.
+
+### Which Views Are Made
 A person chooses which views Generate makes. Main photos and one scene are chosen at first.
 A T-shirt in six colors with every view would be about 60 images, too many to make each
 time. Approval needs the main photo of each printed place in every color, the print files,
@@ -255,7 +264,7 @@ Database `mockup`:
 | `mockup_template_views`, `mockup_view_surfaces` | new; existing sides and scenes are copied into them |
 | `design_placements` | keys, size and SHA-256 of the copied art. The design id stays as a plain text, since it is a part of the hash by which old images are found |
 | `render_jobs` | `view` |
-| `designs` | not used any more; dropped by a migration of slice 2, after the move |
+| `designs` | not used any more. A later migration drops it: an environment may skip slice 1, and `design-admin move-designs` must still read it |
 
 Guest sessions need no table: the token is signed and carries its end. Files that a draft
 uses are not deleted by the cleanup.
@@ -362,9 +371,6 @@ SRS-MOCKUP-001 would say:
 | AC-12: Mockup away: drafts still save; Design away: approval still works | 1, 3 | E2E |
 
 ## Risks
-- A sleeve seen from the side bends more than today's 100 pixels. Slice 2 measures this first;
-  the limit may rise, or strongly curved places get more than one quad.
-- The new photos may add about 35 MB to the 26 MB in `deployments/mockup-templates`.
 - Large documents on weak computers. The editor works on previews and uses full files only
   for the export.
 

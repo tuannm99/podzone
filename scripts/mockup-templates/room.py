@@ -1,6 +1,7 @@
 """The poster in a frame above a sideboard. room.py size"""
 
 from props import *
+from places import Panel
 
 size = int(sys.argv[1])
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -60,4 +61,4 @@ sc.world.node_tree.nodes["Background"].inputs[1].default_value = 0.42
 out = "out/poster/front-room"
 os.makedirs("out/poster", exist_ok=True)
 l, t = 0.5 - PW / W / 2, 0.5 - PH / W / 2
-product_layers(sc, sheet, out, size, (l, t, 1 - l, 1 - t), smooth=1 / 110, bright=90)
+product_layers(sc, sheet, out, size, {"front": Panel((l, t, 1 - l, 1 - t), "front")}, smooth=1 / 110, bright=90)

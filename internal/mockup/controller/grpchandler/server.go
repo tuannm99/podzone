@@ -165,7 +165,7 @@ func (s *Server) RenderRevision(
 	if err != nil {
 		return nil, err
 	}
-	revision, err := s.usecase.RenderRevision(ctx, scope, req.Id, req.Colors)
+	revision, err := s.usecase.RenderRevision(ctx, scope, req.Id, req.Colors, req.Views)
 	return s.revision(ctx, revision, err)
 }
 
@@ -215,41 +215,56 @@ func (s *Server) template(ctx context.Context, template domain.Template) (*pbmoc
 		Id: template.ID, Key: template.Key, Version: int32(template.Version), Name: template.Name,
 		ProductType: template.ProductType,
 	}
+	urls := make(map[string]map[string]string, len(template.Colors))
+	for _, color := range template.Colors {
+		urls[color.Name] = map[string]string{}
+		out.Colors = append(out.Colors, &pbmockupv1.TemplateColor{
+			Name: color.Name, Hex: color.Hex, BaseUrls: urls[color.Name],
+		})
+	}
 	for _, side := range template.Sides {
+		view, _ := template.View(side.View)
+		surface, _ := view.Surface(side.Name)
 		converted := &pbmockupv1.TemplateSide{
-			Name: side.Name, ImageWidth: int32(side.ImageWidth), ImageHeight: int32(side.ImageHeight),
+			Name: side.Name, ImageWidth: int32(view.ImageWidth), ImageHeight: int32(view.ImageHeight),
 			PrintWidthMm: side.PrintWidthMM, PrintHeightMm: side.PrintHeightMM,
-			DisplacementPx: side.DisplacementPx,
+			DisplacementPx: surface.DisplacementPx, MainView: side.View, Overlaps: side.Overlaps,
 		}
-		for _, corner := range side.PrintCorners {
+		for _, corner := range surface.PrintCorners {
 			converted.PrintCorners = append(converted.PrintCorners, &pbmockupv1.Point{X: corner.X, Y: corner.Y})
 		}
 		for _, layer := range []struct {
 			key string
 			out *string
 		}{
-			{side.Layers.Base, &converted.BaseUrl},
-			{side.Layers.Mask, &converted.MaskUrl},
-			{side.Layers.Shading, &converted.ShadingUrl},
-			{side.Layers.Displacement, &converted.DisplacementUrl},
+			{view.Layers.Base, &converted.BaseUrl},
+			{view.Layers.Mask, &converted.ProductMaskUrl},
+			{view.Layers.Shading, &converted.ShadingUrl},
+			{surface.Mask, &converted.MaskUrl},
+			{surface.Displacement, &converted.DisplacementUrl},
 		} {
 			var err error
 			if *layer.out, err = s.objects.DownloadURL(ctx, layer.key, ""); err != nil {
 				return nil, err
 			}
 		}
-		out.Sides = append(out.Sides, converted)
-	}
-	for _, color := range template.Colors {
-		converted := &pbmockupv1.TemplateColor{Name: color.Name, Hex: color.Hex, BaseUrls: map[string]string{}}
-		for side, key := range color.Bases {
+		for color, key := range view.Bases {
 			url, err := s.objects.DownloadURL(ctx, key, "")
 			if err != nil {
 				return nil, err
 			}
-			converted.BaseUrls[side] = url
+			if colorURLs, ok := urls[color]; ok {
+				colorURLs[side.Name] = url
+			}
 		}
-		out.Colors = append(out.Colors, converted)
+		out.Sides = append(out.Sides, converted)
+	}
+	for _, view := range template.Views {
+		converted := &pbmockupv1.TemplateView{Name: view.Name, Kind: view.Kind}
+		for _, surface := range view.Surfaces {
+			converted.Sides = append(converted.Sides, surface.Side)
+		}
+		out.Views = append(out.Views, converted)
 	}
 	return out, nil
 }
@@ -283,7 +298,7 @@ func (s *Server) revision(
 	}
 	for _, job := range revision.Renders {
 		converted := &pbmockupv1.Render{
-			Kind: job.Kind, Side: job.Side, Color: job.Color, Scene: job.Scene,
+			Kind: job.Kind, Side: job.Side, View: job.View, Color: job.Color,
 			Status: job.Status, Error: job.Error,
 		}
 		if job.Status == domain.JobDone {
@@ -301,11 +316,7 @@ func (s *Server) renderURL(ctx context.Context, job domain.Job) (string, error) 
 		return s.objects.DownloadURL(ctx, job.ResultKey, "print-"+job.Side+".png")
 	}
 	color := strings.ReplaceAll(strings.ToLower(job.Color), " ", "-")
-	photo := job.Side
-	if job.Scene != "" {
-		photo += "-" + job.Scene
-	}
-	return s.objects.DownloadURL(ctx, job.ResultKey, "mockup-"+photo+"-"+color+".jpg")
+	return s.objects.DownloadURL(ctx, job.ResultKey, "mockup-"+job.View+"-"+color+".jpg")
 }
 
 func (s *Server) statusOf(err error) error {

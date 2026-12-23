@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -23,61 +24,66 @@ type Template struct {
 	Source    string
 	License   string
 	Sides     []TemplateSide
+	Views     []TemplateView
 	Colors    []TemplateColor
 	CreatedAt time.Time
 }
 
+// TemplateSide is one place for a print, such as the front or a sleeve.
 type TemplateSide struct {
-	Name        string
-	ImageWidth  int
-	ImageHeight int
-	// PrintCorners are top left, top right, bottom right and bottom left, in pixels.
-	PrintCorners  [4]Point
+	Name          string
 	PrintWidthMM  float64
 	PrintHeightMM float64
-	Layers        Layers
+	// View is the photo that shows the whole place. The editor uses it, and it is always made.
+	View string
+	// Overlaps are places that cannot have a print at the same time.
+	Overlaps []string `json:",omitempty"`
+}
+
+const (
+	ViewAngle  = "angle"
+	ViewDetail = "detail"
+	ViewScene  = "scene"
+)
+
+// TemplateView is one photo. It may show several places, and a part of a place.
+type TemplateView struct {
+	Name        string
+	Kind        string
+	ImageWidth  int
+	ImageHeight int
+	Layers      Layers
+	// Bases are storage keys of photos used, by color, instead of tinting.
+	Bases    map[string]string
+	Surfaces []Surface
+}
+
+// Surface says where a photo shows a place.
+type Surface struct {
+	Side string
+	// PrintCorners are top left, top right, bottom right and bottom left, in pixels. They are
+	// outside the photo when it shows only a part.
+	PrintCorners [4]Point
+	// Mask is the storage key of the part that takes ink.
+	Mask string
+	// Displacement is the storage key of the map that bends the design.
+	Displacement string
 	// DisplacementPx is how far a full-strength value of the map moves the design.
 	DisplacementPx float64
-	// Scenes are more photos of this side. Templates without any keep their content hash.
-	Scenes []Scene `json:",omitempty"`
-}
-
-// Scene shows a side once more, such as worn or on a table. The print area has the
-// same size on the product and another place in the photo.
-type Scene struct {
-	Name           string   `json:"name"`
-	PrintCorners   [4]Point `json:"printCorners"`
-	Layers         Layers   `json:"layers"`
-	DisplacementPx float64  `json:"displacementPx"`
-	// Bases are storage keys of photos used, by color, instead of tinting.
-	Bases map[string]string `json:"bases"`
-}
-
-// In returns the side as the scene shows it.
-func (s TemplateSide) In(name string) (TemplateSide, Scene, bool) {
-	index := slices.IndexFunc(s.Scenes, func(scene Scene) bool { return scene.Name == name })
-	if index < 0 {
-		return TemplateSide{}, Scene{}, false
-	}
-	scene := s.Scenes[index]
-	s.PrintCorners, s.Layers, s.DisplacementPx = scene.PrintCorners, scene.Layers, scene.DisplacementPx
-	return s, scene, true
 }
 
 // Layers are storage keys.
 type Layers struct {
-	Base         string `json:"base"`
-	Mask         string `json:"mask"`
-	Shading      string `json:"shading"`
-	Displacement string `json:"displacement"`
+	Base string `json:"base"`
+	// Mask is the product, which a color tints.
+	Mask    string `json:"mask"`
+	Shading string `json:"shading"`
 }
 
 type TemplateColor struct {
 	Name string
 	// Hex tints the base photo, such as #1a1a1a.
 	Hex string
-	// Bases are storage keys of photos used, by side, instead of tinting.
-	Bases map[string]string
 }
 
 func (t Template) Side(name string) (TemplateSide, bool) {
@@ -86,6 +92,74 @@ func (t Template) Side(name string) (TemplateSide, bool) {
 		return TemplateSide{}, false
 	}
 	return t.Sides[index], true
+}
+
+func (t Template) View(name string) (TemplateView, bool) {
+	index := slices.IndexFunc(t.Views, func(view TemplateView) bool { return view.Name == name })
+	if index < 0 {
+		return TemplateView{}, false
+	}
+	return t.Views[index], true
+}
+
+func (v TemplateView) Surface(side string) (Surface, bool) {
+	index := slices.IndexFunc(v.Surfaces, func(surface Surface) bool { return surface.Side == side })
+	if index < 0 {
+		return Surface{}, false
+	}
+	return v.Surfaces[index], true
+}
+
+// Shows tells whether one of the prints of the revision is in the photo.
+func (v TemplateView) Shows(revision Revision) bool { return len(v.placements(revision)) > 0 }
+
+// placements are the prints that the photo shows, in the order of its surfaces.
+func (v TemplateView) placements(revision Revision) []Placement {
+	var out []Placement
+	for _, surface := range v.Surfaces {
+		if placement, ok := revision.Placement(surface.Side); ok {
+			out = append(out, placement)
+		}
+	}
+	return out
+}
+
+// ViewsFor returns the photos to make: those that show each print as a whole, and the chosen
+// ones. Without a choice it adds the first scene.
+func (t Template) ViewsFor(revision Revision, chosen []string) ([]TemplateView, error) {
+	main := t.MainViews(revision)
+	for _, name := range chosen {
+		view, ok := t.View(name)
+		if !ok {
+			return nil, &InvalidError{Message: fmt.Sprintf("the product has no view %q", name)}
+		}
+		if !view.Shows(revision) {
+			return nil, &InvalidError{Message: fmt.Sprintf("the view %q shows none of the designs", name)}
+		}
+	}
+	sceneAdded := false
+	var views []TemplateView
+	for _, view := range t.Views {
+		wanted := slices.Contains(main, view.Name) || slices.Contains(chosen, view.Name)
+		if len(chosen) == 0 && !sceneAdded && view.Kind == ViewScene && view.Shows(revision) {
+			wanted, sceneAdded = true, true
+		}
+		if wanted {
+			views = append(views, view)
+		}
+	}
+	return views, nil
+}
+
+// MainViews are the names of the photos that show each print of the revision as a whole.
+func (t Template) MainViews(revision Revision) []string {
+	var names []string
+	for _, placement := range revision.Placements {
+		if side, ok := t.Side(placement.Side); ok && !slices.Contains(names, side.View) {
+			names = append(names, side.View)
+		}
+	}
+	return names
 }
 
 // Color finds a color by name without regard to case.

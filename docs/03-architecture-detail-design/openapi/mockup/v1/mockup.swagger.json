@@ -288,6 +288,13 @@
             "type": "string"
           },
           "description": "Names of template colors. Print files do not depend on the color."
+        },
+        "views": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Views to make besides the main view of each side with a design. None means one scene."
         }
       }
     },
@@ -561,7 +568,8 @@
           "description": "mockup or print."
         },
         "side": {
-          "type": "string"
+          "type": "string",
+          "description": "Empty for mockups, which may show several sides."
         },
         "color": {
           "type": "string",
@@ -577,9 +585,9 @@
         "url": {
           "type": "string"
         },
-        "scene": {
+        "view": {
           "type": "string",
-          "description": "Such as worn or desk. Empty for print files and the photo that the editor shows."
+          "description": "The name of the photo, such as front or front-worn. Empty for print files."
         }
       }
     },
@@ -647,6 +655,13 @@
             "type": "object",
             "$ref": "#/definitions/mockupTemplateColor"
           }
+        },
+        "views": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/mockupTemplateView"
+          }
         }
       }
     },
@@ -704,7 +719,7 @@
         },
         "maskUrl": {
           "type": "string",
-          "description": "Opaque where the garment is."
+          "description": "Opaque where the side takes ink."
         },
         "shadingUrl": {
           "type": "string"
@@ -716,6 +731,41 @@
         "displacementPx": {
           "type": "number",
           "format": "double"
+        },
+        "productMaskUrl": {
+          "type": "string",
+          "description": "Opaque where the product is, which a color tints."
+        },
+        "mainView": {
+          "type": "string",
+          "description": "The name of the view that shows the side in the editor. It is always made."
+        },
+        "overlaps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Sides that cannot have a design at the same time."
+        }
+      },
+      "description": "A place for a print, such as front or left-sleeve. The photo is the one of its main view."
+    },
+    "mockupTemplateView": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "description": "angle, detail or scene."
+        },
+        "sides": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The sides that the photo shows."
         }
       }
     },

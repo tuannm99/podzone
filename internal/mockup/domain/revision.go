@@ -3,6 +3,7 @@ package domain
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 )
@@ -54,16 +55,23 @@ func NewRevision(
 		return nil, &InvalidError{Message: "place a design on at least one side"}
 	}
 	revision := &Revision{ID: id, Scope: scope, ProductID: productID, TemplateID: template.ID}
-	used := make(map[string]bool, len(placements))
+	used := make(map[string]TemplateSide, len(placements))
 	for _, placement := range placements {
 		side, ok := template.Side(placement.Side)
 		if !ok {
 			return nil, &InvalidError{Message: fmt.Sprintf("the product has no side %q", placement.Side)}
 		}
-		if used[side.Name] {
+		if _, ok := used[side.Name]; ok {
 			return nil, &InvalidError{Message: fmt.Sprintf("side %q has two designs", side.Name)}
 		}
-		used[side.Name] = true
+		for _, other := range used {
+			if slices.Contains(side.Overlaps, other.Name) || slices.Contains(other.Overlaps, side.Name) {
+				return nil, &InvalidError{Message: fmt.Sprintf(
+					"sides %q and %q share a part of the product; use one of them", side.Name, other.Name,
+				)}
+			}
+		}
+		used[side.Name] = side
 		if err := placement.check(side); err != nil {
 			return nil, err
 		}

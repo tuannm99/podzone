@@ -12,7 +12,7 @@ Keeps blank products with designs on them, and makes the mockup images and print
 
 ## Responsibilities
 
-- Templates: photos of blank products with their print areas and colors.
+- Templates: sides of blank products that can be printed, their colors, and photos (views).
 - Revisions: saved placements that never change, with their own copy of the art.
 - Rendering, in a separate worker.
 
@@ -76,64 +76,66 @@ CONFIG_PATH=deployments/docker/config/mockup.yml go run ./cmd/mockup-templates i
   "source": "who made the photos",
   "license": "why we may use them commercially",
   "sides": [
+    { "name": "front", "widthMm": 304.8, "heightMm": 406.4, "view": "front" },
+    { "name": "left-sleeve", "widthMm": 101.6, "heightMm": 101.6, "view": "left" }
+  ],
+  "views": [
     {
       "name": "front",
+      "kind": "angle",
       "base": "front-base.png",
       "mask": "front-mask.png",
       "shading": "front-shading.png",
-      "displacement": "front-displacement.png",
-      "displacementPx": 6,
-      "printArea": {
-        "corners": [
-          { "x": 700, "y": 480 }, { "x": 1300, "y": 480 },
-          { "x": 1300, "y": 1280 }, { "x": 700, "y": 1280 }
-        ],
-        "widthMm": 304.8,
-        "heightMm": 406.4
-      },
-      "scenes": [
+      "bases": { "Black": "front-dark.png" },
+      "surfaces": [
         {
-          "name": "worn",
-          "base": "front-worn-base.png",
-          "mask": "front-worn-mask.png",
-          "shading": "front-worn-shading.png",
-          "displacement": "front-worn-displacement.png",
-          "displacementPx": 12,
+          "side": "front",
           "corners": [
-            { "x": 760, "y": 560 }, { "x": 1240, "y": 560 },
-            { "x": 1240, "y": 1200 }, { "x": 760, "y": 1200 }
+            { "x": 700, "y": 480 }, { "x": 1300, "y": 480 },
+            { "x": 1300, "y": 1280 }, { "x": 700, "y": 1280 }
           ],
-          "bases": { "Black": "front-worn-dark.png" }
+          "mask": "front-front-area.png",
+          "displacement": "front-front-displacement.png",
+          "displacementPx": 6
         }
       ]
-    }
+    },
+    { "name": "left", "kind": "angle", "...": "shows front and left-sleeve" }
   ],
   "colors": [
     { "name": "White", "hex": "#ffffff" },
-    { "name": "Black", "hex": "#1a1a1a", "bases": { "front": "front-dark.png" } }
+    { "name": "Black", "hex": "#1a1a1a" }
   ]
 }
 ```
 
+A **side** is a place for a print. `view` names its main view, which the editor shows and which
+is made for every print there. `overlaps` lists sides that share a part of the product, such as
+`left` and `around` of a mug; a revision cannot use both.
+
+A **view** is one photo. `kind` is `angle`, `detail` or `scene`.
+
 - All layers have 2000 x 2000 pixels.
-- `base` is the garment in a neutral color. A color tints it, unless it brings its own
-  photo in `bases`.
-- `mask` is opaque where the garment is.
-- `shading` is gray: white leaves the design as it is, darker is shadow.
+- `base` is the product in a neutral color. A color tints it where `mask` is white, unless
+  `bases` has a photo in that color.
+- `shading` is gray: white leaves the design as it is, darker is shadow. It is the same for all
+  surfaces, since the light falls on the photo as a whole.
+
+A **surface** says where the view shows a side.
+
+- `corners` are top left, top right, bottom right and bottom left of the print area. They are
+  outside the photo when it shows only a part.
+- `mask` is white where this side takes ink. A drawstring on the print is black.
 - `displacement` moves the design along folds: red is left to right, green is top to
-  bottom, 128 is no movement.
-- `corners` are top left, top right, bottom right and bottom left.
-- `scenes` are optional: more photos of the side. Each gives one more mockup in every color.
-  `corners` show the same print area in that photo, and `bases` name photos by color.
+  bottom, 128 is no movement. `displacementPx` is at most 100.
 
 The same content again changes nothing. Other content with the same key becomes a new
 version, and revisions keep the version they were made with.
 
 `import` takes several folders. `deployments/mockup-templates` has the six that Docker dev
 uses: T-shirt, sweatshirt, hoodie, tote bag, mug and poster. They are 3D renders of our own,
-made by `scripts/mockup-templates`, not photos. The print on the mug wraps around it.
-Each side has one scene: clothes worn by an invisible body, the bag on a peg, the mug on a
-desk, the poster in a room.
+made by `scripts/mockup-templates`, not photos. Clothes can also be printed on the sleeves,
+the T-shirt inside the neck and the hoodie on the hood; the mug on two sides or all around.
 
 ## Setup
 
@@ -197,6 +199,8 @@ order page downloads print files.
 
 - A change to what an image looks like needs a new renderer version in the job hash.
   Otherwise old images are returned.
+- A view with one print and the name of its side, alone or with `-` and more after it, keeps the
+  hash from before views existed (`mockupParts` in `domain/job.go`). Keep that rule.
 - `design/placement.ts` in the frontend and `domain/revision.go` have the same rules.
   Change both.
 - Do not log signed URLs.

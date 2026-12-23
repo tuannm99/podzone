@@ -85,12 +85,19 @@ type Renderer interface {
 }
 
 type MockupInput struct {
-	Side TemplateSide
 	Base image.Image
 	// Tint is nil when the base photo already has the color.
-	Tint         *[3]uint8
+	Tint    *[3]uint8
+	Mask    image.Image
+	Shading image.Image
+	Prints  []PrintInput
+}
+
+// PrintInput is one design on one place of the photo.
+type PrintInput struct {
+	Side         TemplateSide
+	Surface      Surface
 	Mask         image.Image
-	Shading      image.Image
 	Displacement image.Image
 	Design       image.Image
 	Placement    Placement

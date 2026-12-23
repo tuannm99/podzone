@@ -35,7 +35,7 @@
                   [attr.aria-pressed]="item.name === side()"
                   (click)="side.set(item.name)"
                 >
-                  {{ humanize(item.name) }}
+                  {{ humanize(words(item.name)) }}
                 </button>
               }
             </div>
@@ -88,7 +88,7 @@
             </label>
           }
 
-          <h2 class="page__section-title">{{ humanize(side()) }}</h2>
+          <h2 class="page__section-title">{{ humanize(words(side())) }}</h2>
           @if (placed(); as current) {
             <p class="page__note design-panel__name">{{ current.design.name }}</p>
             <div class="page__fields">
@@ -145,6 +145,11 @@
                 <p class="page__note">{{ print.dpi }} DPI. Good for printing.</p>
               }
             }
+          } @else if (conflicts()) {
+            <p class="page__note" role="status">
+              This place shares a part of the product with: {{ conflicts() }}. Remove the design
+              there to print here.
+            </p>
           } @else {
             <p class="page__note">Nothing is printed on this side.</p>
           }
@@ -157,7 +162,7 @@
               <app-button
                 variant="stroked"
                 [loading]="designs.busy() === 'upload'"
-                [disabled]="readOnly()"
+                [disabled]="readOnly() || !!conflicts()"
                 (buttonClick)="file.click()"
                 >Upload PNG</app-button
               >
@@ -204,7 +209,7 @@
                       <button
                         type="button"
                         class="design-panel__design"
-                        [disabled]="readOnly() || item.status !== 'ready'"
+                        [disabled]="readOnly() || !!conflicts() || item.status !== 'ready'"
                         [attr.aria-pressed]="item.id === placed()?.placement?.designId"
                         [title]="item.error || item.name"
                         (click)="designs.place(side(), item)"
@@ -302,6 +307,22 @@
         @if (designs.canEdit() && !approved() && isPlaced()) {
           <p class="page__note">{{ cannotGenerate() || cannotApprove() }}</p>
         }
+        @if (designs.canEdit() && isPlaced()) {
+          <fieldset class="design-panel__views" [disabled]="readOnly()">
+            <legend class="page__note">Photos to make in every color of the product</legend>
+            @for (view of designs.views(); track view.name) {
+              <label class="design-panel__view">
+                <input
+                  type="checkbox"
+                  [checked]="view.chosen"
+                  [disabled]="view.fixed"
+                  (change)="designs.chooseView(view.name, $any($event.target).checked)"
+                />
+                {{ humanize(words(view.name)) }}
+              </label>
+            }
+          </fieldset>
+        }
         @if (designs.pending() > 0) {
           <app-loading-inline
             [label]="
@@ -317,23 +338,20 @@
         @if (renders().total === 0) {
           <app-empty-block
             title="No images yet"
-            copy="Generate makes mockups in every color of the product and one print file for each side."
+            copy="Generate makes the chosen photos in every color of the product and one print file for each side."
           />
         } @else {
           @if (designs.dirty()) {
             <p class="page__note">These images show the placement before your last changes.</p>
           }
           <ul class="design-panel__mockups">
-            @for (
-              render of renders().mockups;
-              track render.side + '/' + render.scene + '/' + render.color
-            ) {
+            @for (render of renders().mockups; track render.view + '/' + render.color) {
               <li class="design-panel__mockup">
                 @if (render.url) {
                   <a [href]="render.url" rel="noopener">
                     <img
                       [src]="render.url"
-                      [alt]="'Mockup of the ' + sceneOf(render) + ' in ' + render.color"
+                      [alt]="'Mockup ' + words(render.view) + ' in ' + render.color"
                     />
                   </a>
                 } @else {
@@ -346,7 +364,7 @@
                     }
                   </div>
                 }
-                <span>{{ render.color }}, {{ sceneOf(render) }}</span>
+                <span>{{ render.color }}, {{ words(render.view) }}</span>
               </li>
             }
           </ul>
@@ -354,11 +372,11 @@
             @for (render of renders().prints; track render.side) {
               @if (render.status === 'done') {
                 <app-button variant="stroked" (buttonClick)="onDownload(render.side)"
-                  >Print file: {{ render.side }}</app-button
+                  >Print file: {{ words(render.side) }}</app-button
                 >
               } @else {
                 <span class="page__note"
-                  >Print file {{ render.side }}: {{ humanize(render.status) }}
+                  >Print file {{ words(render.side) }}: {{ humanize(render.status) }}
                   {{ render.error }}</span
                 >
               }

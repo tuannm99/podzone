@@ -60,6 +60,8 @@ export class DesignPanel {
   protected readonly fields = FIELDS;
   protected readonly humanize = humanize;
   protected readonly tones = RENDER_TONES;
+  // Such as `left sleeve`.
+  protected readonly words = (name: string) => name.replaceAll('-', ' ');
   protected readonly failure = signal('');
 
   protected readonly readOnly = computed(() => !this.designs.canEdit() || !!this.designs.busy());
@@ -77,6 +79,9 @@ export class DesignPanel {
     this.designs.template()?.colors.find((item) => item.name === this.colorName()),
   );
   protected readonly placed = computed(() => this.designs.sides()[this.side()]);
+  protected readonly conflicts = computed(() =>
+    this.designs.conflicts(this.side()).map(this.words).join(' and '),
+  );
   protected readonly isPlaced = computed(() => Object.keys(this.designs.sides()).length > 0);
 
   // How the print will look, for the side that is shown.
@@ -98,14 +103,12 @@ export class DesignPanel {
     for (const { placement, design } of sides) {
       const side = template.sides.find((item) => item.name === placement.side);
       if (side && coverage(placement, design, side) === 'outside') {
-        return `The design on the ${side.name} is outside the print area.`;
+        return `The design on the ${this.words(side.name)} is outside the print area.`;
       }
     }
     return '';
   });
 
-  protected readonly sceneOf = (render: Render) =>
-    [render.side, render.scene].filter(Boolean).join(', ');
   protected readonly renders = computed(() => {
     const all = this.designs.revision()?.renders ?? [];
     return {

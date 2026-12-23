@@ -1,4 +1,5 @@
 from garment import *
+from places import save_surfaces
 
 
 def image(name, a):
@@ -11,7 +12,7 @@ def image(name, a):
     return im
 
 
-def fabric(name, h, c, scale, art=None, rough=0.95, sheen=0.3):
+def fabric(name, h, c, scale, rough=0.95, sheen=0.3):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -29,16 +30,6 @@ def fabric(name, h, c, scale, art=None, rough=0.95, sheen=0.3):
     bu.inputs["Strength"].default_value = 1
     nt.links.new(t.outputs["Color"], bu.inputs["Height"])
     nt.links.new(bu.outputs["Normal"], b.inputs["Normal"])
-    if art is not None:  # a label in a color of its own
-        q = nt.nodes.new("ShaderNodeTexImage")
-        q.image = image(name + "-art", art)
-        x = nt.nodes.new("ShaderNodeMix")
-        x.data_type = "RGBA"
-        x.name = "art"
-        x.inputs[6].default_value = (*([c] * 3), 1)
-        x.inputs[7].default_value = (0.42, 0.42, 0.43, 1)
-        nt.links.new(q.outputs["Color"], x.inputs[0])
-        nt.links.new(x.outputs[2], b.inputs["Base Color"])
     return m
 
 
@@ -201,65 +192,20 @@ def data_pass(sc, ob, out, size):
     return px
 
 
-def quad(uvc, area):
-    """corners of the picture that show the corners of the print area best"""
-    n = uvc.shape[0]
-    yy, xx = np.mgrid[0:n, 0:n] + 0.5
-    cov = uvc[..., 2] > 0.999
-    u, v = uvc[..., 0], 1 - uvc[..., 1]
-    l, t, r, b = area
-    k = cov & (u > l) & (u < r) & (v > t) & (v < b)
-    A = np.c_[u[k], v[k], np.ones(k.sum())]
-    X = np.linalg.lstsq(A, np.c_[xx[k], yy[k]], rcond=None)[0]
-    c = np.array([(l, t, 1), (r, t, 1), (r, b, 1), (l, b, 1)]) @ X
-    return c, X, k
-
-
-def layers(uvc, area, pad=0.03, smooth=1 / 110):
-    n = uvc.shape[0]
-    c, X, _ = quad(uvc, area)
-    yy, xx = np.mgrid[0:n, 0:n] + 0.5
-    u, v = uvc[..., 0], 1 - uvc[..., 1]
-    l, t, r, b = area
-    inarea = (u > l - 0.01) & (u < r + 0.01) & (v > t - 0.01) & (v < b + 0.01)
-    u, v = u.clip(l - 0.01, r + 0.01), v.clip(t - 0.01, b + 0.01)  # nothing is printed further out
-    # where a pixel would be if the cloth were flat, minus where it is
-    dx = u * X[0, 0] + v * X[1, 0] + X[2, 0] - xx
-    dy = u * X[0, 1] + v * X[1, 1] + X[2, 1] - yy
-    near = (
-        ndimage.binary_erosion((uvc[..., 2] > 0.999) & (uvc[..., 0] > 0.01), iterations=2)
-        & (xx > c[:, 0].min() - pad * n)
-        & (xx < c[:, 0].max() + pad * n)
-        & (yy > c[:, 1].min() - pad * n)
-        & (yy < c[:, 1].max() + pad * n)
-    )
-    dx, dy = [
-        ndimage.gaussian_filter(np.where(near, d, 0), n * smooth)
-        / np.maximum(ndimage.gaussian_filter(near.astype(float), n * smooth), 1e-3)
-        * near
-        for d in (dx, dy)
-    ]
-    inarea &= near
-    m = max(1.0, np.abs(dx[inarea]).max(), np.abs(dy[inarea]).max())
-    d = np.dstack(
-        [np.clip(np.round(128 + q / m * 127), 1, 255) for q in (dx, dy)] + [np.full((n, n), 128)]
-    ).astype(np.uint8)
-    return c, d, float(m)
-
-
-def product_layers(sc, ob, out, size, area, smooth, bright):
+def product_layers(sc, ob, out, size, places, smooth, bright):
     """all layers of a product without folds, where the light on the product is the light on the ink"""
     sc.render.image_settings.file_format = "PNG"
     uvc = data_pass(sc, ob, out + ".exr", size)
-    corners, moves, px = layers(uvc, area, smooth=smooth)
-    Image.fromarray(moves).save(out + "-displacement.png")
-    Image.fromarray(np.uint8(np.round(uvc[..., 2].clip(0, 1) * 255))).save(out + "-mask.png")
-    json.dump({"corners": corners.round(1).tolist(), "px": px}, open(out + ".json", "w"))
-    print("shift", px, corners.round().tolist())
+    printed = save_surfaces(uvc, places, out, smooth=smooth)
+    save_cover(uvc, out)
     shot(sc, out + "-white.png")
     white = np.asarray(Image.open(out + "-white.png").convert("L")).astype(float)
-    ref = np.percentile(white[quad(uvc, area)[2]], bright)
+    ref = np.percentile(white[printed], bright)
     Image.fromarray(np.uint8((white / ref * 255).clip(0, 255))).save(out + "-shading.png")
+
+
+def save_cover(uvc, out):
+    Image.fromarray(np.uint8(np.round(uvc[..., 2].clip(0, 1) * 255))).save(out + "-mask.png")
 
 
 def ink_light(white, cover, area, fold=2.2, thread=1.3, middle=0.90):
@@ -274,6 +220,41 @@ def ink_light(white, cover, area, fold=2.2, thread=1.3, middle=0.90):
     ref = np.median(low[area])
     light = middle * (np.maximum(low, 1) / ref) ** fold * (white / np.maximum(low, 1)) ** thread
     return np.uint8(np.where(cover, light, middle).clip(0.25, 1) * 255)
+
+
+def dress(ob, g, d):
+    """the fabric of a garment; d is where its height maps are"""
+    ob.data.materials.clear()
+    for n in ("top", "under"):
+        ob.data.materials.append(fabric(n, np.load(d + "-" + n + ".npy").astype(np.float32), 0.82, g.bump))
+    ob.data.materials[1].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (
+        *([0.6 if getattr(g, "hood", 0) else 0.78] * 3),
+        1,
+    )
+    side_of = np.empty(len(ob.data.loops) * 2)
+    ob.data.uv_layers["pattern"].data.foreach_get("uv", side_of)
+    ob.data.polygons.foreach_set("material_index", (side_of[::6] > 1.5).astype(int))  # clear() reset them
+
+
+def photograph(sc, ob, extra, uvc, places, out, back=False):
+    """a garment in white and in black, with the layers for its prints"""
+    printed = save_surfaces(uvc, places, out, back)
+    save_cover(uvc, out)
+    shot(sc, out + "-white.png")
+    w = np.asarray(Image.open(out + "-white.png").convert("L")).astype(float)
+    ref = np.percentile(w[printed], 80)
+    Image.fromarray(ink_light(w, uvc[..., 2], printed)).save(out + "-shading.png")
+    for x in [*ob.data.materials, *extra]:
+        b = x.node_tree.nodes["Principled BSDF"]
+        b.inputs["Base Color"].default_value = (0.017, 0.017, 0.019, 1)
+        b.inputs["Sheen Weight"].default_value = 0.22
+    shot(sc, out + "-dark.png")
+    D = np.asarray(Image.open(out + "-dark.png").convert("RGB")).astype(float)
+    M = uvc[..., 2:].clip(0, 1)
+    L = (w / ref)[..., None]
+    Image.fromarray(np.uint8((D * (1 - M) + M * D * 1.12 * np.clip(L, 0, 1.12) ** 3.2).clip(0, 255))).save(
+        out + "-dark.png"
+    )
 
 
 def cords(ob, lines, thick, radius=0.017):

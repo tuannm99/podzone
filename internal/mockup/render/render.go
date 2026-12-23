@@ -37,14 +37,18 @@ func PrintSize(side domain.TemplateSide) image.Point {
 
 // Print draws the design at its place on a transparent print area.
 func (Renderer) Print(design image.Image, placement domain.Placement, side domain.TemplateSide) *image.RGBA {
-	return placeFlat(design, placement, side, PrintSize(side))
+	size := PrintSize(side)
+	return placeFlat(design, placement, side, size, image.Rectangle{Max: size})
 }
 
+// placeFlat draws a part of the print area, which has the given size as a whole. The origin of
+// the result is the corner of the part.
 func placeFlat(
 	design image.Image,
 	placement domain.Placement,
 	side domain.TemplateSide,
 	size image.Point,
+	part image.Rectangle,
 ) *image.RGBA {
 	bounds := design.Bounds()
 	width, height := float64(bounds.Dx()), float64(bounds.Dy())
@@ -58,11 +62,11 @@ func placeFlat(
 	c, d := sin*mmPerPixel, cos*mmPerPixel
 	matrix := f64.Aff3{
 		a * pixelsPerMMX, b * pixelsPerMMX,
-		(placement.CenterXMM - a*width/2 - b*height/2) * pixelsPerMMX,
+		(placement.CenterXMM-a*width/2-b*height/2)*pixelsPerMMX - float64(part.Min.X),
 		c * pixelsPerMMY, d * pixelsPerMMY,
-		(placement.CenterYMM - c*width/2 - d*height/2) * pixelsPerMMY,
+		(placement.CenterYMM-c*width/2-d*height/2)*pixelsPerMMY - float64(part.Min.Y),
 	}
-	out := image.NewRGBA(image.Rectangle{Max: size})
+	out := image.NewRGBA(image.Rectangle{Max: part.Size()})
 	transform(out, matrix, design, draw.CatmullRom)
 	return out
 }
@@ -88,68 +92,149 @@ func inRows(rows int, work func(from, to int)) {
 	group.Wait()
 }
 
-// Mockup puts the design on the photo: tint, place, bend, shade, cut.
+// Mockup tints the product and puts the designs on it.
 func (Renderer) Mockup(input domain.MockupInput) (*image.RGBA, error) {
-	side := input.Side
 	out := cloneRGBA(input.Base)
 	size := out.Rect.Size()
-	layers := []image.Image{input.Mask, input.Shading, input.Displacement}
+	layers := []image.Image{input.Mask, input.Shading}
+	for _, print := range input.Prints {
+		layers = append(layers, print.Mask, print.Displacement)
+	}
 	for _, layer := range layers {
 		if layer.Bounds().Size() != size {
 			return nil, errors.New("the layers of the template have different sizes")
 		}
 	}
-	toArea, err := quadToUnitSquare(side.PrintCorners)
-	if err != nil {
-		return nil, err
+	if input.Tint != nil {
+		tint(out, toRGBA(input.Mask), *input.Tint)
 	}
-	mask, shading, displacement := toRGBA(input.Mask), toRGBA(input.Shading), toRGBA(input.Displacement)
-	flat := placeFlat(input.Design, input.Placement, side, flatSize(side))
-	flatWidth, flatHeight := float64(flat.Rect.Dx()), float64(flat.Rect.Dy())
-
-	inRows(size.Y, func(from, to int) {
-		for y := from; y < to; y++ {
-			for x := range size.X {
-				at := out.PixOffset(x, y)
-				garment := float64(mask.Pix[at+3]) / 255
-				if garment == 0 {
-					continue
-				}
-				pixel := out.Pix[at : at+3 : at+3]
-				if input.Tint != nil {
-					for channel, tint := range input.Tint {
-						value := float64(pixel[channel])
-						pixel[channel] = toByte(value * (1 - garment + garment*float64(tint)/255))
-					}
-				}
-				shiftX := (float64(displacement.Pix[at]) - 128) / 127 * side.DisplacementPx
-				shiftY := (float64(displacement.Pix[at+1]) - 128) / 127 * side.DisplacementPx
-				u, v := toArea.apply(float64(x)+0.5+shiftX, float64(y)+0.5+shiftY)
-				ink := sample(flat, u*flatWidth, v*flatHeight)
-				if ink[3] == 0 {
-					continue
-				}
-				light := float64(shading.Pix[at]) / 255
-				for channel := range pixel {
-					behind := float64(pixel[channel]) * (1 - ink[3]/255*garment)
-					pixel[channel] = toByte(behind + ink[channel]*light*garment)
-				}
-			}
+	shading := toRGBA(input.Shading)
+	for _, print := range input.Prints {
+		if err := ink(out, shading, print); err != nil {
+			return nil, err
 		}
-	})
+	}
 	return out, nil
 }
 
-func flatSize(side domain.TemplateSide) image.Point {
-	corners := side.PrintCorners
+func tint(out *image.RGBA, mask *image.RGBA, color [3]uint8) {
+	eachPixel(out.Rect.Size(), func(x, y int) {
+		at := out.PixOffset(x, y)
+		garment := float64(mask.Pix[at+3]) / 255
+		if garment == 0 {
+			return
+		}
+		for channel, tint := range color {
+			value := float64(out.Pix[at+channel])
+			out.Pix[at+channel] = toByte(value * (1 - garment + garment*float64(tint)/255))
+		}
+	})
+}
+
+// ink puts one design on the photo: place, bend, shade, cut.
+func ink(out *image.RGBA, shading *image.RGBA, print domain.PrintInput) error {
+	surface := print.Surface
+	toArea, err := quadToUnitSquare(surface.PrintCorners)
+	if err != nil {
+		return err
+	}
+	mask, displacement := toRGBA(print.Mask), toRGBA(print.Displacement)
+	whole := flatSize(surface)
+	// place finds the point of the flat design that a pixel shows.
+	place := func(x, y int) (float64, float64) {
+		at := displacement.PixOffset(x, y)
+		shiftX := (float64(displacement.Pix[at]) - 128) / 127 * surface.DisplacementPx
+		shiftY := (float64(displacement.Pix[at+1]) - 128) / 127 * surface.DisplacementPx
+		u, v := toArea.apply(float64(x)+0.5+shiftX, float64(y)+0.5+shiftY)
+		return u * float64(whole.X), v * float64(whole.Y)
+	}
+	part := image.Rectangle{Max: whole}
+	if !inside(surface.PrintCorners, out.Rect.Size()) {
+		// A close-up enlarges the print area far beyond the photo.
+		part = part.Intersect(visiblePart(mask, place))
+	}
+	if part.Empty() {
+		return nil
+	}
+	flat := placeFlat(print.Design, print.Placement, print.Side, whole, part)
+	left, top := float64(part.Min.X), float64(part.Min.Y)
+
+	eachPixel(out.Rect.Size(), func(x, y int) {
+		at := out.PixOffset(x, y)
+		garment := float64(mask.Pix[at+3]) / 255
+		if garment == 0 {
+			return
+		}
+		flatX, flatY := place(x, y)
+		ink := sample(flat, flatX-left, flatY-top)
+		if ink[3] == 0 {
+			return
+		}
+		pixel := out.Pix[at : at+3 : at+3]
+		light := float64(shading.Pix[at]) / 255
+		for channel := range pixel {
+			behind := float64(pixel[channel]) * (1 - ink[3]/255*garment)
+			pixel[channel] = toByte(behind + ink[channel]*light*garment)
+		}
+	})
+	return nil
+}
+
+func inside(corners [4]domain.Point, size image.Point) bool {
+	for _, corner := range corners {
+		if corner.X < 0 || corner.Y < 0 || corner.X > float64(size.X) || corner.Y > float64(size.Y) {
+			return false
+		}
+	}
+	return true
+}
+
+// visiblePart is the box around all points that the mask lets through.
+func visiblePart(mask *image.RGBA, place func(x, y int) (float64, float64)) image.Rectangle {
+	var (
+		mutex sync.Mutex
+		part  image.Rectangle
+	)
+	inRows(mask.Rect.Dy(), func(from, to int) {
+		var band image.Rectangle
+		for y := from; y < to; y++ {
+			for x := range mask.Rect.Dx() {
+				if mask.Pix[mask.PixOffset(x, y)+3] == 0 {
+					continue
+				}
+				flatX, flatY := place(x, y)
+				at := image.Pt(int(math.Floor(flatX)), int(math.Floor(flatY)))
+				// One more on each side, because sample reads between pixels.
+				band = band.Union(image.Rectangle{Min: at.Sub(image.Pt(1, 1)), Max: at.Add(image.Pt(2, 2))})
+			}
+		}
+		mutex.Lock()
+		defer mutex.Unlock()
+		part = part.Union(band)
+	})
+	return part
+}
+
+func eachPixel(size image.Point, work func(x, y int)) {
+	inRows(size.Y, func(from, to int) {
+		for y := from; y < to; y++ {
+			for x := range size.X {
+				work(x, y)
+			}
+		}
+	})
+}
+
+func flatSize(surface domain.Surface) image.Point {
+	corners := surface.PrintCorners
 	width := max(distance(corners[0], corners[1]), distance(corners[3], corners[2]))
 	height := max(distance(corners[0], corners[3]), distance(corners[1], corners[2]))
 	return image.Pt(int(math.Ceil(width*flatOversampling)), int(math.Ceil(height*flatOversampling)))
 }
 
 // PreviewIsEnough tells whether a mockup may use the preview instead of the original.
-func PreviewIsEnough(placement domain.Placement, side domain.TemplateSide) bool {
-	needed := placement.WidthMM / side.PrintWidthMM * float64(flatSize(side).X)
+func PreviewIsEnough(placement domain.Placement, side domain.TemplateSide, surface domain.Surface) bool {
+	needed := placement.WidthMM / side.PrintWidthMM * float64(flatSize(surface).X)
 	return placement.Art.PreviewWidth == placement.Art.Width || float64(placement.Art.PreviewWidth) >= needed
 }
 

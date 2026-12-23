@@ -20,7 +20,12 @@ request names `tenant_id` and `store_id`.
   show a revision. `design_id` only says where the art came from.
 - `RenderRevision` starts missing images and retries failed ones. Repeating it is
   harmless.
-- A mockup of another photo of a side names it in `scene`, which is empty otherwise.
+- `RenderRevision` always makes the main view of each side with a design. `views` adds others;
+  without it, the first scene that shows a design is added. A view that shows none is refused.
+- A `Render` has a `view` when it is a mockup, and a `side` when it is a print file. A mockup may
+  show several sides.
+- `TemplateSide` has the layers of its main view, for the editor. `Template.views` only names the
+  views and what they show.
 - There are no events. The client asks again while jobs run.
 - `CheckRevision` keeps the images of a revision that passes, so it needs permission to
   change.
@@ -29,7 +34,7 @@ request names `tenant_id` and `store_id`.
 
 | Code | When |
 |---|---|
-| `InvalidArgument` | not allowed values, placement outside the print area |
+| `InvalidArgument` | not allowed values, placement outside the print area, two sides that overlap, a view that is unknown or shows no design |
 | `FailedPrecondition` | print files not ready, color not in the template |
 | `ResourceExhausted` | 200 jobs of the workspace wait already |
 | `NotFound` | also for ids of another workspace or store |
@@ -50,7 +55,7 @@ sequenceDiagram
     Merchant->>D: CreateRevision(placements with design ids)
     D->>M: CreateRevision(placements with art)
     M->>S: copy the art
-    Merchant->>M: RenderRevision(colors)
+    Merchant->>M: RenderRevision(colors, views)
     W->>S: read layers and art, store images
     Merchant->>M: GetRevision until all are done
     Merchant->>BO: approveProductDesign(product, revision)

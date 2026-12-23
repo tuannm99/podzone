@@ -43,11 +43,17 @@ export class MockupApiService {
     return send(this.http.get<Revision>(`${BASE}/revisions/${encodeURIComponent(id)}`, { params }));
   }
 
-  renderRevision(scope: StoreScope, id: string, colors: string[]): Promise<Revision> {
+  renderRevision(
+    scope: StoreScope,
+    id: string,
+    colors: string[],
+    views: string[],
+  ): Promise<Revision> {
     return send(
       this.http.post<Revision>(`${BASE}/revisions/${encodeURIComponent(id)}:render`, {
         ...scope,
         colors,
+        views,
       }),
     );
   }

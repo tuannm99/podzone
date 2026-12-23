@@ -150,17 +150,9 @@ func (w *Worker) render(ctx context.Context, job domain.Job) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	placement, ok := revision.Placement(job.Side)
-	if !ok {
-		return "", fmt.Errorf("revision has no side %q", job.Side)
-	}
 	template, err := w.repo.GetTemplate(ctx, revision.TemplateID)
 	if err != nil {
 		return "", err
-	}
-	side, ok := template.Side(job.Side)
-	if !ok {
-		return "", fmt.Errorf("template has no side %q", job.Side)
 	}
 
 	var (
@@ -170,9 +162,9 @@ func (w *Worker) render(ctx context.Context, job domain.Job) (string, error) {
 	)
 	if job.Kind == domain.JobPrint {
 		contentType = "image/png"
-		result, encoded, err = w.printFile(ctx, placement, side)
+		result, encoded, err = w.printFile(ctx, *revision, *template, job.Side)
 	} else {
-		result, encoded, err = w.mockup(ctx, placement, *template, side, job.Color, job.Scene)
+		result, encoded, err = w.mockup(ctx, *revision, *template, job.View, job.Color)
 	}
 	if err != nil {
 		return "", err
@@ -186,9 +178,15 @@ func (w *Worker) render(ctx context.Context, job domain.Job) (string, error) {
 
 func (w *Worker) printFile(
 	ctx context.Context,
-	placement domain.Placement,
-	side domain.TemplateSide,
+	revision domain.Revision,
+	template domain.Template,
+	sideName string,
 ) (*image.RGBA, []byte, error) {
+	placement, placed := revision.Placement(sideName)
+	side, known := template.Side(sideName)
+	if !placed || !known {
+		return nil, nil, fmt.Errorf("revision or template has no side %q", sideName)
+	}
 	source, err := w.art(ctx, placement.Art.Key)
 	if err != nil {
 		return nil, nil, err
@@ -200,57 +198,76 @@ func (w *Worker) printFile(
 
 func (w *Worker) mockup(
 	ctx context.Context,
-	placement domain.Placement,
+	revision domain.Revision,
 	template domain.Template,
-	side domain.TemplateSide,
+	viewName string,
 	colorName string,
-	sceneName string,
 ) (*image.RGBA, []byte, error) {
 	color, ok := template.Color(colorName)
 	if !ok {
 		return nil, nil, fmt.Errorf("template has no color %q", colorName)
 	}
-	baseKey := color.Bases[side.Name]
-	if sceneName != "" {
-		var scene domain.Scene
-		if side, scene, ok = side.In(sceneName); !ok {
-			return nil, nil, fmt.Errorf("template has no scene %q", sceneName)
-		}
-		baseKey = scene.Bases[color.Name]
+	view, ok := template.View(viewName)
+	if !ok {
+		return nil, nil, fmt.Errorf("template has no view %q", viewName)
 	}
-	input := domain.MockupInput{Side: side, Placement: placement}
+	var input domain.MockupInput
+	baseKey := view.Bases[color.Name]
 	if baseKey == "" {
-		baseKey = side.Layers.Base
+		baseKey = view.Layers.Base
 		tint, err := parseHex(color.Hex)
 		if err != nil {
 			return nil, nil, err
 		}
 		input.Tint = &tint
 	}
-	for _, layer := range []struct {
-		key string
-		out *image.Image
-	}{
-		{baseKey, &input.Base},
-		{side.Layers.Mask, &input.Mask},
-		{side.Layers.Shading, &input.Shading},
-		{side.Layers.Displacement, &input.Displacement},
-	} {
-		data, err := w.read(ctx, layer.key, maxLayerBytes)
+	// Places of a photo may share layers and art.
+	decoded := map[string]image.Image{}
+	load := func(key string, read func(context.Context, string) (image.Image, error)) (image.Image, error) {
+		if known, ok := decoded[key]; ok {
+			return known, nil
+		}
+		loaded, err := read(ctx, key)
 		if err != nil {
-			return nil, nil, fmt.Errorf("read template layer: %w", err)
+			return nil, err
 		}
-		if *layer.out, _, err = image.Decode(bytes.NewReader(data)); err != nil {
-			return nil, nil, fmt.Errorf("decode template layer: %w", err)
-		}
-	}
-	key := placement.Art.Key
-	if render.PreviewIsEnough(placement, side) {
-		key = placement.Art.PreviewKey
+		decoded[key] = loaded
+		return loaded, nil
 	}
 	var err error
-	if input.Design, err = w.art(ctx, key); err != nil {
+	if input.Base, err = load(baseKey, w.layer); err != nil {
 		return nil, nil, err
+	}
+	if input.Mask, err = load(view.Layers.Mask, w.layer); err != nil {
+		return nil, nil, err
+	}
+	if input.Shading, err = load(view.Layers.Shading, w.layer); err != nil {
+		return nil, nil, err
+	}
+	for _, surface := range view.Surfaces {
+		placement, ok := revision.Placement(surface.Side)
+		if !ok {
+			continue
+		}
+		side, ok := template.Side(surface.Side)
+		if !ok {
+			return nil, nil, fmt.Errorf("template has no side %q", surface.Side)
+		}
+		print := domain.PrintInput{Side: side, Surface: surface, Placement: placement}
+		if print.Mask, err = load(surface.Mask, w.layer); err != nil {
+			return nil, nil, err
+		}
+		if print.Displacement, err = load(surface.Displacement, w.layer); err != nil {
+			return nil, nil, err
+		}
+		key := placement.Art.Key
+		if render.PreviewIsEnough(placement, side, surface) {
+			key = placement.Art.PreviewKey
+		}
+		if print.Design, err = load(key, w.art); err != nil {
+			return nil, nil, err
+		}
+		input.Prints = append(input.Prints, print)
 	}
 	result, err := w.renderer.Mockup(input)
 	if err != nil {
@@ -258,6 +275,18 @@ func (w *Worker) mockup(
 	}
 	encoded, err := render.EncodeJPEG(result)
 	return result, encoded, err
+}
+
+func (w *Worker) layer(ctx context.Context, key string) (image.Image, error) {
+	data, err := w.read(ctx, key, maxLayerBytes)
+	if err != nil {
+		return nil, fmt.Errorf("read template layer: %w", err)
+	}
+	decoded, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("decode template layer: %w", err)
+	}
+	return decoded, nil
 }
 
 func (w *Worker) art(ctx context.Context, key string) (image.Image, error) {

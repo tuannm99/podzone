@@ -1,11 +1,20 @@
+from places import mug_places
 from props import *
 
-# mug.py left|right size [desk]: a cylinder seen a little from above, the print covers 3 x 3 inches of its front
-side, size = sys.argv[1], int(sys.argv[2])
-desk = "desk" in sys.argv[3:]
+# mug.py view size: a cylinder seen a little from above
+# view: where the handle is, in degrees to the right of the front; what the camera looks at, from where, its lens
+VIEWS = {
+    "left": (-76, (-0.17, 0, 0.93), (0, -9.2, 2.55), 98),
+    "right": (76, (0.17, 0, 0.93), (0, -9.2, 2.55), 98),
+    "front": (180, (0, 0, 0.93), (0, -9.2, 2.55), 98),
+    "above": (52, (0.12, 0, 0.98), (0, -6.6, 6.6), 104),
+}
+view, size = sys.argv[1], int(sys.argv[2])
+desk = view.endswith("-desk")
+handle, at, eye, lens = VIEWS[view.removesuffix("-desk")]
+s = 1 if handle > 0 else -1
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
-right = side == "right"
 R, H, T = 0.80, 1.86, 0.065
 N = 192
 prof = (
@@ -29,12 +38,13 @@ for i in range(N):
     for r, z in prof:
         V.append((r * math.sin(a), -r * math.cos(a), z))
 n = len(prof)
+RIM = 38  # from here on the profile is the inside, which has no print
 for i in range(N):
     j = (i + 1) % N
     for k in range(n - 1):
         F.append((i * n + k, j * n + k, j * n + k + 1, i * n + k + 1))
         UV += [
-            ((i + d) / N if (i + d) / N <= 0.5 or i < N // 2 else (i + d) / N - 1, prof[q][1])
+            ((i + d) / N if (i + d) / N <= 0.5 or i < N // 2 else (i + d) / N - 1, prof[q][1], k >= RIM)
             for d, q in ((0, k), (1, k), (1, k + 1), (0, k + 1))
         ]
 me = bpy.data.meshes.new("g")
@@ -49,8 +59,7 @@ arc = uv[:, 0] * L
 C = 0.96
 ONE = 3.0  # 3 units = the picture of the pattern
 l = me.uv_layers.new(name="pattern")
-l.data.foreach_set("uv", np.c_[0.5 + arc / ONE, 0.5 + (uv[:, 1] - C) / ONE].ravel())
-s = 1 if right else -1
+l.data.foreach_set("uv", np.c_[0.5 + arc / ONE + 2 * uv[:, 2], 0.5 + (uv[:, 1] - C) / ONE].ravel())
 cu = bpy.data.curves.new("h", "CURVE")
 cu.dimensions = "3D"
 cu.bevel_depth = 0.105
@@ -66,13 +75,13 @@ sp.bezier_points.add(2)
 for b, (p, h2) in zip(sp.bezier_points, pts):
     p, h2 = np.array(p), np.array(h2)
     h1 = 2 * p - h2
-    b.co = (s * p[0], 0, p[1])
-    b.handle_right = (s * h2[0], 0, h2[1])
-    b.handle_left = (s * h1[0], 0, h1[1])
-sp.bezier_points[1].handle_left = (s * (R + 0.56), 0, 1.36)
+    b.co = (p[0], 0, p[1])
+    b.handle_right = (h2[0], 0, h2[1])
+    b.handle_left = (h1[0], 0, h1[1])
+sp.bezier_points[1].handle_left = (R + 0.56, 0, 1.36)
 ha = bpy.data.objects.new("h", cu)
 ha.scale = (1, 0.82, 1)
-ha.rotation_euler = (0, 0, s * math.radians(-14))
+ha.rotation_euler = (0, 0, math.radians(handle - 90))
 sc.collection.objects.link(ha)
 ha["garment"] = 1
 
@@ -109,7 +118,7 @@ def table():
     fm.polygons.foreach_set("use_smooth", np.ones(k - 1, bool))
     sc.collection.objects.link(bpy.data.objects.new("floor", fm))
     setup(size, int(os.environ.get("SAMPLES", "32")))
-    camera((0, -9.2, 2.55), (s * 0.17, 0, 0.93), 98)
+    camera(eye, at, lens)
     light((-5.2, -2.6, 3.6), (0, 0, 0.9), (1.9, 4.2), 270)
     light((5.0, -1.2, 2.8), (0, 0, 0.9), (1.0, 3.6), 60)
     light((0, -1, 6.5), (0, 0, 0), (4, 3), 85)
@@ -145,12 +154,10 @@ def desk_by_a_window():
 
 
 (desk_by_a_window if desk else table)()
-out = "out/mug/" + side + ("-desk" if desk else "")
+out = "out/mug/" + view
 os.makedirs("out/mug", exist_ok=True)
-w = 0.75
-A = (0.5 - w / ONE, 0.5 - w / ONE, 0.5 + w / ONE, 0.5 + w / ONE)
 bpy.context.view_layer.update()
-product_layers(sc, ob, out, size, A, smooth=1 / 700, bright=80)
+product_layers(sc, ob, out, size, mug_places(handle), smooth=1 / 700, bright=80)
 # A tint would also darken the reflections, so every glaze has its own photo.
 for name, glaze in (
     ("dark", (0.012, 0.012, 0.013)),

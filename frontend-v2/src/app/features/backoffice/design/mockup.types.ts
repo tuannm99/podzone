@@ -3,6 +3,7 @@ import type { WirePageInfo } from '../../../shared/services/collection-types';
 
 export type Point = { x: number; y: number };
 
+// A place for a print, such as `front` or `left-sleeve`, with the photo in which it is edited.
 export type TemplateSide = {
   name: string;
   imageWidth: number;
@@ -12,11 +13,20 @@ export type TemplateSide = {
   printWidthMm: number;
   printHeightMm: number;
   baseUrl: string;
+  // Where the side takes ink.
   maskUrl: string;
+  // Where the product is, which a color tints.
+  productMaskUrl: string;
   shadingUrl: string;
   displacementUrl: string;
   displacementPx: number;
+  // The view with this photo. It is always made when the side has a design.
+  mainView: string;
+  // Sides that cannot have a design at the same time.
+  overlaps: string[];
 };
+
+export type TemplateView = { name: string; kind: 'angle' | 'detail' | 'scene'; sides: string[] };
 
 export type TemplateColor = {
   name: string;
@@ -31,6 +41,7 @@ export type Template = {
   productType: string;
   sides: TemplateSide[];
   colors: TemplateColor[];
+  views: TemplateView[];
 };
 
 export type TemplateCatalog = { templates: Template[]; warnDpi: number; minDpi: number };
@@ -54,9 +65,10 @@ export type Placement = {
 
 export type Render = {
   kind: 'mockup' | 'print';
+  // Only of a print file.
   side: string;
-  // Another photo of the side, such as `worn`; empty for the main one.
-  scene: string;
+  // Only of a mockup: the name of the photo.
+  view: string;
   color: string;
   status: 'queued' | 'running' | 'done' | 'failed';
   error: string;

@@ -81,6 +81,9 @@ must name the source and license of the photos; without them the import fails. A
 changed template is a new version, and old versions stay usable.
 
 ### Scenes
+> Replaced by views in [PZEP-0028](./PZEP-0028-mockup-views-and-design-editor.md): a photo may show
+> several sides, and a person chooses the photos.
+
 A side can have more photos, called scenes: a shirt as it is worn, a mug on a desk. A
 scene has its own layers and corners, and its own photos of dark colors. The size of the
 print area stays that of the side, so one placement fits every photo.
