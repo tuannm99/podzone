@@ -31,7 +31,7 @@ messaging:
   kafka:
     auth:
       topics:
-        enabled: false
+        enabled: true
         main_topics:
           - podzone.iam.events
         retry_attempts: [1, 2, 3, 4, 5]

@@ -7,8 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/bson/primitive"
+	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/tuannm99/podzone/pkg/collection"
 )
@@ -171,7 +170,7 @@ func buildInfrastructureCollection(
 ) (collection.Query, bson.M, bson.D, error) {
 	normalized := query.Normalize()
 	if search := strings.TrimSpace(normalized.Search); search != "" {
-		pattern := primitive.Regex{Pattern: regexp.QuoteMeta(search), Options: "i"}
+		pattern := bson.Regex{Pattern: regexp.QuoteMeta(search), Options: "i"}
 		searchClauses := make(bson.A, 0, len(searchFields))
 		for _, fieldName := range searchFields {
 			searchClauses = append(searchClauses, bson.M{fields[fieldName].path: pattern})
@@ -236,7 +235,7 @@ func infrastructureFilter(
 		if filter.Operator == collection.FilterStartsWith {
 			pattern = "^" + pattern
 		}
-		return bson.M{field.path: primitive.Regex{Pattern: pattern, Options: "i"}}, nil
+		return bson.M{field.path: bson.Regex{Pattern: pattern, Options: "i"}}, nil
 	}
 	values, err := convertInfrastructureValues(field, filter.Values)
 	if err != nil {

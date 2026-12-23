@@ -4,6 +4,10 @@ set -eu
 ADMIN_URL="${APISIX_ADMIN_URL:-http://apisix:9180/apisix/admin}"
 
 ADMIN_KEY="${APISIX_ADMIN_KEY:-edd1c9f034335f136f87ad84b625c8f1}"
+GRPC_GATEWAY_ADDR="${GRPC_GATEWAY_ADDR:-grpc-gateway:8080}"
+BACKOFFICE_ADDR="${BACKOFFICE_ADDR:-backoffice-service:8000}"
+ONBOARDING_ADDR="${ONBOARDING_ADDR:-onboarding-service:8800}"
+UI_ADDR="${UI_ADDR:-frontend:3000}"
 
 wait_for() {
   url="$1"
@@ -101,11 +105,11 @@ put_admin() {
 }
 
 wait_for_admin "$ADMIN_URL/routes" "APISIX admin"
-wait_for "http://grpc-gateway:8080/healthz" "gRPC gateway" 120
+wait_for "http://$GRPC_GATEWAY_ADDR/healthz" "gRPC gateway" 120
 
 # Backoffice /query only supports POST and requires auth at business level.
 # This check only verifies that the GraphQL HTTP endpoint is reachable.
-wait_for_graphql "http://backoffice-service:8000/query" "backoffice graphql" 120 || true
+wait_for_graphql "http://$BACKOFFICE_ADDR/query" "backoffice graphql" 120 || true
 
 # wait_for "http://frontend:3000" "ui podzone" 120
 
@@ -129,7 +133,7 @@ put_admin "services/100" '{
   "upstream": {
     "type": "roundrobin",
     "nodes": {
-      "grpc-gateway:8080": 1
+      "'"$GRPC_GATEWAY_ADDR"'": 1
     }
   }
 }'
@@ -140,7 +144,7 @@ put_admin "services/110" '{
     "type": "roundrobin",
 
     "nodes": {
-      "backoffice-service:8000": 1
+      "'"$BACKOFFICE_ADDR"'": 1
     }
   }
 }'
@@ -150,7 +154,17 @@ put_admin "services/120" '{
   "upstream": {
     "type": "roundrobin",
     "nodes": {
-      "frontend:3000": 1
+      "'"$UI_ADDR"'": 1
+    }
+  }
+}'
+
+put_admin "services/125" '{
+  "name": "podzone-onboarding",
+  "upstream": {
+    "type": "roundrobin",
+    "nodes": {
+      "'"$ONBOARDING_ADDR"'": 1
     }
   }
 }'
@@ -246,6 +260,13 @@ put_admin "routes/1015" '{
       "regex_uri": ["^/backoffice/graphql(.*)", "/query$1"]
     }
   }
+}'
+
+put_admin "routes/1018" '{
+  "name": "podzone-onboarding",
+  "uri": "/onboarding/v1/*",
+  "service_id": "125",
+  "plugin_config_id": "9000"
 }'
 
 put_admin "routes/1020" '{

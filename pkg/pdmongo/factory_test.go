@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/tuannm99/podzone/pkg/testkit"
 )
@@ -66,4 +67,22 @@ func TestNewMongoDbFromConfig_WithServer(t *testing.T) {
 	require.NoError(t, c.Ping(ctx, nil))
 
 	_ = c.Disconnect(context.Background())
+}
+
+func TestNewMongoDbFromConfig_ReadsNestedObjectsAsMaps(t *testing.T) {
+	client, err := NewMongoDbFromConfig(&Config{URI: testkit.MongoURI(t), ConnectTimeout: 2 * time.Second})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = client.Disconnect(context.Background()) })
+
+	coll := client.Database("test").Collection("nested")
+	_, err = coll.InsertOne(t.Context(), bson.M{
+		"_id": "a", "config": map[string]any{"pool": map[string]any{"size": "5"}},
+	})
+	require.NoError(t, err)
+
+	var doc struct {
+		Config map[string]any `bson:"config"`
+	}
+	require.NoError(t, coll.FindOne(t.Context(), bson.M{"_id": "a"}).Decode(&doc))
+	require.Equal(t, map[string]any{"pool": bson.M{"size": "5"}}, doc.Config)
 }

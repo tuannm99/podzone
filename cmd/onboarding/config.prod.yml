@@ -9,10 +9,6 @@ kv_store:
   database: onboarding
   collection: runtime_kv
 
-redis:
-  auth:
-    uri: '${REDIS_ONBOARDING_DSN}'
-
 mongo:
   onboarding:
     uri: '${MONGO_ONBOARDING_DSN}'
@@ -73,7 +69,7 @@ messaging:
   kafka:
     onboarding:
       topics:
-        enabled: false
+        enabled: true
         main_topics:
           - podzone.onboarding.events
         retry_attempts: [1, 2, 3, 4, 5]
@@ -96,5 +92,6 @@ kafka:
     tls:
       enabled: false
 
-grpc:
-  port: 50051
+http:
+  address: ':8080'
+  trusted_proxies: []

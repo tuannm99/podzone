@@ -4,8 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/bson/primitive"
+	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/tuannm99/podzone/pkg/collection"
 )
@@ -36,7 +35,7 @@ func TestBuildConnectionCollectionScopesSearchFilterAndSort(t *testing.T) {
 	require.Contains(t, clauses, bson.M{"deleted_at": nil})
 	require.Contains(t, clauses, bson.M{"infra_type": "postgres"})
 	search := clauses[2].(bson.M)["$or"].(bson.A)
-	require.Equal(t, primitive.Regex{Pattern: "primary\\.\\*", Options: "i"}, search[0].(bson.M)["infra_type"])
+	require.Equal(t, bson.Regex{Pattern: "primary\\.\\*", Options: "i"}, search[0].(bson.M)["infra_type"])
 }
 
 func TestBuildEventCollectionRejectsUnknownField(t *testing.T) {

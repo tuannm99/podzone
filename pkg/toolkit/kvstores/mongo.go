@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/tuannm99/podzone/pkg/pdlog"
-	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/mongo"
-	"go.mongodb.org/mongo-driver/mongo/options"
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 const mongoOperationTimeout = 5 * time.Second
@@ -102,7 +102,7 @@ func (s *MongoStore) Put(ctx context.Context, path string, value []byte) error {
 			"value":      append([]byte(nil), value...),
 			"updated_at": time.Now().UTC(),
 		}},
-		options.Update().SetUpsert(true),
+		options.UpdateOne().SetUpsert(true),
 	)
 	if err != nil {
 		return fmt.Errorf("put kv key %q: %w", path, err)

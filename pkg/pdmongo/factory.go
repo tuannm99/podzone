@@ -5,16 +5,18 @@ import (
 	"fmt"
 	"time"
 
-	"go.mongodb.org/mongo-driver/mongo"
-	"go.mongodb.org/mongo-driver/mongo/options"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 func NewMongoDbFromConfig(cfg *Config) (*mongo.Client, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), cfg.ConnectTimeout)
-	defer cancel()
-
-	clientOpts := options.Client().ApplyURI(cfg.URI)
-	client, err := mongo.Connect(ctx, clientOpts)
+	clientOpts := options.Client().ApplyURI(cfg.URI).
+		// Objects within a map[string]any are read as maps, not as lists of pairs.
+		SetBSONOptions(&options.BSONOptions{DefaultDocumentM: true})
+	if cfg.ConnectTimeout > 0 {
+		clientOpts.SetConnectTimeout(cfg.ConnectTimeout)
+	}
+	client, err := mongo.Connect(clientOpts)
 	if err != nil {
 		return nil, fmt.Errorf("pdmongo: connect failed: %w", err)
 	}

@@ -71,6 +71,15 @@ data:
       control:
         ip: "0.0.0.0"
         port: 9092
+    nginx_config:
+      http:
+        # The ingress runs in the cluster and passes the address of the visitor. The limit for guests
+        # counts by it.
+        real_ip_header: 'X-Real-IP'
+        real_ip_from:
+          - '127.0.0.1'
+          - 'unix:'
+          - '10.42.0.0/16'
     deployment:
       admin:
         allow_admin:

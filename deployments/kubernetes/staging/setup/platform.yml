@@ -1,0 +1,255 @@
+# Databases, tables, storage buckets and the products that we draw ourselves. Run it before the services
+# of a new version start; `make k8s-setup` does that. It can run again.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: platform-setup
+spec:
+  # Postgres and the storage may still be starting.
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      initContainers:
+        - name: databases
+          image: tuannm99/podzone-migrate:staging
+          imagePullPolicy: Always
+          command: ['/app/migrate']
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_PASSWORD
+            - name: PG_AUTH_DSN
+              value: 'postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres.default.svc.cluster.local:5432/auth?sslmode=disable'
+            - name: PG_IAM_DSN
+              value: 'postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres.default.svc.cluster.local:5432/iam?sslmode=disable'
+            - name: PG_PARTNER_DSN
+              value: 'postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres.default.svc.cluster.local:5432/partner?sslmode=disable'
+            - name: PG_MOCKUP_DSN
+              value: 'postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres.default.svc.cluster.local:5432/mockup?sslmode=disable'
+            - name: PG_DESIGN_DSN
+              value: 'postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres.default.svc.cluster.local:5432/design?sslmode=disable'
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '64Mi'
+            limits:
+              cpu: '1'
+              memory: '256Mi'
+        - name: mockup-bucket
+          image: tuannm99/podzone-mockup:staging
+          imagePullPolicy: Always
+          command: ['/app/mockup-templates', 'create-bucket']
+          env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: JWT_SECRET
+            - name: JWT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: JWT_KEY
+            - name: GUEST_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: GUEST_SECRET
+            - name: AUTH_GRPC_HOST
+              value: 'auth-service'
+            - name: AUTH_GRPC_PORT
+              value: '50051'
+            - name: IAM_GRPC_HOST
+              value: 'iam-service'
+            - name: IAM_GRPC_PORT
+              value: '50053'
+            - name: S3_ENDPOINT
+              value: 'http://seaweedfs.default.svc.cluster.local:8333'
+            # The address that browsers use. Signed links are for this host.
+            - name: S3_PUBLIC_ENDPOINT
+              value: 'http://s3.tuannm.uk'
+            - name: S3_REGION
+              value: 'us-east-1'
+            - name: S3_MOCKUP_BUCKET
+              value: 'podzone-mockup'
+            - name: S3_DESIGN_BUCKET
+              value: 'podzone-design'
+            - name: S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: S3_ACCESS_KEY
+            - name: S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: S3_SECRET_KEY
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_PASSWORD
+            - name: PG_MOCKUP_DSN
+              value: 'postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres.default.svc.cluster.local:5432/mockup?sslmode=disable'
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '64Mi'
+            limits:
+              cpu: '1'
+              memory: '256Mi'
+        - name: design-bucket
+          image: tuannm99/podzone-design:staging
+          imagePullPolicy: Always
+          command: ['/app/design-admin', 'create-bucket']
+          env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: JWT_SECRET
+            - name: JWT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: JWT_KEY
+            - name: GUEST_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: GUEST_SECRET
+            - name: AUTH_GRPC_HOST
+              value: 'auth-service'
+            - name: AUTH_GRPC_PORT
+              value: '50051'
+            - name: IAM_GRPC_HOST
+              value: 'iam-service'
+            - name: IAM_GRPC_PORT
+              value: '50053'
+            - name: MOCKUP_GRPC_HOST
+              value: 'mockup-service'
+            - name: MOCKUP_GRPC_PORT
+              value: '50055'
+            - name: S3_ENDPOINT
+              value: 'http://seaweedfs.default.svc.cluster.local:8333'
+            # The address that browsers use. Signed links are for this host.
+            - name: S3_PUBLIC_ENDPOINT
+              value: 'http://s3.tuannm.uk'
+            - name: S3_REGION
+              value: 'us-east-1'
+            - name: S3_MOCKUP_BUCKET
+              value: 'podzone-mockup'
+            - name: S3_DESIGN_BUCKET
+              value: 'podzone-design'
+            - name: S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: S3_ACCESS_KEY
+            - name: S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: S3_SECRET_KEY
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_PASSWORD
+            - name: PG_DESIGN_DSN
+              value: 'postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres.default.svc.cluster.local:5432/design?sslmode=disable'
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '64Mi'
+            limits:
+              cpu: '1'
+              memory: '256Mi'
+      containers:
+        - name: templates
+          image: tuannm99/podzone-mockup:staging
+          imagePullPolicy: Always
+          command: ['sh', '-c', '/app/mockup-templates import /app/templates/*/']
+          env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: JWT_SECRET
+            - name: JWT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: JWT_KEY
+            - name: GUEST_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: GUEST_SECRET
+            - name: AUTH_GRPC_HOST
+              value: 'auth-service'
+            - name: AUTH_GRPC_PORT
+              value: '50051'
+            - name: IAM_GRPC_HOST
+              value: 'iam-service'
+            - name: IAM_GRPC_PORT
+              value: '50053'
+            - name: S3_ENDPOINT
+              value: 'http://seaweedfs.default.svc.cluster.local:8333'
+            # The address that browsers use. Signed links are for this host.
+            - name: S3_PUBLIC_ENDPOINT
+              value: 'http://s3.tuannm.uk'
+            - name: S3_REGION
+              value: 'us-east-1'
+            - name: S3_MOCKUP_BUCKET
+              value: 'podzone-mockup'
+            - name: S3_DESIGN_BUCKET
+              value: 'podzone-design'
+            - name: S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: S3_ACCESS_KEY
+            - name: S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: global-secrets
+                  key: S3_SECRET_KEY
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_PASSWORD
+            - name: PG_MOCKUP_DSN
+              value: 'postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres.default.svc.cluster.local:5432/mockup?sslmode=disable'
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '64Mi'
+            limits:
+              cpu: '1'
+              memory: '1Gi'

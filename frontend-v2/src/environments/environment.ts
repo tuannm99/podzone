@@ -1,8 +1,9 @@
+// The gateway serves the web app and the APIs on the same host.
 export const environment = {
   production: true,
-  apiBaseUrl: 'http://localhost:8080',
+  apiBaseUrl: '/api',
   // Through APISIX, which limits what the public can call.
-  edgeApiUrl: 'http://localhost:9080/api',
-  onboardingApiUrl: 'http://localhost:8800',
-  graphqlApiUrl: 'http://localhost:9080/backoffice/graphql',
+  edgeApiUrl: '/api',
+  onboardingApiUrl: '',
+  graphqlApiUrl: '/backoffice/graphql',
 };
