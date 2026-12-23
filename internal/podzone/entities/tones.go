@@ -1,0 +1,40 @@
+package entities
+
+import "github.com/metap-org/metap/pkg/metadata"
+
+// Colors of a badge in the web app.
+const (
+	good    = "success"
+	caution = "warning"
+	bad     = "destructive"
+	quiet   = "outline"
+)
+
+// tones says which values a list should make easy to see. Any other value has a neutral color.
+var tones = map[string]map[string]map[string]string{
+	Stores:   {Status: {Active: good, Draft: quiet}},
+	Partners: {Status: {Active: good}},
+	Products: {Status: {Active: good, Draft: quiet}},
+	Variants: {Status: {Active: good}},
+	Orders: {
+		Status: {"needs_attention": bad, "queued": quiet, "partially_shipped": caution, "shipped": good},
+	},
+	Fulfillments: {
+		Status:             {"routing_blocked": bad, "queued": quiet, "shipped": good},
+		"issueStatus":      {"open": caution, "escalated": bad, "resolved": good},
+		"shipmentStatus":   {"awaiting_label": quiet, "delivered": good, "delivery_issue": bad},
+		"settlementStatus": {"pending": quiet, "paid": good, "disputed": bad},
+	},
+}
+
+func init() {
+	for entity, fields := range tones {
+		metadata.SubmitFieldDisplayHints(entity, func() []metadata.FieldDisplayHint {
+			hints := make([]metadata.FieldDisplayHint, 0, len(fields))
+			for field, byValue := range fields {
+				hints = append(hints, metadata.FieldDisplayHint{Field: field, EnumTones: byValue})
+			}
+			return hints
+		})
+	}
+}

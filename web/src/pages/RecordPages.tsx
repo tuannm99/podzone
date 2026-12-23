@@ -2,11 +2,28 @@ import {
   GeneratedForm,
   GeneratedList,
   RecordWorkspace,
+  useCanAccessEntity,
   useNavigationAdapter,
+  useRecord,
+  useRecords,
 } from "@metap/platform-ui";
-import { useParams } from "react-router-dom";
+import { buttonVariants, Spinner } from "@metap/ui";
+import type { ComponentType } from "react";
+import { Navigate, useParams, useSearchParams } from "react-router-dom";
+import { FulfillmentPage } from "../orders/FulfillmentPage";
+import { OrderPage } from "../orders/OrderPage";
+import { PlaceOrderPage } from "../orders/PlaceOrderPage";
+import { useText } from "../useText";
 
-/** The screens that platform-ui makes from the metadata of an entity. */
+/** The screens that platform-ui makes from the metadata of an entity, and those of our own. */
+
+/** Entities that change through actions only, with the page of a record where there is one. */
+const BY_ACTIONS: Record<string, ComponentType<{ id: string }> | null> = {
+  "pod.orders": OrderPage,
+  "pod.fulfillments": FulfillmentPage,
+  "pod.order_lines": null,
+  "pod.order_contacts": null,
+};
 
 function useRecordParams() {
   const { entity = "", id = "" } = useParams();
@@ -17,22 +34,67 @@ function useRecordParams() {
 
 export function RecordListPage() {
   const { entity } = useRecordParams();
-  return <GeneratedList key={entity} entityName={entity} />;
+  return (
+    <GeneratedList
+      key={entity}
+      entityName={entity}
+      readOnly={entity in BY_ACTIONS}
+      actions={entity === "pod.orders" ? <NewOrderLink /> : undefined}
+    />
+  );
+}
+
+function NewOrderLink() {
+  const text = useText();
+  const nav = useNavigationAdapter();
+  if (!useCanAccessEntity("pod.orders", "create")) return null;
+  return (
+    <nav.Link to={nav.toNewRecord("pod.orders")} className={buttonVariants({ variant: "default" })}>
+      {text("newOrder")}
+    </nav.Link>
+  );
 }
 
 export function RecordPage() {
   const { entity, id } = useRecordParams();
-  return <RecordWorkspace key={id} entityName={entity} id={id} />;
+  const Page = BY_ACTIONS[entity];
+  return Page ? (
+    <Page key={id} id={id} />
+  ) : (
+    <RecordWorkspace key={id} entityName={entity} id={id} />
+  );
 }
 
 export function NewRecordPage() {
   const { entity } = useRecordParams();
+  const [params] = useSearchParams();
   const nav = useNavigationAdapter();
+  // A tab of a product links here with its id.
+  const productId = entity === "pod.variants" ? (params.get("productId") ?? undefined) : undefined;
+  const product = useRecord("pod.products", productId);
+  const isProduct = entity === "pod.products";
+  const stores = useRecords("pod.stores", {}, 2, isProduct);
+
+  if (entity === "pod.orders") return <PlaceOrderPage />;
+  if (entity in BY_ACTIONS) return <Navigate to={nav.toRecordList(entity)} replace />;
+  if (product.isLoading || stores.isLoading) return <Spinner />;
+
+  let defaults: Record<string, unknown> | undefined;
+  if (product.data) defaults = { productId, storeId: product.data.data.storeId };
+  else if (isProduct && stores.data?.length === 1) defaults = { storeId: stores.data[0]?.id };
   return (
     <GeneratedForm
       key={entity}
       entityName={entity}
-      onSaved={(record) => nav.navigate(nav.toRecordDetail(entity, record.id))}
+      defaults={defaults}
+      hiddenFields={product.data ? ["storeId"] : undefined}
+      onSaved={(record) =>
+        nav.navigate(
+          productId
+            ? `${nav.toRecordDetail("pod.products", productId)}?tab=variants`
+            : nav.toRecordDetail(entity, record.id),
+        )
+      }
     />
   );
 }
@@ -40,6 +102,7 @@ export function NewRecordPage() {
 export function EditRecordPage() {
   const { entity, id } = useRecordParams();
   const nav = useNavigationAdapter();
+  if (entity in BY_ACTIONS) return <Navigate to={nav.toRecordDetail(entity, id)} replace />;
   return (
     <GeneratedForm
       key={id}

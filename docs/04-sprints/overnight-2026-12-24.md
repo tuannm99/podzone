@@ -10,7 +10,7 @@ The owner asked for work without questions until 9:00 (UTC+7), with each decisio
 | 1 | Fix the three gaps for workspaces with an address of their own | done, [metap 195](https://github.com/metap-org/metap/pull/195), [platform-ui 44](https://github.com/metap-org/platform-ui/pull/44) |
 | 2 | Step C, catalog: products and variants on metap | done |
 | 3 | Step C, orders: order, lines, routing, exceptions, shipments, settlement as records and actions | done |
-| 4 | Screens for 2 and 3 in `web/` | |
+| 4 | Screens for 2 and 3 in `web/` | done |
 | 5 | Docs and a report | |
 
 ## Decisions
@@ -29,3 +29,6 @@ The owner asked for work without questions until 9:00 (UTC+7), with each decisio
 | 10 | Changing many fulfillments at once, the activity feed and the note list of the old Backoffice are left out | The history of each record shows who changed what. Many at once can come when somebody needs it |
 | 11 | The design of a product is not on the order line yet | Designs come with the design service in step D |
 | 12 | A new product with another status than draft is refused by our guard | metap takes any first status. That is right for an import, so metap stays as it is |
+| 13 | A product takes up to 200 variants, not 250 | metap gives at most 200 records at once. The order form and the check of prices need all of them |
+| 14 | A dialog for actions, names for values, and a form that starts with values went into `platform-ui`, not into `web/` | Each product on metap needs them |
+| 15 | The sentences that say why a partner was chosen stay in English in the Vietnamese app | They are stored with the order. A translation needs codes with values instead of sentences |
