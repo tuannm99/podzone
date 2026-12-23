@@ -228,6 +228,7 @@ func TestARoleReachesItsOwnStoreOnly(t *testing.T) {
 		// Tested on the policies themselves in TestTheRolesOfProductsAndOrders.
 		entities.Products: nil, entities.Variants: nil, entities.Orders: nil,
 		entities.OrderContacts: nil, entities.OrderLines: nil, entities.Fulfillments: nil,
+		entities.Pictures: nil, entities.Designs: nil, entities.Revisions: nil, entities.Images: nil,
 	}
 	for _, entity := range w.registry.Definitions() {
 		expected, known := tested[entity.Name]
@@ -332,6 +333,10 @@ func TestTheRolesOfProductsAndOrders(t *testing.T) {
 		entities.Orders:        {"store_manager": "rcu", "designer": "r", "operator": "rcu", "viewer": "r"},
 		entities.OrderLines:    {"store_manager": "rcu", "designer": "r", "operator": "rcu", "viewer": "r"},
 		entities.Fulfillments:  {"store_manager": "rcu", "designer": "r", "operator": "rcu", "viewer": "r"},
+		entities.Pictures:      {"store_manager": "rcu", "designer": "rcu", "operator": "r", "viewer": "r"},
+		entities.Designs:       {"store_manager": "rcu", "designer": "rcu", "operator": "r", "viewer": "r"},
+		entities.Revisions:     {"store_manager": "rcu", "designer": "rcu", "operator": "r", "viewer": "r"},
+		entities.Images:        {"store_manager": "rcu", "designer": "rcu", "operator": "r", "viewer": "r"},
 		entities.OrderContacts: {"store_manager": "rc", "designer": "", "operator": "rc", "viewer": ""},
 	} {
 		people := map[string]*permission.RequestContext{roles.Member: w.person([]string{roles.Member}, uuid.Nil)}

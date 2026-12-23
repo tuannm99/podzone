@@ -201,6 +201,8 @@ func OrderLineEntity() metadata.EntityDefinition {
 			amount("unitPrice", "Price").Require(),
 			amount("unitBaseCost", "Base cost"),
 			amount("discount", "Discount").Require(),
+			// What to print. Empty when the product had no approved design at the time of the order.
+			SameStoreRef(RevisionField, "Design", Revisions, "title").Index(),
 		},
 		ListViews: []metadata.EntityListView{{
 			Name: "default", Label: "Order lines",

@@ -13,11 +13,13 @@ import base64
 import json
 import os
 import re
+import struct
 import sys
 import time
 import urllib.error
 import urllib.request
 import uuid
+import zlib
 
 BASE = os.environ.get("BASE_URL", "http://localhost:8090")
 MAIL = os.environ.get("MAILPIT_URL", "http://localhost:8026")
@@ -267,6 +269,93 @@ status, got = act(path, "ship", {"shipmentStatus": "in_transit", "carrier": "DHL
 check("the order is shipped", status == 200 and got["data"]["orderStatus"] == "shipped", (status, got))
 status, got = act(path, "advance", who=token_b)
 check("B cannot touch it", status in (403, 404), (status, got))
+
+
+def png(size):
+    """A blue square."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    head = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
+    rows = (b"\0" + b"\0\0\xff\xff" * size) * size
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
+def file(url, data=None):
+    """Uses a link to the storage as a browser does: without a login."""
+    ask = urllib.request.Request(url, data, {"Content-Type": "image/png"} if data else {}, method="PUT" if data else "GET")
+    try:
+        with urllib.request.urlopen(ask, timeout=20) as answer:
+            return answer.status, answer.read()
+    except urllib.error.HTTPError as error:
+        return error.code, b""
+
+
+# The member designs the shirt, and the next order prints it.
+PICTURES, DESIGNS, REVISIONS = "/api/pod.pictures", "/api/pod.designs", "/api/pod.revisions"
+status, got = call("GET", "/public/product-templates")
+need("anybody sees the blank products", status == 200 and len(got["data"]) == 6, (status, got))
+template = next(one["id"] for one in got["data"] if one["key"] == "sample-t-shirt")
+status, got = call("GET", "/public/product-templates/" + template)
+need("and one of them with its photos", status == 200, (status, got))
+check("the photos open", file(got["data"]["views"][0]["base"])[0] == 200)
+
+square = png(1000)
+status, got = act(PICTURES, "upload", {"storeId": store["id"], "name": "Sun", "bytes": len(square)})
+need("ask to upload a picture", status == 200, (status, got))
+picture, link = got["data"]["id"], got["data"]["url"]
+check("the link takes no other size", file(link, square + b"x")[0] == 403)
+need("it takes the file", file(link, square)[0] == 200, link)
+check("the check starts", act(PICTURES + "/" + picture, "uploaded")[0] == 200)
+
+
+def ready():
+    status, got = act(PICTURES, "links", {"ids": [picture]})
+    return got["data"]["pictures"][0] if status == 200 and got["data"]["pictures"][0]["status"] == "ready" else None
+
+
+links = until(ready, 30)
+need("the picture is ready", links, "not after 30 s")
+check("its preview opens", file(links["previewUrl"])[1][:4] == b"\x89PNG")
+check("not without the signature", file(links["previewUrl"].split("?")[0])[0] == 403)
+layer = {
+    "id": "a", "type": "image", "name": "Sun", "hidden": False, "locked": False, "opacity": 1, "blend": "normal",
+    "pictureId": picture, "flipX": False, "flipY": False, "x": 152.4, "y": 203.2, "width": 127, "height": 127, "rotation": 0,
+}
+design = {
+    "productId": shirt["id"], "templateId": template, "version": 0,
+    "document": {"version": 1, "places": {"front": {"layers": [layer], "guides": []}}},
+}
+status, got = act(DESIGNS, "save", design)
+need("save the design", status == 200, (status, got))
+version = got["data"]["version"]
+path = DESIGNS + "/" + got["data"]["id"]
+check("a second window cannot save over it", act(DESIGNS, "save", design)[0] == 409)
+check("B cannot save it", act(DESIGNS, "save", design, token_b)[0] in (403, 404, 422))
+status, got = act(path, "publish", {"version": version})
+need("make a revision", status == 200, (status, got))
+revision = REVISIONS + "/" + got["data"]["revisionId"]
+check("it needs its images first", act(revision, "approve")[0] == 409)
+status, got = act(revision, "render", {"colors": ["Black"]})
+need("ask for the images", status == 200 and got["data"]["asked"] == 3, (status, got))
+
+
+def made():
+    status, got = act(revision, "images")
+    images = got["data"]["images"] if status == 200 else []
+    return got["data"] if images and all(one["status"] != "queued" for one in images) else None
+
+
+images = until(made, 60)
+need("the images are made", images and not images["problems"], images or "not after 60 s")
+check("they open", all(file(one["url"])[0] == 200 for one in images["images"]))
+check("B cannot see them", act(revision, "images", who=token_b)[0] in (403, 404))
+check("approve it", act(revision, "approve")[0] == 200)
+status, got = act(ORDERS, "place", {**order, "requestId": uuid.uuid4().hex})
+need("order it again", status == 200, (status, got))
+status, got = call("GET", "/api/pod.order_lines?orderId=" + got["data"]["id"], token=token)
+printed = got["data"][0]["data"].get("revisionId") if status == 200 else got
+check("the order prints the design", printed == revision.rsplit("/", 1)[1], printed)
 
 check("sign out", call("POST", "/auth/logout", token=token_a)[0] == 204)
 check("the token no longer works", call("GET", STORES, token=token_a)[0] == 401)

@@ -12,5 +12,6 @@ RUN CGO_ENABLED=0 go build -o /out/ ./cmd/podzone \
 FROM alpine:3.22
 COPY --from=build /out/ /usr/local/bin/
 COPY internal/podzone/migrations /product-migrations
+COPY deployments/mockup-templates /mockup-templates
 COPY deployments/docker/metap/start.sh /start.sh
 ENTRYPOINT ["sh", "/start.sh"]

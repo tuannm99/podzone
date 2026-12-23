@@ -12,10 +12,13 @@ const (
 
 // tones says which values a list should make easy to see. Any other value has a neutral color.
 var tones = map[string]map[string]map[string]string{
-	Stores:   {Status: {Active: good, Draft: quiet}},
-	Partners: {Status: {Active: good}},
-	Products: {Status: {Active: good, Draft: quiet}},
-	Variants: {Status: {Active: good}},
+	Stores:    {Status: {Active: good, Draft: quiet}},
+	Partners:  {Status: {Active: good}},
+	Products:  {Status: {Active: good, Draft: quiet}},
+	Variants:  {Status: {Active: good}},
+	Pictures:  {Status: {PictureReady: good, PictureRejected: bad}},
+	Revisions: {Status: {RevisionApproved: good, RevisionReplaced: quiet}},
+	Images:    {Status: {"done": good, "failed": bad, "queued": quiet}},
 	Orders: {
 		Status: {"needs_attention": bad, "queued": quiet, "partially_shipped": caution, "shipped": good},
 	},
