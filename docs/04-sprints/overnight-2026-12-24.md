@@ -63,3 +63,4 @@ The owner asked for work without questions until 9:00 (UTC+7), with each decisio
 | 39 | Staging gets its own domain, `podzone.tuannm.uk`, with a name for each workspace below it. The old services stay as they are | Both can run side by side until the owner has seen the new one |
 | 40 | Migrations run in a job before the services, `make k8s-metap` | Two copies of a service would migrate at once |
 | 41 | The staging manifests were tried with Docker, not with Kubernetes | The owner runs Kubernetes tests |
+| 42 | CI builds `web/` and `editor/` with fixed commits of `design-system` and `platform-ui` | Both repositories are public, so there is no need to wait for npm. A new commit must be set in `ci.yml` by hand |

@@ -34,5 +34,5 @@ are React. The active app, `frontend-v2`, is Angular and talks to services that 
 
 - About 600 lines give sign-up, sign-in, stores, partners, members with roles in stores, roles and policies.
 - The team needs React. The screens for mockup and design are written again in step D.
-- **Until both packages are on npm, `web/` needs their checkouts next to this repository.** So CI and the Docker image
-  cannot build it yet. Its checks run by hand.
+- **Until both packages are on npm, `web/` needs their checkouts next to this repository.** CI checks out
+  two fixed commits for it. The image of the pages takes a build that was made outside of it.
