@@ -3,11 +3,11 @@
 Draws a design on a photo of the product, in the browser. A project of its own next to [`web/`](../web/README.md), as
 people who only sell never load it.
 
-| Address | For |
-|---|---|
+| Address                | For                                                               |
+| ---------------------- | ----------------------------------------------------------------- |
 | `/editor/products/:id` | the design of a product in a store, its images and their approval |
-| `/editor/try` | everybody, 30 minutes without an account |
-| `/editor/take-over` | a workspace that gets a design from such a trial |
+| `/editor/try`          | everybody, 30 minutes without an account                          |
+| `/editor/take-over`    | a workspace that gets a design from such a trial                  |
 
 ## Run
 
@@ -25,13 +25,13 @@ Before a commit: `pnpm format:check && pnpm lint && pnpm test && pnpm build`.
 
 ## Where things are
 
-| Directory | |
-|---|---|
-| `src/core` | the document of a design and how it is drawn. No React, no signals, no requests |
-| `src/state` | what is open, selected, undone and saved, as signals. No React |
-| `src/ui` | the screen of the editor. A component calls `useSignals()` first |
-| `src/store` | a design in a store: requests, images, approval |
-| `src/guest` | the trial and how it gets into a store |
+| Directory   |                                                                                 |
+| ----------- | ------------------------------------------------------------------------------- |
+| `src/core`  | the document of a design and how it is drawn. No React, no signals, no requests |
+| `src/state` | what is open, selected, undone and saved, as signals. No React                  |
+| `src/ui`    | the screen of the editor. A component calls `useSignals()` first                |
+| `src/store` | a design in a store: requests, images, approval                                 |
+| `src/guest` | the trial and how it gets into a store                                          |
 
 - The settings of a design are read by the server too, in `internal/podzone/domain/design`. Change both.
 - The editor asks for data through `Home` in `src/state/home.ts`. A store and a trial are two of them.

@@ -87,6 +87,7 @@ Behind them: PostgreSQL with PgBouncer, MongoDB, Redis, Kafka, etcd for APISIX, 
 | `cmd/`, `internal/` | services: how they start, and their code |
 | `pkg/` | code that several services share |
 | `web/` | the web app for the stack on metap (React), see [its README](web/README.md) |
+| `editor/` | the design editor for the stack on metap (React), built on its own, see [its README](editor/README.md) |
 | `frontend-v2/` | the old web app (Angular), frozen |
 | `frontend/` | the old web app (SolidJS), frozen and only for reference |
 | `deployments/` | Docker Compose, Kubernetes, photos of the product templates |

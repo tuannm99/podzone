@@ -14,7 +14,7 @@ The owner asked for work without questions until 9:00 (UTC+7), with each decisio
 | 5 | Measure with many workspaces, and fix what breaks | done |
 | 6 | Changes in metap that step D needs: a queue for long jobs, signed links | done, open for review |
 | 7 | Step D, server: templates, designs, mockups on metap | done |
-| 8 | Step D, `editor/`: the design editor as a React project of its own, also for guests | |
+| 8 | Step D, `editor/`: the design editor as a React project of its own, also for guests | done |
 | 9 | Docs and a report | |
 
 ## Decisions
@@ -46,3 +46,13 @@ The owner asked for work without questions until 9:00 (UTC+7), with each decisio
 | 23 | Product templates are in the database of the service, not in each workspace | They are the same for everybody and have 72 MB of photos |
 | 24 | A product without an approved design can still be ordered | A partner can print a design of its own. The order line then has no revision |
 | 25 | Old files go when somebody asks for images, not at a fixed time | A nightly job would open the database of each workspace, also of those that nobody uses |
+| 26 | The state of the editor is in `@preact/signals-react` | The Angular editor uses signals too, so its logic moved almost as it was. Drawing does not go through React |
+| 27 | The editor opens at `/editor/` on the address of the workspace | It shares the sign-in of `web/`. `/login?next=/editor/…` leads back to it, and `next` takes no other address |
+| 28 | In the editor the English sentence is the key of a text. Blend modes have English names in both languages | The compiler finds a missing translation. Designers know the English names |
+| 29 | Icons come from `lucide-react`, a new dependency. The small controls in the panels are our own | `@metap/ui` uses the same icons. Its inputs need more room than a panel has |
+| 30 | The 30 minutes of a guest are counted in the browser only, without a session on the server | Nothing of a guest is on the server, so there is nothing to protect. Somebody who changes the clock only gets more time to draw |
+| 31 | A guest draws on the base domain and gives the design to a workspace through a new window | Browsers keep the data of each address apart. The person types the address of the workspace |
+| 32 | A design from a trial becomes a draft product in the currency of the last product of the store, or in USD | It can be changed before it is sold |
+| 33 | Images are made and approved in the editor. The product page and the order show them with the print files | One place to approve, next to what is approved |
+| 34 | Designs without a draft, from before there were drafts, are not supported in the new editor | On metap each revision comes from a design |
+| 35 | The old editor in `frontend-v2` stays until the old services go | It works with these services only |

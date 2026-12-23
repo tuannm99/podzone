@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { baseDomain, toAddress } from "../address";
 import { useText } from "../useText";
-import { PublicPage } from "./PublicPage";
+import { PublicPage, TryEditorLink } from "./PublicPage";
 
 export function SignUpPage() {
   const text = useText();
@@ -91,6 +91,7 @@ export function SignUpPage() {
       <Link to="/login" className="text-center text-sm text-primary hover:underline">
         {text("haveWorkspace")}
       </Link>
+      <TryEditorLink />
     </PublicPage>
   );
 }

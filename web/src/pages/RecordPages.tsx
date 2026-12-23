@@ -10,6 +10,7 @@ import {
 import { buttonVariants, Spinner } from "@metap/ui";
 import type { ComponentType } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
+import { ProductDesign } from "../designs/ProductDesign";
 import { FulfillmentPage } from "../orders/FulfillmentPage";
 import { OrderPage } from "../orders/OrderPage";
 import { PlaceOrderPage } from "../orders/PlaceOrderPage";
@@ -57,12 +58,14 @@ function NewOrderLink() {
 
 export function RecordPage() {
   const { entity, id } = useRecordParams();
+  const text = useText();
   const Page = BY_ACTIONS[entity];
-  return Page ? (
-    <Page key={id} id={id} />
-  ) : (
-    <RecordWorkspace key={id} entityName={entity} id={id} />
-  );
+  if (Page) return <Page key={id} id={id} />;
+  const extraTabs =
+    entity === "pod.products"
+      ? [{ key: "design", label: text("design"), content: <ProductDesign product={id} /> }]
+      : undefined;
+  return <RecordWorkspace key={id} entityName={entity} id={id} extraTabs={extraTabs} />;
 }
 
 export function NewRecordPage() {

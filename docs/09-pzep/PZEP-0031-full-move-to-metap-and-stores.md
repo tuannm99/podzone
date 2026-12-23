@@ -92,6 +92,10 @@ migrations would separate nothing more. A design refers to a product with a fore
 A guest has no workspace, and nothing of a guest reaches the server. The work stays in the browser. The server gives
 everybody the blank products, with links to the photos that end after 30 minutes.
 
+The trial is at `/editor/try` on the base domain. To keep a design, a guest types the address of a workspace. The trial
+opens `/editor/take-over` there and sends the work from window to window, as a browser keeps the data of each address
+apart. After the sign-in it becomes a draft product with the design.
+
 ## What we tried
 
 Run on metap 1.2 with a store, products and order lines, by a person with a role in store A only:

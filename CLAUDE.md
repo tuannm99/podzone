@@ -27,6 +27,7 @@ Area-specific docs:
 - Web app (`web/`, React on metap's `platform-ui`, the only one for new work): `web/README.md`, decided in
   `docs/08-adr/ADR-0011-web-app-react-on-platform-ui.md`. Where this file calls `frontend-v2/` the active app, ADR-0011
   wins.
+- Design editor (`editor/`, React, a project of its own next to `web/`): `editor/README.md`.
 - Frontend (`frontend-v2/`, Angular, frozen): `agent/ANGULAR_STYLE_GUIDE.md`
 - Frontend (`frontend/`, SolidJS, frozen — reference only, no new work):
   `agent/SOLID_STYLE_GUIDE.md`
