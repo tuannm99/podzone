@@ -1,10 +1,14 @@
 package templates
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
 	"sync"
 	"time"
 
@@ -85,24 +89,25 @@ func (c *Catalog) Get(ctx context.Context, id uuid.UUID) (design.Template, error
 	return found, nil
 }
 
-// Import stores the template of a folder. The same content again changes nothing, and other content with
-// the same key becomes a new version.
+// importVersion changes when Read makes something else of the same folder.
+const importVersion = "1"
+
+// Import stores the template of a folder. An unchanged folder is not read again, and a changed one with the
+// same key becomes a new version.
 func (c *Catalog) Import(ctx context.Context, objects storage.ObjectStore, folder string) (created bool, err error) {
-	template, files, err := Read(folder)
+	source, err := hashFolder(folder)
 	if err != nil {
 		return false, err
 	}
-	version, latest := 0, design.Template{}
-	err = c.Pool.QueryRow(
-		ctx,
-		`SELECT version, content FROM pod.mockup_templates WHERE key = $1 ORDER BY version DESC LIMIT 1`,
-		template.Key,
-	).Scan(&version, &latest)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	var known bool
+	if err := c.Pool.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM (
+			SELECT DISTINCT ON (key) source FROM pod.mockup_templates ORDER BY key, version DESC
+		) latest WHERE source = $1)`, source).Scan(&known); err != nil || known {
 		return false, err
 	}
-	template.ID = latest.ID
-	if same, err := sameContent(latest, *template); same || err != nil {
+	template, files, err := Read(folder)
+	if err != nil {
 		return false, err
 	}
 	template.ID = uuid.New()
@@ -112,18 +117,28 @@ func (c *Catalog) Import(ctx context.Context, objects storage.ObjectStore, folde
 		}
 	}
 	// Two imports at once: the second one breaks the unique key and is run again by hand.
-	_, err = c.Pool.Exec(
-		ctx, `INSERT INTO pod.mockup_templates (id, key, version, content) VALUES ($1, $2, $3, $4)`,
-		template.ID, template.Key, version+1, template,
+	_, err = c.Pool.Exec(ctx, `
+		INSERT INTO pod.mockup_templates (id, key, version, content, source)
+		SELECT $1, $2, coalesce(max(version), 0) + 1, $3, $4 FROM pod.mockup_templates WHERE key = $2`,
+		template.ID, template.Key, template, source,
 	)
 	return err == nil, err
 }
 
-func sameContent(a, b design.Template) (bool, error) {
-	left, err := json.Marshal(a)
-	if err != nil {
-		return false, err
-	}
-	right, err := json.Marshal(b)
-	return bytes.Equal(left, right), err
+func hashFolder(folder string) (string, error) {
+	sum := sha256.New()
+	_, _ = io.WriteString(sum, importVersion)
+	root := os.DirFS(folder)
+	err := fs.WalkDir(root, ".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(root, path)
+		if err != nil {
+			return err
+		}
+		_, _ = fmt.Fprintf(sum, "\n%q %x", path, sha256.Sum256(data))
+		return nil
+	})
+	return hex.EncodeToString(sum.Sum(nil)), err
 }

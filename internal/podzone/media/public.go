@@ -22,8 +22,8 @@ const templateLifetime = 30 * time.Minute
 // guests of the editor read them without a login.
 func (s *Service) Mount(r *web.Router, state *web.State) {
 	public := web.Public(r, state)
-	public.Get("/api/public/product-templates", s.listTemplates)
-	public.Get("/api/public/product-templates/{id}", s.getTemplate)
+	public.Get("/public/product-templates", s.listTemplates)
+	public.Get("/public/product-templates/{id}", s.getTemplate)
 }
 
 type templateSummary struct {

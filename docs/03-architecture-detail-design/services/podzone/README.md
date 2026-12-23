@@ -3,7 +3,7 @@
 The service on [metap](https://github.com/metap-org/metap) that takes over from Partner and Backoffice, see
 [PZEP-0030](../../../09-pzep/PZEP-0030-move-to-metap.md) and
 [PZEP-0031](../../../09-pzep/PZEP-0031-full-move-to-metap-and-stores.md). Today it has stores, partners,
-products and orders. The old services still run and are not connected to it.
+products, designs and orders. The old services still run and are not connected to it.
 
 ## Parts
 
@@ -14,9 +14,11 @@ products and orders. The old services still run and are not connected to it.
 | `internal/podzone/guard` | Rules that a field cannot say |
 | `internal/podzone/domain/orders`, `domain/money` | The rules of orders, routing and partner work, without storage |
 | `internal/podzone/ordering` | The [actions](#actions) of orders: read, apply the rules, write in one transaction |
+| `internal/podzone/domain/design` | The rules of designs, templates and images, without storage |
+| `internal/podzone/media` | The [actions](#actions) of pictures, designs and revisions, their jobs, the templates and the drawing |
 | `internal/podzone/roles` | What each role may do |
 | `internal/podzone/migrations` | SQL, written by `go run ./cmd/podzone migrate generate <name>` and reviewed |
-| `deployments/docker/metap.yml` | Docker dev: PostgreSQL, Caddy, `tenant-manager`, `podzone`, Mailpit |
+| `deployments/docker/metap.yml` | Docker dev: PostgreSQL, Caddy, `tenant-manager`, `podzone` twice (requests and jobs), SeaweedFS, Mailpit |
 
 ## Workspaces
 
@@ -43,12 +45,13 @@ All routes come from metap. A signed-in client sends a bearer token, or the sess
 | `POST /api/<entity>/{id}/transitions/{action}` | Change the status |
 | `GET /api/<entity>/{id}/audit-events` | History |
 | `POST /api/<entity>/actions/{action}`, `POST /api/<entity>/{id}/actions/{action}` | The [actions](#actions) |
+| `GET /public/product-templates`, `GET /public/product-templates/{id}` | The [blank products](#product-templates), without a login |
 | `GET`, `POST /admin/users` | Members, for an admin |
 | `POST /admin/users/{id}/roles` | Give a role: `role`, and for one store `scopeType` = `store` and `scopeId` |
 
 ## Roles
 
-| Role | Held in | Stores | Partners | Products, variants | Orders | Buyer contact |
+| Role | Held in | Stores | Partners | Products, variants, designs | Orders | Buyer contact |
 |---|---|---|---|---|---|---|
 | `admin` | workspace | everything | everything | everything | everything | everything |
 | `member` | workspace | nothing | read | nothing | nothing | nothing |
@@ -183,6 +186,97 @@ make.
 | `carrier`, `trackingNumber`, `trackingUrl`, `shipmentNotes`, `shippedAt`, `deliveredAt` | text, time | The link is http or https |
 | `settlementStatus`, `settlementNotes` | `pending`, `reconciled`, `paid`, `disputed` | |
 
+### `pod.pictures`
+
+An uploaded PNG. The file never changes, so a design or a revision only names the picture. Written by the
+[actions](#actions) and jobs only, like the three tables below.
+
+| Field | Type | Rule |
+|---|---|---|
+| `name` | text | Required, up to 200 characters |
+| `status` | `uploading`, `checking`, `ready`, `rejected` | Only a `ready` one can be used |
+| `problem` | text | Why it was rejected |
+| `drawn` | yes or no | The editor drew it from several layers. It cannot be a layer itself |
+| `revisionId` | revision | The revision that a drawn picture was made for |
+| `bytes`, `width`, `height`, `previewWidth`, `previewHeight`, `sha256` | number, text | Up to 50 MB |
+
+### `pod.designs`
+
+What people work on: the layers of each side. One for each product.
+
+| Field | Type | Rule |
+|---|---|---|
+| `productId` | product of the same store | Unique |
+| `templateId` | [product template](#product-templates) | One version of it |
+| `document` | JSON, up to 900 KB | The layers, read strictly by `design.ParseDocument` |
+| `revisionId` | revision | The one made of exactly this document, or empty |
+
+### `pod.revisions`
+
+What will be printed. Only its status changes.
+
+| Field | Type | Rule |
+|---|---|---|
+| `productId`, `title`, `templateId` | product, copies | |
+| `placements` | JSON | For each side the `pictureId` and its center, width and rotation in millimeters |
+| `status` | `made`, `approved`, `replaced` | A product has at most one `approved` revision |
+
+### `pod.images`
+
+| Field | Type | Rule |
+|---|---|---|
+| `revisionId` | revision of the same store | |
+| `kind` | `mockup`, `print` | A photo of the product, or a file for the printer |
+| `side`, `view`, `color` | text | A print file has a side, a mockup has a view and a color |
+| `hash` | text | Names the file. Equal images of a store share it |
+| `status`, `problem` | `queued`, `done`, `failed` | |
+
+`pod.order_lines` has a `revisionId`: the approved revision when the order was placed. It is empty when the product had
+none.
+
+## Product templates
+
+The blank products with their photos, sides and colors are the same for all workspaces. They are in
+`pod.mockup_templates` in the database of the service itself, which also gets the migrations. The table is empty in the
+databases of workspaces.
+
+| Column | Type | Rule |
+|---|---|---|
+| `id` | uuid | Names one version. It never changes |
+| `key`, `version` | text, integer | Unique together |
+| `content` | jsonb | `design.Template` |
+| `source` | text | Hash of the folder, so that an unchanged one is not read again |
+
+`podzone import-templates <folder>...` stores them. Docker dev does it at each start with
+`deployments/mockup-templates`, whose README explains the folders. The public routes give links to the photos that work
+for 30 minutes.
+
+## Files
+
+The storage has an S3 API. metap puts the id of the workspace before each key.
+
+| Key | Content |
+|---|---|
+| `uploads/<picture>.png` | What the browser sent, until it is checked |
+| `pictures/<picture>/original.png`, `preview.png` | A checked picture |
+| `images/<store>/<hash>.jpg`, `.png` | Mockups and print files |
+| `templates/<key>/<hash>` | Photos of the templates, under an id of their own in the place of a workspace |
+
+Browsers read and write with links that end: 15 minutes for an upload, one hour for a file.
+
+## Jobs
+
+They wait in `meta_queue_jobs` of the service database, see `pkg/jobs/queue` of metap. A process does `JOBS_SLOTS` of
+them at once. Docker dev runs the program twice: once for requests with 0, and once for jobs with 1.
+
+| Job | What it does |
+|---|---|
+| `picture.check` | Checks the uploaded file, keeps it and makes the preview |
+| `image.render` | Makes one image, or uses an equal one of the store |
+| `store.clean` | Runs when images are asked for. After one day it removes uploads that were not finished or were rejected, and drawn pictures of no revision. After 30 days it removes the images of revisions that were never approved |
+
+A job is tried three times. Then the record says `failed` or `rejected`.
+
 ## Actions
 
 The body is `{"input": {...}}`. An unknown field is refused with 400, a wrong value with 422 and the field, and a request
@@ -221,6 +315,33 @@ Each needs the right to update. The answer is `id`, `status` and `orderStatus`.
 | `plan` | `assignee`, `shipBy`, `resolveIssueBy` | Replaces all three |
 
 One change at a time touches an order, so its status always fits its fulfillments.
+
+### On `pod.pictures`
+
+| Action | Input | Answer |
+|---|---|---|
+| `upload` | `storeId`, `name`, `bytes`, `drawn` | `id` and `url`. The link takes one `PUT` of exactly this size with `Content-Type: image/png` |
+| `uploaded` on a picture | none | Starts the check |
+| `links` | `ids`, up to 100 | `pictures` with `id`, `name`, `status`, `problem`, `width`, `height`, `previewUrl`, `originalUrl` |
+
+### On `pod.designs`
+
+| Action | Input | Answer |
+|---|---|---|
+| `save` | `productId`, `templateId`, `document`, `version` (0 for the first) | `id`, `version`. An old version is refused with 409 `version_conflict` |
+| `publish` on a design | `version`, `drawn`: a drawn picture for each side with more than one plain picture | `revisionId`, `version` |
+
+Each picture needs at least 100 DPI at its size. Sides that share a part of the product cannot both be used.
+
+### On `pod.revisions`
+
+| Action | Input | Answer |
+|---|---|---|
+| `render` | `colors`, `views` | `asked`: how many images are made now. It always makes the print files and one photo for each side, and one scene when `views` is empty. A store has up to 200 waiting images |
+| `images` | none | `images` with `id`, `kind`, `side`, `view`, `color`, `status`, `problem`, `url`, `downloadUrl`, and `problems`: what an approval still needs |
+| `approve` | none | `status`. Refused with 409 while there are problems. The former approved revision becomes `replaced` |
+
+An approval needs the print files and a mockup of each side, in each color that the product is sold in.
 
 ## Limits
 

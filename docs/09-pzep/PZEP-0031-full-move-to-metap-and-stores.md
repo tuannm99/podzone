@@ -80,18 +80,17 @@ let a role in one store reach another.
 A role that is held in the workspace works in **all** stores. So `member` must never get rights on a store's records,
 and a test checks this for each entity. Every person in a store also needs `member`, or the partner list is empty.
 
-### Two programs, one database for each workspace
+### One program that runs twice, one database for each workspace
 
-`podzone` and `media` are two programs, as [ADR-0010](../08-adr/ADR-0010-design-service-and-guest-sessions.md) wants, and
-use the same workspace database. Their entities and migrations are in one place in this repository. This way a design can
-refer to a product with a foreign key, and `tenant-manager` runs one set of migrations. `podzone` signs tokens, `media`
-only checks them.
+[ADR-0010](../08-adr/ADR-0010-design-service-and-guest-sessions.md) wants designs apart from orders, so that heavy work
+does not slow them down. The editor draws in the browser, so the heavy work of the server is only to check pictures and
+to render. These are jobs, and `podzone` runs a second time only for them. A second program with the same entities and
+migrations would separate nothing more. A design refers to a product with a foreign key.
 
 ### Guests of the design editor
 
-A guest has no workspace. All guests use one reserved workspace, `trial`, where each trial is a store that a job deletes
-after 30 minutes. Guests and customers then use the same code, and a guest is as separate from the next one as two
-stores are. The limit for new trials for each address stays in `media`.
+A guest has no workspace, and nothing of a guest reaches the server. The work stays in the browser. The server gives
+everybody the blank products, with links to the photos that end after 30 minutes.
 
 ## What we tried
 
@@ -238,6 +237,14 @@ This brought four more pull requests:
 | [metap 197](https://github.com/metap-org/metap/pull/197) | A restart of PostgreSQL is an error 503. It signed everybody out before |
 | [tenant-manager 23](https://github.com/metap-org/tenant-manager/pull/23) | `migrate-tenants` brings the workspaces that exist to a new version. Docker dev runs it at each start |
 | [metap 198](https://github.com/metap-org/metap/pull/198), [199](https://github.com/metap-org/metap/pull/199) | The queue for long jobs and the signed links, for step D |
+
+## Step D
+
+- Pictures, designs, revisions and their images are records of a store, see
+  [the service](../03-architecture-detail-design/services/podzone/README.md). Only actions and jobs write them.
+- The rules and the drawing came from Mockup and Design with their tests. The copies of pictures between these two
+  services are gone, and so are their queues, their gRPC and their clean-up programs.
+- An order line names the approved revision, so the printer gets the file that somebody approved.
 
 ## Risks
 

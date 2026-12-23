@@ -5,6 +5,8 @@ CREATE TABLE pod.mockup_templates (
     key text NOT NULL,
     version integer NOT NULL,
     content jsonb NOT NULL,
+    -- The hash of the folder that it was made from.
+    source text NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (key, version)
 );

@@ -13,8 +13,9 @@ The owner asked for work without questions until 9:00 (UTC+7), with each decisio
 | 4 | Screens for 2 and 3 in `web/` | done |
 | 5 | Measure with many workspaces, and fix what breaks | done |
 | 6 | Changes in metap that step D needs: a queue for long jobs, signed links | done, open for review |
-| 7 | Step D, server: templates, designs, mockups on metap | |
-| 8 | Docs and a report | |
+| 7 | Step D, server: templates, designs, mockups on metap | done |
+| 8 | Step D, `editor/`: the design editor as a React project of its own, also for guests | |
+| 9 | Docs and a report | |
 
 ## Decisions
 
@@ -37,3 +38,11 @@ The owner asked for work without questions until 9:00 (UTC+7), with each decisio
 | 15 | The sentences that say why a partner was chosen stay in English in the Vietnamese app | They are stored with the order. A translation needs codes with values instead of sentences |
 | 16 | Podzone builds with commits of open pull requests in metap and tenant-manager | The owner can review them later, and the work does not wait. Do not delete these branches before a release |
 | 17 | Long jobs go to one table of the service, through the outbox of the workspace, without RabbitMQ | A worker then asks one database and not all. PZEP-0031 decided it |
+| 18 | No program `media` of its own. The same program runs twice, and one of the two does the jobs | Drawing happens in the browser, so the server only checks and renders. That is separate already, and two builds with the same code would only cost work. This replaces a part of ADR-0010 |
+| 19 | No workspace `trial` for guests | The work of a guest stays in the browser and never reaches the server. The server gives everybody the blank products with links of 30 minutes |
+| 20 | One design for each product. The version of its record is the number of the draft | The old service kept drafts and their versions in two tables of its own. metap has versions |
+| 21 | A picture never changes, so revisions name it and keep no copy | The copies existed because Design and Mockup were two services |
+| 22 | A design has up to 900 KB of settings | metap takes requests of up to 1 MB. The old limit was larger, so a design with very many brush strokes can now be refused |
+| 23 | Product templates are in the database of the service, not in each workspace | They are the same for everybody and have 72 MB of photos |
+| 24 | A product without an approved design can still be ordered | A partner can print a design of its own. The order line then has no revision |
+| 25 | Old files go when somebody asks for images, not at a fixed time | A nightly job would open the database of each workspace, also of those that nobody uses |
