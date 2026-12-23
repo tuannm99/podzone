@@ -321,5 +321,5 @@ help:
 	@echo "  make dev-ui-auth-sync                - Copy the dev auth bundle into the UI public assets"
 	@echo "  make dev-pod-sample TENANT_ID=t1 - Seed infra, sample business data, and auth bootstrap together"
 	@echo "  make gql-backoffice                   - Generate backoffice graphql"
-	@echo "  make k8s ENV=${env} SVC=${service}    - Deploy service to k8s dev EG: make k8s ENV="staging" SVC="grpcgateway catalog auth storefront backoffice""
+	@echo "  make k8s ENV=${env} SVC=${service}    - Deploy service to k8s dev EG: make k8s ENV="staging" SVC="grpcgateway auth storefront backoffice""
 	@echo "  make k8s-ui ENV=${env}                - Deploy frontend to k8s EG: make k8s-ui ENV=staging"

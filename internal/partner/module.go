@@ -2,7 +2,6 @@ package partner
 
 import (
 	"context"
-	"database/sql"
 	"time"
 
 	"github.com/jmoiron/sqlx"
@@ -17,6 +16,7 @@ import (
 	pbpartnerv1 "github.com/tuannm99/podzone/pkg/api/proto/partner/v1"
 	"github.com/tuannm99/podzone/pkg/pdlog"
 	"github.com/tuannm99/podzone/pkg/pdsql"
+	"github.com/tuannm99/podzone/pkg/pdstoreauth"
 )
 
 var Module = fx.Options(
@@ -24,7 +24,10 @@ var Module = fx.Options(
 		partnerconfig.NewConfigFromKoanf,
 		fx.Annotate(repository.NewPartnerRepository, fx.As(new(partnerdomain.PartnerRepository))),
 		fx.Annotate(partnerdomain.NewPartnerUsecase, fx.As(new(partnerdomain.PartnerUsecase))),
-		fx.Annotate(grpchandler.NewTenantAuthorizer, fx.As(new(grpchandler.TenantAuthorizer))),
+		func(cfg partnerconfig.Config) pdstoreauth.Config {
+			return pdstoreauth.Config{Auth: cfg.Auth, IAM: cfg.IAM}
+		},
+		pdstoreauth.New,
 		grpchandler.NewPartnerServer,
 	),
 )
@@ -68,8 +71,4 @@ func RegisterMigration(p MigrateParams) {
 		return
 	}
 	p.Logger.Info("Migration completed")
-}
-
-func ApplyMigration(ctx context.Context, db *sql.DB, dialect string) error {
-	return migrations.Apply(ctx, db, dialect)
 }

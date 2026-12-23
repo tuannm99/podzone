@@ -3,6 +3,8 @@ package grpchandler
 import (
 	"context"
 
+	"github.com/tuannm99/podzone/pkg/collection/pbcollection"
+
 	iammapper "github.com/tuannm99/podzone/internal/iam/controller/mapper"
 	iamdomain "github.com/tuannm99/podzone/internal/iam/domain/entity"
 	"google.golang.org/grpc/codes"
@@ -185,7 +187,7 @@ func (s *IAMQueryServer) ListPolicyVersions(
 	page, err := s.queries.ListPolicyVersions(
 		ctx,
 		policyRefFromRequest(req.Scope, req.OrgId, req.Name),
-		iammapper.ToCollectionQuery(req.Collection),
+		pbcollection.ToQuery(req.Collection),
 	)
 	if err != nil {
 		return nil, iamStatusError(err)
@@ -196,7 +198,7 @@ func (s *IAMQueryServer) ListPolicyVersions(
 	}
 	return &pbiamv1.ListPolicyVersionsResponse{
 		Versions: out,
-		PageInfo: iammapper.ToPBPageInfo(page),
+		PageInfo: pbcollection.ToPageInfo(page),
 	}, nil
 }
 
@@ -211,13 +213,13 @@ func (s *IAMQueryServer) ListPolicies(
 	if err := requirePolicyAccess(ctx, s.queries, actorUserID, req.Scope, req.OrgId, false); err != nil {
 		return nil, iamStatusError(err)
 	}
-	page, err := s.queries.ListPolicies(ctx, req.Scope, req.OrgId, iammapper.ToCollectionQuery(req.Collection))
+	page, err := s.queries.ListPolicies(ctx, req.Scope, req.OrgId, pbcollection.ToQuery(req.Collection))
 	if err != nil {
 		return nil, iamStatusError(err)
 	}
 	return &pbiamv1.ListPoliciesResponse{
 		Policies: iammapper.ToPBPolicies(page.Items),
-		PageInfo: iammapper.ToPBPageInfo(page),
+		PageInfo: pbcollection.ToPageInfo(page),
 	}, nil
 }
 
@@ -235,14 +237,14 @@ func (s *IAMQueryServer) ListPolicyAttachments(
 	page, err := s.queries.ListPolicyAttachments(
 		ctx,
 		policyRefFromRequest(req.Scope, req.OrgId, req.Name),
-		iammapper.ToCollectionQuery(req.Collection),
+		pbcollection.ToQuery(req.Collection),
 	)
 	if err != nil {
 		return nil, iamStatusError(err)
 	}
 	return &pbiamv1.ListPolicyAttachmentsResponse{
 		Attachments: iammapper.ToPBPolicyAttachments(page.Items),
-		PageInfo:    iammapper.ToPBPageInfo(page),
+		PageInfo:    pbcollection.ToPageInfo(page),
 	}, nil
 }
 

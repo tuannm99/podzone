@@ -35,7 +35,6 @@ type interactor struct {
 }
 
 var (
-	_ inputport.IAMUsecase        = (*interactor)(nil)
 	_ inputport.IAMCommandUsecase = (*interactor)(nil)
 	_ inputport.IAMQueryUsecase   = (*interactor)(nil)
 )
@@ -145,40 +144,6 @@ func NewQueryInteractor(
 		inviteQueries:             inviteQueries,
 		userDirectory:             userDirectory,
 	}
-}
-
-func NewIAMUsecase(
-	tenants outputport.TenantRepository,
-	roles outputport.RoleRepository,
-	policies outputport.PolicyRepository,
-	groups outputport.GroupRepository,
-	orgs outputport.OrganizationRepository,
-	platformMemberships outputport.PlatformMembershipRepository,
-	memberships outputport.MembershipRepository,
-	invites outputport.InviteRepository,
-	outbox outputport.OutboxRepository,
-	userDirectory outputport.UserDirectory,
-) inputport.IAMUsecase {
-	return NewInteractor(
-		tenants,
-		tenants,
-		roles,
-		roles,
-		policies,
-		policies,
-		groups,
-		groups,
-		orgs,
-		orgs,
-		platformMemberships,
-		platformMemberships,
-		memberships,
-		memberships,
-		invites,
-		invites,
-		outbox,
-		userDirectory,
-	)
 }
 
 func (s *interactor) CreateTenant(

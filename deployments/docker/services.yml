@@ -17,7 +17,7 @@ x-go-dev-common: &go-dev-common
 
 # Profiles
 # --------
-# backoffice  — auth + iam + partner + mockup + catalog + backoffice-service + backoffice-remote + shell
+# backoffice  — auth + iam + partner + mockup + backoffice-service + backoffice-remote + shell
 # iam         — auth + iam + iam-remote + shell
 # onboarding  — auth + iam + onboarding-service + onboarding-remote + shell
 # full        — everything
@@ -121,24 +121,6 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
-
-  catalog-service:
-    <<: *go-dev-common
-    container_name: podzone-catalog-dev
-    profiles: [backoffice, full]
-    command: ['sh', 'deployments/docker/run-go-service.sh']
-    environment:
-      GO_SERVICE: catalog
-      GOMODCACHE: /go/pkg/mod
-      GOCACHE: /root/.cache/go-build
-      CONFIG_PATH: cmd/catalog/config.yml
-    depends_on:
-      redis:
-        condition: service_healthy
-      mongo:
-        condition: service_healthy
-    # ports:
-    #   - '50052:50051'
 
   partner-service:
     <<: *go-dev-common
@@ -412,21 +394,14 @@ services:
       GW_HTTP_PORT: '8080'
       AUTH_GRPC_ADDR: auth-service:50051
       IAM_GRPC_ADDR: iam-service:50053
-      CATALOG_GRPC_ADDR: catalog-service:50051
       PARTNER_GRPC_ADDR: partner-service:50054
       MOCKUP_GRPC_ADDR: mockup-service:50055
       DESIGN_GRPC_ADDR: design-service:50056
-      ORDER_GRPC_ADDR: order-service:50051
-      PAYMENT_GRPC_ADDR: payment-service:50051
-      CART_GRPC_ADDR: cart-service:50051
     depends_on:
       auth-service:
         condition: service_started
       iam-service:
         condition: service_started
-      catalog-service:
-        condition: service_started
-        required: false
       partner-service:
         condition: service_started
         required: false

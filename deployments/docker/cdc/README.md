@@ -16,7 +16,7 @@ Podzone envelope in `envelope_json` instead of the default Debezium outbox colum
 ## Start
 
 ```sh
-docker compose -f deployments/docker/infras.yml up -d postgres kafka cdc-connect
+docker compose -f deployments/docker/infras.yml --profile cdc up -d postgres kafka cdc-connect
 ```
 
 ## Register IAM Outbox CDC

@@ -22,29 +22,8 @@ packages:
     config:
       dir: pkg/pdtenantdb/mocks
     interfaces:
-      Manager:
       PlacementResolver:
       ClusterRegistry:
-
-  github.com/tuannm99/podzone/pkg/pdkafka:
-    config:
-      dir: pkg/pdkafka/mocks
-    interfaces:
-      Admin:
-      Producer:
-      ConsumerGroupFactory:
-      ConsumerGroupRunner:
-
-  github.com/tuannm99/podzone/pkg/messaging:
-    config:
-      dir: pkg/messaging/mocks
-    interfaces:
-      Publisher:
-      Consumer:
-      Handler:
-      OutboxStore:
-      InboxStore:
-      ErrorClassifier:
 
   github.com/tuannm99/podzone/internal/auth/domain/inputport:
     config:
@@ -119,36 +98,24 @@ packages:
       AuditLogRepository:
       UserDirectory:
       TenantRepository:
-      TenantCommandRepository:
-      TenantQueryRepository:
       OrganizationRepository:
-      OrganizationCommandRepository:
       OrganizationQueryRepository:
       RoleRepository:
-      RoleCommandRepository:
       RoleQueryRepository:
       PolicyRepository:
-      PolicyCommandRepository:
       PolicyQueryRepository:
       GroupRepository:
-      GroupCommandRepository:
-      GroupQueryRepository:
       PlatformMembershipRepository:
       PlatformMembershipCommandRepository:
       PlatformMembershipQueryRepository:
       MembershipRepository:
-      MembershipCommandRepository:
-      MembershipQueryRepository:
       InviteRepository:
-      InviteCommandRepository:
-      InviteQueryRepository:
       OutboxRepository:
 
   github.com/tuannm99/podzone/internal/iam/domain/inputport:
     config:
       dir: internal/iam/domain/inputport/mocks
     interfaces:
-      IAMUsecase:
       IAMCommandUsecase:
       IAMQueryUsecase:
 
@@ -157,7 +124,6 @@ packages:
       dir: internal/partner/domain/mocks
     interfaces:
       PartnerRepository:
-      PartnerUsecase:
 
   github.com/tuannm99/podzone/internal/onboarding/domain/infrasmanager/outputport:
     config:

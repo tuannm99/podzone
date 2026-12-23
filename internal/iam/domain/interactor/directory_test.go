@@ -8,7 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	entity "github.com/tuannm99/podzone/internal/iam/domain/entity"
-	iaminteractor "github.com/tuannm99/podzone/internal/iam/domain/interactor"
 	outputportmocks "github.com/tuannm99/podzone/internal/iam/domain/outputport/mocks"
 	"github.com/tuannm99/podzone/pkg/collection"
 )
@@ -18,7 +17,7 @@ func TestListDirectoryUsers_StaysInScope(t *testing.T) {
 	organizations := outputportmocks.NewMockOrganizationRepository(t)
 	memberships := outputportmocks.NewMockMembershipRepository(t)
 	directory := outputportmocks.NewMockUserDirectory(t)
-	svc := iaminteractor.NewIAMUsecase(nil, nil, nil, nil, organizations, nil, memberships, nil, nil, directory)
+	svc := newIAMUsecase(nil, nil, nil, nil, organizations, nil, memberships, nil, nil, directory)
 
 	outsider := collection.Filter{Field: "id", Operator: collection.FilterIn, Values: []string{"99"}}
 	query := collection.Query{Search: "a", Filters: []collection.Filter{outsider}}

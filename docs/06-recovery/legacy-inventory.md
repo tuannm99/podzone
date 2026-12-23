@@ -13,7 +13,6 @@ Use this to classify the current code before refactoring.
 | onboarding | Yes (services.yml) | Yes (14 test files) | Mongo — store requests, infrasmanager (placement allocation, resource inventory, route projection) | Stabilize | Core backbone dependency. Provisioning pipeline and placement backbone are the highest-risk area. |
 | backoffice | Yes (services.yml) | Yes (18 test files) | Postgres only, tenant DB via pdtenantdb (no Mongo — see `services/backoffice/db-design.md`) | Stabilize | GraphQL API only. Must not open until store request status = ready AND placement route is live. |
 | partner | Yes (services.yml) | Yes (2 test files, partial) | Postgres — partner records | Later | Not needed for first backbone slice. |
-| catalog | Yes (services.yml) | No test files | Mongo — catalog data | Later | Not needed for first backbone slice. |
 | grpcgateway | Yes (services.yml) | No test files | None | Stabilize | HTTP → gRPC adapter. Backbone entry point for FE API calls. |
 | auth-worker | Yes (services.yml) | — | None (event consumer) | Stabilize | Kafka consumer for auth events. Required by iam and backoffice startup. |
 | iam-worker | Yes (services.yml) | — | None (event consumer) | Stabilize | Kafka consumer for IAM events. Required by backoffice. |

@@ -8,7 +8,7 @@ Parent: [Services Index](../README.md) · [Partner README](./README.md) · [DB D
 flowchart TB
     subgraph Controller["controller/grpchandler"]
         PartnerServer["partner_server.go\n(PartnerServer)"]
-        Authz["authz.go\n(authTenantAuthorizer)"]
+        Authz["pkg/pdstoreauth\n(Authorizer)"]
     end
 
     subgraph Domain["domain"]
@@ -27,8 +27,8 @@ flowchart TB
     Repo --> DB["Postgres: partners"]
 ```
 
-Two controller files: `partner_server.go` maps transport for all 5 RPCs,
-`authz.go` is a separate `TenantAuthorizer` component every RPC calls first
+`partner_server.go` maps transport for all 5 RPCs. Every RPC first calls
+`RequireTenant` of `pkg/pdstoreauth`, which Design and Mockup use as well
 (see [README](./README.md) Runtime Flows). No separate domain package split
 by subdomain — this service is small enough that CRUD + normalization logic
 lives directly behind the one interactor.
@@ -80,8 +80,12 @@ sequenceDiagram
     IAM-->>Partner: allowed (bool)
     alt allowed
         Partner->>Partner: proceed to usecase
+    else not signed in, or session ended
+        Partner-->>Caller: Unauthenticated
     else denied
         Partner-->>Caller: PermissionDenied
+    else Auth or IAM down
+        Partner-->>Caller: Unavailable
     end
 ```
 

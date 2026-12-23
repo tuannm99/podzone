@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/tuannm99/podzone/pkg/collection/pbcollection"
+
 	iammapper "github.com/tuannm99/podzone/internal/iam/controller/mapper"
 	"github.com/tuannm99/podzone/internal/iam/domain/entity"
 	pbiamv1 "github.com/tuannm99/podzone/pkg/api/proto/iam/v1"
@@ -31,7 +33,7 @@ func (s *IAMQueryServer) ListDirectoryUsers(
 	if err != nil {
 		return nil, iamStatusError(err)
 	}
-	page, err := s.queries.ListDirectoryUsers(ctx, scope, iammapper.ToCollectionQuery(req.GetCollection()))
+	page, err := s.queries.ListDirectoryUsers(ctx, scope, pbcollection.ToQuery(req.GetCollection()))
 	if err != nil {
 		return nil, iamStatusError(err)
 	}
@@ -41,7 +43,7 @@ func (s *IAMQueryServer) ListDirectoryUsers(
 	}
 	return &pbiamv1.ListDirectoryUsersResponse{
 		Users:    users,
-		PageInfo: iammapper.ToPBPageInfo(page),
+		PageInfo: pbcollection.ToPageInfo(page),
 	}, nil
 }
 
@@ -62,7 +64,7 @@ func (s *IAMQueryServer) ListPermissions(
 	); err != nil {
 		return nil, iamStatusError(err)
 	}
-	page, err := s.queries.ListPermissions(ctx, iammapper.ToCollectionQuery(req.GetCollection()))
+	page, err := s.queries.ListPermissions(ctx, pbcollection.ToQuery(req.GetCollection()))
 	if err != nil {
 		return nil, iamStatusError(err)
 	}
@@ -72,7 +74,7 @@ func (s *IAMQueryServer) ListPermissions(
 	}
 	return &pbiamv1.ListPermissionsResponse{
 		Permissions: permissions,
-		PageInfo:    iammapper.ToPBPageInfo(page),
+		PageInfo:    pbcollection.ToPageInfo(page),
 	}, nil
 }
 

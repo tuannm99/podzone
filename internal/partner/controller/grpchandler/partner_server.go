@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 
-	partnermapper "github.com/tuannm99/podzone/internal/partner/controller/mapper"
+	"github.com/tuannm99/podzone/pkg/collection/pbcollection"
+
 	partnerdomain "github.com/tuannm99/podzone/internal/partner/domain"
 	pbpartnerv1 "github.com/tuannm99/podzone/pkg/api/proto/partner/v1"
+	"github.com/tuannm99/podzone/pkg/pdstoreauth"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -15,10 +17,10 @@ import (
 type PartnerServer struct {
 	pbpartnerv1.UnimplementedPartnerServiceServer
 	uc         partnerdomain.PartnerUsecase
-	authorizer TenantAuthorizer
+	authorizer pdstoreauth.Authorizer
 }
 
-func NewPartnerServer(uc partnerdomain.PartnerUsecase, authorizer TenantAuthorizer) *PartnerServer {
+func NewPartnerServer(uc partnerdomain.PartnerUsecase, authorizer pdstoreauth.Authorizer) *PartnerServer {
 	return &PartnerServer{uc: uc, authorizer: authorizer}
 }
 
@@ -26,8 +28,8 @@ func (s *PartnerServer) CreatePartner(
 	ctx context.Context,
 	req *pbpartnerv1.CreatePartnerRequest,
 ) (*pbpartnerv1.Partner, error) {
-	if _, err := s.authorizer.AuthorizeTenant(ctx, req.TenantId, "partner:manage"); err != nil {
-		return nil, status.Error(codes.PermissionDenied, err.Error())
+	if err := s.authorizer.RequireTenant(ctx, req.TenantId, "partner:manage"); err != nil {
+		return nil, err
 	}
 	out, err := s.uc.CreatePartner(ctx, partnerdomain.CreatePartnerCmd{
 		TenantID:              req.TenantId,
@@ -58,8 +60,8 @@ func (s *PartnerServer) GetPartner(
 	if err != nil {
 		return nil, partnerStatusError(err)
 	}
-	if _, err := s.authorizer.AuthorizeTenant(ctx, out.TenantID, "partner:read"); err != nil {
-		return nil, status.Error(codes.PermissionDenied, err.Error())
+	if err := s.authorizer.RequireTenant(ctx, out.TenantID, "partner:read"); err != nil {
+		return nil, err
 	}
 	return toProtoPartner(out), nil
 }
@@ -68,14 +70,14 @@ func (s *PartnerServer) ListPartners(
 	ctx context.Context,
 	req *pbpartnerv1.ListPartnersRequest,
 ) (*pbpartnerv1.ListPartnersResponse, error) {
-	if _, err := s.authorizer.AuthorizeTenant(ctx, req.TenantId, "partner:read"); err != nil {
-		return nil, status.Error(codes.PermissionDenied, err.Error())
+	if err := s.authorizer.RequireTenant(ctx, req.TenantId, "partner:read"); err != nil {
+		return nil, err
 	}
 	page, err := s.uc.ListPartners(ctx, partnerdomain.ListPartnersQuery{
 		TenantID:    req.TenantId,
 		Status:      req.Status,
 		PartnerType: req.PartnerType,
-		Collection:  partnermapper.ToCollectionQuery(req.Collection),
+		Collection:  pbcollection.ToQuery(req.Collection),
 	})
 	if err != nil {
 		return nil, partnerStatusError(err)
@@ -86,7 +88,7 @@ func (s *PartnerServer) ListPartners(
 	}
 	return &pbpartnerv1.ListPartnersResponse{
 		Partners: partners,
-		PageInfo: partnermapper.ToPageInfo(page),
+		PageInfo: pbcollection.ToPageInfo(page),
 	}, nil
 }
 
@@ -98,8 +100,8 @@ func (s *PartnerServer) UpdatePartner(
 	if err != nil {
 		return nil, partnerStatusError(err)
 	}
-	if _, err := s.authorizer.AuthorizeTenant(ctx, current.TenantID, "partner:manage"); err != nil {
-		return nil, status.Error(codes.PermissionDenied, err.Error())
+	if err := s.authorizer.RequireTenant(ctx, current.TenantID, "partner:manage"); err != nil {
+		return nil, err
 	}
 	out, err := s.uc.UpdatePartner(ctx, partnerdomain.UpdatePartnerCmd{
 		ID:                    req.Id,
@@ -129,8 +131,8 @@ func (s *PartnerServer) UpdatePartnerStatus(
 	if err != nil {
 		return nil, partnerStatusError(err)
 	}
-	if _, err := s.authorizer.AuthorizeTenant(ctx, current.TenantID, "partner:manage"); err != nil {
-		return nil, status.Error(codes.PermissionDenied, err.Error())
+	if err := s.authorizer.RequireTenant(ctx, current.TenantID, "partner:manage"); err != nil {
+		return nil, err
 	}
 	out, err := s.uc.UpdatePartnerStatus(ctx, req.Id, req.Status)
 	if err != nil {

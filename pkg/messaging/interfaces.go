@@ -48,9 +48,3 @@ type InboxStore interface {
 	Complete(ctx context.Context, consumerName string, messageID string, processedAt time.Time) error
 	Fail(ctx context.Context, consumerName string, messageID string, errText string, failedAt time.Time) error
 }
-
-type SagaStep interface {
-	Name() string
-	Execute(ctx context.Context, msg Envelope) error
-	Compensate(ctx context.Context, msg Envelope) error
-}

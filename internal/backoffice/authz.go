@@ -117,16 +117,15 @@ func (a *authTenantAuthorizer) AuthorizeTenant(ctx context.Context, sessionID, u
 	if session.Status != "active" {
 		return fmt.Errorf("session is not active")
 	}
-	if session.UserId != mustParseUserID(userID) {
+	userIDNum, err := parseUserID(userID)
+	if err != nil {
+		return err
+	}
+	if session.UserId != userIDNum {
 		return fmt.Errorf("session user mismatch")
 	}
 	if session.ActiveTenantId != tenantID {
 		return fmt.Errorf("session tenant mismatch")
-	}
-
-	userIDNum, err := parseUserID(userID)
-	if err != nil {
-		return err
 	}
 
 	resp, err := a.iamClient.GetTenantMembership(ctx, &pbiamv1.GetTenantMembershipRequest{
@@ -251,11 +250,6 @@ func parseUserID(userID string) (uint64, error) {
 		return 0, fmt.Errorf("invalid user_id")
 	}
 	return out, nil
-}
-
-func mustParseUserID(userID string) uint64 {
-	out, _ := strconv.ParseUint(userID, 10, 64)
-	return out
 }
 
 func mapAuthzError(prefix string, err error) error {

@@ -5,13 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 
+	"github.com/tuannm99/podzone/pkg/collection/pbcollection"
+
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/tuannm99/podzone/internal/design/application"
 	"github.com/tuannm99/podzone/internal/design/domain"
-	pbcommonv1 "github.com/tuannm99/podzone/pkg/api/proto/common/v1"
 	pbdesignv1 "github.com/tuannm99/podzone/pkg/api/proto/design/v1"
 	"github.com/tuannm99/podzone/pkg/collection"
 	"github.com/tuannm99/podzone/pkg/pdlog"
@@ -93,11 +94,11 @@ func (s *Server) ListDesigns(
 	if err != nil {
 		return nil, err
 	}
-	page, err := s.usecase.ListDesigns(ctx, scope, toQuery(req.Collection))
+	page, err := s.usecase.ListDesigns(ctx, scope, pbcollection.ToQuery(req.Collection))
 	if err != nil {
 		return nil, s.statusOf(err)
 	}
-	response := &pbdesignv1.ListDesignsResponse{PageInfo: toPageInfo(page)}
+	response := &pbdesignv1.ListDesignsResponse{PageInfo: pbcollection.ToPageInfo(page)}
 	for _, design := range page.Items {
 		converted, err := s.design(ctx, design)
 		if err != nil {
@@ -239,25 +240,4 @@ func (s *Server) statusOf(err error) error {
 	}
 	s.logger.Error("design request failed", "err", err)
 	return status.Error(codes.Internal, "an internal error occurred")
-}
-
-func toQuery(request *pbcommonv1.CollectionRequest) collection.Query {
-	query := collection.Query{
-		Page:          int(request.GetPage()),
-		PageSize:      int(request.GetPageSize()),
-		Search:        request.GetSearch(),
-		SortBy:        request.GetSortBy(),
-		SortDirection: collection.SortDescending,
-	}
-	if request.GetSortDirection() == pbcommonv1.SortDirection_SORT_DIRECTION_ASC {
-		query.SortDirection = collection.SortAscending
-	}
-	return query.Normalize()
-}
-
-func toPageInfo[T any](page collection.Page[T]) *pbcommonv1.PageInfo {
-	return &pbcommonv1.PageInfo{
-		Total: page.Total, Page: int32(page.Page), PageSize: int32(page.PageSize),
-		TotalPages: int32(page.TotalPages), HasNext: page.HasNext, HasPrevious: page.HasPrevious,
-	}
 }

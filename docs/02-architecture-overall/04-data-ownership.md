@@ -10,7 +10,6 @@ flowchart TB
     Partner["Partner Service"]
     Design["Design Service"]
     Mockup["Mockup Service"]
-    Catalog["Catalog Service"]
     Onboarding["Onboarding Service"]
 
     AuthDB["auth DB (Postgres)"]
@@ -21,7 +20,6 @@ flowchart TB
     DesignFiles["S3 bucket of designs"]
     MockupDB["mockup DB (Postgres)"]
     Objects["S3 bucket of templates, mockups and print files"]
-    CatalogDB["catalog DB (not yet implemented)"]
     Mongo["Mongo (onboarding, 10 collections)"]
     Redis["Redis / Valkey"]
 
@@ -35,7 +33,6 @@ flowchart TB
     Mockup -->|"copies art, read only"| DesignFiles
     Mockup --> MockupDB
     Mockup --> Objects
-    Catalog --> CatalogDB
     Onboarding --> Mongo
     Onboarding -->|"publishes route projection"| Redis
     Backoffice -->|"reads route projection via pdtenantdb"| Redis

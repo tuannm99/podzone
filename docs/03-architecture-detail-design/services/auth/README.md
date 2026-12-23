@@ -79,7 +79,7 @@ exposed over HTTP via `grpcgateway`.
 | `SwitchActiveTenant` | Frontend | changes `active_tenant_id` on the session |
 | `AssumeSessionPolicy`, `ClearSessionPolicy` | Frontend / internal | scoped session policy |
 | `AssumeRole`, `ClearAssumedRole` | Frontend / internal | role assumption |
-| `GetSession`, `ListSessions`, `RevokeSession` | Frontend, other services (e.g. `partner` calls `GetSession` for authz — see `internal/partner/controller/grpchandler/authz.go`) | |
+| `GetSession`, `ListSessions`, `RevokeSession` | Frontend, other services (e.g. `partner` calls `GetSession` for authz — see `pkg/pdstoreauth/authorizer.go`) | |
 | `ListAuditLogs` | Frontend | |
 | `GetUserByIdentity`, `EnsureUserByEmail`, `GetUserByID`, `ListUsers` | Other services (e.g. IAM directory lookups) | |
 

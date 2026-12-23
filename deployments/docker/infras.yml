@@ -104,6 +104,9 @@ services:
   cdc-connect:
     image: debezium/connect:3.0.0.Final
     container_name: podzone-cdc-connect
+    # iam-worker relays the outbox; see deployments/docker/cdc/README.md.
+    profiles:
+      - cdc
     depends_on:
       kafka:
         condition: service_healthy

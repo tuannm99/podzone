@@ -13,7 +13,6 @@ flowchart TB
         AUTH["Auth Service"]
         IAM["IAM Service"]
         BACKOFFICE["Backoffice Service"]
-        CATALOG["Catalog Service"]
         PARTNER["Partner Service"]
         DESIGN["Design Service"]
         DESIGNWORKER["Design Worker"]
@@ -31,7 +30,6 @@ flowchart TB
         AUTHDB["Postgres: auth"]
         IAMDB["Postgres: iam"]
         BACKOFFICEDB["Postgres: tenant data pools"]
-        CATALOGDB["Postgres: catalog"]
         PARTNERDB["Postgres: partner"]
         DESIGNDB["Postgres: design"]
         MOCKUPDB["Postgres: mockup"]
@@ -50,7 +48,6 @@ flowchart TB
 
     GRPCGW --> AUTH
     GRPCGW --> IAM
-    GRPCGW --> CATALOG
     GRPCGW --> PARTNER
     GRPCGW --> DESIGN
     GRPCGW --> MOCKUP
@@ -71,7 +68,6 @@ flowchart TB
     BACKOFFICE --> BACKOFFICEDB
     BACKOFFICE --> KAFKA
 
-    CATALOG --> CATALOGDB
     PARTNER --> PARTNERDB
     PARTNER --> KAFKA
     DESIGN --> DESIGNDB

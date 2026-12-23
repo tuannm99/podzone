@@ -17,7 +17,6 @@ flowchart TB
     Fulfillment["domain/fulfillment"]
     Settlement["domain/settlement (SettlementRecord aggregate)"]
     Exception["domain/exception"]
-    Activity["domain/activity"]
     Shared["domain/shared"]
 
     RepoRouting["infrastructure/repository/routing"]
@@ -35,14 +34,12 @@ flowchart TB
     Resolver --> Fulfillment
     Resolver --> Settlement
     Resolver --> Exception
-    Resolver --> Activity
 
     Catalog --> RepoCatalog
     Store --> RepoStore
     Routing --> RepoRouting
     Settlement --> RepoRouting
     Exception --> RepoRouting
-    Activity --> RepoRouting
 
     Mid --> Tenancy
     Resolver --> PartnerDir

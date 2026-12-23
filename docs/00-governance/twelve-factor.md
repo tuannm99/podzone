@@ -9,7 +9,7 @@ the theory.
 ## I. Codebase
 
 One codebase in this monorepo, tracked in git, deployed as many independent
-services (`auth`, `iam`, `onboarding`, `backoffice`, `partner`, `catalog`,
+services (`auth`, `iam`, `onboarding`, `backoffice`, `partner`,
 `gateway`, `grpcgateway`, `storefront`).
 
 - Do not fork a service into a separate repo to "simplify" a change.

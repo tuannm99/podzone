@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/tuannm99/podzone/pkg/collection/pbcollection"
+
 	authmapper "github.com/tuannm99/podzone/internal/auth/controller/mapper"
 	"github.com/tuannm99/podzone/internal/auth/domain/entity"
 	"github.com/tuannm99/podzone/internal/auth/domain/inputport"
@@ -279,7 +281,7 @@ func (s *AuthServer) ListSessions(
 	page, err := s.sessionRep.ListByUser(
 		ctx,
 		actorUserID,
-		authmapper.ToCollectionQuery(req.Collection),
+		pbcollection.ToQuery(req.Collection),
 	)
 	if err != nil {
 		if errors.Is(err, collection.ErrInvalidQuery) {
@@ -294,7 +296,7 @@ func (s *AuthServer) ListSessions(
 	}
 	return &pbauthv1.ListSessionsResponse{
 		Sessions: out,
-		PageInfo: authmapper.ToPBPageInfo(page),
+		PageInfo: pbcollection.ToPageInfo(page),
 	}, nil
 }
 
@@ -333,7 +335,7 @@ func (s *AuthServer) ListAuditLogs(
 	if err != nil {
 		return nil, status.Error(codes.Unauthenticated, err.Error())
 	}
-	query := authmapper.ToCollectionQuery(req.Collection)
+	query := pbcollection.ToQuery(req.Collection)
 	if req.Collection == nil && req.PageSize > 0 {
 		query.PageSize = int(req.PageSize)
 	}
@@ -351,7 +353,7 @@ func (s *AuthServer) ListAuditLogs(
 	}
 	return &pbauthv1.ListAuditLogsResponse{
 		Logs:     out,
-		PageInfo: authmapper.ToPBPageInfo(page),
+		PageInfo: pbcollection.ToPageInfo(page),
 	}, nil
 }
 
@@ -419,7 +421,7 @@ func (s *AuthServer) ListUsers(
 	ctx context.Context,
 	req *pbauthv1.ListUsersRequest,
 ) (*pbauthv1.ListUsersResponse, error) {
-	page, err := s.userRepo.List(ctx, authmapper.ToCollectionQuery(req.GetCollection()))
+	page, err := s.userRepo.List(ctx, pbcollection.ToQuery(req.GetCollection()))
 	if err != nil {
 		return nil, authStatusError(err)
 	}
@@ -429,7 +431,7 @@ func (s *AuthServer) ListUsers(
 	}
 	return &pbauthv1.ListUsersResponse{
 		Users:    users,
-		PageInfo: authmapper.ToPBPageInfo(page),
+		PageInfo: pbcollection.ToPageInfo(page),
 	}, nil
 }
 

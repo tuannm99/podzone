@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/tuannm99/podzone/pkg/collection/pbcollection"
+
 	iammapper "github.com/tuannm99/podzone/internal/iam/controller/mapper"
 	iamdomain "github.com/tuannm99/podzone/internal/iam/domain/entity"
 	"google.golang.org/grpc/codes"
@@ -211,7 +213,7 @@ func (s *IAMQueryServer) ListPlatformRoles(
 	page, err := s.queries.ListPlatformRoles(
 		ctx,
 		targetUserID,
-		iammapper.ToCollectionQuery(req.Collection),
+		pbcollection.ToQuery(req.Collection),
 	)
 	if err != nil {
 		return nil, iamStatusError(err)
@@ -223,7 +225,7 @@ func (s *IAMQueryServer) ListPlatformRoles(
 	}
 	return &pbiamv1.ListPlatformRolesResponse{
 		Memberships: out,
-		PageInfo:    iammapper.ToPBPageInfo(page),
+		PageInfo:    pbcollection.ToPageInfo(page),
 	}, nil
 }
 

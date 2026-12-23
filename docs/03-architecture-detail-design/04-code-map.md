@@ -30,7 +30,6 @@ flowchart TB
     Partner["internal/partner"]
     Design["internal/design"]
     Mockup["internal/mockup"]
-    Catalog["internal/catalog"]
     Onboarding["internal/onboarding"]
     Gateway["internal/grpcgateway + internal/gateway"]
     Storefront["internal/storefront"]
@@ -50,7 +49,6 @@ flowchart TB
     Gateway --> Partner
     Gateway --> Design
     Gateway --> Mockup
-    Gateway --> Catalog
 ```
 
 ## Shared Package Map
@@ -64,7 +62,6 @@ flowchart LR
     PDKafka["pdkafka"]
     Messaging["messaging"]
     PDGRPC["pdgrpc"]
-    PDGRPCClient["pdgrpcclient"]
     PDGraphQL["pdgraphql"]
     PDTenantDB["pdtenantdb"]
     PDWorker["pdworker"]
@@ -74,7 +71,6 @@ flowchart LR
     PDConfig --> PDRedis
     PDConfig --> PDKafka
     PDKafka --> Messaging
-    PDGRPCClient --> PDGRPC
     PDWorker --> Messaging
     Testkit --> PDSQL
 ```

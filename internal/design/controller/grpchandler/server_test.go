@@ -10,10 +10,14 @@ import (
 
 	pbdesignv1 "github.com/tuannm99/podzone/pkg/api/proto/design/v1"
 	"github.com/tuannm99/podzone/pkg/pdlog"
+	"github.com/tuannm99/podzone/pkg/pdstoreauth"
 )
 
 // denyAll refuses everything and remembers what was asked.
-type denyAll struct{ tenant, store, permission string }
+type denyAll struct {
+	pdstoreauth.Authorizer
+	tenant, store, permission string
+}
 
 func (d *denyAll) RequireUser(context.Context) error { return status.Error(codes.PermissionDenied, "") }
 
@@ -63,6 +67,6 @@ func TestEveryCallNeedsPermission(t *testing.T) {
 	} {
 		*authz = denyAll{}
 		assert.Equal(t, codes.PermissionDenied, status.Code(test.call()), name)
-		assert.Equal(t, denyAll{"t", "s", test.permission}, *authz, name)
+		assert.Equal(t, denyAll{tenant: "t", store: "s", permission: test.permission}, *authz, name)
 	}
 }
