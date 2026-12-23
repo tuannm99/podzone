@@ -33,7 +33,38 @@
         ],
         "widthMm": 254.0,
         "heightMm": 304.8
-      }
+      },
+      "scenes": [
+        {
+          "name": "hanging",
+          "base": "front-hanging-base.jpg",
+          "mask": "front-hanging-mask.png",
+          "shading": "front-hanging-shading.jpg",
+          "displacement": "front-hanging-displacement.png",
+          "displacementPx": 8.03,
+          "corners": [
+            {
+              "x": 711,
+              "y": 959
+            },
+            {
+              "x": 1289,
+              "y": 958
+            },
+            {
+              "x": 1289,
+              "y": 1652
+            },
+            {
+              "x": 711,
+              "y": 1652
+            }
+          ],
+          "bases": {
+            "Black": "front-hanging-dark.jpg"
+          }
+        }
+      ]
     }
   ],
   "colors": [

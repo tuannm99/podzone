@@ -33,7 +33,36 @@
         ],
         "widthMm": 304.8,
         "heightMm": 457.2
-      }
+      },
+      "scenes": [
+        {
+          "name": "room",
+          "base": "front-room-base.jpg",
+          "mask": "front-room-mask.png",
+          "shading": "front-room-shading.jpg",
+          "displacement": "front-room-displacement.png",
+          "displacementPx": 1.0,
+          "corners": [
+            {
+              "x": 661,
+              "y": 356
+            },
+            {
+              "x": 1339,
+              "y": 356
+            },
+            {
+              "x": 1339,
+              "y": 1373
+            },
+            {
+              "x": 661,
+              "y": 1373
+            }
+          ],
+          "bases": {}
+        }
+      ]
     }
   ],
   "colors": [

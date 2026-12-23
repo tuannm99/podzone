@@ -33,7 +33,40 @@
         ],
         "widthMm": 76.2,
         "heightMm": 76.2
-      }
+      },
+      "scenes": [
+        {
+          "name": "desk",
+          "base": "left-desk-base.jpg",
+          "mask": "left-desk-mask.png",
+          "shading": "left-desk-shading.jpg",
+          "displacement": "left-desk-displacement.png",
+          "displacementPx": 43.03,
+          "corners": [
+            {
+              "x": 692,
+              "y": 753
+            },
+            {
+              "x": 1429,
+              "y": 755
+            },
+            {
+              "x": 1427,
+              "y": 1545
+            },
+            {
+              "x": 690,
+              "y": 1544
+            }
+          ],
+          "bases": {
+            "Black": "left-desk-dark.jpg",
+            "Navy": "left-desk-navy.jpg",
+            "Red": "left-desk-red.jpg"
+          }
+        }
+      ]
     },
     {
       "name": "right",
@@ -63,7 +96,40 @@
         ],
         "widthMm": 76.2,
         "heightMm": 76.2
-      }
+      },
+      "scenes": [
+        {
+          "name": "desk",
+          "base": "right-desk-base.jpg",
+          "mask": "right-desk-mask.png",
+          "shading": "right-desk-shading.jpg",
+          "displacement": "right-desk-displacement.png",
+          "displacementPx": 42.85,
+          "corners": [
+            {
+              "x": 571,
+              "y": 755
+            },
+            {
+              "x": 1308,
+              "y": 753
+            },
+            {
+              "x": 1310,
+              "y": 1543
+            },
+            {
+              "x": 573,
+              "y": 1545
+            }
+          ],
+          "bases": {
+            "Black": "right-desk-dark.jpg",
+            "Navy": "right-desk-navy.jpg",
+            "Red": "right-desk-red.jpg"
+          }
+        }
+      ]
     }
   ],
   "colors": [

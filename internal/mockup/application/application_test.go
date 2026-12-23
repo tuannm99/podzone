@@ -163,11 +163,23 @@ func squarePNG(t *testing.T, size int, fill color.Color) []byte {
 
 const templatesFolder = "../../../deployments/mockup-templates"
 
-// shirtFolder is a copy of the T-shirt that a test may change.
+// shirtFolder is a copy of the T-shirt that a test may change. It has no scenes, so that
+// tests render fewer images.
 func shirtFolder(t *testing.T) string {
 	t.Helper()
 	folder := t.TempDir()
 	require.NoError(t, os.CopyFS(folder, os.DirFS(filepath.Join(templatesFolder, "t-shirt"))))
+	path := filepath.Join(folder, application.ManifestName)
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	var manifest application.Manifest
+	require.NoError(t, json.Unmarshal(data, &manifest))
+	for index := range manifest.Sides {
+		manifest.Sides[index].Scenes = nil
+	}
+	data, err = json.Marshal(manifest)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, data, 0o600))
 	return folder
 }
 
@@ -183,14 +195,23 @@ func TestEveryTemplateCanBeImported(t *testing.T) {
 		assert.True(t, created, folder)
 		assert.NotEmpty(t, template.Colors)
 		for _, side := range template.Sides {
-			f.checkPrintArea(template.Key, side)
+			assert.InDelta(t, 1, f.checkPrintArea(template.Key, side), 0.05, "%s %s", template.Key, side.Name)
+			assert.Len(t, side.Scenes, 1, "%s %s", template.Key, side.Name)
+			for _, scene := range side.Scenes {
+				photo, _, ok := side.In(scene.Name)
+				require.True(t, ok)
+				squeeze := f.checkPrintArea(template.Key+" "+scene.Name, photo)
+				// Folds hang down, so they hide a part of the width and never of the height.
+				assert.Greater(t, squeeze, 0.95, "%s %s %s", template.Key, side.Name, scene.Name)
+				assert.Less(t, squeeze, 1.3, "%s %s %s", template.Key, side.Name, scene.Name)
+			}
 		}
 	}
 }
 
-// checkPrintArea makes sure that the print area is on the product, and that a square of the
-// design is a square in the middle of it.
-func (f *fixture) checkPrintArea(key string, side domain.TemplateSide) {
+// checkPrintArea makes sure that the print area is on the product. It returns how much higher
+// than wide a square of the design looks in the middle of it.
+func (f *fixture) checkPrintArea(key string, side domain.TemplateSide) float64 {
 	f.t.Helper()
 	layer := func(name string) image.Image {
 		decoded, err := png.Decode(bytes.NewReader(f.store.objects[name]))
@@ -223,7 +244,7 @@ func (f *fixture) checkPrintArea(key string, side domain.TemplateSide) {
 	_, bottom := shift(x, y+reach)
 	across := (2*reach + right - left) * side.PrintWidthMM / (corners[1].X - corners[0].X)
 	down := (2*reach + bottom - top) * side.PrintHeightMM / (corners[3].Y - corners[0].Y)
-	assert.InDelta(f.t, 1, across/down, 0.05, "%s %s", key, side.Name)
+	return across / down
 }
 
 func TestScenesAreMoreMockupsOfASide(t *testing.T) {

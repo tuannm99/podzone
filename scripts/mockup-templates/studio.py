@@ -179,6 +179,9 @@ def data_pass(sc, ob, out, size):
     sc.cycles.use_denoising = False
     s = sc.cycles.samples
     sc.cycles.samples = 16
+    # A blurred point would be a mix of coordinates from different places.
+    lens = sc.camera.data.dof
+    blur, lens.use_dof = lens.use_dof, False
     r.filepath = os.path.abspath(out)
     bpy.ops.render.render(write_still=True)
     im = bpy.data.images.load(r.filepath)
@@ -191,6 +194,7 @@ def data_pass(sc, ob, out, size):
     sc.cycles.use_denoising = True
     sc.cycles.samples = s
     st.default_value = w
+    lens.use_dof = blur
     for x, ms in keep:
         for i, q in enumerate(ms):
             x.data.materials[i] = q

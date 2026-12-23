@@ -33,7 +33,38 @@
         ],
         "widthMm": 304.8,
         "heightMm": 406.4
-      }
+      },
+      "scenes": [
+        {
+          "name": "worn",
+          "base": "front-worn-base.jpg",
+          "mask": "front-worn-mask.png",
+          "shading": "front-worn-shading.jpg",
+          "displacement": "front-worn-displacement.png",
+          "displacementPx": 31.79,
+          "corners": [
+            {
+              "x": 683,
+              "y": 382
+            },
+            {
+              "x": 1327,
+              "y": 386
+            },
+            {
+              "x": 1329,
+              "y": 1324
+            },
+            {
+              "x": 685,
+              "y": 1319
+            }
+          ],
+          "bases": {
+            "Black": "front-worn-dark.jpg"
+          }
+        }
+      ]
     },
     {
       "name": "back",
@@ -63,7 +94,38 @@
         ],
         "widthMm": 304.8,
         "heightMm": 406.4
-      }
+      },
+      "scenes": [
+        {
+          "name": "worn",
+          "base": "back-worn-base.jpg",
+          "mask": "back-worn-mask.png",
+          "shading": "back-worn-shading.jpg",
+          "displacement": "back-worn-displacement.png",
+          "displacementPx": 17.55,
+          "corners": [
+            {
+              "x": 664,
+              "y": 406
+            },
+            {
+              "x": 1334,
+              "y": 406
+            },
+            {
+              "x": 1336,
+              "y": 1347
+            },
+            {
+              "x": 666,
+              "y": 1348
+            }
+          ],
+          "bases": {
+            "Black": "back-worn-dark.jpg"
+          }
+        }
+      ]
     }
   ],
   "colors": [
