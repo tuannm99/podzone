@@ -7,60 +7,141 @@
   "sides": [
     {
       "name": "front",
+      "widthMm": 304.8,
+      "heightMm": 457.2,
+      "view": "front"
+    }
+  ],
+  "views": [
+    {
+      "name": "front",
+      "kind": "angle",
       "base": "front-base.jpg",
       "mask": "front-mask.png",
       "shading": "front-shading.jpg",
-      "displacement": "front-displacement.png",
-      "displacementPx": 1.0,
-      "printArea": {
-        "corners": [
-          {
-            "x": 500,
-            "y": 250
-          },
-          {
-            "x": 1500,
-            "y": 250
-          },
-          {
-            "x": 1500,
-            "y": 1750
-          },
-          {
-            "x": 500,
-            "y": 1750
-          }
-        ],
-        "widthMm": 304.8,
-        "heightMm": 457.2
-      },
-      "scenes": [
+      "surfaces": [
         {
-          "name": "room",
-          "base": "front-room-base.jpg",
-          "mask": "front-room-mask.png",
-          "shading": "front-room-shading.jpg",
-          "displacement": "front-room-displacement.png",
-          "displacementPx": 1.0,
+          "side": "front",
           "corners": [
             {
-              "x": 661,
-              "y": 356
+              "x": 500.0,
+              "y": 250.0
             },
             {
-              "x": 1339,
-              "y": 356
+              "x": 1500.0,
+              "y": 250.0
             },
             {
-              "x": 1339,
-              "y": 1373
+              "x": 1500.0,
+              "y": 1750.0
             },
             {
-              "x": 661,
-              "y": 1373
+              "x": 500.0,
+              "y": 1750.0
             }
           ],
-          "bases": {}
+          "mask": "front-front-area.png",
+          "displacement": "front-front-displacement.png",
+          "displacementPx": 1.0
+        }
+      ]
+    },
+    {
+      "name": "side",
+      "kind": "angle",
+      "base": "side-base.jpg",
+      "mask": "side-mask.png",
+      "shading": "side-shading.jpg",
+      "surfaces": [
+        {
+          "side": "front",
+          "corners": [
+            {
+              "x": 592.2,
+              "y": 256.4
+            },
+            {
+              "x": 1383.7,
+              "y": 256.4
+            },
+            {
+              "x": 1381.5,
+              "y": 1794.9
+            },
+            {
+              "x": 590.1,
+              "y": 1794.9
+            }
+          ],
+          "mask": "side-front-area.png",
+          "displacement": "side-front-displacement.png",
+          "displacementPx": 4.94
+        }
+      ]
+    },
+    {
+      "name": "corner",
+      "kind": "detail",
+      "base": "corner-base.jpg",
+      "mask": "corner-mask.png",
+      "shading": "corner-shading.jpg",
+      "surfaces": [
+        {
+          "side": "front",
+          "corners": [
+            {
+              "x": -1462.3,
+              "y": -2700.4
+            },
+            {
+              "x": 1639.2,
+              "y": -3340.9
+            },
+            {
+              "x": 1601.6,
+              "y": 1396.1
+            },
+            {
+              "x": -1499.9,
+              "y": 2036.6
+            }
+          ],
+          "mask": "corner-front-area.png",
+          "displacement": "corner-front-displacement.png",
+          "displacementPx": 10.28
+        }
+      ]
+    },
+    {
+      "name": "front-room",
+      "kind": "scene",
+      "base": "front-room-base.jpg",
+      "mask": "front-room-mask.png",
+      "shading": "front-room-shading.jpg",
+      "surfaces": [
+        {
+          "side": "front",
+          "corners": [
+            {
+              "x": 661.3,
+              "y": 356.5
+            },
+            {
+              "x": 1338.7,
+              "y": 356.5
+            },
+            {
+              "x": 1338.7,
+              "y": 1372.6
+            },
+            {
+              "x": 661.3,
+              "y": 1372.6
+            }
+          ],
+          "mask": "front-room-front-area.png",
+          "displacement": "front-room-front-displacement.png",
+          "displacementPx": 1.0
         }
       ]
     }

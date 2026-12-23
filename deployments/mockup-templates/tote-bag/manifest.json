@@ -7,62 +7,195 @@
   "sides": [
     {
       "name": "front",
+      "widthMm": 254.0,
+      "heightMm": 304.8,
+      "view": "front"
+    },
+    {
+      "name": "back",
+      "widthMm": 254.0,
+      "heightMm": 304.8,
+      "view": "back"
+    }
+  ],
+  "views": [
+    {
+      "name": "front",
+      "kind": "angle",
       "base": "front-base.jpg",
       "mask": "front-mask.png",
       "shading": "front-shading.jpg",
-      "displacement": "front-displacement.png",
-      "displacementPx": 7.8,
-      "printArea": {
-        "corners": [
-          {
-            "x": 646,
-            "y": 889
-          },
-          {
-            "x": 1354,
-            "y": 889
-          },
-          {
-            "x": 1354,
-            "y": 1739
-          },
-          {
-            "x": 646,
-            "y": 1739
-          }
-        ],
-        "widthMm": 254.0,
-        "heightMm": 304.8
+      "bases": {
+        "Black": "front-dark.jpg"
       },
-      "scenes": [
+      "surfaces": [
         {
-          "name": "hanging",
-          "base": "front-hanging-base.jpg",
-          "mask": "front-hanging-mask.png",
-          "shading": "front-hanging-shading.jpg",
-          "displacement": "front-hanging-displacement.png",
-          "displacementPx": 8.03,
+          "side": "front",
           "corners": [
             {
-              "x": 711,
-              "y": 959
+              "x": 646.2,
+              "y": 889.2
             },
             {
-              "x": 1289,
-              "y": 958
+              "x": 1354.2,
+              "y": 889.2
             },
             {
-              "x": 1289,
-              "y": 1652
+              "x": 1354.3,
+              "y": 1738.8
             },
             {
-              "x": 711,
-              "y": 1652
+              "x": 646.2,
+              "y": 1738.9
             }
           ],
-          "bases": {
-            "Black": "front-hanging-dark.jpg"
-          }
+          "mask": "front-front-area.png",
+          "displacement": "front-front-displacement.png",
+          "displacementPx": 1.0
+        }
+      ]
+    },
+    {
+      "name": "back",
+      "kind": "angle",
+      "base": "back-base.jpg",
+      "mask": "back-mask.png",
+      "shading": "back-shading.jpg",
+      "bases": {
+        "Black": "back-dark.jpg"
+      },
+      "surfaces": [
+        {
+          "side": "back",
+          "corners": [
+            {
+              "x": 645.1,
+              "y": 889.0
+            },
+            {
+              "x": 1354.5,
+              "y": 888.8
+            },
+            {
+              "x": 1354.7,
+              "y": 1740.0
+            },
+            {
+              "x": 645.3,
+              "y": 1740.1
+            }
+          ],
+          "mask": "back-back-area.png",
+          "displacement": "back-back-displacement.png",
+          "displacementPx": 1.0
+        }
+      ]
+    },
+    {
+      "name": "handle",
+      "kind": "detail",
+      "base": "handle-base.jpg",
+      "mask": "handle-mask.png",
+      "shading": "handle-shading.jpg",
+      "bases": {
+        "Black": "handle-dark.jpg"
+      },
+      "surfaces": [
+        {
+          "side": "front",
+          "corners": [
+            {
+              "x": -631.9,
+              "y": 1483.9
+            },
+            {
+              "x": 1443.0,
+              "y": 1151.8
+            },
+            {
+              "x": 1436.6,
+              "y": 3404.2
+            },
+            {
+              "x": -638.3,
+              "y": 3736.3
+            }
+          ],
+          "mask": "handle-front-area.png",
+          "displacement": "handle-front-displacement.png",
+          "displacementPx": 8.62
+        }
+      ]
+    },
+    {
+      "name": "fabric",
+      "kind": "detail",
+      "base": "fabric-base.jpg",
+      "mask": "fabric-mask.png",
+      "shading": "fabric-shading.jpg",
+      "bases": {
+        "Black": "fabric-dark.jpg"
+      },
+      "surfaces": [
+        {
+          "side": "front",
+          "corners": [
+            {
+              "x": -1182.9,
+              "y": 175.0
+            },
+            {
+              "x": 2059.4,
+              "y": -700.6
+            },
+            {
+              "x": 2068.7,
+              "y": 2659.5
+            },
+            {
+              "x": -1173.6,
+              "y": 3535.2
+            }
+          ],
+          "mask": "fabric-front-area.png",
+          "displacement": "fabric-front-displacement.png",
+          "displacementPx": 14.93
+        }
+      ]
+    },
+    {
+      "name": "front-hanging",
+      "kind": "scene",
+      "base": "front-hanging-base.jpg",
+      "mask": "front-hanging-mask.png",
+      "shading": "front-hanging-shading.jpg",
+      "bases": {
+        "Black": "front-hanging-dark.jpg"
+      },
+      "surfaces": [
+        {
+          "side": "front",
+          "corners": [
+            {
+              "x": 711.2,
+              "y": 958.6
+            },
+            {
+              "x": 1289.2,
+              "y": 958.5
+            },
+            {
+              "x": 1289.2,
+              "y": 1652.1
+            },
+            {
+              "x": 711.2,
+              "y": 1652.2
+            }
+          ],
+          "mask": "front-hanging-front-area.png",
+          "displacement": "front-hanging-front-displacement.png",
+          "displacementPx": 1.0
         }
       ]
     }
@@ -78,10 +211,7 @@
     },
     {
       "name": "Black",
-      "hex": "#1e1e21",
-      "bases": {
-        "front": "front-dark.jpg"
-      }
+      "hex": "#1e1e21"
     },
     {
       "name": "Navy",
