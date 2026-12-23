@@ -262,7 +262,7 @@ as `OAUTH_REDIRECT_URL`.
 - Frontend (HOST shell), via `grpcgateway`/APISIX, for all user-facing
   RPCs above.
 - Other services for internal directory/session lookups: `partner`
-  calls `GetSession` for authz (`internal/partner/controller/grpchandler/authz.go`);
+  calls `GetSession` for authz (`pkg/pdstoreauth/authorizer.go`);
   IAM and other services may call `GetUserByIdentity`/`EnsureUserByEmail`/
   `GetUserByID`/`ListUsers` for directory resolution.
 - IAM (indirectly, via Kafka): `tenant.created`/`tenant.member.added`/`tenant.member.removed`

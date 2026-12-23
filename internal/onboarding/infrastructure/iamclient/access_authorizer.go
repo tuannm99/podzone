@@ -61,26 +61,7 @@ func (a *AccessAuthorizer) AuthorizeStoreRequest(
 	workspaceID string,
 	requestedBy string,
 ) error {
-	if identity.IsTrustedService(ctx) {
-		return nil
-	}
-	userID, err := parseUserID(requestedBy)
-	if err != nil {
-		return err
-	}
-	response, err := a.client.CheckPermission(ctx, &pbiamv1.CheckPermissionRequest{
-		TenantId:   workspaceID,
-		UserId:     userID,
-		Permission: "store:create",
-		Resource:   "tenant/" + workspaceID + "/stores/*",
-	})
-	if err != nil {
-		return fmt.Errorf("check store creation permission: %w", err)
-	}
-	if !response.GetAllowed() {
-		return fmt.Errorf("%w: store:create", storedomain.ErrAccessDenied)
-	}
-	return nil
+	return a.authorizeWorkspace(ctx, workspaceID, requestedBy, "store:create")
 }
 
 func (a *AccessAuthorizer) AuthorizeStoreRead(
@@ -88,47 +69,11 @@ func (a *AccessAuthorizer) AuthorizeStoreRead(
 	workspaceID string,
 	requestedBy string,
 ) error {
-	if identity.IsTrustedService(ctx) {
-		return nil
-	}
-	userID, err := parseUserID(requestedBy)
-	if err != nil {
-		return err
-	}
-	response, err := a.client.CheckPermission(ctx, &pbiamv1.CheckPermissionRequest{
-		TenantId:   workspaceID,
-		UserId:     userID,
-		Permission: "store:read",
-		Resource:   "tenant/" + workspaceID + "/stores/*",
-	})
-	if err != nil {
-		return fmt.Errorf("check store read permission: %w", err)
-	}
-	if !response.GetAllowed() {
-		return fmt.Errorf("%w: store:read", storedomain.ErrAccessDenied)
-	}
-	return nil
+	return a.authorizeWorkspace(ctx, workspaceID, requestedBy, "store:read")
 }
 
 func (a *AccessAuthorizer) AuthorizeStoreApproval(ctx context.Context, requestedBy string) error {
-	if identity.IsTrustedService(ctx) {
-		return nil
-	}
-	userID, err := parseUserID(requestedBy)
-	if err != nil {
-		return err
-	}
-	response, err := a.client.CheckPlatformPermission(ctx, &pbiamv1.CheckPlatformPermissionRequest{
-		UserId:     userID,
-		Permission: storeApprovalPermission,
-	})
-	if err != nil {
-		return fmt.Errorf("check store approval permission: %w", err)
-	}
-	if !response.GetAllowed() {
-		return fmt.Errorf("%w: %s", storedomain.ErrAccessDenied, storeApprovalPermission)
-	}
-	return nil
+	return a.authorizePlatform(ctx, requestedBy, storeApprovalPermission, storedomain.ErrAccessDenied)
 }
 
 // AuthorizeStoreReadAll gates the admin, cross-tenant store-request review
@@ -137,24 +82,7 @@ func (a *AccessAuthorizer) AuthorizeStoreApproval(ctx context.Context, requested
 // deliberately narrower than accepting ADR-0003's general platform-scope
 // override branch - see PZEP-0020's Summary for why.
 func (a *AccessAuthorizer) AuthorizeStoreReadAll(ctx context.Context, requestedBy string) error {
-	if identity.IsTrustedService(ctx) {
-		return nil
-	}
-	userID, err := parseUserID(requestedBy)
-	if err != nil {
-		return err
-	}
-	response, err := a.client.CheckPlatformPermission(ctx, &pbiamv1.CheckPlatformPermissionRequest{
-		UserId:     userID,
-		Permission: storeReadAllPermission,
-	})
-	if err != nil {
-		return fmt.Errorf("check store read-all permission: %w", err)
-	}
-	if !response.GetAllowed() {
-		return fmt.Errorf("%w: %s", storedomain.ErrAccessDenied, storeReadAllPermission)
-	}
-	return nil
+	return a.authorizePlatform(ctx, requestedBy, storeReadAllPermission, storedomain.ErrAccessDenied)
 }
 
 func (a *AccessAuthorizer) AuthorizeInfrastructureRead(ctx context.Context, requestedBy string) error {
@@ -173,6 +101,34 @@ func (a *AccessAuthorizer) AuthorizeInfrastructureManage(ctx context.Context, re
 		"platform:manage_infrastructure",
 		infrasdomain.ErrAccessDenied,
 	)
+}
+
+func (a *AccessAuthorizer) authorizeWorkspace(
+	ctx context.Context,
+	workspaceID string,
+	requestedBy string,
+	permission string,
+) error {
+	if identity.IsTrustedService(ctx) {
+		return nil
+	}
+	userID, err := parseUserID(requestedBy)
+	if err != nil {
+		return err
+	}
+	response, err := a.client.CheckPermission(ctx, &pbiamv1.CheckPermissionRequest{
+		TenantId:   workspaceID,
+		UserId:     userID,
+		Permission: permission,
+		Resource:   "tenant/" + workspaceID + "/stores/*",
+	})
+	if err != nil {
+		return fmt.Errorf("check %s permission: %w", permission, err)
+	}
+	if !response.GetAllowed() {
+		return fmt.Errorf("%w: %s", storedomain.ErrAccessDenied, permission)
+	}
+	return nil
 }
 
 func (a *AccessAuthorizer) authorizePlatform(

@@ -3,6 +3,8 @@ package grpchandler
 import (
 	"context"
 
+	"github.com/tuannm99/podzone/pkg/collection/pbcollection"
+
 	iammapper "github.com/tuannm99/podzone/internal/iam/controller/mapper"
 	iamdomain "github.com/tuannm99/podzone/internal/iam/domain/entity"
 	"github.com/tuannm99/podzone/pkg/collection"
@@ -189,7 +191,7 @@ func (s *IAMQueryServer) ListOrganizations(
 	if err != nil {
 		return nil, iamStatusError(err)
 	}
-	query := iammapper.ToCollectionQuery(req.Collection)
+	query := pbcollection.ToQuery(req.Collection)
 	var page collection.Page[iamdomain.Organization]
 	if canManagePlatform {
 		page, err = s.queries.ListOrganizations(ctx, query)
@@ -206,7 +208,7 @@ func (s *IAMQueryServer) ListOrganizations(
 	}
 	return &pbiamv1.ListOrganizationsResponse{
 		Organizations:     out,
-		PageInfo:          iammapper.ToPBPageInfo(page),
+		PageInfo:          pbcollection.ToPageInfo(page),
 		CanManagePlatform: canManagePlatform,
 	}, nil
 }
@@ -330,7 +332,7 @@ func (s *IAMQueryServer) ListOrganizationMembers(
 	); err != nil {
 		return nil, iamStatusError(err)
 	}
-	page, err := s.queries.ListOrganizationMembers(ctx, req.OrgId, iammapper.ToCollectionQuery(req.Collection))
+	page, err := s.queries.ListOrganizationMembers(ctx, req.OrgId, pbcollection.ToQuery(req.Collection))
 	if err != nil {
 		return nil, iamStatusError(err)
 	}
@@ -340,6 +342,6 @@ func (s *IAMQueryServer) ListOrganizationMembers(
 	}
 	return &pbiamv1.ListOrganizationMembersResponse{
 		Memberships: items,
-		PageInfo:    iammapper.ToPBPageInfo(page),
+		PageInfo:    pbcollection.ToPageInfo(page),
 	}, nil
 }

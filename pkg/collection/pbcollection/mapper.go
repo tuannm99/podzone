@@ -1,11 +1,12 @@
-package mapper
+// Package pbcollection maps the collection messages of the gRPC contracts.
+package pbcollection
 
 import (
 	pbcommonv1 "github.com/tuannm99/podzone/pkg/api/proto/common/v1"
 	"github.com/tuannm99/podzone/pkg/collection"
 )
 
-func ToCollectionQuery(request *pbcommonv1.CollectionRequest) collection.Query {
+func ToQuery(request *pbcommonv1.CollectionRequest) collection.Query {
 	if request == nil {
 		return collection.Query{}.Normalize()
 	}
@@ -30,7 +31,7 @@ func ToCollectionQuery(request *pbcommonv1.CollectionRequest) collection.Query {
 	}.Normalize()
 }
 
-func ToPBPageInfo[T any](page collection.Page[T]) *pbcommonv1.PageInfo {
+func ToPageInfo[T any](page collection.Page[T]) *pbcommonv1.PageInfo {
 	return &pbcommonv1.PageInfo{
 		Total:       page.Total,
 		Page:        int32(page.Page),

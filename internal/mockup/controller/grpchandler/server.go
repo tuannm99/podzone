@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/tuannm99/podzone/pkg/collection/pbcollection"
+
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -12,7 +14,6 @@ import (
 	"github.com/tuannm99/podzone/internal/mockup/application"
 	"github.com/tuannm99/podzone/internal/mockup/config"
 	"github.com/tuannm99/podzone/internal/mockup/domain"
-	pbcommonv1 "github.com/tuannm99/podzone/pkg/api/proto/common/v1"
 	pbmockupv1 "github.com/tuannm99/podzone/pkg/api/proto/mockup/v1"
 	"github.com/tuannm99/podzone/pkg/collection"
 	"github.com/tuannm99/podzone/pkg/pdlog"
@@ -130,11 +131,11 @@ func (s *Server) ListRevisions(
 	if err != nil {
 		return nil, err
 	}
-	page, err := s.usecase.ListRevisions(ctx, scope, req.ProductId, toQuery(req.Collection))
+	page, err := s.usecase.ListRevisions(ctx, scope, req.ProductId, pbcollection.ToQuery(req.Collection))
 	if err != nil {
 		return nil, s.statusOf(err)
 	}
-	response := &pbmockupv1.ListRevisionsResponse{PageInfo: toPageInfo(page)}
+	response := &pbmockupv1.ListRevisionsResponse{PageInfo: pbcollection.ToPageInfo(page)}
 	for index := range page.Items {
 		converted, err := s.revision(ctx, &page.Items[index], nil)
 		if err != nil {
@@ -336,25 +337,4 @@ func (s *Server) statusOf(err error) error {
 	}
 	s.logger.Error("mockup request failed", "err", err)
 	return status.Error(codes.Internal, "an internal error occurred")
-}
-
-func toQuery(request *pbcommonv1.CollectionRequest) collection.Query {
-	query := collection.Query{
-		Page:          int(request.GetPage()),
-		PageSize:      int(request.GetPageSize()),
-		Search:        request.GetSearch(),
-		SortBy:        request.GetSortBy(),
-		SortDirection: collection.SortDescending,
-	}
-	if request.GetSortDirection() == pbcommonv1.SortDirection_SORT_DIRECTION_ASC {
-		query.SortDirection = collection.SortAscending
-	}
-	return query.Normalize()
-}
-
-func toPageInfo[T any](page collection.Page[T]) *pbcommonv1.PageInfo {
-	return &pbcommonv1.PageInfo{
-		Total: page.Total, Page: int32(page.Page), PageSize: int32(page.PageSize),
-		TotalPages: int32(page.TotalPages), HasNext: page.HasNext, HasPrevious: page.HasPrevious,
-	}
 }

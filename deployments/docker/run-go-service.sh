@@ -25,10 +25,6 @@ case "$service" in
     build_cmd='go build -o ./bin/iam-worker ./cmd/iam-worker'
     build_bin='./bin/iam-worker'
     ;;
-  catalog)
-    build_cmd='go build -o ./bin/catalog ./cmd/catalog'
-    build_bin='./bin/catalog'
-    ;;
   partner)
     build_cmd='go build -o ./bin/partner ./cmd/partner'
     build_bin='./bin/partner'

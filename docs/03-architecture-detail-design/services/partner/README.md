@@ -76,8 +76,7 @@ over HTTP via `internal/grpcgateway` (`registrar_partner.go`).
 ## Runtime Flows
 
 Every inbound call goes through the same tenant-authorization flow
-(`internal/partner/controller/grpchandler/authz.go`,
-`authTenantAuthorizer.AuthorizeTenant`) — see
+(`pkg/pdstoreauth`, `RequireTenant`) — see
 [api-design.md](./api-design.md) "C4: Sequences Per Usecase" for the
 sequence diagram. `GetPartner`/`UpdatePartner`/`UpdatePartnerStatus` fetch
 the record by ID *before* authorizing, then authorize against the record's
@@ -88,14 +87,15 @@ the check (see `partner_server.go`).
 
 | Failure | Expected Behavior |
 |---|---|
-| Missing/invalid JWT, wrong signing key | `PermissionDenied` (surfaced as authorization failure, not a distinct auth error to the caller). |
-| Session inactive / revoked | `PermissionDenied`. |
+| Missing/invalid JWT, wrong signing key | `Unauthenticated`: the frontend renews its session after this answer. |
+| Session inactive / revoked | `Unauthenticated`. |
+| Token of another workspace | `PermissionDenied`. |
 | Tenant membership inactive | `PermissionDenied`. |
 | Permission check denied | `PermissionDenied`. |
 | Partner not found | `NotFound` (`ErrPartnerNotFound`). |
 | Duplicate `(tenant_id, code)` | `AlreadyExists` (`ErrPartnerCodeTaken`) — enforced by the DB unique constraint, surfaced through the repository. |
 | Invalid input (empty name/code/tenant, bad type/status) | `InvalidArgument`. |
-| Auth/IAM gRPC unreachable | Falls through to `Internal` via `mapAuthzError`/default case — not distinguished from other backend faults today. |
+| Auth/IAM gRPC unreachable | `Unavailable`. |
 
 ## Security
 

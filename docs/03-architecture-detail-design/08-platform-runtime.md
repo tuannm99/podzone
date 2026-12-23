@@ -10,7 +10,6 @@ flowchart LR
     PDRedis["pkg/pdredis"]
     PDKafka["pkg/pdkafka"]
     PDGRPC["pkg/pdgrpc"]
-    PDGRPCClient["pkg/pdgrpcclient"]
     PDGraphQL["pkg/pdgraphql"]
     PDTenantDB["pkg/pdtenantdb"]
     PDMessaging["pkg/messaging"]
@@ -25,7 +24,6 @@ flowchart LR
     PDLog --> PDKafka
     PDKafka --> PDMessaging
     PDWorker --> PDMessaging
-    PDGRPCClient --> PDGRPC
 ```
 
 ## Package Intent
@@ -36,7 +34,12 @@ flowchart LR
 - `pkg/pdredis`: named Redis connection modules
 - `pkg/pdkafka`: Kafka client/admin/consumer-group wiring with Sarama
 - `pkg/messaging`: envelope, outbox, publisher/consumer contracts, Kafka adapters
-- `pkg/pdgrpc` and `pkg/pdgrpcclient`: gRPC server/client lifecycle
+- `pkg/pdgrpc`: gRPC server lifecycle
+- `pkg/pdauthn`: the only reader of access tokens
+- `pkg/pdstoreauth`: checks at the gRPC boundary that the session is active and that the user has a
+  permission in a workspace or a store. It answers `UNAUTHENTICATED` when the user has to sign in
+  again, `PERMISSION_DENIED` when they may not do it, and `UNAVAILABLE` when Auth or IAM is down
+- `pkg/collection/pbcollection`: maps search, filters, sorting and pages of the gRPC contracts
 - `pkg/pdgraphql`: GraphQL runtime wiring
 - `pkg/pdtenantdb`: tenant placement and multi-tenant DB resolution
 - `pkg/pdworker`: long-running worker lifecycle abstraction
@@ -100,6 +103,6 @@ non-critical notifications, telemetry, and UI task hints.
 The CDC runtime boundary is Kafka Connect/Debezium:
 
 - Postgres service databases publish changes through logical replication.
-- The local Docker component is `cdc-connect`.
+- The local Docker component is `cdc-connect`. It starts only with the compose profile `cdc`.
 - MongoDB CDC requires Mongo change streams, so local Mongo must become a replica set before Mongo
   collections such as onboarding `connection_outbox` can use CDC reliably.

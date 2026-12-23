@@ -4,10 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 	"time"
 
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/tuannm99/podzone/internal/auth/config"
 	"github.com/tuannm99/podzone/internal/auth/domain/entity"
@@ -15,10 +13,10 @@ import (
 	"github.com/tuannm99/podzone/internal/auth/domain/outputport"
 	"github.com/tuannm99/podzone/pkg/pdlog"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
 	pbauthv1 "github.com/tuannm99/podzone/pkg/api/proto/auth/v1"
+	"github.com/tuannm99/podzone/pkg/pdauthn"
 )
 
 type AuthServer struct {
@@ -28,8 +26,7 @@ type AuthServer struct {
 	sessionRep     outputport.SessionRepository
 	auditRep       outputport.AuditLogRepository
 	userRepo       outputport.UserRepository
-	jwtSecret      string
-	jwtKey         string
+	verifier       *pdauthn.Verifier
 	appRedirectURL string
 	logger         pdlog.Logger
 }
@@ -49,8 +46,7 @@ func NewAuthServer(
 		sessionRep:     sessionRep,
 		auditRep:       auditRep,
 		userRepo:       userRepo,
-		jwtSecret:      cfg.JWTSecret,
-		jwtKey:         cfg.JWTKey,
+		verifier:       pdauthn.NewVerifier(pdauthn.Config{JWTSecret: cfg.JWTSecret, JWTKey: cfg.JWTKey}),
 		appRedirectURL: cfg.AppRedirectURL,
 		logger:         logger,
 	}
@@ -124,7 +120,7 @@ func authStatusError(err error) error {
 }
 
 func (s *AuthServer) actorUserIDFromContext(ctx context.Context) (uint, error) {
-	claims, err := s.claimsFromContext(ctx)
+	claims, err := s.verifier.ClaimsFromContext(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -143,52 +139,11 @@ func (s *AuthServer) authorizedContext(ctx context.Context) (context.Context, ui
 }
 
 func (s *AuthServer) currentSessionFromAccessToken(accessToken string) (*entity.Session, error) {
-	claims, err := s.claimsFromAccessToken(accessToken)
+	claims, err := s.verifier.ClaimsFromAccessToken(accessToken)
 	if err != nil {
 		return nil, err
 	}
 	return s.sessionRep.GetByID(context.Background(), claims.SessionID)
-}
-
-func (s *AuthServer) claimsFromContext(ctx context.Context) (*entity.JWTClaims, error) {
-	md, ok := metadata.FromIncomingContext(ctx)
-	if !ok {
-		return nil, errors.New("missing request metadata")
-	}
-	values := md.Get("authorization")
-	if len(values) == 0 {
-		return nil, errors.New("missing authorization header")
-	}
-	raw := strings.TrimSpace(values[0])
-	if !strings.HasPrefix(strings.ToLower(raw), "bearer ") {
-		return nil, errors.New("invalid authorization header")
-	}
-	return s.claimsFromTokenString(strings.TrimSpace(raw[len("Bearer "):]))
-}
-
-func (s *AuthServer) claimsFromAccessToken(accessToken string) (*entity.JWTClaims, error) {
-	tokenString := strings.TrimSpace(accessToken)
-	if tokenString == "" {
-		return nil, errors.New("missing access token")
-	}
-	return s.claimsFromTokenString(tokenString)
-}
-
-func (s *AuthServer) claimsFromTokenString(tokenString string) (*entity.JWTClaims, error) {
-	claims := &entity.JWTClaims{}
-	token, err := jwt.ParseWithClaims(tokenString, claims, func(tok *jwt.Token) (interface{}, error) {
-		if tok.Method != jwt.SigningMethodHS256 {
-			return nil, errors.New("unexpected signing method")
-		}
-		return []byte(s.jwtSecret), nil
-	})
-	if err != nil || !token.Valid {
-		return nil, errors.New("invalid access token")
-	}
-	if s.jwtKey != "" && claims.Key != s.jwtKey {
-		return nil, errors.New("invalid access token")
-	}
-	return claims, nil
 }
 
 func toUint(v uint64) (uint, error) {

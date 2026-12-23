@@ -45,7 +45,6 @@ current backbone recovery slice. Documented only when work on them starts.
 
 | Service | Status | Notes |
 |---|---|---|
-| catalog | Later | `internal/catalog` — 1 file, not yet implemented beyond scaffold. Mongo per legacy-inventory. |
 | storefront | Later | `internal/storefront` — 1 file, not yet implemented. |
 | gateway | Infra, not a domain service | APISIX config generation, no DB. |
 | grpcgateway | Infra, not a domain service | HTTP→gRPC adapter, no DB. |

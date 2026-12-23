@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/tuannm99/podzone/pkg/collection/pbcollection"
+
 	iammapper "github.com/tuannm99/podzone/internal/iam/controller/mapper"
 	iamdomain "github.com/tuannm99/podzone/internal/iam/domain/entity"
 	"google.golang.org/grpc/codes"
@@ -208,14 +210,14 @@ func (s *IAMQueryServer) ListPlatformUserPolicies(
 	page, err := s.queries.ListPlatformUserPolicies(
 		ctx,
 		targetUserID,
-		iammapper.ToCollectionQuery(req.Collection),
+		pbcollection.ToQuery(req.Collection),
 	)
 	if err != nil {
 		return nil, iamStatusError(err)
 	}
 	return &pbiamv1.ListPlatformUserPoliciesResponse{
 		Policies: iammapper.ToPBPolicies(page.Items),
-		PageInfo: iammapper.ToPBPageInfo(page),
+		PageInfo: pbcollection.ToPageInfo(page),
 	}, nil
 }
 
@@ -259,7 +261,7 @@ func (s *IAMQueryServer) ListPlatformUserInlinePolicies(
 	page, err := s.queries.ListPlatformUserInlinePolicies(
 		ctx,
 		targetUserID,
-		iammapper.ToCollectionQuery(req.Collection),
+		pbcollection.ToQuery(req.Collection),
 	)
 	if err != nil {
 		return nil, iamStatusError(err)
@@ -270,7 +272,7 @@ func (s *IAMQueryServer) ListPlatformUserInlinePolicies(
 	}
 	return &pbiamv1.ListPlatformUserInlinePoliciesResponse{
 		Policies: out,
-		PageInfo: iammapper.ToPBPageInfo(page),
+		PageInfo: pbcollection.ToPageInfo(page),
 	}, nil
 }
 

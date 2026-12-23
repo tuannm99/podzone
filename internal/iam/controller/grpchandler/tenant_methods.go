@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/tuannm99/podzone/pkg/collection/pbcollection"
+
 	iammapper "github.com/tuannm99/podzone/internal/iam/controller/mapper"
 	iamdomain "github.com/tuannm99/podzone/internal/iam/domain/entity"
 	"google.golang.org/grpc/codes"
@@ -523,7 +525,7 @@ func (s *IAMQueryServer) ListTenantInvites(
 	page, err := s.queries.ListTenantInvites(
 		ctx,
 		req.TenantId,
-		iammapper.ToCollectionQuery(req.Collection),
+		pbcollection.ToQuery(req.Collection),
 	)
 	if err != nil {
 		return nil, iamStatusError(err)
@@ -534,7 +536,7 @@ func (s *IAMQueryServer) ListTenantInvites(
 	}
 	return &pbiamv1.ListTenantInvitesResponse{
 		Invites:  out,
-		PageInfo: iammapper.ToPBPageInfo(page),
+		PageInfo: pbcollection.ToPageInfo(page),
 	}, nil
 }
 
@@ -597,7 +599,7 @@ func (s *IAMQueryServer) ListTenantMembers(
 	page, err := s.queries.ListTenantMembers(
 		ctx,
 		req.TenantId,
-		iammapper.ToCollectionQuery(req.Collection),
+		pbcollection.ToQuery(req.Collection),
 	)
 	if err != nil {
 		return nil, iamStatusError(err)
@@ -613,7 +615,7 @@ func (s *IAMQueryServer) ListTenantMembers(
 	}
 	return &pbiamv1.ListTenantMembersResponse{
 		Memberships: out,
-		PageInfo:    iammapper.ToPBPageInfo(page.Page),
+		PageInfo:    pbcollection.ToPageInfo(page.Page),
 		Users:       users,
 		RootUserId:  uint64(page.RootUserID),
 	}, nil
@@ -638,14 +640,14 @@ func (s *IAMQueryServer) ListTenantUserPolicies(
 		ctx,
 		req.TenantId,
 		userID,
-		iammapper.ToCollectionQuery(req.Collection),
+		pbcollection.ToQuery(req.Collection),
 	)
 	if err != nil {
 		return nil, iamStatusError(err)
 	}
 	return &pbiamv1.ListTenantUserPoliciesResponse{
 		Policies: iammapper.ToPBPolicies(page.Items),
-		PageInfo: iammapper.ToPBPageInfo(page),
+		PageInfo: pbcollection.ToPageInfo(page),
 	}, nil
 }
 
@@ -690,7 +692,7 @@ func (s *IAMQueryServer) ListTenantUserInlinePolicies(
 		ctx,
 		req.TenantId,
 		userID,
-		iammapper.ToCollectionQuery(req.Collection),
+		pbcollection.ToQuery(req.Collection),
 	)
 	if err != nil {
 		return nil, iamStatusError(err)
@@ -701,7 +703,7 @@ func (s *IAMQueryServer) ListTenantUserInlinePolicies(
 	}
 	return &pbiamv1.ListTenantUserInlinePoliciesResponse{
 		Policies: out,
-		PageInfo: iammapper.ToPBPageInfo(page),
+		PageInfo: pbcollection.ToPageInfo(page),
 	}, nil
 }
 

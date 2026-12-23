@@ -49,16 +49,6 @@ var gatewayRegistrarModule = fx.Options(
 	fx.Provide(
 		fx.Annotate(
 			func() grpcgateway.GatewayRegistrar {
-				return &grpcgateway.CatalogRegistrar{
-					AddrVal: toolkit.GetEnv("CATALOG_GRPC_ADDR", "localhost:50052"),
-				}
-			},
-			fx.ResultTags(`group:"gateway-registrars"`),
-		),
-	),
-	fx.Provide(
-		fx.Annotate(
-			func() grpcgateway.GatewayRegistrar {
 				return &grpcgateway.PartnerRegistrar{
 					AddrVal: toolkit.GetEnv("PARTNER_GRPC_ADDR", "localhost:50054"),
 				}

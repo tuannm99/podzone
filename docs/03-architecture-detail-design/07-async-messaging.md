@@ -43,7 +43,8 @@ Current component choice:
 - **Postgres outbox routing**: Debezium Outbox Event Router after the outbox schema is aligned.
 - **MongoDB**: MongoDB change streams after Mongo runs as a replica set or sharded cluster.
 
-Local Docker includes `cdc-connect` in `deployments/docker/infras.yml` and a raw IAM outbox
+Local Docker includes `cdc-connect` in `deployments/docker/infras.yml` (profile `cdc`, off by
+default because `iam-worker` relays the outbox) and a raw IAM outbox
 connector template at `deployments/docker/cdc/connectors/iam-message-outbox-raw.json`.
 The raw connector is intentionally a bridge step: it proves WAL-based CDC without changing the
 existing `message_outbox` table yet. The next schema step is a Debezium-compatible outbox table

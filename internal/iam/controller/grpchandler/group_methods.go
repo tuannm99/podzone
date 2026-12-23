@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/tuannm99/podzone/pkg/collection/pbcollection"
+
 	iammapper "github.com/tuannm99/podzone/internal/iam/controller/mapper"
 	iamdomain "github.com/tuannm99/podzone/internal/iam/domain/entity"
 	"google.golang.org/grpc/codes"
@@ -235,7 +237,7 @@ func (s *IAMQueryServer) ListGroups(
 		req.Scope,
 		req.OrgId,
 		req.TenantId,
-		iammapper.ToCollectionQuery(req.Collection),
+		pbcollection.ToQuery(req.Collection),
 	)
 	if err != nil {
 		return nil, iamStatusError(err)
@@ -246,7 +248,7 @@ func (s *IAMQueryServer) ListGroups(
 	}
 	return &pbiamv1.ListGroupsResponse{
 		Groups:   out,
-		PageInfo: iammapper.ToPBPageInfo(page),
+		PageInfo: pbcollection.ToPageInfo(page),
 	}, nil
 }
 
@@ -261,7 +263,7 @@ func (s *IAMQueryServer) ListGroupMembers(
 	if _, err := requireGroupAccess(ctx, s.queries, actorUserID, req.GroupId, false); err != nil {
 		return nil, iamStatusError(err)
 	}
-	page, err := s.queries.ListGroupMembers(ctx, req.GroupId, iammapper.ToCollectionQuery(req.Collection))
+	page, err := s.queries.ListGroupMembers(ctx, req.GroupId, pbcollection.ToQuery(req.Collection))
 	if err != nil {
 		return nil, iamStatusError(err)
 	}
@@ -271,7 +273,7 @@ func (s *IAMQueryServer) ListGroupMembers(
 	}
 	return &pbiamv1.ListGroupMembersResponse{
 		UserIds:  out,
-		PageInfo: iammapper.ToPBPageInfo(page),
+		PageInfo: pbcollection.ToPageInfo(page),
 	}, nil
 }
 
@@ -286,13 +288,13 @@ func (s *IAMQueryServer) ListGroupPolicies(
 	if _, err := requireGroupAccess(ctx, s.queries, actorUserID, req.GroupId, false); err != nil {
 		return nil, iamStatusError(err)
 	}
-	page, err := s.queries.ListGroupPolicies(ctx, req.GroupId, iammapper.ToCollectionQuery(req.Collection))
+	page, err := s.queries.ListGroupPolicies(ctx, req.GroupId, pbcollection.ToQuery(req.Collection))
 	if err != nil {
 		return nil, iamStatusError(err)
 	}
 	return &pbiamv1.ListGroupPoliciesResponse{
 		Policies: iammapper.ToPBPolicies(page.Items),
-		PageInfo: iammapper.ToPBPageInfo(page),
+		PageInfo: pbcollection.ToPageInfo(page),
 	}, nil
 }
 
@@ -325,7 +327,7 @@ func (s *IAMQueryServer) ListGroupInlinePolicies(
 	if _, err := requireGroupAccess(ctx, s.queries, actorUserID, req.GroupId, false); err != nil {
 		return nil, iamStatusError(err)
 	}
-	page, err := s.queries.ListGroupInlinePolicies(ctx, req.GroupId, iammapper.ToCollectionQuery(req.Collection))
+	page, err := s.queries.ListGroupInlinePolicies(ctx, req.GroupId, pbcollection.ToQuery(req.Collection))
 	if err != nil {
 		return nil, iamStatusError(err)
 	}
@@ -335,6 +337,6 @@ func (s *IAMQueryServer) ListGroupInlinePolicies(
 	}
 	return &pbiamv1.ListGroupInlinePoliciesResponse{
 		Policies: out,
-		PageInfo: iammapper.ToPBPageInfo(page),
+		PageInfo: pbcollection.ToPageInfo(page),
 	}, nil
 }

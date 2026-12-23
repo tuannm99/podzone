@@ -4,18 +4,13 @@ import (
 	"fmt"
 
 	"github.com/knadh/koanf/v2"
+
+	"github.com/tuannm99/podzone/pkg/pdstoreauth"
 )
 
 type Config struct {
-	Auth RPCConfig `mapstructure:"auth"`
-	IAM  RPCConfig `mapstructure:"iam"`
-}
-
-type RPCConfig struct {
-	JWTSecret string `mapstructure:"jwt_secret"`
-	JWTKey    string `mapstructure:"jwt_key"`
-	GRPCHost  string `mapstructure:"grpc_host"`
-	GRPCPort  string `mapstructure:"grpc_port"`
+	Auth pdstoreauth.RPCConfig `mapstructure:"auth"`
+	IAM  pdstoreauth.RPCConfig `mapstructure:"iam"`
 }
 
 func NewConfigFromKoanf(k *koanf.Koanf) (Config, error) {

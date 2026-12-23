@@ -1,13 +1,18 @@
 package grpchandler
 
 import (
+	"context"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	partnerdomain "github.com/tuannm99/podzone/internal/partner/domain"
+	pbpartnerv1 "github.com/tuannm99/podzone/pkg/api/proto/partner/v1"
+	"github.com/tuannm99/podzone/pkg/pdstoreauth"
 )
 
 // Backoffice chooses partners by these fields, so none may be lost.
@@ -42,4 +47,19 @@ func TestToProtoPartnerMapsEveryField(t *testing.T) {
 	require.Equal(t, int32(3), out.SlaDays)
 	require.Equal(t, "$2.00", out.ShippingCostRules[0].Cost)
 	require.Equal(t, timestamppb.New(createdAt), out.CreatedAt)
+}
+
+type signedOut struct{ pdstoreauth.Authorizer }
+
+func (signedOut) RequireTenant(context.Context, string, string) error {
+	return status.Error(codes.Unauthenticated, "sign in again")
+}
+
+// The frontend renews its session after UNAUTHENTICATED, not after PERMISSION_DENIED.
+func TestSignedOutIsNotPermissionDenied(t *testing.T) {
+	_, err := NewPartnerServer(
+		nil,
+		signedOut{},
+	).ListPartners(t.Context(), &pbpartnerv1.ListPartnersRequest{TenantId: "t1"})
+	require.Equal(t, codes.Unauthenticated, status.Code(err))
 }

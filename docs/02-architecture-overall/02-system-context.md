@@ -8,7 +8,6 @@ flowchart LR
     Storefront["Storefront / Buyer UI"]
     AuthSvc["Auth Service"]
     IAMSvc["IAM Service"]
-    CatalogSvc["Catalog Service"]
     PartnerSvc["Partner Service"]
     DesignSvc["Design Service"]
     MockupSvc["Mockup Service"]
@@ -34,7 +33,6 @@ flowchart LR
 
     GatewaySvc --> AuthSvc
     GatewaySvc --> IAMSvc
-    GatewaySvc --> CatalogSvc
     GatewaySvc --> PartnerSvc
     GatewaySvc --> DesignSvc
     GatewaySvc --> MockupSvc
@@ -47,7 +45,6 @@ flowchart LR
     IAMSvc --> Postgres
     IAMSvc --> Kafka
 
-    CatalogSvc --> Postgres
     PartnerSvc --> Postgres
     DesignSvc --> Postgres
     DesignSvc --> ObjectStorage
@@ -64,7 +61,7 @@ flowchart LR
 
 - `Auth Service` handles identity, sessions, refresh tokens, and scoped access tokens.
 - `IAM Service` owns tenants, memberships, roles, policies, boundaries, organizations, and simulations.
-- `Catalog Service` and `Partner Service` are gRPC-facing business services behind the gateway.
+- `Partner Service` is a gRPC-facing business service behind the gateway.
 - `Design Service` stores what merchants upload to print. Its worker checks the files.
 - `Mockup Service` keeps products with designs on them, and makes mockup images and print files in its own worker.
 - `Backoffice Portal` is the main operator-facing entry point.

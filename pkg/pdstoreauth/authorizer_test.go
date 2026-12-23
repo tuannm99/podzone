@@ -15,6 +15,7 @@ import (
 
 	pbauthv1 "github.com/tuannm99/podzone/pkg/api/proto/auth/v1"
 	pbiamv1 "github.com/tuannm99/podzone/pkg/api/proto/iam/v1"
+	"github.com/tuannm99/podzone/pkg/pdauthn"
 )
 
 type fakeAuth struct {
@@ -52,10 +53,10 @@ func (f *fakeIAM) CheckPermission(
 	return &pbiamv1.CheckPermissionResponse{Allowed: f.allowed}, nil
 }
 
-func signedIn(t *testing.T, secret string, method jwt.SigningMethod, tenant string) context.Context {
+func signedIn(t *testing.T, secret string, method jwt.SigningMethod) context.Context {
 	t.Helper()
-	token, err := jwt.NewWithClaims(method, tokenClaims{
-		UserID: 7, ActiveTenantID: tenant, SessionID: "session",
+	token, err := jwt.NewWithClaims(method, pdauthn.Claims{
+		UserID: 7, ActiveTenantID: "t1", SessionID: "session",
 		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour))},
 	}).SignedString([]byte(secret))
 	require.NoError(t, err)
@@ -75,9 +76,9 @@ func TestRequireStore(t *testing.T) {
 	active := &pbauthv1.Session{Status: "active", UserId: 7, ActiveTenantId: "t1"}
 	revoked := &pbauthv1.Session{Status: "revoked", UserId: 7, ActiveTenantId: "t1"}
 	stranger := &pbauthv1.Session{Status: "active", UserId: 8, ActiveTenantId: "t1"}
-	good := signedIn(t, "secret", jwt.SigningMethodHS256, "t1")
-	forged := signedIn(t, "guess", jwt.SigningMethodHS256, "t1")
-	otherAlgorithm := signedIn(t, "secret", jwt.SigningMethodHS512, "t1")
+	good := signedIn(t, "secret", jwt.SigningMethodHS256)
+	forged := signedIn(t, "guess", jwt.SigningMethodHS256)
+	otherAlgorithm := signedIn(t, "secret", jwt.SigningMethodHS512)
 	unavailable := status.Error(codes.Unavailable, "down")
 
 	// Each case changes one thing of a request that is allowed.
@@ -103,11 +104,52 @@ func TestRequireStore(t *testing.T) {
 	} {
 		r := request{good, "t1", "s1", fakeAuth{session: active}, fakeIAM{membership: "active", allowed: true}}
 		test.change(&r)
-		authorizer := &iamAuthorizer{secret: []byte("secret"), auth: r.auth, iam: &r.iam}
-		assert.Equal(t, test.want, status.Code(authorizer.RequireStore(r.ctx, r.tenant, r.store, "store_config:read")), name)
+		authorizer := &iamAuthorizer{
+			verifier: pdauthn.NewVerifier(pdauthn.Config{JWTSecret: "secret"}),
+			auth:     r.auth,
+			iam:      &r.iam,
+		}
+		assert.Equal(
+			t,
+			test.want,
+			status.Code(authorizer.RequireStore(r.ctx, r.tenant, r.store, "store_config:read")),
+			name,
+		)
 		if test.want == codes.OK {
 			assert.Equal(t, "podzone:tenant/t1/store/s1", r.iam.asked.Resource)
 			assert.Equal(t, "store_config:read", r.iam.asked.Permission)
+		}
+	}
+}
+
+func TestRequireTenant(t *testing.T) {
+	t.Parallel()
+	active := &pbauthv1.Session{Status: "active", UserId: 7, ActiveTenantId: "t1"}
+	signed := signedIn(t, "secret", jwt.SigningMethodHS256)
+
+	for name, test := range map[string]struct {
+		ctx     context.Context
+		tenant  string
+		allowed bool
+		want    codes.Code
+	}{
+		"allowed":         {signed, "t1", true, codes.OK},
+		"not allowed":     {signed, "t1", false, codes.PermissionDenied},
+		"other workspace": {signed, "t2", true, codes.PermissionDenied},
+		"no tenant":       {signed, "", true, codes.InvalidArgument},
+		// The frontend renews its session after this answer only.
+		"signed out": {t.Context(), "t1", true, codes.Unauthenticated},
+	} {
+		iam := &fakeIAM{membership: "active", allowed: test.allowed}
+		authorizer := &iamAuthorizer{
+			verifier: pdauthn.NewVerifier(
+				pdauthn.Config{JWTSecret: "secret"},
+			), auth: fakeAuth{session: active}, iam: iam,
+		}
+		assert.Equal(t, test.want, status.Code(authorizer.RequireTenant(test.ctx, test.tenant, "partner:read")), name)
+		if test.want == codes.OK {
+			assert.Equal(t, "partner:read", iam.asked.Permission)
+			assert.Empty(t, iam.asked.Resource)
 		}
 	}
 }

@@ -11,6 +11,7 @@ import (
 	entity "github.com/tuannm99/podzone/internal/iam/domain/entity"
 	"github.com/tuannm99/podzone/internal/iam/domain/inputport"
 	iaminteractor "github.com/tuannm99/podzone/internal/iam/domain/interactor"
+	"github.com/tuannm99/podzone/internal/iam/domain/outputport"
 	outputportmocks "github.com/tuannm99/podzone/internal/iam/domain/outputport/mocks"
 	"github.com/tuannm99/podzone/pkg/collection"
 	"github.com/tuannm99/podzone/pkg/messaging"
@@ -90,7 +91,7 @@ func (r *inviteState) GetByID(_ context.Context, inviteID string) (*entity.Tenan
 	return &copyItem, nil
 }
 
-func newIAMTestUsecase(t *testing.T) (inputport.IAMUsecase, *iamTestState) {
+func newIAMTestUsecase(t *testing.T) (iamUsecase, *iamTestState) {
 	t.Helper()
 
 	tenantRepo := outputportmocks.NewMockTenantRepository(t)
@@ -322,7 +323,7 @@ func newIAMTestUsecase(t *testing.T) (inputport.IAMUsecase, *iamTestState) {
 		Return(nil, entity.ErrOrganizationNotFound).
 		Maybe()
 
-	return iaminteractor.NewIAMUsecase(
+	return newIAMUsecase(
 		tenantRepo,
 		roleRepo,
 		policyRepo,
@@ -338,4 +339,43 @@ func newIAMTestUsecase(t *testing.T) (inputport.IAMUsecase, *iamTestState) {
 
 func membershipKey(tenantID string, userID uint) string {
 	return fmt.Sprintf("%s:%d", tenantID, userID)
+}
+
+type iamUsecase interface {
+	inputport.IAMCommandUsecase
+	inputport.IAMQueryUsecase
+}
+
+func newIAMUsecase(
+	tenants outputport.TenantRepository,
+	roles outputport.RoleRepository,
+	policies outputport.PolicyRepository,
+	groups outputport.GroupRepository,
+	orgs outputport.OrganizationRepository,
+	platformMemberships outputport.PlatformMembershipRepository,
+	memberships outputport.MembershipRepository,
+	invites outputport.InviteRepository,
+	outbox outputport.OutboxRepository,
+	userDirectory outputport.UserDirectory,
+) iamUsecase {
+	return iaminteractor.NewInteractor(
+		tenants,
+		tenants,
+		roles,
+		roles,
+		policies,
+		policies,
+		groups,
+		groups,
+		orgs,
+		orgs,
+		platformMemberships,
+		platformMemberships,
+		memberships,
+		memberships,
+		invites,
+		invites,
+		outbox,
+		userDirectory,
+	)
 }

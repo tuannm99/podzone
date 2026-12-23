@@ -9,7 +9,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	entity "github.com/tuannm99/podzone/internal/iam/domain/entity"
-	iaminteractor "github.com/tuannm99/podzone/internal/iam/domain/interactor"
 	outputportmocks "github.com/tuannm99/podzone/internal/iam/domain/outputport/mocks"
 	"github.com/tuannm99/podzone/pkg/collection"
 )
@@ -267,7 +266,7 @@ func TestListTenantMembers_NamesAndSearch(t *testing.T) {
 	organizations := outputportmocks.NewMockOrganizationRepository(t)
 	memberships := outputportmocks.NewMockMembershipRepository(t)
 	directory := outputportmocks.NewMockUserDirectory(t)
-	svc := iaminteractor.NewIAMUsecase(
+	svc := newIAMUsecase(
 		tenants, nil, nil, nil, organizations, nil, memberships, nil, nil, directory,
 	)
 	ctx := context.Background()
@@ -292,7 +291,8 @@ func TestListTenantMembers_NamesAndSearch(t *testing.T) {
 		return q.Search == "neo" && len(q.Filters[0].Values) == 50 && q.Filters[0].Values[0] == "101"
 	})).Return(collection.Page[entity.User]{Items: []entity.User{{ID: 120}}}, nil).Once()
 	memberships.EXPECT().ListPageByTenant(mock.Anything, "t1", mock.MatchedBy(func(q collection.Query) bool {
-		return q.Search == "" && len(q.Filters) == 1 && q.Filters[0].Field == "userId" && q.Filters[0].Values[0] == "120"
+		return q.Search == "" && len(q.Filters) == 1 && q.Filters[0].Field == "userId" &&
+			q.Filters[0].Values[0] == "120"
 	})).Return(collection.Page[entity.Membership]{Items: []entity.Membership{{UserID: 120}}, Total: 1}, nil).Once()
 	directory.EXPECT().List(mock.Anything, isLookup("", "120")).
 		Return(collection.Page[entity.User]{Items: []entity.User{{ID: 120, Email: "neo@x.io"}}}, nil).Once()

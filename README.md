@@ -26,7 +26,6 @@ This is a Go monorepo containing a collection of microservices for an e-commerce
 - Auth Service (gRPC) ✅
 - User/Tenant Service (gRPC)
 - Cart Service (gRPC)
-- Catalog Service (gRPC)
 - Order Service (gRPC)
 - Payment Service (gRPC)
 - gRPC-Gateway Service (thin layer transform from grpc to http for all these admin services) ✅

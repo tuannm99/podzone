@@ -11,16 +11,20 @@ flowchart TB
     BackofficeStore["Backoffice Store"]
     Partner["Partner"]
     Onboarding["Onboarding"]
-    CatalogSvc["Catalog Service"]
+    Design["Design"]
+    Mockup["Mockup"]
     Storefront["Storefront"]
 
     Auth --> IAM
     BackofficeStore --> IAM
     BackofficeRouting --> IAM
     BackofficeRouting --> Partner
-    BackofficeCatalog --> CatalogSvc
+    BackofficeCatalog --> Mockup
+    Design --> Mockup
+    Design --> IAM
+    Mockup --> IAM
+    Partner --> IAM
     Onboarding --> BackofficeStore
-    Storefront --> CatalogSvc
 ```
 
 ## Auth and IAM Boundary

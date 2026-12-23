@@ -9,7 +9,6 @@ import (
 	"net"
 	"strings"
 
-	"github.com/golang-jwt/jwt/v5"
 	"go.uber.org/fx"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -19,6 +18,7 @@ import (
 
 	pbauthv1 "github.com/tuannm99/podzone/pkg/api/proto/auth/v1"
 	pbiamv1 "github.com/tuannm99/podzone/pkg/api/proto/iam/v1"
+	"github.com/tuannm99/podzone/pkg/pdauthn"
 )
 
 type Config struct {
@@ -39,22 +39,14 @@ func (c RPCConfig) Address() string { return net.JoinHostPort(c.GRPCHost, c.GRPC
 type Authorizer interface {
 	// RequireUser only asks for a user who is signed in.
 	RequireUser(ctx context.Context) error
+	RequireTenant(ctx context.Context, tenantID string, permission string) error
 	RequireStore(ctx context.Context, tenantID string, storeID string, permission string) error
 }
 
-type tokenClaims struct {
-	UserID         uint64 `json:"user_id"`
-	ActiveTenantID string `json:"active_tenant_id"`
-	SessionID      string `json:"session_id"`
-	Key            string `json:"key"`
-	jwt.RegisteredClaims
-}
-
 type iamAuthorizer struct {
-	secret []byte
-	key    string
-	auth   pbauthv1.AuthServiceClient
-	iam    pbiamv1.IAMQueryServiceClient
+	verifier *pdauthn.Verifier
+	auth     pbauthv1.AuthServiceClient
+	iam      pbiamv1.IAMQueryServiceClient
 }
 
 func New(lifecycle fx.Lifecycle, cfg Config) (Authorizer, error) {
@@ -75,10 +67,9 @@ func New(lifecycle fx.Lifecycle, cfg Config) (Authorizer, error) {
 		return errors.Join(authConn.Close(), iamConn.Close())
 	}})
 	return &iamAuthorizer{
-		secret: []byte(cfg.Auth.JWTSecret),
-		key:    cfg.Auth.JWTKey,
-		auth:   pbauthv1.NewAuthServiceClient(authConn),
-		iam:    pbiamv1.NewIAMQueryServiceClient(iamConn),
+		verifier: pdauthn.NewVerifier(pdauthn.Config{JWTSecret: cfg.Auth.JWTSecret, JWTKey: cfg.Auth.JWTKey}),
+		auth:     pbauthv1.NewAuthServiceClient(authConn),
+		iam:      pbiamv1.NewIAMQueryServiceClient(iamConn),
 	}, nil
 }
 
@@ -87,11 +78,22 @@ func (a *iamAuthorizer) RequireUser(ctx context.Context) error {
 	return err
 }
 
+func (a *iamAuthorizer) RequireTenant(ctx context.Context, tenantID string, permission string) error {
+	if !isID(tenantID) {
+		return status.Error(codes.InvalidArgument, "tenant id is required")
+	}
+	return a.require(ctx, tenantID, permission, "")
+}
+
 func (a *iamAuthorizer) RequireStore(ctx context.Context, tenantID string, storeID string, permission string) error {
 	// The ids become part of the resource name and of storage keys.
 	if !isID(tenantID) || !isID(storeID) {
 		return status.Error(codes.InvalidArgument, "tenant id and store id are required")
 	}
+	return a.require(ctx, tenantID, permission, "podzone:tenant/"+tenantID+"/store/"+storeID)
+}
+
+func (a *iamAuthorizer) require(ctx context.Context, tenantID, permission, resource string) error {
 	ctx, claims, err := a.session(ctx)
 	if err != nil {
 		return err
@@ -100,7 +102,7 @@ func (a *iamAuthorizer) RequireStore(ctx context.Context, tenantID string, store
 		return errDenied
 	}
 	membership, err := a.iam.GetTenantMembership(ctx, &pbiamv1.GetTenantMembershipRequest{
-		TenantId: tenantID, UserId: claims.UserID,
+		TenantId: tenantID, UserId: uint64(claims.UserID),
 	})
 	if err != nil {
 		return remoteError(err, errDenied)
@@ -110,9 +112,9 @@ func (a *iamAuthorizer) RequireStore(ctx context.Context, tenantID string, store
 	}
 	answer, err := a.iam.CheckPermission(ctx, &pbiamv1.CheckPermissionRequest{
 		TenantId:   tenantID,
-		UserId:     claims.UserID,
+		UserId:     uint64(claims.UserID),
 		Permission: permission,
-		Resource:   "podzone:tenant/" + tenantID + "/store/" + storeID,
+		Resource:   resource,
 	})
 	if err != nil {
 		return remoteError(err, errDenied)
@@ -130,7 +132,7 @@ var (
 )
 
 // session checks the token and that its session is still active in this workspace.
-func (a *iamAuthorizer) session(ctx context.Context) (context.Context, *tokenClaims, error) {
+func (a *iamAuthorizer) session(ctx context.Context) (context.Context, *pdauthn.Claims, error) {
 	incoming, _ := metadata.FromIncomingContext(ctx)
 	headers := incoming.Get("authorization")
 	if len(headers) == 0 {
@@ -140,13 +142,8 @@ func (a *iamAuthorizer) session(ctx context.Context) (context.Context, *tokenCla
 	if !ok {
 		return nil, nil, errSignedOut
 	}
-	claims := &tokenClaims{}
-	_, err := jwt.ParseWithClaims(
-		strings.TrimSpace(token), claims,
-		func(*jwt.Token) (any, error) { return a.secret, nil },
-		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
-	)
-	if err != nil || (a.key != "" && claims.Key != a.key) || claims.UserID == 0 || claims.SessionID == "" {
+	claims, err := a.verifier.ClaimsFromTokenString(strings.TrimSpace(token))
+	if err != nil || claims.UserID == 0 || claims.SessionID == "" {
 		return nil, nil, errSignedOut
 	}
 	ctx = metadata.AppendToOutgoingContext(ctx, "authorization", headers[0])
@@ -155,7 +152,7 @@ func (a *iamAuthorizer) session(ctx context.Context) (context.Context, *tokenCla
 		return nil, nil, remoteError(err, errSignedOut)
 	}
 	session := answer.GetSession()
-	if session.GetStatus() != "active" || session.GetUserId() != claims.UserID ||
+	if session.GetStatus() != "active" || session.GetUserId() != uint64(claims.UserID) ||
 		session.GetActiveTenantId() != claims.ActiveTenantID {
 		return nil, nil, errSignedOut
 	}

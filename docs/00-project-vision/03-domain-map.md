@@ -111,8 +111,7 @@ Manage products and product data.
 
 ### Current modules
 
-- `cmd/catalog`
-- related API contracts
+- `internal/backoffice/domain/catalog`
 
 ### Future POD relevance
 

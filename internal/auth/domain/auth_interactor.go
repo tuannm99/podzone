@@ -8,12 +8,12 @@ import (
 	"maps"
 	"time"
 
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/tuannm99/podzone/internal/auth/config"
 	"github.com/tuannm99/podzone/internal/auth/domain/entity"
 	"github.com/tuannm99/podzone/internal/auth/domain/inputport"
 	"github.com/tuannm99/podzone/internal/auth/domain/outputport"
+	"github.com/tuannm99/podzone/pkg/pdauthn"
 )
 
 var _ inputport.AuthUsecase = (*authInteractorImpl)(nil)
@@ -33,8 +33,7 @@ func NewAuthUsecase(
 	cfg config.AuthConfig,
 ) *authInteractorImpl {
 	return &authInteractorImpl{
-		jwtSecret:            cfg.JWTSecret,
-		jwtKey:               cfg.JWTKey,
+		verifier:             pdauthn.NewVerifier(pdauthn.Config{JWTSecret: cfg.JWTSecret, JWTKey: cfg.JWTKey}),
 		appRedirectURL:       cfg.AppRedirectURL,
 		userUC:               userUC,
 		tokenUC:              tokenUC,
@@ -51,8 +50,7 @@ func NewAuthUsecase(
 }
 
 type authInteractorImpl struct {
-	jwtSecret      string
-	jwtKey         string
+	verifier       *pdauthn.Verifier
 	appRedirectURL string
 
 	userUC       inputport.UserUsecase
@@ -177,17 +175,8 @@ func (u *authInteractorImpl) sessionFromAccessToken(raw string) (*entity.Session
 	if raw == "" {
 		return nil, entity.ErrSessionNotFound
 	}
-	claims := &entity.JWTClaims{}
-	token, err := jwt.ParseWithClaims(raw, claims, func(tok *jwt.Token) (any, error) {
-		if tok.Method != jwt.SigningMethodHS256 {
-			return nil, fmt.Errorf("unexpected signing method")
-		}
-		return []byte(u.jwtSecret), nil
-	})
-	if err != nil || !token.Valid {
-		return nil, entity.ErrSessionNotFound
-	}
-	if u.jwtKey != "" && claims.Key != u.jwtKey {
+	claims, err := u.verifier.ClaimsFromTokenString(raw)
+	if err != nil {
 		return nil, entity.ErrSessionNotFound
 	}
 	if claims.SessionID == "" {
