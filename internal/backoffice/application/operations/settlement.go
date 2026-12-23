@@ -2,7 +2,6 @@ package operations
 
 import (
 	"context"
-	"strings"
 
 	routingctx "github.com/tuannm99/podzone/internal/backoffice/domain/routing"
 	settlementctx "github.com/tuannm99/podzone/internal/backoffice/domain/settlement"
@@ -31,11 +30,8 @@ func (i *SettlementInteractor) UpdateOrderSettlement(
 	if err != nil {
 		return nil, err
 	}
-	order, err := i.orders.GetByID(ctx, strings.TrimSpace(cmd.OrderID))
+	order, err := loadOrder(ctx, i.orders, storeID, cmd.OrderID, cmd.Version)
 	if err != nil {
-		return nil, err
-	}
-	if err := routingctx.EnsureOrderStore(order, storeID); err != nil {
 		return nil, err
 	}
 
@@ -69,11 +65,8 @@ func (i *SettlementInteractor) UpdateOrderIssueHandling(
 	if err != nil {
 		return nil, err
 	}
-	order, err := i.orders.GetByID(ctx, strings.TrimSpace(cmd.OrderID))
+	order, err := loadOrder(ctx, i.orders, storeID, cmd.OrderID, cmd.Version)
 	if err != nil {
-		return nil, err
-	}
-	if err := routingctx.EnsureOrderStore(order, storeID); err != nil {
 		return nil, err
 	}
 

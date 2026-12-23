@@ -223,28 +223,65 @@ func TestApproveStoreRequest_TransitionsToQueued(t *testing.T) {
 	require.NotNil(t, updated.ApprovedAt)
 }
 
-func TestRetryStoreRequest_TransitionsOwnedFailedRequestToQueued(t *testing.T) {
-	repo := storemocks.NewMockStoreRepository(t)
-	allowTransitionLog(repo)
-	authorizer := storemocks.NewMockAccessAuthorizer(t)
-	svc := &StoreInteractor{repo: repo, authorizer: authorizer}
-	ctx := authenticatedContext("workspace-1", "7")
-	request := storeentity.StoreRequest{
-		ID:          primitive.NewObjectID(),
-		WorkspaceID: "workspace-1",
-		RequestedBy: "7",
-		Status:      storeentity.RequestStatusFailed,
+func TestRejectStoreRequest(t *testing.T) {
+	for status, allowed := range map[storeentity.RequestStatus]bool{
+		storeentity.RequestStatusRequested:       true,
+		storeentity.RequestStatusPendingApproval: true,
+		storeentity.RequestStatusQueued:          false,
+		storeentity.RequestStatusProvisioning:    false,
+		storeentity.RequestStatusReady:           false,
+	} {
+		t.Run(string(status), func(t *testing.T) {
+			svc, repo := setupStoreInteractor(t)
+			request := storeentity.StoreRequest{ID: primitive.NewObjectID(), Status: status}
+			repo.EXPECT().FindByID(mock.Anything, request.ID.Hex()).Return(&request, nil).Once()
+			if allowed {
+				repo.EXPECT().
+					UpdateStatus(mock.Anything, request.ID.Hex(), storeentity.RequestStatusRejected).
+					Return(nil).
+					Once()
+			}
+
+			err := svc.RejectStoreRequest(toolkit.WithUserID(context.Background(), "1"), request.ID.Hex())
+			if allowed {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorIs(t, err, ErrInvalidStatus)
+		})
 	}
+}
 
-	repo.EXPECT().FindByID(mock.Anything, request.ID.Hex()).Return(&request, nil)
-	authorizer.EXPECT().
-		AuthorizeStoreRequest(mock.Anything, "workspace-1", "7").
-		Return(nil)
-	repo.EXPECT().
-		UpdateStatus(mock.Anything, request.ID.Hex(), storeentity.RequestStatusQueued).
-		Return(nil)
+func TestRetryStoreRequest_QueuesRetryableRequest(t *testing.T) {
+	for _, status := range []storeentity.RequestStatus{
+		storeentity.RequestStatusFailed,
+		storeentity.RequestStatusFailedRetryable,
+		storeentity.RequestStatusPendingPlatformSetup,
+	} {
+		t.Run(string(status), func(t *testing.T) {
+			repo := storemocks.NewMockStoreRepository(t)
+			allowTransitionLog(repo)
+			authorizer := storemocks.NewMockAccessAuthorizer(t)
+			svc := &StoreInteractor{repo: repo, authorizer: authorizer}
+			ctx := authenticatedContext("workspace-1", "7")
+			request := storeentity.StoreRequest{
+				ID:          primitive.NewObjectID(),
+				WorkspaceID: "workspace-1",
+				RequestedBy: "7",
+				Status:      status,
+			}
 
-	require.NoError(t, svc.RetryStoreRequest(ctx, request.ID.Hex()))
+			repo.EXPECT().FindByID(mock.Anything, request.ID.Hex()).Return(&request, nil)
+			authorizer.EXPECT().
+				AuthorizeStoreRequest(mock.Anything, "workspace-1", "7").
+				Return(nil)
+			repo.EXPECT().
+				UpdateStatus(mock.Anything, request.ID.Hex(), storeentity.RequestStatusQueued).
+				Return(nil)
+
+			require.NoError(t, svc.RetryStoreRequest(ctx, request.ID.Hex()))
+		})
+	}
 }
 
 func TestRetryStoreRequest_HidesRequestOwnedByAnotherWorkspace(t *testing.T) {
@@ -266,25 +303,35 @@ func TestRetryStoreRequest_HidesRequestOwnedByAnotherWorkspace(t *testing.T) {
 	require.ErrorIs(t, err, ErrStoreNotFound)
 }
 
-func TestRetryStoreRequest_RejectsNonFailedRequest(t *testing.T) {
-	repo := storemocks.NewMockStoreRepository(t)
-	allowTransitionLog(repo)
-	authorizer := storemocks.NewMockAccessAuthorizer(t)
-	svc := &StoreInteractor{repo: repo, authorizer: authorizer}
-	ctx := authenticatedContext("workspace-1", "7")
-	request := storeentity.StoreRequest{
-		ID:          primitive.NewObjectID(),
-		WorkspaceID: "workspace-1",
-		Status:      storeentity.RequestStatusProvisioning,
+func TestRetryStoreRequest_RejectsNonRetryableRequest(t *testing.T) {
+	for _, status := range []storeentity.RequestStatus{
+		storeentity.RequestStatusRequested,
+		storeentity.RequestStatusPendingApproval,
+		storeentity.RequestStatusRejected,
+		storeentity.RequestStatusProvisioning,
+		storeentity.RequestStatusFailedNonRetryable,
+	} {
+		t.Run(string(status), func(t *testing.T) {
+			repo := storemocks.NewMockStoreRepository(t)
+			allowTransitionLog(repo)
+			authorizer := storemocks.NewMockAccessAuthorizer(t)
+			svc := &StoreInteractor{repo: repo, authorizer: authorizer}
+			ctx := authenticatedContext("workspace-1", "7")
+			request := storeentity.StoreRequest{
+				ID:          primitive.NewObjectID(),
+				WorkspaceID: "workspace-1",
+				Status:      status,
+			}
+
+			repo.EXPECT().FindByID(mock.Anything, request.ID.Hex()).Return(&request, nil)
+			authorizer.EXPECT().
+				AuthorizeStoreRequest(mock.Anything, "workspace-1", "7").
+				Return(nil)
+
+			err := svc.RetryStoreRequest(ctx, request.ID.Hex())
+			require.ErrorIs(t, err, ErrInvalidStatus)
+		})
 	}
-
-	repo.EXPECT().FindByID(mock.Anything, request.ID.Hex()).Return(&request, nil)
-	authorizer.EXPECT().
-		AuthorizeStoreRequest(mock.Anything, "workspace-1", "7").
-		Return(nil)
-
-	err := svc.RetryStoreRequest(ctx, request.ID.Hex())
-	require.ErrorIs(t, err, ErrInvalidStatus)
 }
 
 func TestProcessNextStoreRequest_ProvisionsQueuedRequest(t *testing.T) {

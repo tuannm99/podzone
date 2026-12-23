@@ -1,6 +1,11 @@
 package routing
 
-import "github.com/tuannm99/podzone/pkg/ddd"
+import (
+	"errors"
+
+	"github.com/tuannm99/podzone/internal/backoffice/domain/shared"
+	"github.com/tuannm99/podzone/pkg/ddd"
+)
 
 var (
 	ErrStoreScopeRequired = ddd.NewDomainError("STORE_SCOPE_REQUIRED", "store scope is required")
@@ -8,21 +13,12 @@ var (
 		"STORE_SCOPE_MISMATCH",
 		"explicit store id does not match the authorized request scope",
 	)
-	ErrRoutedOrderNotFound   = ddd.NewDomainError("ROUTED_ORDER_NOT_FOUND", "routed order not found")
-	ErrRoutedOrderIDRequired = ddd.NewDomainError(
-		"ROUTED_ORDER_ID_REQUIRED",
-		"routed order id is required",
-	)
-	ErrRoutedOrderStoreRequired = ddd.NewDomainError(
-		"ROUTED_ORDER_STORE_REQUIRED",
-		"routed order store id is required",
-	)
-	ErrRoutedOrderQuantityInvalid = ddd.NewDomainError(
-		"ROUTED_ORDER_QUANTITY_INVALID",
-		"routed order quantity is invalid",
-	)
-	ErrRoutingCandidateRequired = ddd.NewDomainError(
-		"ROUTING_CANDIDATE_REQUIRED",
-		"routing candidate id is required",
-	)
+	ErrRoutedOrderNotFound = ddd.NewDomainError("ROUTED_ORDER_NOT_FOUND", "routed order not found")
+
+	ErrOrderNotFound = &shared.NotFoundError{Message: "order not found"}
+	// ErrRequestIDUsed is internal: the caller reads the order that has the id.
+	ErrRequestIDUsed   = errors.New("request id is already used")
+	ErrRequestIDReused = &shared.ConflictError{Message: "the request id was used for a different order"}
+	ErrProductsChanged = &shared.ConflictError{Message: "a product was changed at the same time; try again"}
+	ErrMixedCurrencies = shared.NewFieldError("lines", "all products of an order must have the same currency")
 )

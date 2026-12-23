@@ -14,6 +14,8 @@ export type CollectionFieldSpec<T> = {
   kind: CollectionFieldKind;
   filterable?: boolean;
   sortable?: boolean;
+  // Choices for an `enum` field, so nobody has to type the stored value.
+  options?: { value: string; label: string }[];
 };
 
 // Deliberately conservative per kind - only operators that produce a

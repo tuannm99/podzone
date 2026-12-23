@@ -111,7 +111,36 @@ message EnsureUserByEmailRequest {
 message EnsureUserByEmailResponse {
   UserInfo user_info = 1;
   bool created = 2;
+  // Nobody has signed in to the account yet, and only the owner of the email
+  // can. It is safe to give it access although the email is not verified.
+  bool unclaimed = 3;
 }
+
+message SendVerificationEmailRequest {}
+
+message SendVerificationEmailResponse {}
+
+message VerifyEmailRequest {
+  string token = 1;
+}
+
+message VerifyEmailResponse {}
+
+message ForgotPasswordRequest {
+  string email = 1;
+}
+
+message ForgotPasswordResponse {}
+
+message ResetPasswordRequest {
+  string token = 1;
+  string password = 2;
+  // Required for the first password of an account created by email. Ignored
+  // otherwise.
+  string username = 3;
+}
+
+message ResetPasswordResponse {}
 
 message GetUserByIDRequest {
   uint64 user_id = 1;

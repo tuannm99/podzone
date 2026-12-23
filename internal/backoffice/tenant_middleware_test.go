@@ -11,6 +11,7 @@ import (
 	boconfig "github.com/tuannm99/podzone/internal/backoffice/config"
 	backofficemocks "github.com/tuannm99/podzone/internal/backoffice/mocks"
 	"github.com/tuannm99/podzone/internal/backoffice/runtime/tenancy"
+	"github.com/tuannm99/podzone/pkg/pdlog"
 )
 
 func TestIdentityFromAuthorization_ReadsUserAndActiveTenant(t *testing.T) {
@@ -32,7 +33,7 @@ func TestIdentityFromAuthorization_ReadsUserAndActiveTenant(t *testing.T) {
 			JWTSecret: "secret",
 			JWTKey:    "app-key",
 		},
-	}, authz, tenancy.New(bootstrapper, nil, nil))
+	}, authz, tenancy.New(bootstrapper, nil, nil), pdlog.NopLogger{})
 
 	userID, tenantID, sessionID, err := m.identityFromAuthorization("Bearer " + token)
 	require.NoError(t, err)
@@ -55,14 +56,25 @@ func TestResolveTenantID(t *testing.T) {
 	})
 }
 
+func TestCheckRequestedTenant(t *testing.T) {
+	assert.Nil(t, checkRequestedTenant("", "tenant-1"))
+	assert.Nil(t, checkRequestedTenant("  ", "tenant-1"))
+	assert.Nil(t, checkRequestedTenant(" tenant-1 ", "tenant-1"))
+
+	err := checkRequestedTenant("tenant-2", "tenant-1")
+	require.NotNil(t, err)
+	assert.Equal(t, "tenant-2", err.RequestedTenantID)
+	assert.Equal(t, "tenant-1", err.ActiveTenantID)
+}
+
 func TestPermissionForField(t *testing.T) {
 	permission, ok := permissionForField("Mutation", "deactivateStore")
 	require.True(t, ok)
 	assert.Equal(t, "store:deactivate", permission)
 
-	permission, ok = permissionForField("Query", "stores")
-	require.True(t, ok)
-	assert.Equal(t, "store:read", permission)
+	_, ok = permissionForField("Query", "stores")
+	assert.False(t, ok)
+	assert.True(t, checkedByUsecase("Query", "stores"))
 
 	permission, ok = permissionForField("Query", "routedOrderActivities")
 	require.True(t, ok)
@@ -81,9 +93,11 @@ func TestBackofficeGraphQLRootFieldsRequirePermissionMapping(t *testing.T) {
 		{
 			object: "Query",
 			fields: []string{
-				"stores",
 				"store",
-				"productSetupSnapshot",
+				"products",
+				"product",
+				"orders",
+				"order",
 				"routedOrders",
 				"routedOrderActivities",
 				"routedOrderRecommendation",
@@ -95,10 +109,11 @@ func TestBackofficeGraphQLRootFieldsRequirePermissionMapping(t *testing.T) {
 				"createStore",
 				"activateStore",
 				"deactivateStore",
-				"createProductSetupDraft",
-				"promoteProductSetupCandidate",
-				"updateProductSetupCandidateStatus",
-				"createRoutedOrder",
+				"createProduct",
+				"updateProduct",
+				"setProductStatus",
+				"approveProductDesign",
+				"createOrder",
 				"forceRerouteBlockedOrder",
 				"advanceRoutedOrder",
 				"openOrderException",

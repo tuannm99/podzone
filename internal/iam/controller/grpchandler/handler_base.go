@@ -7,10 +7,11 @@ import (
 )
 
 type iamHandlerBase struct {
-	auditRep       iamoutputport.AuditLogRepository
-	userDirectory  iamoutputport.UserDirectory
-	appRedirectURL string
-	verifier       *pdauthn.Verifier
+	auditRep             iamoutputport.AuditLogRepository
+	userDirectory        iamoutputport.UserDirectory
+	appRedirectURL       string
+	requireVerifiedEmail bool
+	verifier             *pdauthn.Verifier
 }
 
 func newIAMHandlerBase(
@@ -19,9 +20,10 @@ func newIAMHandlerBase(
 	cfg iamconfig.ServerConfig,
 ) *iamHandlerBase {
 	return &iamHandlerBase{
-		auditRep:       auditRep,
-		userDirectory:  userDirectory,
-		appRedirectURL: cfg.AppRedirectURL,
-		verifier:       pdauthn.NewVerifier(cfg.Authn),
+		auditRep:             auditRep,
+		userDirectory:        userDirectory,
+		appRedirectURL:       cfg.AppRedirectURL,
+		requireVerifiedEmail: cfg.RequireVerifiedEmail,
+		verifier:             pdauthn.NewVerifier(cfg.Authn),
 	}
 }

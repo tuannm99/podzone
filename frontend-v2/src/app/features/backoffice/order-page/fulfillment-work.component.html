@@ -1,0 +1,294 @@
+<div class="page__section">
+  <div class="page__actions">
+    @if (canStart()) {
+      <app-button [disabled]="orders.saving()" (buttonClick)="start()">Start production</app-button>
+    }
+    @for (item of panels(); track item.panel) {
+      <button
+        type="button"
+        class="page__toggle"
+        [attr.aria-expanded]="panel() === item.panel"
+        [disabled]="orders.saving()"
+        (click)="toggle(item.panel)"
+      >
+        {{ item.label }}
+      </button>
+    }
+  </div>
+
+  @if (failure(); as problem) {
+    @if (!fieldsWithError.includes(problem.field ?? '')) {
+      <app-error-alert>{{ problem.message }}</app-error-alert>
+    }
+    @if (problem.code === 'CONFLICT') {
+      <div>
+        <app-button variant="stroked" (buttonClick)="loadCurrentState()"
+          >Discard and load the current state</app-button
+        >
+      </div>
+    }
+  }
+
+  @switch (panel()) {
+    @case ('route') {
+      @if (partnersFailure()) {
+        <p class="page__note">
+          The partners cannot be compared: {{ partnersFailure() }}. Enter the name of the partner.
+        </p>
+        <app-input-field
+          label="Partner name"
+          [value]="draft()['partner']"
+          [error]="!!fieldError('preferredPartner')"
+          [errorText]="fieldError('preferredPartner')"
+          (valueChange)="edit('partner', $event)"
+        />
+      } @else if (partners(); as options) {
+        <fieldset class="page__choices">
+          <legend>Partner</legend>
+          @for (option of options; track option.partner.id) {
+            <label class="page__choice">
+              <input
+                type="radio"
+                name="partner-{{ part().id }}"
+                [value]="option.partner.id"
+                [checked]="draft()['partner'] === option.partner.id"
+                [disabled]="!option.eligible"
+                (change)="edit('partner', option.partner.id)"
+              />
+              <span>
+                {{ option.partner.name }}
+                <span class="page__note">
+                  @if (option.eligible) {
+                    Cost {{ option.estimatedFulfillmentCost }}, shipping
+                    {{ option.estimatedShippingCost }}, margin {{ option.estimatedMargin }}
+                  } @else {
+                    {{ humanize(option.reason) }}
+                  }
+                </span>
+              </span>
+            </label>
+          } @empty {
+            <p class="page__note">There are no active partners.</p>
+          }
+        </fieldset>
+      } @else {
+        <app-loading-inline label="Looking for partners…" />
+      }
+      <div>
+        <app-button
+          [disabled]="!draft()['partner'].trim()"
+          [loading]="orders.saving()"
+          (buttonClick)="route()"
+          >Use this partner</app-button
+        >
+      </div>
+    }
+
+    @case ('shipment') {
+      <label class="page__field">
+        Shipment status
+        <select
+          class="page__control"
+          (change)="edit('shipmentStatus', $any($event.target).value)"
+          [attr.aria-invalid]="!!fieldError('shipmentStatus') || null"
+        >
+          @for (status of shipmentStatuses(); track status) {
+            <option [value]="status" [selected]="status === draft()['shipmentStatus']">
+              {{ humanize(status) }}
+            </option>
+          }
+        </select>
+      </label>
+      <div class="page__fields">
+        <app-input-field
+          label="Carrier"
+          [value]="draft()['carrier']"
+          [error]="!!fieldError('carrier')"
+          [errorText]="fieldError('carrier')"
+          (valueChange)="edit('carrier', $event)"
+        />
+        <app-input-field
+          label="Tracking number"
+          [value]="draft()['trackingNumber']"
+          (valueChange)="edit('trackingNumber', $event)"
+        />
+      </div>
+      <app-input-field
+        label="Tracking link"
+        placeholder="https://"
+        [value]="draft()['trackingUrl']"
+        [error]="!!fieldError('trackingUrl')"
+        [errorText]="fieldError('trackingUrl')"
+        (valueChange)="edit('trackingUrl', $event)"
+      />
+      <app-input-field
+        label="Shipment note"
+        [value]="draft()['shipmentNotes']"
+        (valueChange)="edit('shipmentNotes', $event)"
+      />
+      <div>
+        <app-button [loading]="orders.saving()" (buttonClick)="saveShipment()"
+          >Save shipment</app-button
+        >
+      </div>
+    }
+
+    @case ('issue') {
+      @if (activeIssue()) {
+        <p class="page__note">
+          {{ humanize(part().exceptionType) }} is {{ part().exceptionStatus }}. Production cannot
+          start until it is resolved.
+        </p>
+        <div class="page__actions">
+          @if (part().exceptionStatus === 'open') {
+            <app-button
+              variant="stroked"
+              [disabled]="orders.saving()"
+              (buttonClick)="setIssueStatus('escalated')"
+              >Escalate</app-button
+            >
+          }
+          <app-button
+            variant="stroked"
+            [disabled]="orders.saving()"
+            (buttonClick)="setIssueStatus('resolved')"
+            >Resolve</app-button
+          >
+        </div>
+      } @else {
+        <label class="page__field">
+          New issue
+          <select class="page__control" (change)="edit('exceptionType', $any($event.target).value)">
+            @for (type of issueTypes; track type) {
+              <option [value]="type" [selected]="type === draft()['exceptionType']">
+                {{ humanize(type) }}
+              </option>
+            }
+          </select>
+        </label>
+        <div>
+          <app-button variant="stroked" [disabled]="orders.saving()" (buttonClick)="reportIssue()"
+            >Report issue</app-button
+          >
+        </div>
+      }
+      @if (canCostIssue()) {
+        <div class="page__fields">
+          <app-input-field
+            [label]="'Issue cost (' + currency() + ')'"
+            [value]="draft()['issueCost']"
+            [error]="!!(badAmount('issueCost') || fieldError('issueCost'))"
+            [errorText]="badAmount('issueCost') || fieldError('issueCost')"
+            (valueChange)="edit('issueCost', $event)"
+          />
+          <label class="page__field">
+            Resolution
+            <select
+              class="page__control"
+              (change)="edit('issueResolution', $any($event.target).value)"
+            >
+              @for (resolution of resolutions; track resolution) {
+                <option [value]="resolution" [selected]="resolution === draft()['issueResolution']">
+                  {{ humanize(resolution) }}
+                </option>
+              }
+            </select>
+          </label>
+        </div>
+        <app-input-field
+          label="Issue note"
+          [value]="draft()['issueNotes']"
+          (valueChange)="edit('issueNotes', $event)"
+        />
+        <div>
+          <app-button
+            [disabled]="!issueCostReady()"
+            [loading]="orders.saving()"
+            (buttonClick)="saveIssueCost()"
+            >Save issue cost</app-button
+          >
+        </div>
+      }
+    }
+
+    @case ('costs') {
+      <div class="page__fields">
+        <app-input-field
+          [label]="'Partner cost (' + currency() + ')'"
+          [value]="draft()['fulfillmentCost']"
+          [error]="!!(badAmount('fulfillmentCost') || fieldError('fulfillmentCost'))"
+          [errorText]="badAmount('fulfillmentCost') || fieldError('fulfillmentCost')"
+          (valueChange)="edit('fulfillmentCost', $event)"
+        />
+        <app-input-field
+          [label]="'Shipping cost (' + currency() + ')'"
+          [value]="draft()['shippingCost']"
+          [error]="!!(badAmount('shippingCost') || fieldError('shippingCost'))"
+          [errorText]="badAmount('shippingCost') || fieldError('shippingCost')"
+          (valueChange)="edit('shippingCost', $event)"
+        />
+      </div>
+      <label class="page__field">
+        Settlement
+        <select
+          class="page__control"
+          (change)="edit('settlementStatus', $any($event.target).value)"
+        >
+          @for (status of settlementStatuses; track status) {
+            <option [value]="status" [selected]="status === draft()['settlementStatus']">
+              {{ humanize(status) }}
+            </option>
+          }
+        </select>
+      </label>
+      <app-input-field
+        label="Settlement note"
+        [value]="draft()['settlementNotes']"
+        (valueChange)="edit('settlementNotes', $event)"
+      />
+      @if (!costsReady()) {
+        <p class="page__note">Enter both costs to save.</p>
+      }
+      <div>
+        <app-button
+          [disabled]="!costsReady()"
+          [loading]="orders.saving()"
+          (buttonClick)="saveCosts()"
+          >Save costs</app-button
+        >
+      </div>
+    }
+
+    @case ('assignment') {
+      <app-input-field
+        label="Responsible person"
+        placeholder="Unassigned"
+        [value]="draft()['assignee']"
+        (valueChange)="edit('assignee', $event)"
+      />
+      <div class="page__fields">
+        <label class="page__field">
+          Ship by
+          <input
+            type="date"
+            class="page__control"
+            [value]="draft()['shipBy']"
+            (input)="edit('shipBy', $any($event.target).value)"
+          />
+        </label>
+        <label class="page__field">
+          Solve issue by
+          <input
+            type="date"
+            class="page__control"
+            [value]="draft()['solveBy']"
+            (input)="edit('solveBy', $any($event.target).value)"
+          />
+        </label>
+      </div>
+      <div>
+        <app-button [loading]="orders.saving()" (buttonClick)="saveAssignment()">Save</app-button>
+      </div>
+    }
+  }
+</div>

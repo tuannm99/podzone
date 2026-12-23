@@ -1,7 +1,6 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { Button } from '../../../shared/ui/button/button.component';
@@ -19,20 +18,14 @@ import type { StoreRequest } from '../store/store.types';
   styleUrl: './store-chooser-page.component.scss',
 })
 export class StoreChooserPage {
-  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly toaster = inject(ToasterService);
   private readonly auth = inject(AuthService);
   protected readonly store = inject(OnboardingStoreService);
 
-  private readonly paramMap = toSignal(this.route.paramMap, { requireSync: true });
-  protected readonly tenantId = computed(() => this.paramMap().get('tenantId') ?? '');
+  protected readonly tenantId = this.store.tenantId;
 
   protected newStoreName = signal('');
-
-  constructor() {
-    this.store.setTenantId(this.tenantId());
-  }
 
   protected logout() {
     void this.auth.logout();

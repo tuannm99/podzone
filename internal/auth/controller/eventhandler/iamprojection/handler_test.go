@@ -64,3 +64,15 @@ func TestHandler_HandleTenantCreated_RepositoryFailureRetries(t *testing.T) {
 	assert.Equal(t, messaging.FailureActionRetry, classification.Action)
 	assert.Equal(t, "projection store unavailable", classification.Reason)
 }
+
+func TestHandler_HandleTenantMemberRemoved(t *testing.T) {
+	repo := mocks.NewMockIAMProjectionRepository(t)
+	handler, err := NewHandler(repo)
+	require.NoError(t, err)
+	repo.EXPECT().DeleteTenantMembership(mock.Anything, "tenant-1", uint(7)).Return(nil).Once()
+
+	require.NoError(t, handler.Handle(context.Background(), messaging.Envelope{
+		Type:    "tenant.member.removed",
+		Payload: []byte(`{"tenant_id":"tenant-1","user_id":7}`),
+	}))
+}

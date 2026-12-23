@@ -1,13 +1,24 @@
 import { Routes } from '@angular/router';
 import { AdminHomePage } from './features/onboarding/admin-home-page/admin-home-page.component';
 import { StoreChooserPage } from './features/onboarding/store-chooser-page/store-chooser-page.component';
+import { GoogleCallbackPage } from './features/auth/google-callback-page/google-callback-page.component';
+import { ForgotPasswordPage } from './features/auth/forgot-password-page/forgot-password-page.component';
 import { LoginPage } from './features/auth/login-page/login-page.component';
 import { RegisterPage } from './features/auth/register-page/register-page.component';
+import { ResetPasswordPage } from './features/auth/reset-password-page/reset-password-page.component';
+import { VerifyEmailPage } from './features/auth/verify-email-page/verify-email-page.component';
 import { TenantHomePage } from './features/backoffice/tenant-home-page/tenant-home-page.component';
 import { StoreListPage } from './features/backoffice/store-list-page/store-list-page.component';
 import { RoutedOrderListPage } from './features/backoffice/routed-order-list-page/routed-order-list-page.component';
+import { NewOrderPage } from './features/backoffice/new-order-page/new-order-page.component';
+import { OrderListPage } from './features/backoffice/order-list-page/order-list-page.component';
+import { OrderPage } from './features/backoffice/order-page/order-page.component';
+import { ProductListPage } from './features/backoffice/product-list-page/product-list-page.component';
+import { ProductPage } from './features/backoffice/product-page/product-page.component';
+import { MembersPage } from './features/members/members-page.component';
 import { Shell } from './shell/shell.component';
 import { authGuard } from './core/auth/auth.guard';
+import { tenantGuard } from './core/auth/tenant.guard';
 import { platformAdminGuard } from './core/auth/platform-admin.guard';
 import { AdminShell } from './features/admin/admin-shell/admin-shell.component';
 import { OnboardingReviewPage } from './features/admin/onboarding-review-page/onboarding-review-page.component';
@@ -23,19 +34,38 @@ import { PoliciesPage } from './features/admin/iam/policies/policies-page.compon
 export const routes: Routes = [
   { path: 'login', component: LoginPage },
   { path: 'register', component: RegisterPage },
+  // Mailed links open the last two with a one-time token in the fragment — see PZEP-0023.
+  { path: 'forgot-password', component: ForgotPasswordPage },
+  { path: 'reset-password', component: ResetPasswordPage },
+  { path: 'verify-email', component: VerifyEmailPage },
+  // Google sign-in returns here with a one-time code or an error — see PZEP-0022.
+  { path: 'auth/google/callback', component: GoogleCallbackPage },
   { path: '', component: AdminHomePage, canActivate: [authGuard] },
-  { path: 't/:tenantId/stores', component: StoreChooserPage, canActivate: [authGuard] },
+  {
+    path: 't/:tenantId/stores',
+    component: StoreChooserPage,
+    canActivate: [authGuard, tenantGuard],
+  },
   {
     path: 't/:tenantId',
     component: Shell,
-    canActivate: [authGuard],
+    canActivate: [authGuard, tenantGuard],
     children: [
       // Minimal Backoffice shell — see PZEP-0011.
       { path: 'backoffice', component: TenantHomePage },
       // First declarative-collection screen — see ADR-0008/PZEP-0012.
       { path: 'backoffice/stores', component: StoreListPage },
-      // Second declarative-collection screen — see PZEP-0014.
-      { path: 'backoffice/orders', component: RoutedOrderListPage },
+      // Products and orders — see PZEP-0025.
+      { path: 'backoffice/products', component: ProductListPage },
+      { path: 'backoffice/products/new', component: ProductPage },
+      { path: 'backoffice/products/:productId', component: ProductPage },
+      { path: 'backoffice/orders', component: OrderListPage },
+      { path: 'backoffice/orders/new', component: NewOrderPage },
+      { path: 'backoffice/orders/:orderId', component: OrderPage },
+      // The work of each partner, a declarative-collection screen — see PZEP-0014.
+      { path: 'backoffice/fulfillment', component: RoutedOrderListPage },
+      // Who is in the workspace — see PZEP-0024.
+      { path: 'members', component: MembersPage },
     ],
   },
   // Platform admin console — sibling of t/:tenantId, not nested under it:

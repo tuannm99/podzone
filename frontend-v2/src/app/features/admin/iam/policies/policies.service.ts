@@ -66,6 +66,12 @@ export class PoliciesService {
     },
   });
 
+  // `value()` throws while the resource is in its error state.
+  readonly rows = computed(() => (this.policies.hasValue() ? this.policies.value().items : []));
+  readonly total = computed(() =>
+    this.policies.hasValue() ? this.policies.value().pageInfo.total : 0,
+  );
+
   readonly versions = resource({
     params: () => (this._selectedPolicyName() ? { name: this._selectedPolicyName() } : undefined),
     loader: async ({ params }) => {

@@ -1,0 +1,30 @@
+.product-page__tab {
+  margin-top: 1rem;
+}
+
+.product-page__combinations {
+  border-radius: 12px;
+  padding: 1rem;
+  background-color: var(--mat-sys-surface-container-low);
+}
+
+.product-page__variants .page__control {
+  min-width: 6rem;
+}
+
+.product-page__sku {
+  min-width: 11rem !important;
+}
+
+.product-page__archived td {
+  opacity: 0.6;
+
+  &:last-child {
+    opacity: 1;
+  }
+}
+
+.product-page__row-actions {
+  display: flex;
+  gap: 0.5rem;
+}

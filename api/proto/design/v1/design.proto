@@ -1,0 +1,122 @@
+syntax = "proto3";
+
+package design;
+
+option go_package = "github.com/tuannm99/podzone/pkg/api/proto/design/v1;pbdesignv1";
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+import "common/v1/common.proto";
+
+// DesignService keeps what people draw and upload, before it is put on a product.
+// See docs/08-adr/ADR-0010-design-service-and-guest-sessions.md. URLs in its answers expire.
+service DesignService {
+  rpc CreateDesignUpload(CreateDesignUploadRequest) returns (CreateDesignUploadResponse) {
+    option (google.api.http) = {
+      post: "/design/v1/designs"
+      body: "*"
+    };
+  }
+
+  rpc CompleteDesignUpload(CompleteDesignUploadRequest) returns (Design) {
+    option (google.api.http) = {
+      post: "/design/v1/designs/{id}:complete"
+      body: "*"
+    };
+  }
+
+  rpc ListDesigns(ListDesignsRequest) returns (ListDesignsResponse) {
+    option (google.api.http) = {
+      get: "/design/v1/designs"
+    };
+  }
+
+  rpc GetDesign(GetDesignRequest) returns (Design) {
+    option (google.api.http) = {
+      get: "/design/v1/designs/{id}"
+    };
+  }
+
+  // Hands the designs to MockupService, which keeps copies of them for the product and makes
+  // the images on request.
+  rpc CreateRevision(CreateRevisionRequest) returns (CreateRevisionResponse) {
+    option (google.api.http) = {
+      post: "/design/v1/revisions"
+      body: "*"
+    };
+  }
+}
+
+message Design {
+  string id = 1;
+  string name = 2;
+  // uploading, checking, ready or rejected.
+  string status = 3;
+  // Why the design was rejected.
+  string error = 4;
+  int32 width = 5;
+  int32 height = 6;
+  // Smaller copy, empty until the design is ready.
+  string preview_url = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+message CreateDesignUploadRequest {
+  string tenant_id = 1;
+  string store_id = 2;
+  string name = 3;
+  int64 size_bytes = 4;
+}
+
+message CreateDesignUploadResponse {
+  Design design = 1;
+  // Send the file here with PUT and Content-Type image/png.
+  string upload_url = 2;
+}
+
+message CompleteDesignUploadRequest {
+  string id = 1;
+  string tenant_id = 2;
+  string store_id = 3;
+}
+
+message ListDesignsRequest {
+  string tenant_id = 1;
+  string store_id = 2;
+  common.CollectionRequest collection = 3;
+}
+
+message ListDesignsResponse {
+  repeated Design designs = 1;
+  common.PageInfo page_info = 2;
+}
+
+message GetDesignRequest {
+  string id = 1;
+  string tenant_id = 2;
+  string store_id = 3;
+}
+
+// Millimeters from the top left corner of the print area, as in mockup.Placement.
+message Placement {
+  string side = 1;
+  string design_id = 2;
+  double center_x_mm = 3;
+  double center_y_mm = 4;
+  double width_mm = 5;
+  // Clockwise.
+  double rotation_degrees = 6;
+}
+
+message CreateRevisionRequest {
+  string tenant_id = 1;
+  string store_id = 2;
+  string product_id = 3;
+  string template_id = 4;
+  repeated Placement placements = 5;
+}
+
+message CreateRevisionResponse {
+  // The id of a revision in MockupService.
+  string revision_id = 1;
+}

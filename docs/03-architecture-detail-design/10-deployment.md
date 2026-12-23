@@ -22,6 +22,8 @@ flowchart TB
         IAM["IAM API gRPC :50053"]
         IAMW["IAM Worker"]
         PARTNER["Partner gRPC :50054"]
+        MOCKUP["Mockup gRPC :50055"]
+        MOCKUPW["Mockup Worker"]
     end
 
     subgraph Infra
@@ -31,6 +33,7 @@ flowchart TB
         RUNTIME_KV["Mongo runtime_kv"]
         KAFKA["Kafka KRaft :9092"]
         ETCD["etcd :2379"]
+        S3["SeaweedFS (S3) :8333"]
     end
 
     UI --> APISIX
@@ -42,9 +45,11 @@ flowchart TB
     GRPCGW --> CATALOG
     GRPCGW --> IAM
     GRPCGW --> PARTNER
+    GRPCGW --> MOCKUP
 
     BO --> IAM
     BO --> PARTNER
+    BO --> MOCKUP
     BO --> PG
     BO --> KAFKA
 
@@ -59,6 +64,13 @@ flowchart TB
     CATALOG --> PG
     PARTNER --> PG
     PARTNER --> KAFKA
+    MOCKUP --> PG
+    MOCKUP --> AUTH
+    MOCKUP --> IAM
+    MOCKUP --> S3
+    MOCKUPW --> PG
+    MOCKUPW --> S3
+    UI -->|"signed URLs"| S3
     ONB --> MONGO
     ONB --> RUNTIME_KV
     BO --> RUNTIME_KV
@@ -82,6 +94,9 @@ flowchart LR
     IAMWorker["IAM Event Publisher"]
     Backoffice["Backoffice Service"]
     Partner["Partner Service"]
+    Mockup["Mockup Service"]
+    MockupWorker["Mockup Worker"]
+    ObjectStorage["S3 storage"]
     Catalog["Catalog Service"]
     Onboarding["Onboarding Service"]
     Kafka["Kafka Cluster"]
@@ -100,6 +115,7 @@ flowchart LR
     Gateway --> Auth
     Gateway --> IAM
     Gateway --> Partner
+    Gateway --> Mockup
     Gateway --> Catalog
 
     BOPoolA --> Backoffice
@@ -107,6 +123,7 @@ flowchart LR
 
     Backoffice --> IAM
     Backoffice --> Partner
+    Backoffice --> Mockup
 
     Auth --> SQL
     Auth --> Redis
@@ -118,6 +135,10 @@ flowchart LR
     IAMWorker --> Kafka
     Partner --> SQL
     Partner --> Kafka
+    Mockup --> SQL
+    Mockup --> ObjectStorage
+    MockupWorker --> SQL
+    MockupWorker --> ObjectStorage
     Catalog --> SQL
     Backoffice --> SQL
     Backoffice --> Kafka

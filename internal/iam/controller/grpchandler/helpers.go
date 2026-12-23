@@ -101,6 +101,8 @@ func iamStatusError(err error) error {
 		errors.Is(err, iamdomain.ErrInvalidOrganizationSlug),
 		errors.Is(err, iamdomain.ErrInvalidUserID),
 		errors.Is(err, iamdomain.ErrInvalidRoleName),
+		errors.Is(err, iamdomain.ErrInvalidMemberRole),
+		errors.Is(err, iamdomain.ErrTooManyResources),
 		errors.Is(err, iamdomain.ErrInvalidPolicyName),
 		errors.Is(err, iamdomain.ErrInvalidPolicyOwner),
 		errors.Is(err, iamdomain.ErrInvalidAssumeRole),
@@ -116,12 +118,16 @@ func iamStatusError(err error) error {
 		errors.Is(err, iamdomain.ErrPolicyVersionNotFound),
 		errors.Is(err, iamdomain.ErrGroupNotFound):
 		return status.Error(codes.NotFound, err.Error())
-	case errors.Is(err, iamdomain.ErrTenantSlugTaken):
+	case errors.Is(err, iamdomain.ErrTenantSlugTaken),
+		errors.Is(err, iamdomain.ErrMemberExists):
 		return status.Error(codes.AlreadyExists, err.Error())
 	case errors.Is(err, iamdomain.ErrPermissionDenied),
 		errors.Is(err, iamdomain.ErrAssumeRoleDenied):
 		return permissionDeniedStatus(err)
-	case errors.Is(err, iamdomain.ErrInactiveMembership):
+	case errors.Is(err, iamdomain.ErrInactiveMembership),
+		errors.Is(err, iamdomain.ErrEmailNotVerified),
+		errors.Is(err, iamdomain.ErrLastOwner),
+		errors.Is(err, iamdomain.ErrWorkspaceCreator):
 		return status.Error(codes.FailedPrecondition, err.Error())
 	case errors.Is(err, iamdomain.ErrImmutablePolicy),
 		errors.Is(err, iamdomain.ErrImmutableGroup),
@@ -129,6 +135,8 @@ func iamStatusError(err error) error {
 		errors.Is(err, iamdomain.ErrPolicyInUse),
 		errors.Is(err, iamdomain.ErrDefaultPolicyVersion):
 		return status.Error(codes.FailedPrecondition, err.Error())
+	case errors.Is(err, iamdomain.ErrUserDirectory):
+		return status.Error(codes.Unavailable, iamdomain.ErrUserDirectory.Error())
 	default:
 		return status.Error(codes.Internal, err.Error())
 	}

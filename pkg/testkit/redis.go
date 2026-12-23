@@ -70,9 +70,10 @@ func startRedis(t *testing.T) {
 	defer cancel()
 
 	req := testcontainers.ContainerRequest{
-		Image:        "redis:7",
-		ExposedPorts: []string{"6379/tcp"},
-		WaitingFor:   wait.ForListeningPort("6379/tcp").WithStartupTimeout(2 * time.Minute),
+		Image:              "redis:7",
+		ExposedPorts:       []string{"6379/tcp"},
+		HostConfigModifier: publishOnIPv4("6379/tcp"),
+		WaitingFor:         wait.ForListeningPort("6379/tcp").WithStartupTimeout(2 * time.Minute),
 	}
 	reuse := reuseEnabled()
 	if reuse {
@@ -88,7 +89,7 @@ func startRedis(t *testing.T) {
 		return
 	}
 
-	host, err := redisC.Host(ctx)
+	host, err := ipv4Host(ctx, redisC)
 	if err != nil {
 		errRedis = err
 		return

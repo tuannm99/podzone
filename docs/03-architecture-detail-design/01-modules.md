@@ -100,6 +100,7 @@ flowchart LR
     Store["domain/store"]
     Repo["infrastructure/repository"]
     PartnerDir["infrastructure/partnerdirectory"]
+    MockupDir["infrastructure/mockupplatform"]
     BOAuthz["tenant middleware/authz"]
     BODB["backoffice DB"]
 
@@ -111,14 +112,16 @@ flowchart LR
     Routing --> Repo
     Store --> Repo
     Routing --> PartnerDir
+    Catalog --> MockupDir
     Repo --> BODB
 ```
 
 ### Main modules
 
 - `store`: store aggregate, store-scoped access, and workspace-facing store metadata
-- `catalog`: product setup draft/candidate flow inside the active store context
-- `routing`: routed order aggregate, recommendation, shipment, settlement, and audit feed
+- `catalog`: products and their variants inside the active store
+- `order`: customer orders, their lines, computed status and margin
+- `routing`: splitting an order between partners, fulfillment order aggregate, recommendation, shipment, settlement, and audit feed
 - Backoffice DDD boundary: GraphQL maps transport DTOs to context usecases; repositories stay behind each context output port.
 - Cross-context calls should use domain ports or external adapters, not direct repository imports.
 
@@ -141,6 +144,58 @@ flowchart LR
 - `domain`: partner profile, capabilities, cost rules, operational settings
 - `controller/grpchandler`: gRPC transport surface for partner management
 - `infrastructure/repository`: SQL persistence
+
+## Design Service
+
+```mermaid
+flowchart LR
+    DesignServer["controller/grpchandler"]
+    DesignApp["application: usecases, worker"]
+    DesignDomain["domain"]
+    DesignPicture["picture: PNG checks, previews"]
+    DesignRepo["infrastructure/repository"]
+    DesignMockup["infrastructure/mockupservice"]
+    DesignObjects["pkg/pds3"]
+    DesignDB["design DB"]
+    DesignS3["S3 storage"]
+    MockupAPI["Mockup Service"]
+
+    DesignServer --> DesignApp
+    DesignApp --> DesignDomain
+    DesignApp --> DesignPicture
+    DesignRepo --> DesignDomain
+    DesignMockup --> DesignDomain
+    DesignRepo --> DesignDB
+    DesignObjects --> DesignS3
+    DesignMockup --> MockupAPI
+```
+
+See [Design Service](./services/design/README.md).
+
+## Mockup Service
+
+```mermaid
+flowchart LR
+    MockupServer["controller/grpchandler"]
+    MockupApp["application: usecases, worker, import"]
+    MockupDomain["domain"]
+    MockupRender["render"]
+    MockupRepo["infrastructure/repository"]
+    MockupObjects["pkg/pds3, infrastructure/designfiles"]
+    MockupDB["mockup DB"]
+    S3["S3 storage"]
+
+    MockupServer --> MockupApp
+    MockupApp --> MockupDomain
+    MockupRender --> MockupDomain
+    MockupRepo --> MockupDomain
+    MockupObjects --> MockupDomain
+    MockupRepo --> MockupDB
+    MockupObjects --> S3
+```
+
+The API and the worker are two processes of the same code. See
+[Mockup Service](./services/mockup/README.md).
 
 ## Onboarding Service
 

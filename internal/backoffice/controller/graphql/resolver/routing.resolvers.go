@@ -13,31 +13,6 @@ import (
 	routingctx "github.com/tuannm99/podzone/internal/backoffice/domain/routing"
 )
 
-// CreateRoutedOrder is the resolver for the createRoutedOrder field.
-func (r *mutationResolver) CreateRoutedOrder(ctx context.Context, input model.CreateRoutedOrderInput) (*model.RoutedOrder, error) {
-	storeID, err := requiredStoreID(ctx)
-	if err != nil {
-		return nil, err
-	}
-	preferredPartner := ""
-	if input.PreferredPartner != nil {
-		preferredPartner = *input.PreferredPartner
-	}
-	order, err := r.OrderRoutingUsecase.CreateRoutedOrder(ctx, backofficeoperations.CreateRoutedOrderCmd{
-		StoreID:          storeID,
-		CandidateID:      input.CandidateID,
-		CustomerName:     input.CustomerName,
-		Quantity:         input.Quantity,
-		ProductType:      input.ProductType,
-		ShipRegion:       input.ShipRegion,
-		PreferredPartner: preferredPartner,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return toGraphQLRoutedOrder(*order), nil
-}
-
 // ForceRerouteBlockedOrder is the resolver for the forceRerouteBlockedOrder field.
 func (r *mutationResolver) ForceRerouteBlockedOrder(ctx context.Context, input model.ForceRerouteBlockedOrderInput) (*model.RoutedOrder, error) {
 	storeID, err := requiredStoreID(ctx)
@@ -47,6 +22,7 @@ func (r *mutationResolver) ForceRerouteBlockedOrder(ctx context.Context, input m
 	order, err := r.OrderRoutingUsecase.ForceRerouteBlockedOrder(ctx, routingctx.ForceRerouteBlockedOrderCmd{
 		StoreID:          storeID,
 		OrderID:          input.OrderID,
+		Version:          expectedVersion(input.Version),
 		PreferredPartner: input.PreferredPartner,
 	})
 	if err != nil {
@@ -56,12 +32,16 @@ func (r *mutationResolver) ForceRerouteBlockedOrder(ctx context.Context, input m
 }
 
 // AdvanceRoutedOrder is the resolver for the advanceRoutedOrder field.
-func (r *mutationResolver) AdvanceRoutedOrder(ctx context.Context, id string) (*model.RoutedOrder, error) {
+func (r *mutationResolver) AdvanceRoutedOrder(ctx context.Context, id string, version *int) (*model.RoutedOrder, error) {
 	storeID, err := requiredStoreID(ctx)
 	if err != nil {
 		return nil, err
 	}
-	order, err := r.OrderRoutingUsecase.AdvanceRoutedOrder(ctx, storeID, id)
+	order, err := r.OrderRoutingUsecase.AdvanceRoutedOrder(ctx, backofficeoperations.AdvanceRoutedOrderCmd{
+		StoreID: storeID,
+		OrderID: id,
+		Version: expectedVersion(version),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -77,6 +57,7 @@ func (r *mutationResolver) OpenOrderException(ctx context.Context, input model.O
 	order, err := r.OrderRoutingUsecase.OpenOrderException(ctx, backofficeoperations.OpenOrderExceptionCmd{
 		StoreID:       storeID,
 		OrderID:       input.OrderID,
+		Version:       expectedVersion(input.Version),
 		ExceptionType: input.ExceptionType,
 	})
 	if err != nil {
@@ -94,6 +75,7 @@ func (r *mutationResolver) UpdateOrderExceptionStatus(ctx context.Context, input
 	order, err := r.OrderRoutingUsecase.UpdateOrderExceptionStatus(ctx, backofficeoperations.UpdateOrderExceptionStatusCmd{
 		StoreID: storeID,
 		OrderID: input.OrderID,
+		Version: expectedVersion(input.Version),
 		Status:  input.Status,
 	})
 	if err != nil {
@@ -111,6 +93,7 @@ func (r *mutationResolver) UpdateOrderShipment(ctx context.Context, input model.
 	order, err := r.OrderRoutingUsecase.UpdateOrderShipment(ctx, backofficeoperations.UpdateOrderShipmentCmd{
 		StoreID:        storeID,
 		OrderID:        input.OrderID,
+		Version:        expectedVersion(input.Version),
 		ShipmentStatus: input.ShipmentStatus,
 		Carrier:        input.Carrier,
 		TrackingNumber: input.TrackingNumber,
@@ -132,6 +115,7 @@ func (r *mutationResolver) UpdateOrderSettlement(ctx context.Context, input mode
 	order, err := r.OrderRoutingUsecase.UpdateOrderSettlement(ctx, backofficeoperations.UpdateOrderSettlementCmd{
 		StoreID:          storeID,
 		OrderID:          input.OrderID,
+		Version:          expectedVersion(input.Version),
 		FulfillmentCost:  input.FulfillmentCost,
 		ShippingCost:     input.ShippingCost,
 		SettlementStatus: input.SettlementStatus,
@@ -152,6 +136,7 @@ func (r *mutationResolver) UpdateOrderIssueHandling(ctx context.Context, input m
 	order, err := r.OrderRoutingUsecase.UpdateOrderIssueHandling(ctx, backofficeoperations.UpdateOrderIssueHandlingCmd{
 		StoreID:         storeID,
 		OrderID:         input.OrderID,
+		Version:         expectedVersion(input.Version),
 		IssueCost:       input.IssueCost,
 		IssueResolution: input.IssueResolution,
 		Notes:           input.Notes,
@@ -171,6 +156,7 @@ func (r *mutationResolver) UpdateOrderQueueControl(ctx context.Context, input mo
 	order, err := r.OrderRoutingUsecase.UpdateOrderQueueControl(ctx, backofficeoperations.UpdateOrderQueueControlCmd{
 		StoreID:          storeID,
 		OrderID:          input.OrderID,
+		Version:          expectedVersion(input.Version),
 		OperatorAssignee: input.OperatorAssignee,
 		ShipmentSlaDueAt: input.ShipmentSLADueAt,
 		IssueSlaDueAt:    input.IssueSLADueAt,
@@ -205,10 +191,7 @@ func (r *mutationResolver) BulkUpdateRoutedOrders(ctx context.Context, input mod
 }
 
 // RoutedOrders is the resolver for the routedOrders field.
-func (r *queryResolver) RoutedOrders(
-	ctx context.Context,
-	collection *model.CollectionInput,
-) (*model.RoutedOrderPage, error) {
+func (r *queryResolver) RoutedOrders(ctx context.Context, collection *model.CollectionInput) (*model.RoutedOrderPage, error) {
 	storeID, err := requiredStoreID(ctx)
 	if err != nil {
 		return nil, err
@@ -269,22 +252,17 @@ func (r *queryResolver) RoutedOrderRecommendation(ctx context.Context, input mod
 	if err != nil {
 		return nil, err
 	}
-	preferredPartner := ""
-	if input.PreferredPartner != nil {
-		preferredPartner = *input.PreferredPartner
-	}
+	lines := toOrderedVariants(input.Lines)
 	recommendation, err := r.OrderRoutingUsecase.RecommendRoutedOrderPartner(
 		ctx,
 		routingctx.RecommendRoutedOrderPartnerQuery{
-			StoreID:          storeID,
-			CandidateID:      input.CandidateID,
-			ProductType:      input.ProductType,
-			ShipRegion:       input.ShipRegion,
-			PreferredPartner: preferredPartner,
+			StoreID: storeID,
+			Lines:   lines,
+			Country: input.Country,
 		},
 	)
 	if err != nil {
 		return nil, err
 	}
-	return toGraphQLRoutedOrderRecommendation(*recommendation), nil
+	return toGraphQLRoutedOrderRecommendation(*recommendation, lines), nil
 }

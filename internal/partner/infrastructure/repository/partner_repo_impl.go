@@ -37,7 +37,11 @@ func (r *PartnerRepositoryImpl) Create(
 		return nil, err
 	}
 	query, args, err := sq.Insert("partners").
-		Columns("id", "tenant_id", "code", "name", "contact_name", "contact_email", "notes", "partner_type", "status", "supported_product_types", "supported_regions", "sla_days", "routing_priority", "base_fulfillment_cost", "shipping_cost_rules_json", "created_at", "updated_at").
+		Columns(
+			"id", "tenant_id", "code", "name", "contact_name", "contact_email", "notes", "partner_type", "status",
+			"supported_product_types", "supported_regions", "sla_days", "routing_priority", "base_fulfillment_cost",
+			"shipping_cost_rules_json", "created_at", "updated_at",
+		).
 		Values(
 			partner.ID,
 			partner.TenantID,
@@ -57,7 +61,11 @@ func (r *PartnerRepositoryImpl) Create(
 			partner.CreatedAt,
 			partner.UpdatedAt,
 		).
-		Suffix("RETURNING id, tenant_id, code, name, contact_name, contact_email, notes, partner_type, status, supported_product_types, supported_regions, sla_days, routing_priority, base_fulfillment_cost, shipping_cost_rules_json, created_at, updated_at").
+		Suffix(
+			"RETURNING id, tenant_id, code, name, contact_name, contact_email, notes, partner_type, status, " +
+				"supported_product_types, supported_regions, sla_days, routing_priority, base_fulfillment_cost, " +
+				"shipping_cost_rules_json, created_at, updated_at",
+		).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -194,7 +202,11 @@ func (r *PartnerRepositoryImpl) Update(
 		Set("shipping_cost_rules_json", shippingRulesJSON).
 		Set("updated_at", partner.UpdatedAt).
 		Where(sq.Eq{"id": partner.ID}).
-		Suffix("RETURNING id, tenant_id, code, name, contact_name, contact_email, notes, partner_type, status, supported_product_types, supported_regions, sla_days, routing_priority, base_fulfillment_cost, shipping_cost_rules_json, created_at, updated_at").
+		Suffix(
+			"RETURNING id, tenant_id, code, name, contact_name, contact_email, notes, partner_type, status, " +
+				"supported_product_types, supported_regions, sla_days, routing_priority, base_fulfillment_cost, " +
+				"shipping_cost_rules_json, created_at, updated_at",
+		).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -219,7 +231,11 @@ func (r *PartnerRepositoryImpl) UpdateStatus(
 		Set("status", status).
 		Set("updated_at", sq.Expr("NOW() AT TIME ZONE 'UTC'")).
 		Where(sq.Eq{"id": id}).
-		Suffix("RETURNING id, tenant_id, code, name, contact_name, contact_email, notes, partner_type, status, supported_product_types, supported_regions, sla_days, routing_priority, base_fulfillment_cost, shipping_cost_rules_json, created_at, updated_at").
+		Suffix(
+			"RETURNING id, tenant_id, code, name, contact_name, contact_email, notes, partner_type, status, " +
+				"supported_product_types, supported_regions, sla_days, routing_priority, base_fulfillment_cost, " +
+				"shipping_cost_rules_json, created_at, updated_at",
+		).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {

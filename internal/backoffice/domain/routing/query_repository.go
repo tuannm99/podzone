@@ -7,8 +7,6 @@ import (
 )
 
 type RoutedOrderReadModelRepository interface {
-	List(ctx context.Context) ([]RoutedOrder, error)
-	ListByStore(ctx context.Context, storeID string) ([]RoutedOrder, error)
 	ListPageByStore(
 		ctx context.Context,
 		storeID string,
@@ -18,5 +16,6 @@ type RoutedOrderReadModelRepository interface {
 		ctx context.Context,
 		query RoutedOrderActivityFeedQuery,
 	) (*RoutedOrderActivityFeedPage, error)
-	GetByID(ctx context.Context, id string) (*RoutedOrder, error)
+	// GetByID returns ErrRoutedOrderNotFound for an order of another store too.
+	GetByID(ctx context.Context, storeID string, id string) (*RoutedOrder, error)
 }

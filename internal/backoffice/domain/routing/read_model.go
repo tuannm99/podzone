@@ -3,6 +3,8 @@ package routing
 import (
 	"time"
 
+	orderctx "github.com/tuannm99/podzone/internal/backoffice/domain/order"
+	"github.com/tuannm99/podzone/internal/backoffice/domain/shared"
 	"github.com/tuannm99/podzone/pkg/ddd"
 )
 
@@ -67,42 +69,48 @@ type RoutedOrderActivityFeedPage struct {
 	NextCursor *string                        `json:"nextCursor,omitempty"`
 }
 
+// RoutedOrder is a fulfillment order: the work of one partner for a customer order.
+// ProductTitle, Quantity and Total sum up its lines; Total is after the discount.
 type RoutedOrder struct {
-	ID                     string                `json:"id"`
-	AggregateVersion       ddd.Version           `json:"-"`
-	StoreID                string                `json:"storeId"`
-	CandidateID            string                `json:"candidateId"`
-	ProductTitle           string                `json:"productTitle"`
-	Partner                string                `json:"partner"`
-	Quantity               int                   `json:"quantity"`
-	Total                  string                `json:"total"`
-	CustomerName           string                `json:"customerName"`
-	Status                 string                `json:"status"`
-	Timeline               []string              `json:"timeline"`
-	ActivityLog            []RoutedOrderActivity `json:"activityLog"`
-	ExceptionType          string                `json:"exceptionType"`
-	ExceptionStatus        string                `json:"exceptionStatus"`
-	ShipmentStatus         string                `json:"shipmentStatus"`
-	ShipmentCarrier        string                `json:"shipmentCarrier"`
-	ShipmentTrackingNumber string                `json:"shipmentTrackingNumber"`
-	ShipmentTrackingURL    string                `json:"shipmentTrackingUrl"`
-	ShipmentNotes          string                `json:"shipmentNotes"`
-	OperatorAssignee       string                `json:"operatorAssignee"`
-	ShipmentSlaDueAt       *time.Time            `json:"shipmentSlaDueAt,omitempty"`
-	IssueSlaDueAt          *time.Time            `json:"issueSlaDueAt,omitempty"`
-	RoutingBlockCode       string                `json:"routingBlockCode"`
-	RoutingBlockReason     string                `json:"routingBlockReason"`
-	BaseCostSnapshot       string                `json:"baseCostSnapshot"`
-	FulfillmentCost        string                `json:"fulfillmentCost"`
-	ShippingCost           string                `json:"shippingCost"`
-	IssueCost              string                `json:"issueCost"`
-	IssueResolution        string                `json:"issueResolution"`
-	IssueNotes             string                `json:"issueNotes"`
-	RealizedMargin         string                `json:"realizedMargin"`
-	SettlementStatus       string                `json:"settlementStatus"`
-	SettlementNotes        string                `json:"settlementNotes"`
-	ShippedAt              *time.Time            `json:"shippedAt,omitempty"`
-	DeliveredAt            *time.Time            `json:"deliveredAt,omitempty"`
-	CreatedAt              time.Time             `json:"createdAt"`
-	UpdatedAt              time.Time             `json:"updatedAt"`
+	ID                     string
+	AggregateVersion       ddd.Version
+	StoreID                string
+	CustomerOrderID        string
+	Currency               string
+	Country                string
+	Lines                  []orderctx.Line
+	ProductTitle           string
+	PartnerID              string
+	Partner                string
+	Quantity               int
+	Total                  shared.Money
+	CustomerName           string
+	Status                 string
+	Timeline               []string
+	ActivityLog            []RoutedOrderActivity
+	ExceptionType          string
+	ExceptionStatus        string
+	ShipmentStatus         string
+	ShipmentCarrier        string
+	ShipmentTrackingNumber string
+	ShipmentTrackingURL    string
+	ShipmentNotes          string
+	OperatorAssignee       string
+	ShipmentSlaDueAt       *time.Time
+	IssueSlaDueAt          *time.Time
+	RoutingBlockCode       string
+	RoutingBlockReason     string
+	BaseCostSnapshot       shared.Money
+	FulfillmentCost        shared.Money
+	ShippingCost           shared.Money
+	IssueCost              shared.Money
+	IssueResolution        string
+	IssueNotes             string
+	RealizedMargin         shared.Money
+	SettlementStatus       string
+	SettlementNotes        string
+	ShippedAt              *time.Time
+	DeliveredAt            *time.Time
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
 }

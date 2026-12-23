@@ -1,0 +1,254 @@
+syntax = "proto3";
+
+package mockup;
+
+option go_package = "github.com/tuannm99/podzone/pkg/api/proto/mockup/v1;pbmockupv1";
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+import "common/v1/common.proto";
+
+// MockupService keeps products with designs on them and renders the mockups and print files.
+// See docs/09-pzep/PZEP-0026-mockup-platform.md. Designs come from DesignService. URLs in its answers expire.
+service MockupService {
+  rpc ListTemplates(ListTemplatesRequest) returns (ListTemplatesResponse) {
+    option (google.api.http) = {
+      get: "/mockup/v1/templates"
+    };
+  }
+
+  rpc GetTemplate(GetTemplateRequest) returns (Template) {
+    option (google.api.http) = {
+      get: "/mockup/v1/templates/{id}"
+    };
+  }
+
+  // For the Design service only, so without HTTP. Copies the art, which may change later.
+  rpc CreateRevision(CreateRevisionRequest) returns (Revision) {}
+
+  rpc ListRevisions(ListRevisionsRequest) returns (ListRevisionsResponse) {
+    option (google.api.http) = {
+      get: "/mockup/v1/revisions"
+    };
+  }
+
+  rpc GetRevision(GetRevisionRequest) returns (Revision) {
+    option (google.api.http) = {
+      get: "/mockup/v1/revisions/{id}"
+    };
+  }
+
+  // Starts the missing images of the revision and retries failed ones.
+  rpc RenderRevision(RenderRevisionRequest) returns (Revision) {
+    option (google.api.http) = {
+      post: "/mockup/v1/revisions/{id}:render"
+      body: "*"
+    };
+  }
+
+  rpc GetPrintFiles(GetPrintFilesRequest) returns (GetPrintFilesResponse) {
+    option (google.api.http) = {
+      get: "/mockup/v1/revisions/{id}/print-files"
+    };
+  }
+
+  // For Backoffice only, so without HTTP. Images of a revision that passes are kept.
+  rpc CheckRevision(CheckRevisionRequest) returns (CheckRevisionResponse) {}
+}
+
+message Point {
+  double x = 1;
+  double y = 2;
+}
+
+// A place for a print, such as front or left-sleeve. The photo is the one of its main view.
+message TemplateSide {
+  string name = 1;
+  int32 image_width = 2;
+  int32 image_height = 3;
+  // Top left, top right, bottom right and bottom left of the print area in the photo.
+  repeated Point print_corners = 4;
+  double print_width_mm = 5;
+  double print_height_mm = 6;
+  string base_url = 7;
+  // Opaque where the side takes ink.
+  string mask_url = 8;
+  string shading_url = 9;
+  // Moves the design along folds: a pixel shows the point of the flat design that is
+  // (red - 128) / 127 * displacement_px to the right and as much for green further down.
+  string displacement_url = 10;
+  double displacement_px = 11;
+  // Opaque where the product is, which a color tints.
+  string product_mask_url = 12;
+  // The name of the view that shows the side in the editor. It is always made.
+  string main_view = 13;
+  // Sides that cannot have a design at the same time.
+  repeated string overlaps = 14;
+}
+
+message TemplateView {
+  string name = 1;
+  // angle, detail or scene.
+  string kind = 2;
+  // The sides that the photo shows.
+  repeated string sides = 3;
+}
+
+message TemplateColor {
+  string name = 1;
+  // Such as #1a1a1a.
+  string hex = 2;
+  // Photos of sides that this color does not tint, by side name.
+  map<string, string> base_urls = 3;
+}
+
+message Template {
+  string id = 1;
+  string key = 2;
+  int32 version = 3;
+  string name = 4;
+  string product_type = 5;
+  repeated TemplateSide sides = 6;
+  repeated TemplateColor colors = 7;
+  repeated TemplateView views = 8;
+}
+
+message ListTemplatesRequest {}
+
+message ListTemplatesResponse {
+  // The latest version of every template.
+  repeated Template templates = 1;
+  // Below this resolution the print may look soft.
+  double warn_dpi = 2;
+  // Below this resolution a revision cannot be approved.
+  double min_dpi = 3;
+}
+
+message GetTemplateRequest {
+  string id = 1;
+}
+
+// The picture that is placed.
+message Art {
+  string name = 1;
+  int32 width = 2;
+  int32 height = 3;
+  // Only in answers: a smaller copy.
+  string preview_url = 4;
+
+  // Only in requests: a PNG that was checked and its smaller copy, by their keys in the
+  // storage of designs.
+  string image_key = 5;
+  string preview_key = 6;
+  string sha256 = 7;
+  int32 preview_width = 8;
+  int32 preview_height = 9;
+}
+
+// Millimeters from the top left corner of the print area. The center of the design
+// is at center_x_mm, center_y_mm; its height follows from its width.
+message Placement {
+  string side = 1;
+  // The design in DesignService from which the art came. Nothing is looked up by it.
+  string design_id = 2;
+  double center_x_mm = 3;
+  double center_y_mm = 4;
+  double width_mm = 5;
+  // Clockwise.
+  double rotation_degrees = 6;
+  // Only in answers.
+  double dpi = 7;
+  Art art = 8;
+}
+
+message Render {
+  // mockup or print.
+  string kind = 1;
+  // Empty for mockups, which may show several sides.
+  string side = 2;
+  // Empty for print files.
+  string color = 3;
+  // queued, running, done or failed.
+  string status = 4;
+  string error = 5;
+  string url = 6;
+  reserved 7;
+  reserved "scene";
+  // The name of the photo, such as front or front-worn. Empty for print files.
+  string view = 8;
+}
+
+message Revision {
+  string id = 1;
+  string product_id = 2;
+  string template_id = 3;
+  repeated Placement placements = 4;
+  repeated Render renders = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message CreateRevisionRequest {
+  string tenant_id = 1;
+  string store_id = 2;
+  string product_id = 3;
+  string template_id = 4;
+  repeated Placement placements = 5;
+}
+
+message ListRevisionsRequest {
+  string tenant_id = 1;
+  string store_id = 2;
+  string product_id = 3;
+  common.CollectionRequest collection = 4;
+}
+
+message ListRevisionsResponse {
+  // Newest first.
+  repeated Revision revisions = 1;
+  common.PageInfo page_info = 2;
+}
+
+message GetRevisionRequest {
+  string id = 1;
+  string tenant_id = 2;
+  string store_id = 3;
+}
+
+message RenderRevisionRequest {
+  string id = 1;
+  string tenant_id = 2;
+  string store_id = 3;
+  // Names of template colors. Print files do not depend on the color.
+  repeated string colors = 4;
+  // Views to make besides the main view of each side with a design. None means one scene.
+  repeated string views = 5;
+}
+
+message GetPrintFilesRequest {
+  string id = 1;
+  string tenant_id = 2;
+  string store_id = 3;
+}
+
+message PrintFile {
+  string side = 1;
+  string url = 2;
+}
+
+message GetPrintFilesResponse {
+  repeated PrintFile files = 1;
+}
+
+message CheckRevisionRequest {
+  string id = 1;
+  string tenant_id = 2;
+  string store_id = 3;
+  string product_id = 4;
+  // Colors that must be ready.
+  repeated string colors = 5;
+}
+
+message CheckRevisionResponse {
+  // Why the revision cannot be approved. Empty when it can.
+  repeated string problems = 1;
+}

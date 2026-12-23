@@ -1,8 +1,11 @@
 import { HttpClient } from '@angular/common/http';
-import { DestroyRef, Injectable, inject, resource, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, resource, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
+import { AuthService } from '../../../core/auth/auth.service';
 import { httpErrorMessage } from '../../../core/http/http-error';
 import { activeProvisioningStatuses, type StoreReadiness, type StoreRequest } from './store.types';
 
@@ -26,23 +29,34 @@ function slugify(value: string): string {
 @Injectable()
 export class OnboardingStoreService {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly _tenantId = signal('');
+  private readonly paramMap = toSignal(inject(ActivatedRoute).paramMap, { requireSync: true });
+  readonly tenantId = computed(() => this.paramMap().get('tenantId') ?? '');
+
   private readonly _creating = signal(false);
   private readonly _retryingId = signal('');
 
   readonly creating = this._creating.asReadonly();
   readonly retryingId = this._retryingId.asReadonly();
 
+  // Another tab may have moved the shared session to a different workspace, and
+  // onboarding refuses a tenant that is not the active one, so every action
+  // first makes this page's workspace active. No request is sent when it is.
   readonly requests = resource({
-    params: () => (this._tenantId() ? { tenantId: this._tenantId() } : undefined),
+    params: () => (this.tenantId() ? { tenantId: this.tenantId() } : undefined),
     loader: async ({ params }) => {
+      const active = await this.auth.ensureActiveTenant(params.tenantId);
+      if (!active.success) throw new Error(active.message);
       const result = await this.listStoreRequests(params.tenantId);
       if (!result.success) throw new Error(result.message);
       return result.data;
     },
   });
+
+  // `value()` throws while the resource is in its error state.
+  readonly stores = computed(() => (this.requests.hasValue() ? this.requests.value() : []));
 
   // Recomputed on every `requests` reload (including the 10s poll below),
   // matching Solid's createStoreReadinessViewModel.ts. `request.status`
@@ -50,9 +64,9 @@ export class OnboardingStoreService {
   // `isReadyToOpen` in store.types.ts.
   readonly readiness = resource({
     params: () => {
-      const tenantId = this._tenantId();
-      const requests = this.requests.value();
-      if (!tenantId || !requests || requests.length === 0) return undefined;
+      const tenantId = this.tenantId();
+      const requests = this.stores();
+      if (!tenantId || requests.length === 0) return undefined;
       return { tenantId, ids: requests.map((request) => request.id) };
     },
     loader: async ({ params }) => {
@@ -66,10 +80,15 @@ export class OnboardingStoreService {
     },
   });
 
+  readonly readinessByRequest = computed(() =>
+    this.readiness.hasValue() ? this.readiness.value() : {},
+  );
+
   constructor() {
     const timer = setInterval(() => {
-      const requests = this.requests.value();
-      const hasActiveProvisioning = (requests ?? []).some((request) =>
+      // A background tab must not pull the shared session back to its workspace.
+      if (document.hidden) return;
+      const hasActiveProvisioning = this.stores().some((request) =>
         activeProvisioningStatuses.includes(request.status),
       );
       if (hasActiveProvisioning && !this.requests.isLoading()) {
@@ -79,12 +98,8 @@ export class OnboardingStoreService {
     this.destroyRef.onDestroy(() => clearInterval(timer));
   }
 
-  setTenantId(tenantId: string): void {
-    this._tenantId.set(tenantId);
-  }
-
   async createStore(name: string): Promise<ActionResult> {
-    const tenantId = this._tenantId();
+    const tenantId = this.tenantId();
     const trimmedName = name.trim();
     if (!tenantId || !trimmedName) {
       return { success: false, message: 'Store name is required' };
@@ -92,6 +107,8 @@ export class OnboardingStoreService {
 
     this._creating.set(true);
     try {
+      const active = await this.auth.ensureActiveTenant(tenantId);
+      if (!active.success) return { success: false, message: active.message };
       await firstValueFrom(
         this.http.post<StoreRequest>(
           `${environment.onboardingApiUrl}/onboarding/v1/requests`,
@@ -109,13 +126,15 @@ export class OnboardingStoreService {
   }
 
   async retryStore(requestId: string): Promise<ActionResult> {
-    const tenantId = this._tenantId();
+    const tenantId = this.tenantId();
     if (!tenantId) {
       return { success: false, message: 'No active workspace' };
     }
 
     this._retryingId.set(requestId);
     try {
+      const active = await this.auth.ensureActiveTenant(tenantId);
+      if (!active.success) return { success: false, message: active.message };
       await firstValueFrom(
         this.http.post(
           `${environment.onboardingApiUrl}/onboarding/v1/requests/${encodeURIComponent(requestId)}/retry`,

@@ -84,8 +84,8 @@ func (e *OrderException) Open(exceptionType string, now time.Time) (Change, erro
 	if exceptionType == "" {
 		return Change{}, ErrTypeInvalid
 	}
-	if e.status == StatusOpen {
-		return Change{}, nil
+	if e.status == StatusOpen || e.status == StatusEscalated {
+		return Change{}, ErrAlreadyActive
 	}
 	e.typ = exceptionType
 	e.status = StatusOpen

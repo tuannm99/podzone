@@ -48,6 +48,8 @@
           placeholder="Enter your password"
         />
 
+        <a routerLink="/forgot-password" class="login-page__footer-link">Forgot password?</a>
+
         @if (error()) {
           <app-error-alert>{{ error() }}</app-error-alert>
         }
@@ -60,7 +62,9 @@
           >
             Continue
           </app-button>
-          <app-button [href]="googleLoginUrl" variant="stroked">Sign in with Google</app-button>
+          <app-button variant="stroked" (buttonClick)="signInWithGoogle()">
+            Sign in with Google
+          </app-button>
         </div>
       </form>
 

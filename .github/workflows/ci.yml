@@ -8,6 +8,7 @@ on:
       - master
   schedule:
     - cron: '0 2 * * *'  # nightly at 02:00 UTC for vuln scan
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,6 +24,7 @@ jobs:
       fe-iam:        ${{ steps.f.outputs.fe-iam }}
       fe-backoffice: ${{ steps.f.outputs.fe-backoffice }}
       fe-onboarding: ${{ steps.f.outputs.fe-onboarding }}
+      fe-v2:         ${{ steps.f.outputs.fe-v2 }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -34,6 +36,8 @@ jobs:
               - 'pkg/**'
               - 'go.mod'
               - 'go.sum'
+              - '.golangci.yml'
+              - '.github/workflows/ci.yml'
             fe-shell:
               - 'frontend/src/**'
               - 'frontend/packages/**'
@@ -50,6 +54,9 @@ jobs:
             fe-onboarding:
               - 'frontend/apps/onboarding/**'
               - 'frontend/packages/**'
+            fe-v2:
+              - 'frontend-v2/**'
+              - '.github/workflows/ci.yml'
 
   # ── backend: test ───────────────────────────────────────────────────────────
   be-test:
@@ -61,7 +68,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.26.5'
+          go-version-file: go.mod
           cache: true
 
       - name: Run tests
@@ -92,7 +99,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.26.5'
+          go-version-file: go.mod
           cache: true
 
       - name: golangci-lint
@@ -101,6 +108,28 @@ jobs:
           GOCACHE=/tmp/podzone-gocache \
           GOLANGCI_LINT_CACHE=/tmp/podzone-golangci-cache \
           go tool golangci-lint run --timeout=5m ./internal/... ./pkg/...
+
+  # ── frontend-v2: the active app (ADR-0007) ──────────────────────────────────
+  fe-v2:
+    name: FE v2 — format, build, test
+    needs: changes
+    if: needs.changes.outputs.fe-v2 == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend-v2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend-v2/package-lock.json
+
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run build
+      - run: npm run test -- --watch=false
 
   # ── frontend shared install step ─────────────────────────────────────────────
   # Each FE job runs npm ci independently; setup-node caches the npm registry
@@ -194,13 +223,13 @@ jobs:
   # ── vuln scan: nightly only ───────────────────────────────────────────────────
   govulncheck:
     name: Go vulnerability scan
-    if: github.event_name == 'schedule'
+    if: contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.26.5'
+          go-version-file: go.mod
           cache: true
 
       - run: go install golang.org/x/vuln/cmd/govulncheck@latest

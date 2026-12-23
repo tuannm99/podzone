@@ -49,7 +49,14 @@ type PlatformMembershipRepository interface {
 
 type MembershipCommandRepository interface {
 	Upsert(ctx context.Context, membership entity.Membership) error
-	Delete(ctx context.Context, tenantID string, userID uint) error
+	// Change locks the tenant, passes the current state to decide, and writes the
+	// result in the same transaction. An error from decide writes nothing.
+	Change(
+		ctx context.Context,
+		tenantID string,
+		userID uint,
+		decide func(entity.MembershipState) (entity.MembershipChange, error),
+	) error
 }
 
 type MembershipQueryRepository interface {
@@ -59,6 +66,7 @@ type MembershipQueryRepository interface {
 		tenantID string,
 		query collection.Query,
 	) (collection.Page[entity.Membership], error)
+	ListUserIDsByTenant(ctx context.Context, tenantID string) ([]uint, error)
 	ListByUser(ctx context.Context, userID uint) ([]entity.Membership, error)
 }
 

@@ -294,8 +294,10 @@ func TestListDirectoryUsersRequiresScopedPermission(t *testing.T) {
 		},
 		listDirectoryUsersFunc: func(
 			_ context.Context,
+			scope iamentity.DirectoryScope,
 			query collection.Query,
 		) (collection.Page[iamentity.User], error) {
+			assert.Equal(t, iamentity.DirectoryScope{Scope: "organization", OrgID: "org-1"}, scope)
 			assert.Equal(t, "alice", query.Search)
 			return collection.NewPage([]iamentity.User{{
 				ID:          11,

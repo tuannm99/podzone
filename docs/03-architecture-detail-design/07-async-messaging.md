@@ -159,6 +159,7 @@ flowchart LR
     Handler["registry handler"]
     TenantCreated["tenant_created.go"]
     TenantMemberAdded["tenant_member_added.go"]
+    TenantMemberRemoved["tenant_member_removed.go"]
     Repo["IAMProjectionRepository"]
     AuthDB["auth DB projection tables"]
     TenantAccess["TenantAccessChecker"]
@@ -167,8 +168,10 @@ flowchart LR
     Worker --> Handler
     Handler --> TenantCreated
     Handler --> TenantMemberAdded
+    Handler --> TenantMemberRemoved
     TenantCreated --> Repo
     TenantMemberAdded --> Repo
+    TenantMemberRemoved --> Repo
     Repo --> AuthDB
     TenantAccess --> AuthDB
     TenantAccess -. fallback .-> IAM["IAMService gRPC"]

@@ -1,0 +1,52 @@
+<div class="stage" [style.aspect-ratio]="view().width + ' / ' + view().height">
+  <canvas
+    #canvas
+    class="stage__layer"
+    role="img"
+    [attr.aria-label]="
+      (design()?.name ?? 'No design') + ' on the ' + side().name + ' in ' + color().name
+    "
+  ></canvas>
+  @let current = frame();
+  <svg
+    class="stage__layer"
+    aria-hidden="true"
+    [attr.viewBox]="[view().x, view().y, view().width, view().height].join(' ')"
+    (pointermove)="follow($event)"
+    (pointerup)="stop()"
+    (pointercancel)="stop()"
+  >
+    <polygon class="stage__area" [attr.points]="current.area" />
+    @if (!disabled() && current.box; as box) {
+      <polygon
+        class="stage__design"
+        [attr.points]="box.path"
+        (pointerdown)="start($event, 'move')"
+      />
+      <line
+        class="stage__stem"
+        [attr.x1]="box.middle.x"
+        [attr.y1]="box.middle.y"
+        [attr.x2]="box.turn.x"
+        [attr.y2]="box.turn.y"
+      />
+      <circle
+        class="stage__handle stage__handle-turn"
+        [attr.cx]="box.turn.x"
+        [attr.cy]="box.turn.y"
+        [attr.r]="current.handle"
+        (pointerdown)="start($event, 'turn')"
+      />
+      <circle
+        class="stage__handle"
+        [attr.cx]="box.corner.x"
+        [attr.cy]="box.corner.y"
+        [attr.r]="current.handle"
+        (pointerdown)="start($event, 'resize')"
+      />
+    }
+  </svg>
+</div>
+@if (failure(); as text) {
+  <app-error-alert>{{ text }}</app-error-alert>
+}

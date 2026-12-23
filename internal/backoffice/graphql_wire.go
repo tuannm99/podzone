@@ -16,6 +16,7 @@ import (
 	"github.com/tuannm99/podzone/internal/backoffice/runtime/tenancy"
 	"github.com/tuannm99/podzone/pkg/pdgraphql"
 	"github.com/tuannm99/podzone/pkg/pdhttp"
+	"github.com/tuannm99/podzone/pkg/pdlog"
 	"github.com/vektah/gqlparser/v2/ast"
 )
 
@@ -38,6 +39,7 @@ type gqlRegistrarParams struct {
 	Authz    TenantAuthorizer
 	Tenancy  tenancy.Runtime
 	Resolver *resolver.Resolver
+	Logger   pdlog.Logger
 }
 
 func graphQLRegistrar(p gqlRegistrarParams) pdhttp.RouteRegistrar {
@@ -61,7 +63,7 @@ func graphQLRegistrar(p gqlRegistrarParams) pdhttp.RouteRegistrar {
 		srv.Use(extension.AutomaticPersistedQuery{Cache: lru.New[string](100)})
 
 		// app-specific extension
-		srv.Use(NewTenantMiddleware(p.BOCfg, p.Authz, p.Tenancy))
+		srv.Use(NewTenantMiddleware(p.BOCfg, p.Authz, p.Tenancy, p.Logger))
 
 		r.POST(p.Cfg.QueryPath, gin.HandlerFunc(func(c *gin.Context) {
 			srv.ServeHTTP(c.Writer, c.Request)

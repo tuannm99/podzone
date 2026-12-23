@@ -83,7 +83,7 @@ not reproduced here to avoid drift):
 | `auth` service | gRPC (`authclient/user_directory.go`) | Resolve user identity/email for directory listing | IAM never writes to auth's tables |
 | Kafka (`message_outbox` → `pkg/messaging`/`pkg/pdkafka`) | async event | Publish `tenant.created`, tenant member events | Commit-coupled via outbox, not direct publish — see `docs/07-async-messaging.md` |
 
-Consumers of IAM's published events: `internal/auth/controller/eventhandler/iamprojection/` (`tenant_created.go`, `tenant_member_added.go`) — auth keeps a small local IAM projection for its own read paths.
+Consumers of IAM's published events: `internal/auth/controller/eventhandler/iamprojection/` (`tenant_created.go`, `tenant_member_added.go`, `tenant_member_removed.go`) — auth keeps a small local IAM projection for its own read paths. `tenant.member.added` is also published for a role change and an accepted invite.
 
 ## Dependencies
 

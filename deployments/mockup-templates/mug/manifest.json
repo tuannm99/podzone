@@ -1,0 +1,165 @@
+{
+  "key": "sample-mug",
+  "name": "Mug 11 oz",
+  "productType": "Mug",
+  "source": "Rendered by the Podzone project; see scripts/mockup-templates",
+  "license": "Part of the Podzone project",
+  "sides": [
+    {
+      "name": "left",
+      "base": "left-base.jpg",
+      "mask": "left-mask.png",
+      "shading": "left-shading.jpg",
+      "displacement": "left-displacement.png",
+      "displacementPx": 47.84,
+      "printArea": {
+        "corners": [
+          {
+            "x": 669,
+            "y": 590
+          },
+          {
+            "x": 1532,
+            "y": 593
+          },
+          {
+            "x": 1529,
+            "y": 1523
+          },
+          {
+            "x": 666,
+            "y": 1520
+          }
+        ],
+        "widthMm": 76.2,
+        "heightMm": 76.2
+      },
+      "scenes": [
+        {
+          "name": "desk",
+          "base": "left-desk-base.jpg",
+          "mask": "left-desk-mask.png",
+          "shading": "left-desk-shading.jpg",
+          "displacement": "left-desk-displacement.png",
+          "displacementPx": 43.03,
+          "corners": [
+            {
+              "x": 692,
+              "y": 753
+            },
+            {
+              "x": 1429,
+              "y": 755
+            },
+            {
+              "x": 1427,
+              "y": 1545
+            },
+            {
+              "x": 690,
+              "y": 1544
+            }
+          ],
+          "bases": {
+            "Black": "left-desk-dark.jpg",
+            "Navy": "left-desk-navy.jpg",
+            "Red": "left-desk-red.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "name": "right",
+      "base": "right-base.jpg",
+      "mask": "right-mask.png",
+      "shading": "right-shading.jpg",
+      "displacement": "right-displacement.png",
+      "displacementPx": 47.98,
+      "printArea": {
+        "corners": [
+          {
+            "x": 468,
+            "y": 593
+          },
+          {
+            "x": 1331,
+            "y": 590
+          },
+          {
+            "x": 1334,
+            "y": 1520
+          },
+          {
+            "x": 471,
+            "y": 1523
+          }
+        ],
+        "widthMm": 76.2,
+        "heightMm": 76.2
+      },
+      "scenes": [
+        {
+          "name": "desk",
+          "base": "right-desk-base.jpg",
+          "mask": "right-desk-mask.png",
+          "shading": "right-desk-shading.jpg",
+          "displacement": "right-desk-displacement.png",
+          "displacementPx": 42.85,
+          "corners": [
+            {
+              "x": 571,
+              "y": 755
+            },
+            {
+              "x": 1308,
+              "y": 753
+            },
+            {
+              "x": 1310,
+              "y": 1543
+            },
+            {
+              "x": 573,
+              "y": 1545
+            }
+          ],
+          "bases": {
+            "Black": "right-desk-dark.jpg",
+            "Navy": "right-desk-navy.jpg",
+            "Red": "right-desk-red.jpg"
+          }
+        }
+      ]
+    }
+  ],
+  "colors": [
+    {
+      "name": "White",
+      "hex": "#ffffff"
+    },
+    {
+      "name": "Black",
+      "hex": "#1e1e21",
+      "bases": {
+        "left": "left-dark.jpg",
+        "right": "right-dark.jpg"
+      }
+    },
+    {
+      "name": "Navy",
+      "hex": "#27324f",
+      "bases": {
+        "left": "left-navy.jpg",
+        "right": "right-navy.jpg"
+      }
+    },
+    {
+      "name": "Red",
+      "hex": "#b3202c",
+      "bases": {
+        "left": "left-red.jpg",
+        "right": "right-red.jpg"
+      }
+    }
+  ]
+}

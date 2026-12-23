@@ -57,12 +57,12 @@
 
   <app-data-table
     [columns]="columns()"
-    [rows]="requests.page.value()?.items ?? []"
+    [rows]="requests.rows()"
     [loading]="requests.page.isLoading()"
     [error]="requests.page.error()?.message ?? ''"
     emptyTitle="No store requests"
     emptyCopy="No store requests match the current search and filters."
-    [totalCount]="requests.page.value()?.pageInfo?.total ?? 0"
+    [totalCount]="requests.total()"
     [pageSize]="requests.query().pageSize"
     [pageIndex]="requests.query().page - 1"
     [sortActive]="requests.query().sortBy || 'updatedAt'"

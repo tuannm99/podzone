@@ -66,6 +66,26 @@ var gatewayRegistrarModule = fx.Options(
 			fx.ResultTags(`group:"gateway-registrars"`),
 		),
 	),
+	fx.Provide(
+		fx.Annotate(
+			func() grpcgateway.GatewayRegistrar {
+				return &grpcgateway.MockupRegistrar{
+					AddrVal: toolkit.GetEnv("MOCKUP_GRPC_ADDR", "localhost:50055"),
+				}
+			},
+			fx.ResultTags(`group:"gateway-registrars"`),
+		),
+	),
+	fx.Provide(
+		fx.Annotate(
+			func() grpcgateway.GatewayRegistrar {
+				return &grpcgateway.DesignRegistrar{
+					AddrVal: toolkit.GetEnv("DESIGN_GRPC_ADDR", "localhost:50056"),
+				}
+			},
+			fx.ResultTags(`group:"gateway-registrars"`),
+		),
+	),
 )
 
 func newAppContainer() *fx.App {
@@ -84,6 +104,10 @@ func newAppContainer() *fx.App {
 				NewRedirectResponseModifier,
 				fx.ResultTags(`group:"gateway-options"`),
 			),
+			fx.Annotate(
+				NewOAuthStateMiddleware,
+				fx.ResultTags(`group:"gateway-options"`),
+			),
 		),
 
 		fx.Invoke(grpcgateway.RegisterGWHandlers),
@@ -99,13 +123,15 @@ func RedirectForwardFunc(
 ) func(ctx context.Context, w http.ResponseWriter, resp proto.Message) error {
 	return func(ctx context.Context, w http.ResponseWriter, resp proto.Message) error {
 		if loginResp, ok := resp.(*pbauthv1.GoogleLoginResponse); ok && loginResp.RedirectUrl != "" {
-			logger.Info("Redirecting to OAuth provider", "url", loginResp.RedirectUrl)
+			logger.Info("Redirecting to OAuth provider")
+			setOAuthStateCookie(w, loginResp.RedirectUrl)
 			w.Header().Set("Location", loginResp.RedirectUrl)
 			w.WriteHeader(http.StatusTemporaryRedirect)
 			return nil
 		}
 		if callbackResp, ok := resp.(*pbauthv1.GoogleCallbackResponse); ok && callbackResp.RedirectUrl != "" {
-			logger.Info("Redirecting to app after OAuth callback", "url", callbackResp.RedirectUrl)
+			logger.Info("Redirecting to app after OAuth callback")
+			clearOAuthStateCookie(w)
 			w.Header().Set("Location", callbackResp.RedirectUrl)
 			w.WriteHeader(http.StatusTemporaryRedirect)
 			return nil

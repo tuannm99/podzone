@@ -8,6 +8,7 @@ import (
 
 	authmapper "github.com/tuannm99/podzone/internal/auth/controller/mapper"
 	"github.com/tuannm99/podzone/internal/auth/domain/entity"
+	"github.com/tuannm99/podzone/internal/auth/domain/inputport"
 	"github.com/tuannm99/podzone/pkg/collection"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -34,9 +35,32 @@ func (s *AuthServer) GoogleCallback(
 ) (*pbauthv1.GoogleCallbackResponse, error) {
 	callbackResp, err := s.authUC.HandleOAuthCallback(ctx, req.Code, req.State)
 	if err != nil {
-		return nil, err
+		return s.googleCallbackFailure(err)
 	}
 	return authmapper.ToPBGoogleCallbackResponse(callbackResp), nil
+}
+
+// googleCallbackFailure sends the browser back to the app with an error code:
+// the caller is a person following a redirect, not an API client.
+func (s *AuthServer) googleCallbackFailure(err error) (*pbauthv1.GoogleCallbackResponse, error) {
+	var code string
+	switch {
+	case errors.Is(err, entity.ErrOAuthSessionExpired):
+		code = "session_expired"
+	case errors.Is(err, entity.ErrOAuthEmailUnverified):
+		code = "email_unverified"
+	case errors.Is(err, entity.ErrOAuthAccountExists):
+		code = "account_exists"
+	default:
+		code = "google_failed"
+	}
+	s.logger.Warn("Google sign-in refused", "code", code, "err", err)
+	if s.appRedirectURL == "" {
+		return nil, authStatusError(err)
+	}
+	return &pbauthv1.GoogleCallbackResponse{
+		RedirectUrl: s.appRedirectURL + "?error=" + code,
+	}, nil
 }
 
 func (s *AuthServer) ExchangeGoogleLogin(
@@ -67,6 +91,9 @@ func (s *AuthServer) Logout(ctx context.Context, req *pbauthv1.LogoutRequest) (*
 
 func (s *AuthServer) Login(ctx context.Context, req *pbauthv1.LoginRequest) (*pbauthv1.LoginResponse, error) {
 	loginResp, err := s.authUC.Login(ctx, req.Username, req.Password)
+	if errors.Is(err, entity.ErrWrongPassword) {
+		return nil, authStatusError(err)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +111,7 @@ func (s *AuthServer) Register(ctx context.Context, req *pbauthv1.RegisterRequest
 	}
 	registerResp, err := s.authUC.Register(ctx, *registerCmd)
 	if err != nil {
-		return nil, err
+		return nil, authStatusError(err)
 	}
 	resp, err := authmapper.ToPBRegisterResponse(registerResp)
 	if err != nil {
@@ -360,21 +387,14 @@ func (s *AuthServer) EnsureUserByEmail(
 	ctx context.Context,
 	req *pbauthv1.EnsureUserByEmailRequest,
 ) (*pbauthv1.EnsureUserByEmailResponse, error) {
-	user, err := s.userRepo.GetByUsernameOrEmail(req.Email)
-	created := false
+	user, created, err := s.emailUC.EnsureAccount(ctx, req.Email)
 	if err != nil {
-		if err != entity.ErrUserNotFound {
-			return nil, authStatusError(err)
-		}
-		user, err = s.userRepo.CreateByEmailIfNotExisted(req.Email)
-		if err != nil {
-			return nil, authStatusError(err)
-		}
-		created = true
+		return nil, authStatusError(err)
 	}
 	return &pbauthv1.EnsureUserByEmailResponse{
-		UserInfo: authmapper.ToPBUserInfo(user),
-		Created:  created,
+		UserInfo:  authmapper.ToPBUserInfo(user),
+		Created:   created,
+		Unclaimed: user.IsUnclaimed(),
 	}, nil
 }
 
@@ -411,4 +431,57 @@ func (s *AuthServer) ListUsers(
 		Users:    users,
 		PageInfo: authmapper.ToPBPageInfo(page),
 	}, nil
+}
+
+func (s *AuthServer) SendVerificationEmail(
+	ctx context.Context,
+	_ *pbauthv1.SendVerificationEmailRequest,
+) (*pbauthv1.SendVerificationEmailResponse, error) {
+	ctx, actorUserID, err := s.authorizedContext(ctx)
+	if err != nil {
+		return nil, status.Error(codes.Unauthenticated, err.Error())
+	}
+	if err := s.emailUC.SendVerification(ctx, actorUserID); err != nil {
+		return nil, authStatusError(err)
+	}
+	return &pbauthv1.SendVerificationEmailResponse{}, nil
+}
+
+func (s *AuthServer) VerifyEmail(
+	ctx context.Context,
+	req *pbauthv1.VerifyEmailRequest,
+) (*pbauthv1.VerifyEmailResponse, error) {
+	ctx, actorUserID, err := s.authorizedContext(ctx)
+	if err != nil {
+		return nil, status.Error(codes.Unauthenticated, err.Error())
+	}
+	if err := s.emailUC.VerifyEmail(ctx, actorUserID, req.Token); err != nil {
+		return nil, authStatusError(err)
+	}
+	return &pbauthv1.VerifyEmailResponse{}, nil
+}
+
+func (s *AuthServer) ForgotPassword(
+	ctx context.Context,
+	req *pbauthv1.ForgotPasswordRequest,
+) (*pbauthv1.ForgotPasswordResponse, error) {
+	if err := s.emailUC.ForgotPassword(ctx, req.Email); err != nil {
+		return nil, authStatusError(err)
+	}
+	return &pbauthv1.ForgotPasswordResponse{}, nil
+}
+
+func (s *AuthServer) ResetPassword(
+	ctx context.Context,
+	req *pbauthv1.ResetPasswordRequest,
+) (*pbauthv1.ResetPasswordResponse, error) {
+	err := s.emailUC.ResetPassword(ctx, inputport.ResetPasswordCmd{
+		Token:    req.Token,
+		Password: req.Password,
+		Username: req.Username,
+	})
+	if err != nil {
+		return nil, authStatusError(err)
+	}
+	return &pbauthv1.ResetPasswordResponse{}, nil
 }

@@ -1,42 +1,54 @@
 package routing
 
+import "github.com/tuannm99/podzone/internal/backoffice/domain/shared"
+
+// PartnerRoutingProfile keeps costs as the text Partner has. They are read as USD.
 type PartnerRoutingProfile struct {
-	ID                    string                    `json:"id"`
-	Code                  string                    `json:"code"`
-	Name                  string                    `json:"name"`
-	PartnerType           string                    `json:"partnerType"`
-	Status                string                    `json:"status"`
-	SupportedProductTypes []string                  `json:"supportedProductTypes"`
-	SupportedRegions      []string                  `json:"supportedRegions"`
-	SLADays               int32                     `json:"slaDays"`
-	RoutingPriority       int32                     `json:"routingPriority"`
-	BaseFulfillmentCost   string                    `json:"baseFulfillmentCost"`
-	ShippingCostRules     []PartnerShippingCostRule `json:"shippingCostRules"`
+	ID                    string
+	Code                  string
+	Name                  string
+	PartnerType           string
+	Status                string
+	SupportedProductTypes []string
+	SupportedRegions      []string
+	SLADays               int32
+	RoutingPriority       int32
+	BaseFulfillmentCost   string
+	ShippingCostRules     []PartnerShippingCostRule
 }
 
 type PartnerShippingCostRule struct {
-	Region string `json:"region"`
-	Cost   string `json:"cost"`
+	Region string
+	Cost   string
 }
 
+// RoutingPartnerOption is one partner with what it would cost for all the lines.
 type RoutingPartnerOption struct {
-	Partner                  PartnerRoutingProfile `json:"partner"`
-	Eligible                 bool                  `json:"eligible"`
-	Reason                   string                `json:"reason"`
-	EstimatedFulfillmentCost string                `json:"estimatedFulfillmentCost"`
-	EstimatedShippingCost    string                `json:"estimatedShippingCost"`
-	EstimatedUnitMargin      string                `json:"estimatedUnitMargin"`
+	Partner         PartnerRoutingProfile
+	Eligible        bool
+	Reason          string
+	FulfillmentCost shared.Money
+	ShippingCost    shared.Money
+	Margin          shared.Money
 }
 
 type RoutedOrderRecommendation struct {
-	CandidateID       string                 `json:"candidateId"`
-	ProductTitle      string                 `json:"productTitle"`
-	CandidatePartner  string                 `json:"candidatePartner"`
-	ProductType       string                 `json:"productType"`
-	ShipRegion        string                 `json:"shipRegion"`
-	SelectedPartner   string                 `json:"selectedPartner"`
-	BlockedReasonCode string                 `json:"blockedReasonCode"`
-	BlockedReason     string                 `json:"blockedReason"`
-	Summary           string                 `json:"summary"`
-	Options           []RoutingPartnerOption `json:"options"`
+	ProductTitle string
+	ProductType  string
+	ShipRegion   string
+	// SelectedPartner is empty when no partner can take the whole order. Parts then
+	// say how it would be split.
+	SelectedPartner   string
+	BlockedReasonCode string
+	BlockedReason     string
+	Summary           string
+	Options           []RoutingPartnerOption
+	Parts             []RoutingPart
+}
+
+func (r *RoutedOrderRecommendation) selected() *RoutingPartnerOption {
+	if r.SelectedPartner == "" {
+		return nil
+	}
+	return &r.Options[0]
 }

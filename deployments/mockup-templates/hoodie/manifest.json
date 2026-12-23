@@ -1,0 +1,161 @@
+{
+  "key": "sample-hoodie",
+  "name": "Hoodie",
+  "productType": "Hoodie",
+  "source": "Rendered by the Podzone project; see scripts/mockup-templates",
+  "license": "Part of the Podzone project",
+  "sides": [
+    {
+      "name": "front",
+      "base": "front-base.jpg",
+      "mask": "front-mask.png",
+      "shading": "front-shading.jpg",
+      "displacement": "front-displacement.png",
+      "displacementPx": 11.64,
+      "printArea": {
+        "corners": [
+          {
+            "x": 690,
+            "y": 699
+          },
+          {
+            "x": 1311,
+            "y": 703
+          },
+          {
+            "x": 1308,
+            "y": 1316
+          },
+          {
+            "x": 687,
+            "y": 1312
+          }
+        ],
+        "widthMm": 304.8,
+        "heightMm": 304.8
+      },
+      "scenes": [
+        {
+          "name": "worn",
+          "base": "front-worn-base.jpg",
+          "mask": "front-worn-mask.png",
+          "shading": "front-worn-shading.jpg",
+          "displacement": "front-worn-displacement.png",
+          "displacementPx": 45.16,
+          "corners": [
+            {
+              "x": 716,
+              "y": 537
+            },
+            {
+              "x": 1290,
+              "y": 541
+            },
+            {
+              "x": 1284,
+              "y": 1211
+            },
+            {
+              "x": 711,
+              "y": 1207
+            }
+          ],
+          "bases": {
+            "Black": "front-worn-dark.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "name": "back",
+      "base": "back-base.jpg",
+      "mask": "back-mask.png",
+      "shading": "back-shading.jpg",
+      "displacement": "back-displacement.png",
+      "displacementPx": 12.14,
+      "printArea": {
+        "corners": [
+          {
+            "x": 690,
+            "y": 670
+          },
+          {
+            "x": 1307,
+            "y": 675
+          },
+          {
+            "x": 1307,
+            "y": 1488
+          },
+          {
+            "x": 690,
+            "y": 1483
+          }
+        ],
+        "widthMm": 304.8,
+        "heightMm": 406.4
+      },
+      "scenes": [
+        {
+          "name": "worn",
+          "base": "back-worn-base.jpg",
+          "mask": "back-worn-mask.png",
+          "shading": "back-worn-shading.jpg",
+          "displacement": "back-worn-displacement.png",
+          "displacementPx": 8.32,
+          "corners": [
+            {
+              "x": 676,
+              "y": 601
+            },
+            {
+              "x": 1334,
+              "y": 602
+            },
+            {
+              "x": 1331,
+              "y": 1485
+            },
+            {
+              "x": 673,
+              "y": 1484
+            }
+          ],
+          "bases": {
+            "Black": "back-worn-dark.jpg"
+          }
+        }
+      ]
+    }
+  ],
+  "colors": [
+    {
+      "name": "White",
+      "hex": "#ffffff"
+    },
+    {
+      "name": "Black",
+      "hex": "#1e1e21",
+      "bases": {
+        "front": "front-dark.jpg",
+        "back": "back-dark.jpg"
+      }
+    },
+    {
+      "name": "Grey",
+      "hex": "#a7a9ac"
+    },
+    {
+      "name": "Navy",
+      "hex": "#27324f"
+    },
+    {
+      "name": "Red",
+      "hex": "#b3202c"
+    },
+    {
+      "name": "Green",
+      "hex": "#2f6b45"
+    }
+  ]
+}

@@ -21,16 +21,17 @@ func (s *IAMQueryServer) ListDirectoryUsers(
 	if err != nil {
 		return nil, status.Error(codes.Unauthenticated, err.Error())
 	}
-	if err := s.requireDirectoryAccess(
+	scope, err := s.requireDirectoryAccess(
 		ctx,
 		actorUserID,
 		req.GetScope(),
 		req.GetOrgId(),
 		req.GetTenantId(),
-	); err != nil {
+	)
+	if err != nil {
 		return nil, iamStatusError(err)
 	}
-	page, err := s.queries.ListDirectoryUsers(ctx, iammapper.ToCollectionQuery(req.GetCollection()))
+	page, err := s.queries.ListDirectoryUsers(ctx, scope, iammapper.ToCollectionQuery(req.GetCollection()))
 	if err != nil {
 		return nil, iamStatusError(err)
 	}
@@ -52,7 +53,7 @@ func (s *IAMQueryServer) ListPermissions(
 	if err != nil {
 		return nil, status.Error(codes.Unauthenticated, err.Error())
 	}
-	if err := s.requireDirectoryAccess(
+	if _, err := s.requireDirectoryAccess(
 		ctx,
 		actorUserID,
 		req.GetScope(),
@@ -75,13 +76,15 @@ func (s *IAMQueryServer) ListPermissions(
 	}, nil
 }
 
+// requireDirectoryAccess returns the scope it authorized. Read with that scope,
+// not with the fields of the request.
 func (s *IAMQueryServer) requireDirectoryAccess(
 	ctx context.Context,
 	actorUserID uint,
 	scope string,
 	orgID string,
 	tenantID string,
-) error {
+) (entity.DirectoryScope, error) {
 	scope = strings.TrimSpace(scope)
 	if scope == "" {
 		switch {
@@ -93,30 +96,27 @@ func (s *IAMQueryServer) requireDirectoryAccess(
 			scope = entity.PolicyScopePlatform
 		}
 	}
+	directory := entity.DirectoryScope{
+		Scope:    scope,
+		OrgID:    strings.TrimSpace(orgID),
+		TenantID: strings.TrimSpace(tenantID),
+	}
+	var err error
 	switch scope {
 	case entity.PolicyScopePlatform:
-		return s.queries.RequirePlatformPermission(ctx, actorUserID, "platform:manage_roles")
+		err = s.queries.RequirePlatformPermission(ctx, actorUserID, "platform:manage_roles")
 	case entity.PolicyScopeOrganization:
-		if strings.TrimSpace(orgID) == "" {
-			return fmt.Errorf("%w: organization id is required", collection.ErrInvalidQuery)
+		if directory.OrgID == "" {
+			return directory, fmt.Errorf("%w: organization id is required", collection.ErrInvalidQuery)
 		}
-		return s.queries.RequireOrganizationPermission(
-			ctx,
-			strings.TrimSpace(orgID),
-			actorUserID,
-			"organization:manage_iam",
-		)
+		err = s.queries.RequireOrganizationPermission(ctx, directory.OrgID, actorUserID, "organization:manage_iam")
 	case entity.PolicyScopeTenant:
-		if strings.TrimSpace(tenantID) == "" {
-			return fmt.Errorf("%w: tenant id is required", collection.ErrInvalidQuery)
+		if directory.TenantID == "" {
+			return directory, fmt.Errorf("%w: tenant id is required", collection.ErrInvalidQuery)
 		}
-		return s.queries.RequirePermission(
-			ctx,
-			strings.TrimSpace(tenantID),
-			actorUserID,
-			"tenant:manage_members",
-		)
+		err = s.queries.RequirePermission(ctx, directory.TenantID, actorUserID, "tenant:manage_members")
 	default:
-		return fmt.Errorf("%w: unsupported directory scope %q", collection.ErrInvalidQuery, scope)
+		err = fmt.Errorf("%w: unsupported directory scope %q", collection.ErrInvalidQuery, scope)
 	}
+	return directory, err
 }

@@ -279,6 +279,92 @@ func (_c *MockIAMQueryUsecase_CheckPermissionForResource_Call) RunAndReturn(run 
 	return _c
 }
 
+// CheckPermissionForResources provides a mock function for the type MockIAMQueryUsecase
+func (_mock *MockIAMQueryUsecase) CheckPermissionForResources(ctx context.Context, tenantID string, userID uint, permission string, resources []string) ([]string, error) {
+	ret := _mock.Called(ctx, tenantID, userID, permission, resources)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CheckPermissionForResources")
+	}
+
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, uint, string, []string) ([]string, error)); ok {
+		return returnFunc(ctx, tenantID, userID, permission, resources)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, uint, string, []string) []string); ok {
+		r0 = returnFunc(ctx, tenantID, userID, permission, resources)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, uint, string, []string) error); ok {
+		r1 = returnFunc(ctx, tenantID, userID, permission, resources)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockIAMQueryUsecase_CheckPermissionForResources_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CheckPermissionForResources'
+type MockIAMQueryUsecase_CheckPermissionForResources_Call struct {
+	*mock.Call
+}
+
+// CheckPermissionForResources is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tenantID string
+//   - userID uint
+//   - permission string
+//   - resources []string
+func (_e *MockIAMQueryUsecase_Expecter) CheckPermissionForResources(ctx interface{}, tenantID interface{}, userID interface{}, permission interface{}, resources interface{}) *MockIAMQueryUsecase_CheckPermissionForResources_Call {
+	return &MockIAMQueryUsecase_CheckPermissionForResources_Call{Call: _e.mock.On("CheckPermissionForResources", ctx, tenantID, userID, permission, resources)}
+}
+
+func (_c *MockIAMQueryUsecase_CheckPermissionForResources_Call) Run(run func(ctx context.Context, tenantID string, userID uint, permission string, resources []string)) *MockIAMQueryUsecase_CheckPermissionForResources_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 uint
+		if args[2] != nil {
+			arg2 = args[2].(uint)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		var arg4 []string
+		if args[4] != nil {
+			arg4 = args[4].([]string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockIAMQueryUsecase_CheckPermissionForResources_Call) Return(strings []string, err error) *MockIAMQueryUsecase_CheckPermissionForResources_Call {
+	_c.Call.Return(strings, err)
+	return _c
+}
+
+func (_c *MockIAMQueryUsecase_CheckPermissionForResources_Call) RunAndReturn(run func(ctx context.Context, tenantID string, userID uint, permission string, resources []string) ([]string, error)) *MockIAMQueryUsecase_CheckPermissionForResources_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CheckPlatformPermission provides a mock function for the type MockIAMQueryUsecase
 func (_mock *MockIAMQueryUsecase) CheckPlatformPermission(ctx context.Context, userID uint, permission string) (bool, error) {
 	ret := _mock.Called(ctx, userID, permission)
@@ -1216,8 +1302,8 @@ func (_c *MockIAMQueryUsecase_IsOrganizationRoot_Call) RunAndReturn(run func(ctx
 }
 
 // ListDirectoryUsers provides a mock function for the type MockIAMQueryUsecase
-func (_mock *MockIAMQueryUsecase) ListDirectoryUsers(ctx context.Context, query collection.Query) (collection.Page[entity.User], error) {
-	ret := _mock.Called(ctx, query)
+func (_mock *MockIAMQueryUsecase) ListDirectoryUsers(ctx context.Context, scope entity.DirectoryScope, query collection.Query) (collection.Page[entity.User], error) {
+	ret := _mock.Called(ctx, scope, query)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListDirectoryUsers")
@@ -1225,16 +1311,16 @@ func (_mock *MockIAMQueryUsecase) ListDirectoryUsers(ctx context.Context, query 
 
 	var r0 collection.Page[entity.User]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, collection.Query) (collection.Page[entity.User], error)); ok {
-		return returnFunc(ctx, query)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entity.DirectoryScope, collection.Query) (collection.Page[entity.User], error)); ok {
+		return returnFunc(ctx, scope, query)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, collection.Query) collection.Page[entity.User]); ok {
-		r0 = returnFunc(ctx, query)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entity.DirectoryScope, collection.Query) collection.Page[entity.User]); ok {
+		r0 = returnFunc(ctx, scope, query)
 	} else {
 		r0 = ret.Get(0).(collection.Page[entity.User])
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, collection.Query) error); ok {
-		r1 = returnFunc(ctx, query)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entity.DirectoryScope, collection.Query) error); ok {
+		r1 = returnFunc(ctx, scope, query)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1248,24 +1334,30 @@ type MockIAMQueryUsecase_ListDirectoryUsers_Call struct {
 
 // ListDirectoryUsers is a helper method to define mock.On call
 //   - ctx context.Context
+//   - scope entity.DirectoryScope
 //   - query collection.Query
-func (_e *MockIAMQueryUsecase_Expecter) ListDirectoryUsers(ctx interface{}, query interface{}) *MockIAMQueryUsecase_ListDirectoryUsers_Call {
-	return &MockIAMQueryUsecase_ListDirectoryUsers_Call{Call: _e.mock.On("ListDirectoryUsers", ctx, query)}
+func (_e *MockIAMQueryUsecase_Expecter) ListDirectoryUsers(ctx interface{}, scope interface{}, query interface{}) *MockIAMQueryUsecase_ListDirectoryUsers_Call {
+	return &MockIAMQueryUsecase_ListDirectoryUsers_Call{Call: _e.mock.On("ListDirectoryUsers", ctx, scope, query)}
 }
 
-func (_c *MockIAMQueryUsecase_ListDirectoryUsers_Call) Run(run func(ctx context.Context, query collection.Query)) *MockIAMQueryUsecase_ListDirectoryUsers_Call {
+func (_c *MockIAMQueryUsecase_ListDirectoryUsers_Call) Run(run func(ctx context.Context, scope entity.DirectoryScope, query collection.Query)) *MockIAMQueryUsecase_ListDirectoryUsers_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 collection.Query
+		var arg1 entity.DirectoryScope
 		if args[1] != nil {
-			arg1 = args[1].(collection.Query)
+			arg1 = args[1].(entity.DirectoryScope)
+		}
+		var arg2 collection.Query
+		if args[2] != nil {
+			arg2 = args[2].(collection.Query)
 		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -1276,7 +1368,7 @@ func (_c *MockIAMQueryUsecase_ListDirectoryUsers_Call) Return(page collection.Pa
 	return _c
 }
 
-func (_c *MockIAMQueryUsecase_ListDirectoryUsers_Call) RunAndReturn(run func(ctx context.Context, query collection.Query) (collection.Page[entity.User], error)) *MockIAMQueryUsecase_ListDirectoryUsers_Call {
+func (_c *MockIAMQueryUsecase_ListDirectoryUsers_Call) RunAndReturn(run func(ctx context.Context, scope entity.DirectoryScope, query collection.Query) (collection.Page[entity.User], error)) *MockIAMQueryUsecase_ListDirectoryUsers_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2436,22 +2528,22 @@ func (_c *MockIAMQueryUsecase_ListTenantInvites_Call) RunAndReturn(run func(ctx 
 }
 
 // ListTenantMembers provides a mock function for the type MockIAMQueryUsecase
-func (_mock *MockIAMQueryUsecase) ListTenantMembers(ctx context.Context, tenantID string, query collection.Query) (collection.Page[entity.Membership], error) {
+func (_mock *MockIAMQueryUsecase) ListTenantMembers(ctx context.Context, tenantID string, query collection.Query) (entity.MemberPage, error) {
 	ret := _mock.Called(ctx, tenantID, query)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListTenantMembers")
 	}
 
-	var r0 collection.Page[entity.Membership]
+	var r0 entity.MemberPage
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, collection.Query) (collection.Page[entity.Membership], error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, collection.Query) (entity.MemberPage, error)); ok {
 		return returnFunc(ctx, tenantID, query)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, collection.Query) collection.Page[entity.Membership]); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, collection.Query) entity.MemberPage); ok {
 		r0 = returnFunc(ctx, tenantID, query)
 	} else {
-		r0 = ret.Get(0).(collection.Page[entity.Membership])
+		r0 = ret.Get(0).(entity.MemberPage)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, collection.Query) error); ok {
 		r1 = returnFunc(ctx, tenantID, query)
@@ -2497,12 +2589,12 @@ func (_c *MockIAMQueryUsecase_ListTenantMembers_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *MockIAMQueryUsecase_ListTenantMembers_Call) Return(page collection.Page[entity.Membership], err error) *MockIAMQueryUsecase_ListTenantMembers_Call {
-	_c.Call.Return(page, err)
+func (_c *MockIAMQueryUsecase_ListTenantMembers_Call) Return(memberPage entity.MemberPage, err error) *MockIAMQueryUsecase_ListTenantMembers_Call {
+	_c.Call.Return(memberPage, err)
 	return _c
 }
 
-func (_c *MockIAMQueryUsecase_ListTenantMembers_Call) RunAndReturn(run func(ctx context.Context, tenantID string, query collection.Query) (collection.Page[entity.Membership], error)) *MockIAMQueryUsecase_ListTenantMembers_Call {
+func (_c *MockIAMQueryUsecase_ListTenantMembers_Call) RunAndReturn(run func(ctx context.Context, tenantID string, query collection.Query) (entity.MemberPage, error)) *MockIAMQueryUsecase_ListTenantMembers_Call {
 	_c.Call.Return(run)
 	return _c
 }

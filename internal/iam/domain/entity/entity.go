@@ -59,6 +59,12 @@ var (
 	ErrPolicyNotFound          = errors.New("iam: policy not found")
 	ErrGroupNotFound           = errors.New("iam: group not found")
 	ErrMembershipNotFound      = errors.New("iam: membership not found")
+	ErrMemberExists            = errors.New("iam: this person is already a member")
+	ErrLastOwner               = errors.New("iam: a workspace must keep at least one owner")
+	ErrWorkspaceCreator        = errors.New("iam: the workspace creator cannot be removed or lose the owner role")
+	ErrInvalidMemberRole       = errors.New("iam: this role cannot be given to a workspace member")
+	ErrTooManyResources        = errors.New("iam: too many resources in one permission check")
+	ErrUserDirectory           = errors.New("iam: user directory is unavailable")
 	ErrPermissionDenied        = errors.New("iam: permission denied")
 	ErrTenantSlugTaken         = errors.New("iam: tenant slug already exists")
 	ErrInvalidTenantName       = errors.New("iam: tenant name is required")
@@ -74,6 +80,7 @@ var (
 	ErrInviteRevoked           = errors.New("iam: invite revoked")
 	ErrInviteAccepted          = errors.New("iam: invite already accepted")
 	ErrInviteEmailMismatch     = errors.New("iam: invite email does not match authenticated user")
+	ErrEmailNotVerified        = errors.New("iam: this person must verify their email before getting access by email")
 	ErrImmutablePolicy         = errors.New("iam: managed/system policy cannot be deleted")
 	ErrImmutableGroup          = errors.New("iam: system group cannot be deleted")
 	ErrPolicyInUse             = errors.New("iam: policy is still attached")
@@ -86,6 +93,9 @@ var (
 	ErrInvalidServicePrincipal = errors.New("iam: invalid service principal")
 	ErrInvalidPolicyStatement  = errors.New("iam: invalid policy statement")
 )
+
+// MaxResourcesPerCheck limits CheckPermissionForResources.
+const MaxResourcesPerCheck = 500
 
 func ResourceTenant(tenantID string) string {
 	return "podzone:tenant/" + strings.TrimSpace(tenantID)

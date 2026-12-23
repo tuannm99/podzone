@@ -1,0 +1,59 @@
+<app-card>
+  <div class="page">
+    <div class="page__header">
+      <h1 class="page__title">Products</h1>
+      @if (products.canEdit()) {
+        <a
+          mat-flat-button
+          color="primary"
+          routerLink="new"
+          [queryParams]="{ storeId: products.scope()?.storeId }"
+          >New product</a
+        >
+      }
+    </div>
+
+    @if (products.scope(); as scope) {
+      <div class="page__controls">
+        <app-collection-toolbar
+          [search]="products.query().search || ''"
+          searchPlaceholder="Search title or SKU"
+          (searchChange)="products.updateQuery({ search: $event })"
+        />
+        <app-collection-filters
+          [fields]="fieldSpec"
+          [filters]="products.query().filters || []"
+          (filtersChange)="products.updateQuery({ filters: $event })"
+        />
+      </div>
+
+      <ng-template #titleCell let-row>
+        <a class="page__link" [routerLink]="[row.id]" [queryParams]="{ storeId: scope.storeId }">{{
+          row.title
+        }}</a>
+      </ng-template>
+      <ng-template #statusCell let-row>
+        <app-badge [tone]="statusOf(row).tone">{{ statusOf(row).label }}</app-badge>
+      </ng-template>
+      <ng-template #updatedCell let-row>{{ row.updatedAt | date: 'medium' }}</ng-template>
+
+      <app-data-table
+        [columns]="columns()"
+        [rows]="products.rows()"
+        [loading]="products.page.isLoading()"
+        [error]="products.page.error()?.message ?? ''"
+        emptyTitle="No products"
+        emptyCopy="Nothing matches the current search and filters."
+        [totalCount]="products.total()"
+        [pageSize]="products.query().pageSize"
+        [pageIndex]="products.query().page - 1"
+        [sortActive]="products.query().sortBy || 'createdAt'"
+        [sortDirection]="sortDirection()"
+        (pageChange)="onPageChange($event)"
+        (sortChange)="onSortChange($event)"
+      />
+    } @else {
+      <app-empty-block title="No store selected" copy="Choose a store to see its products." />
+    }
+  </div>
+</app-card>

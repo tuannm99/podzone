@@ -2,14 +2,14 @@ package routing
 
 import (
 	"context"
+
+	orderctx "github.com/tuannm99/podzone/internal/backoffice/domain/order"
 )
 
 type RecommendRoutedOrderPartnerQuery struct {
-	StoreID          string
-	CandidateID      string
-	ProductType      string
-	ShipRegion       string
-	PreferredPartner string
+	StoreID string
+	Lines   []orderctx.OrderedVariant
+	Country string
 }
 
 type RoutingQueryUsecase interface {

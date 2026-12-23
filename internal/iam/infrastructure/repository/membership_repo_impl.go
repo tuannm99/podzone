@@ -10,20 +10,30 @@ import (
 	entity "github.com/tuannm99/podzone/internal/iam/domain/entity"
 	"github.com/tuannm99/podzone/internal/iam/domain/outputport"
 	"github.com/tuannm99/podzone/pkg/collection"
+	messagingsqlstore "github.com/tuannm99/podzone/pkg/messaging/sqlstore"
 )
 
 type MembershipRepositoryImpl struct {
-	db *sqlx.DB
+	db     *sqlx.DB
+	outbox *messagingsqlstore.OutboxStore
 }
 
 var _ outputport.MembershipRepository = (*MembershipRepositoryImpl)(nil)
 
-func NewMembershipRepository(p repoParams) outputport.MembershipRepository {
-	return &MembershipRepositoryImpl{db: p.DB}
+func NewMembershipRepository(p repoParams) (outputport.MembershipRepository, error) {
+	outbox, err := messagingsqlstore.NewOutboxStore(p.DB, iamOutboxTableName)
+	if err != nil {
+		return nil, err
+	}
+	return &MembershipRepositoryImpl{db: p.DB, outbox: outbox}, nil
 }
 
 func (r *MembershipRepositoryImpl) Upsert(ctx context.Context, membership entity.Membership) error {
-	_, err := r.db.ExecContext(
+	return upsertMembership(ctx, r.db, membership)
+}
+
+func upsertMembership(ctx context.Context, db sqlx.ExecerContext, membership entity.Membership) error {
+	_, err := db.ExecContext(
 		ctx,
 		`INSERT INTO tenant_memberships (tenant_id, user_id, role_id, status, created_at, updated_at)
 		 VALUES ($1, $2, $3, $4, $5, $6)
@@ -46,9 +56,19 @@ func (r *MembershipRepositoryImpl) GetByTenantAndUser(
 	tenantID string,
 	userID uint,
 ) (*entity.Membership, error) {
+	return getMembership(ctx, r.db, tenantID, userID)
+}
+
+func getMembership(
+	ctx context.Context,
+	db sqlx.QueryerContext,
+	tenantID string,
+	userID uint,
+) (*entity.Membership, error) {
 	var out membershipModel
-	err := r.db.GetContext(
+	err := sqlx.GetContext(
 		ctx,
+		db,
 		&out,
 		`SELECT tm.tenant_id, tm.user_id, tm.role_id, r.name AS role_name, tm.status, tm.created_at, tm.updated_at
 		 FROM tenant_memberships tm
@@ -178,19 +198,110 @@ func (r *MembershipRepositoryImpl) ListByUser(ctx context.Context, userID uint) 
 	return out, nil
 }
 
-func (r *MembershipRepositoryImpl) Delete(ctx context.Context, tenantID string, userID uint) error {
-	res, err := r.db.ExecContext(
+func (r *MembershipRepositoryImpl) ListUserIDsByTenant(ctx context.Context, tenantID string) ([]uint, error) {
+	var ids []uint
+	err := r.db.SelectContext(
 		ctx,
-		`DELETE FROM tenant_memberships WHERE tenant_id = $1 AND user_id = $2`,
+		&ids,
+		`SELECT user_id FROM tenant_memberships WHERE tenant_id = $1 ORDER BY user_id`,
 		tenantID,
-		userID,
 	)
+	return ids, err
+}
+
+func (r *MembershipRepositoryImpl) Change(
+	ctx context.Context,
+	tenantID string,
+	userID uint,
+	decide func(entity.MembershipState) (entity.MembershipChange, error),
+) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	rows, _ := res.RowsAffected()
-	if rows == 0 {
-		return entity.ErrMembershipNotFound
+	defer func() { _ = tx.Rollback() }()
+
+	state, err := lockMembershipState(ctx, tx, tenantID, userID)
+	if err != nil {
+		return err
+	}
+	change, err := decide(state)
+	if err != nil {
+		return err
+	}
+	if change.Membership != nil {
+		err = upsertMembership(ctx, tx, *change.Membership)
+	} else {
+		err = deleteMember(ctx, tx, tenantID, userID)
+	}
+	if err != nil {
+		return err
+	}
+	if err := r.outbox.Append(ctx, tx, change.Event); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// lockMembershipState locks the tenant row, so member changes of one tenant run
+// one after another and two owners cannot remove each other at once.
+func lockMembershipState(
+	ctx context.Context,
+	tx *sqlx.Tx,
+	tenantID string,
+	userID uint,
+) (entity.MembershipState, error) {
+	var state entity.MembershipState
+	err := tx.GetContext(
+		ctx,
+		&state.RootUserID,
+		`SELECT COALESCE((SELECT o.root_user_id FROM iam_organizations o WHERE o.id = t.org_id), 0)
+		 FROM tenants t
+		 WHERE t.id = $1
+		 FOR UPDATE OF t`,
+		tenantID,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return state, entity.ErrTenantNotFound
+	}
+	if err != nil {
+		return state, err
+	}
+	if err := tx.GetContext(
+		ctx,
+		&state.OtherOwners,
+		`SELECT COUNT(*)
+		 FROM tenant_memberships tm
+		 JOIN iam_roles r ON r.id = tm.role_id
+		 WHERE tm.tenant_id = $1 AND tm.user_id <> $2 AND tm.status = $3 AND r.name = $4`,
+		tenantID,
+		userID,
+		entity.MembershipStatusActive,
+		entity.RoleTenantOwner,
+	); err != nil {
+		return state, err
+	}
+	state.Current, err = getMembership(ctx, tx, tenantID, userID)
+	if errors.Is(err, entity.ErrMembershipNotFound) {
+		return state, nil
+	}
+	return state, err
+}
+
+// deleteMember also deletes what was granted to the user in the tenant, so that
+// it does not apply again if they are added later.
+func deleteMember(ctx context.Context, tx *sqlx.Tx, tenantID string, userID uint) error {
+	for _, statement := range []string{
+		`DELETE FROM iam_tenant_user_policy_attachments WHERE tenant_id = $1 AND user_id = $2`,
+		`DELETE FROM iam_tenant_user_inline_policies WHERE tenant_id = $1 AND user_id = $2`,
+		`DELETE FROM iam_tenant_user_permission_boundaries WHERE tenant_id = $1 AND user_id = $2`,
+		`DELETE FROM iam_group_members gm USING iam_groups g
+		 WHERE g.id = gm.group_id AND g.tenant_id = $1 AND gm.user_id = $2`,
+		`DELETE FROM tenant_memberships WHERE tenant_id = $1 AND user_id = $2`,
+	} {
+		if _, err := tx.ExecContext(ctx, statement, tenantID, userID); err != nil {
+			return err
+		}
 	}
 	return nil
 }

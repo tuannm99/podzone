@@ -11,6 +11,7 @@ import (
 	boconfig "github.com/tuannm99/podzone/internal/backoffice/config"
 	"github.com/tuannm99/podzone/internal/backoffice/runtime/scope"
 	"github.com/tuannm99/podzone/internal/backoffice/runtime/tenancy"
+	"github.com/tuannm99/podzone/pkg/pdlog"
 	"github.com/tuannm99/podzone/pkg/toolkit"
 	"google.golang.org/grpc/metadata"
 )
@@ -20,6 +21,18 @@ type TenantMiddleware struct {
 	authCfg    boconfig.RPCConfig
 	authorizer TenantAuthorizer
 	tenancy    tenancy.Runtime
+	logger     pdlog.Logger
+}
+
+// TenantMismatchError reports a request whose X-Tenant-ID contradicts the
+// tenant the session token is scoped to.
+type TenantMismatchError struct {
+	RequestedTenantID string
+	ActiveTenantID    string
+}
+
+func (e *TenantMismatchError) Error() string {
+	return "requested tenant does not match the active tenant"
 }
 
 type backofficeJWTClaims struct {
@@ -34,11 +47,13 @@ func NewTenantMiddleware(
 	cfg boconfig.Config,
 	authorizer TenantAuthorizer,
 	tenancyRuntime tenancy.Runtime,
+	logger pdlog.Logger,
 ) *TenantMiddleware {
 	return &TenantMiddleware{
 		authCfg:    cfg.Auth,
 		authorizer: authorizer,
 		tenancy:    tenancyRuntime,
+		logger:     logger,
 	}
 }
 
@@ -68,6 +83,18 @@ func (m *TenantMiddleware) InterceptOperation(
 
 	tenantID, err := resolveTenantID(activeTenantID)
 	if err != nil {
+		return func(ctx context.Context) *graphql.Response {
+			return graphQLErrorResponse(ctx, err)
+		}
+	}
+
+	if err := checkRequestedTenant(op.Headers.Get("X-Tenant-ID"), tenantID); err != nil {
+		m.logger.Warn(
+			"Rejected backoffice request for a non-active tenant",
+			"requested_tenant_id", err.RequestedTenantID,
+			"active_tenant_id", err.ActiveTenantID,
+			"user_id", userID,
+		)
 		return func(ctx context.Context) *graphql.Response {
 			return graphQLErrorResponse(ctx, err)
 		}
@@ -113,6 +140,10 @@ func (m *TenantMiddleware) InterceptField(ctx context.Context, next graphql.Reso
 		return next(ctx)
 	}
 
+	if checkedByUsecase(fc.Object, fc.Field.Name) {
+		return next(ctx)
+	}
+
 	permission, ok := permissionForField(fc.Object, fc.Field.Name)
 	if !ok {
 		if requiresPermissionMapping(fc.Object) {
@@ -142,6 +173,12 @@ func (m *TenantMiddleware) InterceptField(ctx context.Context, next graphql.Reso
 		return nil, err
 	}
 	return next(ctx)
+}
+
+// checkedByUsecase lists fields whose usecase asks IAM about each item instead of
+// one permission up front.
+func checkedByUsecase(objectName, fieldName string) bool {
+	return objectName == "Query" && fieldName == "stores"
 }
 
 func requiresPermissionMapping(objectName string) bool {
@@ -192,15 +229,25 @@ func resolveTenantID(claimTenantID string) (string, error) {
 	return claimTenantID, nil
 }
 
+// checkRequestedTenant treats X-Tenant-ID as an assertion about the token, never
+// as the source of the tenant. An absent header asserts nothing.
+func checkRequestedTenant(requestedTenantID, activeTenantID string) *TenantMismatchError {
+	requestedTenantID = strings.TrimSpace(requestedTenantID)
+	if requestedTenantID == "" || requestedTenantID == activeTenantID {
+		return nil
+	}
+	return &TenantMismatchError{RequestedTenantID: requestedTenantID, ActiveTenantID: activeTenantID}
+}
+
 func permissionForField(objectName, fieldName string) (string, bool) {
 	switch objectName {
 	case "Query":
 		switch fieldName {
-		case "stores", "store":
+		case "store":
 			return "store:read", true
-		case "productSetupSnapshot":
+		case "products", "product":
 			return "store_config:read", true
-		case "routedOrders", "routedOrderActivities", "routedOrderRecommendation":
+		case "orders", "order", "routedOrders", "routedOrderActivities", "routedOrderRecommendation":
 			return "store:read", true
 		}
 	case "Mutation":
@@ -211,9 +258,9 @@ func permissionForField(objectName, fieldName string) (string, bool) {
 			return "store:activate", true
 		case "deactivateStore":
 			return "store:deactivate", true
-		case "createProductSetupDraft", "promoteProductSetupCandidate", "updateProductSetupCandidateStatus":
+		case "createProduct", "updateProduct", "setProductStatus", "approveProductDesign":
 			return "store_config:update", true
-		case "createRoutedOrder",
+		case "createOrder",
 			"forceRerouteBlockedOrder",
 			"advanceRoutedOrder",
 			"openOrderException",
@@ -234,5 +281,5 @@ func resourceForPermission(ctx context.Context, tenantID string) string {
 	if storeID == "" {
 		return "*"
 	}
-	return "podzone:tenant/" + strings.TrimSpace(tenantID) + "/store/" + storeID
+	return storeResource(tenantID, storeID)
 }

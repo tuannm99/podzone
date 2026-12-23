@@ -87,7 +87,8 @@ func (r *PolicyRepositoryImpl) CreatePolicy(
 		}
 		if _, err := tx.ExecContext(
 			ctx,
-			`INSERT INTO iam_policy_version_statements (policy_id, version, statement_index, effect, action_pattern, resource_pattern, conditions_json, created_at)
+			`INSERT INTO iam_policy_version_statements (policy_id, version, statement_index, effect, action_pattern,
+				resource_pattern, conditions_json, created_at)
 			 VALUES ($1, 'v1', $2, $3, $4, $5, $6, $7)`,
 			created.ID,
 			len(outStatements),
@@ -142,7 +143,8 @@ func (r *PolicyRepositoryImpl) GetPolicyStatements(
 	if err := r.db.SelectContext(
 		ctx,
 		&rows,
-		`SELECT ps.id, ps.policy_id, p.name AS policy_name, ps.effect, ps.action_pattern, ps.resource_pattern, ps.conditions_json, ps.created_at
+		`SELECT ps.id, ps.policy_id, p.name AS policy_name, ps.effect, ps.action_pattern, ps.resource_pattern,
+			ps.conditions_json, ps.created_at
 		 FROM iam_policy_statements ps
 		 JOIN iam_policies p ON p.id = ps.policy_id
 		 WHERE ps.policy_id = $1
@@ -304,7 +306,11 @@ func (r *PolicyRepositoryImpl) CreatePolicyVersion(
 	}
 	versionLabel := "v" + itoa(nextVersionNum)
 	if setAsDefault {
-		if _, err := tx.ExecContext(ctx, `UPDATE iam_policy_versions SET is_default = FALSE WHERE policy_id = $1`, policyID); err != nil {
+		if _, err := tx.ExecContext(
+			ctx,
+			`UPDATE iam_policy_versions SET is_default = FALSE WHERE policy_id = $1`,
+			policyID,
+		); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -327,7 +333,8 @@ func (r *PolicyRepositoryImpl) CreatePolicyVersion(
 	for i, statement := range statements {
 		if _, err := tx.ExecContext(
 			ctx,
-			`INSERT INTO iam_policy_version_statements (policy_id, version, statement_index, effect, action_pattern, resource_pattern, conditions_json, created_at)
+			`INSERT INTO iam_policy_version_statements (policy_id, version, statement_index, effect, action_pattern,
+				resource_pattern, conditions_json, created_at)
 			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 			policyID,
 			versionLabel,
@@ -422,7 +429,12 @@ func (r *PolicyRepositoryImpl) DeletePolicyVersion(ctx context.Context, policyID
 	if row.IsDefault {
 		return entity.ErrDefaultPolicyVersion
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM iam_policy_versions WHERE policy_id = $1 AND version = $2`, policyID, version); err != nil {
+	if _, err := tx.ExecContext(
+		ctx,
+		`DELETE FROM iam_policy_versions WHERE policy_id = $1 AND version = $2`,
+		policyID,
+		version,
+	); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -434,7 +446,11 @@ func (r *PolicyRepositoryImpl) SetDefaultPolicyVersion(ctx context.Context, poli
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `UPDATE iam_policy_versions SET is_default = FALSE WHERE policy_id = $1`, policyID); err != nil {
+	if _, err := tx.ExecContext(
+		ctx,
+		`UPDATE iam_policy_versions SET is_default = FALSE WHERE policy_id = $1`,
+		policyID,
+	); err != nil {
 		return err
 	}
 	res, err := tx.ExecContext(
@@ -467,7 +483,8 @@ func (r *PolicyRepositoryImpl) ListRoleStatements(
 	if err := r.db.SelectContext(
 		ctx,
 		&rows,
-		`SELECT ps.id, ps.policy_id, p.name AS policy_name, ps.effect, ps.action_pattern, ps.resource_pattern, ps.conditions_json, ps.created_at
+		`SELECT ps.id, ps.policy_id, p.name AS policy_name, ps.effect, ps.action_pattern, ps.resource_pattern,
+			ps.conditions_json, ps.created_at
 		 FROM iam_policy_statements ps
 		 JOIN iam_policies p ON p.id = ps.policy_id
 		 JOIN iam_role_policy_attachments arpa ON arpa.policy_id = p.id
@@ -490,13 +507,15 @@ func (r *PolicyRepositoryImpl) ListPlatformUserStatements(
 		&rows,
 		`SELECT id, policy_id, policy_name, effect, action_pattern, resource_pattern, conditions_json, created_at
 		 FROM (
-		   SELECT ps.id, ps.policy_id, p.name AS policy_name, ps.effect, ps.action_pattern, ps.resource_pattern, ps.conditions_json, ps.created_at
+		   SELECT ps.id, ps.policy_id, p.name AS policy_name, ps.effect, ps.action_pattern, ps.resource_pattern,
+		          ps.conditions_json, ps.created_at
 		   FROM iam_policy_statements ps
 		   JOIN iam_policies p ON p.id = ps.policy_id
 		   JOIN iam_user_policy_attachments upa ON upa.policy_id = p.id
 		   WHERE upa.user_id = $1 AND upa.scope = 'platform'
 		   UNION ALL
-		   SELECT 0 AS id, 0 AS policy_id, ups.policy_name AS policy_name, ups.effect, ups.action_pattern, ups.resource_pattern, '[]' AS conditions_json, ups.created_at
+		   SELECT 0 AS id, 0 AS policy_id, ups.policy_name AS policy_name, ups.effect, ups.action_pattern,
+		          ups.resource_pattern, '[]' AS conditions_json, ups.created_at
 		   FROM iam_platform_user_inline_policy_statements ups
 		   WHERE ups.user_id = $1
 		 ) user_statements
@@ -555,7 +574,8 @@ func (r *PolicyRepositoryImpl) GetPlatformUserPermissionBoundaryStatements(
 	if err := r.db.SelectContext(
 		ctx,
 		&rows,
-		`SELECT ps.id, ps.policy_id, p.name AS policy_name, ps.effect, ps.action_pattern, ps.resource_pattern, ps.conditions_json, ps.created_at
+		`SELECT ps.id, ps.policy_id, p.name AS policy_name, ps.effect, ps.action_pattern, ps.resource_pattern,
+			ps.conditions_json, ps.created_at
 		 FROM iam_platform_user_permission_boundaries pub
 		 JOIN iam_policies p ON p.id = pub.policy_id
 		 JOIN iam_policy_statements ps ON ps.policy_id = p.id
@@ -584,13 +604,15 @@ func (r *PolicyRepositoryImpl) ListTenantUserStatements(
 		&rows,
 		`SELECT id, policy_id, policy_name, effect, action_pattern, resource_pattern, conditions_json, created_at
 		 FROM (
-		   SELECT ps.id, ps.policy_id, p.name AS policy_name, ps.effect, ps.action_pattern, ps.resource_pattern, ps.conditions_json, ps.created_at
+		   SELECT ps.id, ps.policy_id, p.name AS policy_name, ps.effect, ps.action_pattern, ps.resource_pattern,
+		          ps.conditions_json, ps.created_at
 		   FROM iam_policy_statements ps
 		   JOIN iam_policies p ON p.id = ps.policy_id
 		   JOIN iam_tenant_user_policy_attachments tupa ON tupa.policy_id = p.id
 		   WHERE tupa.tenant_id = $1 AND tupa.user_id = $2
 		   UNION ALL
-		   SELECT 0 AS id, 0 AS policy_id, tups.policy_name AS policy_name, tups.effect, tups.action_pattern, tups.resource_pattern, '[]' AS conditions_json, tups.created_at
+		   SELECT 0 AS id, 0 AS policy_id, tups.policy_name AS policy_name, tups.effect, tups.action_pattern,
+		          tups.resource_pattern, '[]' AS conditions_json, tups.created_at
 		   FROM iam_tenant_user_inline_policy_statements tups
 		   WHERE tups.tenant_id = $1 AND tups.user_id = $2
 		 ) user_statements
@@ -655,7 +677,8 @@ func (r *PolicyRepositoryImpl) GetTenantUserPermissionBoundaryStatements(
 	if err := r.db.SelectContext(
 		ctx,
 		&rows,
-		`SELECT ps.id, ps.policy_id, p.name AS policy_name, ps.effect, ps.action_pattern, ps.resource_pattern, ps.conditions_json, ps.created_at
+		`SELECT ps.id, ps.policy_id, p.name AS policy_name, ps.effect, ps.action_pattern, ps.resource_pattern,
+			ps.conditions_json, ps.created_at
 		 FROM iam_tenant_user_permission_boundaries tub
 		 JOIN iam_policies p ON p.id = tub.policy_id
 		 JOIN iam_policy_statements ps ON ps.policy_id = p.id
@@ -689,7 +712,12 @@ func (r *PolicyRepositoryImpl) syncDefaultPolicyVersionTx(
 	policyID uint64,
 	version string,
 ) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE iam_policies SET default_version = $2, updated_at = now() WHERE id = $1`, policyID, version); err != nil {
+	if _, err := tx.ExecContext(
+		ctx,
+		`UPDATE iam_policies SET default_version = $2, updated_at = now() WHERE id = $1`,
+		policyID,
+		version,
+	); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM iam_policy_statements WHERE policy_id = $1`, policyID); err != nil {
@@ -722,7 +750,8 @@ func (r *PolicyRepositoryImpl) ListPlatformGroupStatements(
 		&rows,
 		`SELECT id, policy_id, policy_name, effect, action_pattern, resource_pattern, conditions_json, created_at
 		 FROM (
-		   SELECT ps.id, ps.policy_id, p.name AS policy_name, ps.effect, ps.action_pattern, ps.resource_pattern, ps.conditions_json, ps.created_at
+		   SELECT ps.id, ps.policy_id, p.name AS policy_name, ps.effect, ps.action_pattern, ps.resource_pattern,
+		          ps.conditions_json, ps.created_at
 		   FROM iam_policy_statements ps
 		   JOIN iam_policies p ON p.id = ps.policy_id
 		   JOIN iam_group_policy_attachments gpa ON gpa.policy_id = p.id
@@ -730,7 +759,8 @@ func (r *PolicyRepositoryImpl) ListPlatformGroupStatements(
 		   JOIN iam_groups g ON g.id = gpa.group_id
 		   WHERE gm.user_id = $1 AND g.scope = 'platform'
 		   UNION ALL
-		   SELECT 0 AS id, 0 AS policy_id, gps.policy_name AS policy_name, gps.effect, gps.action_pattern, gps.resource_pattern, '[]' AS conditions_json, gps.created_at
+		   SELECT 0 AS id, 0 AS policy_id, gps.policy_name AS policy_name, gps.effect, gps.action_pattern,
+		          gps.resource_pattern, '[]' AS conditions_json, gps.created_at
 		   FROM iam_group_inline_policy_statements gps
 		   JOIN iam_group_members gm ON gm.group_id = gps.group_id
 		   JOIN iam_groups g ON g.id = gps.group_id
@@ -793,7 +823,8 @@ func (r *PolicyRepositoryImpl) ListTenantGroupStatements(
 		&rows,
 		`SELECT id, policy_id, policy_name, effect, action_pattern, resource_pattern, conditions_json, created_at
 		 FROM (
-		   SELECT ps.id, ps.policy_id, p.name AS policy_name, ps.effect, ps.action_pattern, ps.resource_pattern, ps.conditions_json, ps.created_at
+		   SELECT ps.id, ps.policy_id, p.name AS policy_name, ps.effect, ps.action_pattern, ps.resource_pattern,
+		          ps.conditions_json, ps.created_at
 		   FROM iam_policy_statements ps
 		   JOIN iam_policies p ON p.id = ps.policy_id
 		   JOIN iam_group_policy_attachments gpa ON gpa.policy_id = p.id
@@ -801,7 +832,8 @@ func (r *PolicyRepositoryImpl) ListTenantGroupStatements(
 		   JOIN iam_groups g ON g.id = gpa.group_id
 		   WHERE gm.user_id = $1 AND g.scope = 'tenant' AND g.tenant_id = $2
 		   UNION ALL
-		   SELECT 0 AS id, 0 AS policy_id, gps.policy_name AS policy_name, gps.effect, gps.action_pattern, gps.resource_pattern, '[]' AS conditions_json, gps.created_at
+		   SELECT 0 AS id, 0 AS policy_id, gps.policy_name AS policy_name, gps.effect, gps.action_pattern,
+		          gps.resource_pattern, '[]' AS conditions_json, gps.created_at
 		   FROM iam_group_inline_policy_statements gps
 		   JOIN iam_group_members gm ON gm.group_id = gps.group_id
 		   JOIN iam_groups g ON g.id = gps.group_id
@@ -1250,7 +1282,8 @@ func (r *PolicyRepositoryImpl) listPlatformUserInlinePolicyStatements(
 	if err := r.db.SelectContext(
 		ctx,
 		&rows,
-		`SELECT 0 AS id, 0 AS policy_id, policy_name, effect, action_pattern, resource_pattern, '[]' AS conditions_json, created_at
+		`SELECT 0 AS id, 0 AS policy_id, policy_name, effect, action_pattern, resource_pattern,
+			'[]' AS conditions_json, created_at
 		 FROM iam_platform_user_inline_policy_statements
 		 WHERE user_id = $1 AND policy_name = $2
 		 ORDER BY statement_index ASC`,
@@ -1272,7 +1305,8 @@ func (r *PolicyRepositoryImpl) listTenantUserInlinePolicyStatements(
 	if err := r.db.SelectContext(
 		ctx,
 		&rows,
-		`SELECT 0 AS id, 0 AS policy_id, policy_name, effect, action_pattern, resource_pattern, '[]' AS conditions_json, created_at
+		`SELECT 0 AS id, 0 AS policy_id, policy_name, effect, action_pattern, resource_pattern,
+			'[]' AS conditions_json, created_at
 		 FROM iam_tenant_user_inline_policy_statements
 		 WHERE tenant_id = $1 AND user_id = $2 AND policy_name = $3
 		 ORDER BY statement_index ASC`,

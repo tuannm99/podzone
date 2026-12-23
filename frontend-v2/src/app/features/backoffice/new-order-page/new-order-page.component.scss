@@ -1,0 +1,33 @@
+.new-order-page__products {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  max-height: 24rem;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.new-order-page__product {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 8px;
+  padding: 0.75rem;
+}
+
+.new-order-page__product-title {
+  font: var(--mat-sys-title-small);
+}
+
+.new-order-page__variants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.new-order-page__quantity {
+  width: 5rem;
+}

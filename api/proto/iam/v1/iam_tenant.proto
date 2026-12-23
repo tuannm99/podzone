@@ -176,6 +176,16 @@ message AddTenantMemberByIdentityResponse {
   bool created_user = 2;
 }
 
+message UpdateTenantMemberRoleRequest {
+  string tenant_id = 1;
+  uint64 user_id = 2;
+  string role_name = 3;
+}
+
+message UpdateTenantMemberRoleResponse {
+  TenantMembership membership = 1;
+}
+
 message CreateTenantInviteRequest {
   string tenant_id = 1;
   string email = 2;
@@ -237,6 +247,11 @@ message ListTenantMembersRequest {
 message ListTenantMembersResponse {
   repeated TenantMembership memberships = 1;
   common.PageInfo page_info = 2;
+  // The people behind the memberships on this page.
+  repeated DirectoryUser users = 3;
+  // The root of the workspace's organization, who cannot be removed or demoted.
+  // 0 when the workspace has none.
+  uint64 root_user_id = 4;
 }
 
 message RemoveTenantMemberRequest {

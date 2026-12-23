@@ -30,12 +30,12 @@
 
   <app-data-table
     [columns]="columns()"
-    [rows]="stores.page.value()?.items ?? []"
+    [rows]="stores.rows()"
     [loading]="stores.page.isLoading()"
     [error]="stores.page.error()?.message ?? ''"
     emptyTitle="No stores"
     emptyCopy="No stores match the current search and filters."
-    [totalCount]="stores.page.value()?.pageInfo?.total ?? 0"
+    [totalCount]="stores.total()"
     [pageSize]="stores.query().pageSize"
     [pageIndex]="stores.query().page - 1"
     [sortActive]="stores.query().sortBy || 'createdAt'"

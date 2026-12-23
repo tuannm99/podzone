@@ -52,6 +52,7 @@ once, as a typed field spec:
 
 ```ts
 type CollectionFieldKind = 'text' | 'number' | 'boolean' | 'timestamp' | 'enum'
+// PZEP-0024 added `options` ({ value, label }[]): the choices of an enum field
 
 type CollectionFieldSpec<T> = {
   field: keyof T & string

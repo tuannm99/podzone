@@ -13,6 +13,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 	_ "github.com/lib/pq"
+	"github.com/moby/moby/api/types/network"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 )
@@ -144,14 +145,18 @@ func startPostgres(t *testing.T) {
 	defer cancel()
 
 	req := testcontainers.ContainerRequest{
-		Image:        "postgres:15",
-		ExposedPorts: []string{"5432/tcp"},
+		Image:              "postgres:15",
+		ExposedPorts:       []string{"5432/tcp"},
+		HostConfigModifier: publishOnIPv4("5432/tcp"),
 		Env: map[string]string{
 			"POSTGRES_USER":     "postgres",
 			"POSTGRES_PASSWORD": "postgres",
 			"POSTGRES_DB":       "postgres",
 		},
-		WaitingFor: wait.ForListeningPort("5432/tcp").WithStartupTimeout(2 * time.Minute),
+		// An open port does not prove Postgres is answering, so run a query.
+		WaitingFor: wait.ForSQL("5432/tcp", "postgres", func(host string, port network.Port) string {
+			return postgresURL(preferIPv4(host), port.Port())
+		}).WithStartupTimeout(2 * time.Minute),
 	}
 	reuse := reuseEnabled()
 	if reuse {
@@ -167,7 +172,7 @@ func startPostgres(t *testing.T) {
 		return
 	}
 
-	host, err := postgresC.Host(ctx)
+	host, err := ipv4Host(ctx, postgresC)
 	if err != nil {
 		errPostgres = err
 		return
@@ -177,5 +182,9 @@ func startPostgres(t *testing.T) {
 		errPostgres = err
 		return
 	}
-	postgresDSN = fmt.Sprintf("postgres://postgres:postgres@%s:%s/postgres?sslmode=disable", host, port.Port())
+	postgresDSN = postgresURL(host, port.Port())
+}
+
+func postgresURL(host, port string) string {
+	return fmt.Sprintf("postgres://postgres:postgres@%s/postgres?sslmode=disable", net.JoinHostPort(host, port))
 }

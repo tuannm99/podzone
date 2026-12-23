@@ -39,6 +39,68 @@ func (_m *MockUserRepository) EXPECT() *MockUserRepository_Expecter {
 	return &MockUserRepository_Expecter{mock: &_m.Mock}
 }
 
+// ClaimInvited provides a mock function for the type MockUserRepository
+func (_mock *MockUserRepository) ClaimInvited(e entity.User) (*entity.User, error) {
+	ret := _mock.Called(e)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ClaimInvited")
+	}
+
+	var r0 *entity.User
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(entity.User) (*entity.User, error)); ok {
+		return returnFunc(e)
+	}
+	if returnFunc, ok := ret.Get(0).(func(entity.User) *entity.User); ok {
+		r0 = returnFunc(e)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*entity.User)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(entity.User) error); ok {
+		r1 = returnFunc(e)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUserRepository_ClaimInvited_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ClaimInvited'
+type MockUserRepository_ClaimInvited_Call struct {
+	*mock.Call
+}
+
+// ClaimInvited is a helper method to define mock.On call
+//   - e entity.User
+func (_e *MockUserRepository_Expecter) ClaimInvited(e interface{}) *MockUserRepository_ClaimInvited_Call {
+	return &MockUserRepository_ClaimInvited_Call{Call: _e.mock.On("ClaimInvited", e)}
+}
+
+func (_c *MockUserRepository_ClaimInvited_Call) Run(run func(e entity.User)) *MockUserRepository_ClaimInvited_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 entity.User
+		if args[0] != nil {
+			arg0 = args[0].(entity.User)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserRepository_ClaimInvited_Call) Return(user *entity.User, err error) *MockUserRepository_ClaimInvited_Call {
+	_c.Call.Return(user, err)
+	return _c
+}
+
+func (_c *MockUserRepository_ClaimInvited_Call) RunAndReturn(run func(e entity.User) (*entity.User, error)) *MockUserRepository_ClaimInvited_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Create provides a mock function for the type MockUserRepository
 func (_mock *MockUserRepository) Create(e entity.User) (*entity.User, error) {
 	ret := _mock.Called(e)
@@ -163,6 +225,68 @@ func (_c *MockUserRepository_CreateByEmailIfNotExisted_Call) RunAndReturn(run fu
 	return _c
 }
 
+// GetByEmail provides a mock function for the type MockUserRepository
+func (_mock *MockUserRepository) GetByEmail(email string) (*entity.User, error) {
+	ret := _mock.Called(email)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetByEmail")
+	}
+
+	var r0 *entity.User
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string) (*entity.User, error)); ok {
+		return returnFunc(email)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string) *entity.User); ok {
+		r0 = returnFunc(email)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*entity.User)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(string) error); ok {
+		r1 = returnFunc(email)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUserRepository_GetByEmail_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetByEmail'
+type MockUserRepository_GetByEmail_Call struct {
+	*mock.Call
+}
+
+// GetByEmail is a helper method to define mock.On call
+//   - email string
+func (_e *MockUserRepository_Expecter) GetByEmail(email interface{}) *MockUserRepository_GetByEmail_Call {
+	return &MockUserRepository_GetByEmail_Call{Call: _e.mock.On("GetByEmail", email)}
+}
+
+func (_c *MockUserRepository_GetByEmail_Call) Run(run func(email string)) *MockUserRepository_GetByEmail_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserRepository_GetByEmail_Call) Return(user *entity.User, err error) *MockUserRepository_GetByEmail_Call {
+	_c.Call.Return(user, err)
+	return _c
+}
+
+func (_c *MockUserRepository_GetByEmail_Call) RunAndReturn(run func(email string) (*entity.User, error)) *MockUserRepository_GetByEmail_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetByID provides a mock function for the type MockUserRepository
 func (_mock *MockUserRepository) GetByID(id string) (*entity.User, error) {
 	ret := _mock.Called(id)
@@ -221,6 +345,68 @@ func (_c *MockUserRepository_GetByID_Call) Return(user *entity.User, err error) 
 }
 
 func (_c *MockUserRepository_GetByID_Call) RunAndReturn(run func(id string) (*entity.User, error)) *MockUserRepository_GetByID_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetByUsername provides a mock function for the type MockUserRepository
+func (_mock *MockUserRepository) GetByUsername(username string) (*entity.User, error) {
+	ret := _mock.Called(username)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetByUsername")
+	}
+
+	var r0 *entity.User
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string) (*entity.User, error)); ok {
+		return returnFunc(username)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string) *entity.User); ok {
+		r0 = returnFunc(username)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*entity.User)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(string) error); ok {
+		r1 = returnFunc(username)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUserRepository_GetByUsername_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetByUsername'
+type MockUserRepository_GetByUsername_Call struct {
+	*mock.Call
+}
+
+// GetByUsername is a helper method to define mock.On call
+//   - username string
+func (_e *MockUserRepository_Expecter) GetByUsername(username interface{}) *MockUserRepository_GetByUsername_Call {
+	return &MockUserRepository_GetByUsername_Call{Call: _e.mock.On("GetByUsername", username)}
+}
+
+func (_c *MockUserRepository_GetByUsername_Call) Run(run func(username string)) *MockUserRepository_GetByUsername_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserRepository_GetByUsername_Call) Return(user *entity.User, err error) *MockUserRepository_GetByUsername_Call {
+	_c.Call.Return(user, err)
+	return _c
+}
+
+func (_c *MockUserRepository_GetByUsername_Call) RunAndReturn(run func(username string) (*entity.User, error)) *MockUserRepository_GetByUsername_Call {
 	_c.Call.Return(run)
 	return _c
 }

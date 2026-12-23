@@ -30,7 +30,7 @@ func TestAssumeSessionPolicy_Success(t *testing.T) {
 		ActionPattern:   "order:read",
 		ResourcePattern: "*",
 	}}).Return("jwt-scoped", nil)
-	uc, state, _, _ := newStatefulAuthUC(
+	uc, state := newStatefulAuthUC(
 		t,
 		cfg,
 		&inputmocks.MockUserUsecase{},
@@ -75,7 +75,7 @@ func TestClearSessionPolicy_Success(t *testing.T) {
 	userRepo.On("GetByID", "9").Return(user, nil)
 	tokenUC := &inputmocks.MockTokenUsecase{}
 	tokenUC.On("CreateJwtTokenForSession", *user, "tenant-1", "session-1").Return("jwt-cleared", nil)
-	uc, state, _, _ := newStatefulAuthUC(
+	uc, state := newStatefulAuthUC(
 		t,
 		cfg,
 		&inputmocks.MockUserUsecase{},

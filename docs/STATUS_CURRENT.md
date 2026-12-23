@@ -6,6 +6,10 @@ snapshot, not a spec — link out to the owning doc for detail.
 
 Last updated: 2026-07-11 (ADR/PZEP practice added).
 
+> **Stale.** Everything below predates `frontend-v2` and PZEP-0002 onwards. For
+> the current status and work order, see
+> [Recovery status, 2026-12-22](./07-problems/recovery-status-2026-12-22.md).
+
 ## Read First
 
 - [Documentation Index](./README.md) — canonical doc chain and start-here links.
@@ -21,6 +25,11 @@ requirement/design) and R3 (contracts) are partially done ahead of schedule
 for the store-readiness slice (see below).
 
 ## Backbone Flow Status
+
+**2026-12-23:** the whole flow below works on `frontend-v2` in the Docker dev stack, from a
+new clone, without manual database or KV edits. See
+[Recovery status](./07-problems/recovery-status-2026-12-22.md). The points under it
+describe the state before that run.
 
 `sign in -> choose workspace -> request/select store -> onboarding resolves
 placement -> open store-scoped Backoffice -> call one protected API`

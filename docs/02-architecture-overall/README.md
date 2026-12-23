@@ -55,7 +55,7 @@ Product surfaces:
 
 ## Current Direction
 
-- `auth`, `iam`, `backoffice`, `partner`, and `onboarding` are treated as separate services.
+- `auth`, `iam`, `backoffice`, `partner`, `design`, `mockup`, and `onboarding` are treated as separate services.
 - Synchronous cross-service reads go through `gRPC`.
 - Asynchronous propagation goes through `Kafka`.
 - Transactional domain events use outbox/CDC; best-effort operational jobs use direct pub/sub.

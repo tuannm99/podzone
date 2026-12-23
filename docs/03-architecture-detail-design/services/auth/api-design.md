@@ -27,7 +27,7 @@ flowchart TB
     end
 
     subgraph events["controller/eventhandler/iamprojection"]
-        Projection["Kafka consumer: tenant.created, tenant.member.added"]
+        Projection["Kafka consumer: tenant.created, tenant.member.added, tenant.member.removed"]
     end
 
     AuthServer --> Credentials
@@ -58,35 +58,42 @@ below). 19 RPCs.
 
 | RPC | HTTP | Request | Response | Errors |
 |---|---|---|---|---|
-| `Login` | `POST /auth/v1/login` | `username, password` | `jwt_token, user_info, refresh_token` | `Unauthenticated` (wrong password/not found) |
-| `Register` | `POST /auth/v1/register` | `username, password, email` | same as `Login` | `InvalidArgument` (duplicate username/email) |
+| `Login` | `POST /auth/v1/login` | `username, password` | `jwt_token, user_info, refresh_token` | `Unauthenticated`, with the same message for a wrong password, an unknown account and an account without a password |
+| `Register` | `POST /auth/v1/register` | `username, password, email` | same as `Login` | `InvalidArgument` (duplicate username/email, or a password outside 8 characters to 72 bytes). Usernames starting with `google_` or `invited_` are reserved, a username must not contain `@`, and an email must |
+| `SendVerificationEmail` | `POST /auth/v1/email:send-verification` | — (signed-in user) | `{}` | `Unauthenticated`, `ResourceExhausted`, `Unavailable` (mail is off) |
+| `VerifyEmail` | `POST /auth/v1/email:verify` | `token` (signed-in user, who must own the link) | `{}` | `Unauthenticated`, `InvalidArgument` (unusable link) |
+| `ForgotPassword` | `POST /auth/v1/password:forgot` | `email` | `{}`, the same whether or not there is an account | `Unavailable` (mail is off) |
+| `ResetPassword` | `POST /auth/v1/password:reset` | `token, password`, and `username` for the first password | `{}`; ends every session | `InvalidArgument` (unusable link, password or username) |
 | `GoogleLogin` | `GET /auth/v1/google/login` | `redirect_after_login` | `redirect_url` | — |
-| `GoogleCallback` | `GET /auth/v1/google/callback` | `state, code` | `exchange_code, redirect_url, user_info` | `Internal` (OAuth exchange failure) |
+| `GoogleCallback` | `GET /auth/v1/google/callback` | `state, code` | `exchange_code, redirect_url, user_info` | None in normal operation: a failure redirects to `APP_REDIRECT_URL?error=<code>`, see below |
 | `ExchangeGoogleLogin` | `POST /auth/v1/google/exchange` | `exchange_code` | same as `Login` | `Unauthenticated`/`Internal` |
 | `RefreshToken` | `POST /auth/v1/refresh` | `refresh_token` | same as `Login` | `Unauthenticated` (`ErrRefreshTokenInvalid`/`ErrRefreshTokenExpired`/`ErrSessionRevoked`) |
 | `Logout` | `POST /auth/v1/logout` | `token` | `success, redirect_url` | — |
-| `SwitchActiveTenant` | `POST /auth/v1/iam/tenants:switch` | `user_id, tenant_id, access_token` | `jwt_token, user_info, refresh_token` | `InvalidArgument` (`ErrInvalidUserID`), `Unauthenticated` (`ErrSessionRevoked`) |
+| `SwitchActiveTenant` | `POST /auth/v1/iam/tenants:switch` | `user_id, tenant_id, access_token` | `jwt_token, user_info, refresh_token` | `InvalidArgument` (`ErrInvalidUserID`), `Unauthenticated` (`ErrSessionRevoked`), `PermissionDenied` (not an active member) |
 | `AssumeSessionPolicy` | `POST /auth/v1/sessions:assume-policy` | `access_token, statements` | `jwt_token, session` | `InvalidArgument` (`ErrInvalidSessionPolicy`) |
 | `ClearSessionPolicy` | `POST /auth/v1/sessions:clear-policy` | `access_token` | `jwt_token, session` | — |
 | `AssumeRole` | `POST /auth/v1/sessions:assume-role` | `access_token, role_name, tenant_id, session_policy, external_id, session_name, source_identity, duration_seconds, service_principal, session_tags` | `jwt_token, session` | `InvalidArgument`, propagates IAM `RoleAssumer` errors |
 | `ClearAssumedRole` | `POST /auth/v1/sessions:clear-assumed-role` | `access_token` | `jwt_token, session` | `InvalidArgument` (`ErrInvalidUserID`) |
-| `GetSession` | `GET /auth/v1/sessions/{session_id}` | `session_id` | `session` | `NotFound` |
+| `GetSession` | internal only, no HTTP annotation | `session_id` | `session` | `NotFound` |
 | `ListSessions` | `GET /auth/v1/sessions` | `collection` (pagination) | `sessions, page_info` | — |
 | `RevokeSession` | `DELETE /auth/v1/sessions/{session_id}` | `session_id` | `{}` | `NotFound` |
 | `ListAuditLogs` | `GET /auth/v1/audit-logs` | `page_size` (legacy), `collection` | `logs, page_info` | — |
-| `GetUserByIdentity` | `GET /auth/v1/users:by-identity` | `identity` | `user_info` | `NotFound` |
-| `EnsureUserByEmail` | `POST /auth/v1/users:ensure-by-email` | `email` | `user_info, created` | — |
-| `GetUserByID` | `GET /auth/v1/users/{user_id}` | `user_id` | `user_info` | `NotFound` |
+| `GetUserByIdentity` | internal only, no HTTP annotation | `identity` | `user_info` | `NotFound` |
+| `EnsureUserByEmail` | internal only, no HTTP annotation | `email` (matches the email only, never a username) | `user_info, created, unclaimed`. A created account gets a mail to set its password. `unclaimed`: nobody has signed in yet and only the owner of the email can | — |
+| `GetUserByID` | internal only, no HTTP annotation | `user_id` | `user_info` | `NotFound` |
 | `ListUsers` | internal only, no HTTP annotation | `collection` | `users, page_info` | — (see proto comment: "Internal directory query. Public IAM management APIs authorize callers before proxying directory results.") |
 
 Error mapping (`authStatusError` in `auth_server.go`): `ErrUserNotFound` →
 `NotFound`; `ErrWrongPassword` → `Unauthenticated`;
 `ErrUserAlreadyExists`/`ErrUsernameExisted`/`ErrEmailExisted`/
-`ErrInvalidSessionPolicy`/`ErrInvalidUserID` → `InvalidArgument`;
+`ErrInvalidUsername`/`ErrInvalidEmail`/`ErrInvalidSessionPolicy`/
+`ErrInvalidUserID`/`ErrInvalidPassword`/`ErrEmailTokenInvalid` → `InvalidArgument`;
+`ErrMembershipNotFound`/`ErrInactiveMembership` → `PermissionDenied`;
+`ErrTooManyEmails` → `ResourceExhausted`; `ErrMailUnavailable` → `Unavailable`;
 `ErrSessionNotFound`/`ErrSessionRevoked`/`ErrRefreshTokenInvalid`/
 `ErrRefreshTokenExpired` → `Unauthenticated`; everything else → `Internal`.
 
-Kafka inbound (not gRPC): `tenant.created`, `tenant.member.added` from
+Kafka inbound (not gRPC): `tenant.created`, `tenant.member.added`, `tenant.member.removed` from
 IAM — see [IAM service API design](../iam/api-design.md) "IAM Event
 Projected into Auth" for the producer-side sequence (this doc doesn't
 duplicate it).
@@ -226,6 +233,19 @@ See [auth README](./README.md) "Runtime Flows" — the full
 `GoogleLogin -> GoogleCallback -> ExchangeGoogleLogin` sequence lives
 there already; not duplicated here.
 
+A refused `GoogleCallback` redirects to `APP_REDIRECT_URL?error=<code>`:
+
+| Code | Meaning |
+|---|---|
+| `account_exists` | The email belongs to an account that already has an owner; accounts are not linked |
+| `email_unverified` | Google does not report a verified email |
+| `session_expired` | State missing, expired, used, or not matching the browser's cookie |
+| `google_failed` | Anything else; the cause is in the auth service log |
+
+The gateway keeps the state in the `podzone_oauth_state` cookie (`HttpOnly`,
+`SameSite=Lax`, 10 minutes), so the login URL must be opened on the same host
+as `OAUTH_REDIRECT_URL`.
+
 ## Cross-Service Dependencies
 
 **Auth calls out to:**
@@ -245,6 +265,6 @@ there already; not duplicated here.
   calls `GetSession` for authz (`internal/partner/controller/grpchandler/authz.go`);
   IAM and other services may call `GetUserByIdentity`/`EnsureUserByEmail`/
   `GetUserByID`/`ListUsers` for directory resolution.
-- IAM (indirectly, via Kafka): `tenant.created`/`tenant.member.added`
+- IAM (indirectly, via Kafka): `tenant.created`/`tenant.member.added`/`tenant.member.removed`
   events consumed by `cmd/auth-worker` to maintain the local projection —
   see [IAM API design](../iam/api-design.md).

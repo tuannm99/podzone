@@ -49,7 +49,7 @@ func newUC(
 		JWTKey:         "app-key",
 		AppRedirectURL: "https://app.example.com/after-auth",
 	}
-	uc, _, _, _ := newStatefulAuthUC(
+	uc, _ := newStatefulAuthUC(
 		t,
 		cfg,
 		uuc,
@@ -78,7 +78,7 @@ func newStatefulAuthUC(
 	sr outputport.OauthStateRepository,
 	ur *outputmocks.MockUserRepository,
 	tenantAccessFn func(ctx context.Context, tenantID string, userID uint) error,
-) (*authInteractorImpl, *authRepoState, *outputmocks.MockSessionRepository, *outputmocks.MockRefreshTokenRepository) {
+) (*authInteractorImpl, *authRepoState) {
 	t.Helper()
 
 	state := &authRepoState{
@@ -235,8 +235,9 @@ func newStatefulAuthUC(
 		tenantAccessChecker,
 		roleAssumer,
 		accountBootstrapper,
+		newAccountEmailStub(t),
 		cfg,
-	), state, sessionRepo, refreshRepo
+	), state
 }
 
 func makeTokenServerOK(t *testing.T) *httptest.Server {
@@ -280,4 +281,10 @@ func makeOAuthCfg(tokenURL string) *oauth2.Config {
 		RedirectURL: "https://app.example.com/callback",
 		Scopes:      []string{"openid", "email", "profile"},
 	}
+}
+
+func newAccountEmailStub(t *testing.T) inputport.AccountEmailUsecase {
+	accountEmail := inputmocks.NewMockAccountEmailUsecase(t)
+	accountEmail.EXPECT().Registered(mock.Anything, mock.Anything).Maybe()
+	return accountEmail
 }

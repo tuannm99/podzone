@@ -2,6 +2,7 @@ package fulfillment
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -130,18 +131,23 @@ func (o *FulfillmentOrder) UpdateShipment(update ShipmentUpdate, now time.Time) 
 	if requiresAssignedPartner(status) && strings.TrimSpace(o.partner) == "" {
 		return Change{}, nil, false, ErrPartnerRequired
 	}
-	carrier := strings.TrimSpace(update.Carrier)
-	if carrier == "" {
-		carrier = strings.TrimSpace(o.carrier)
+	if o.shippedAt != nil && (status == StatusAwaitingLabel || status == StatusLabelReady) {
+		return Change{}, nil, false, ErrAlreadyShipped
 	}
+	carrier := strings.TrimSpace(update.Carrier)
 	if requiresCarrier(status) && carrier == "" {
 		return Change{}, nil, false, ErrCarrierRequired
 	}
 
+	trackingURL := strings.TrimSpace(update.TrackingURL)
+	if trackingURL != "" && !isWebURL(trackingURL) {
+		return Change{}, nil, false, ErrTrackingURLInvalid
+	}
+
 	o.status = status
 	o.carrier = carrier
-	o.trackingNumber = fallbackTrimmed(update.TrackingNumber, o.trackingNumber)
-	o.trackingURL = fallbackTrimmed(update.TrackingURL, o.trackingURL)
+	o.trackingNumber = strings.TrimSpace(update.TrackingNumber)
+	o.trackingURL = trackingURL
 	o.notes = strings.TrimSpace(update.Notes)
 
 	markOrderShipped := false
@@ -278,12 +284,9 @@ func fallbackTrackingSuffix(trackingNumber string) string {
 	return fmt.Sprintf(" (%s)", trackingNumber)
 }
 
-func fallbackTrimmed(raw string, fallback string) string {
-	value := strings.TrimSpace(raw)
-	if value != "" {
-		return value
-	}
-	return strings.TrimSpace(fallback)
+func isWebURL(raw string) bool {
+	parsed, err := url.Parse(raw)
+	return err == nil && parsed.Host != "" && (parsed.Scheme == "http" || parsed.Scheme == "https")
 }
 
 func details(pairs ...string) []ActivityDetail {

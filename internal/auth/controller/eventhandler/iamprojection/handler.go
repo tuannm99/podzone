@@ -12,6 +12,7 @@ func NewHandler(repo outputport.IAMProjectionRepository) (messaging.Handler, err
 	registry, err := messaging.NewRegistry(
 		NewTenantCreatedHandler(repo),
 		NewTenantMemberAddedHandler(repo),
+		NewTenantMemberRemovedHandler(repo),
 	)
 	if err != nil {
 		return nil, err

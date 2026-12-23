@@ -117,25 +117,30 @@ func (s *IAMCommandServer) AddTenantMemberByIdentity(
 		return nil, status.Error(codes.Internal, "user directory is not configured")
 	}
 
+	// An email must never match somebody else's username, so it does not go
+	// through the username-or-email lookup.
+	var user *iamdomain.User
 	createdUser := false
-	user, err := s.userDirectory.GetByIdentity(ctx, identity)
+	byEmail := strings.Contains(identity, "@")
+	if byEmail {
+		user, createdUser, err = s.userDirectory.EnsureByEmail(ctx, identity)
+	} else {
+		user, err = s.userDirectory.GetByIdentity(ctx, identity)
+	}
+	if errors.Is(err, iamdomain.ErrUserNotFound) {
+		return nil, status.Error(codes.NotFound, err.Error())
+	}
 	if err != nil {
-		if strings.Contains(identity, "@") && errors.Is(err, iamdomain.ErrUserNotFound) {
-			user, createdUser, err = s.userDirectory.EnsureByEmail(ctx, identity)
-			if err != nil {
-				return nil, status.Error(codes.Internal, err.Error())
-			}
-		} else if errors.Is(err, iamdomain.ErrUserNotFound) {
-			return nil, status.Error(codes.NotFound, err.Error())
-		} else {
-			return nil, status.Error(codes.Internal, err.Error())
-		}
+		return nil, status.Error(codes.Internal, err.Error())
 	}
 	if user == nil || user.ID == 0 {
 		return nil, status.Error(codes.NotFound, "user not found")
 	}
+	if byEmail && s.requireVerifiedEmail && !user.CanReceiveAccessByEmail() {
+		return nil, iamStatusError(iamdomain.ErrEmailNotVerified)
+	}
 
-	if err := s.commands.AddMember(ctx, req.TenantId, user.ID, req.RoleName); err != nil {
+	if err := s.commands.AddNewMember(ctx, req.TenantId, user.ID, req.RoleName); err != nil {
 		return nil, iamStatusError(err)
 	}
 	s.recordAudit(
@@ -156,6 +161,40 @@ func (s *IAMCommandServer) AddTenantMemberByIdentity(
 		UserId:      uint64(user.ID),
 		CreatedUser: createdUser,
 	}, nil
+}
+
+func (s *IAMCommandServer) UpdateTenantMemberRole(
+	ctx context.Context,
+	req *pbiamv1.UpdateTenantMemberRoleRequest,
+) (*pbiamv1.UpdateTenantMemberRoleResponse, error) {
+	ctx, actorUserID, err := s.authorizedContext(ctx)
+	if err != nil {
+		return nil, status.Error(codes.Unauthenticated, err.Error())
+	}
+	if err := s.queries.RequirePermission(ctx, req.TenantId, actorUserID, "tenant:manage_members"); err != nil {
+		return nil, iamStatusError(err)
+	}
+	userID, err := toUint(req.UserId)
+	if err != nil {
+		return nil, err
+	}
+	membership, err := s.commands.UpdateMemberRole(ctx, req.TenantId, userID, req.RoleName)
+	if err != nil {
+		return nil, iamStatusError(err)
+	}
+	s.recordAudit(
+		ctx,
+		actorUserID,
+		"tenant.member.role_changed",
+		"tenant_member",
+		fmt.Sprintf("%s:%d", req.TenantId, userID),
+		req.TenantId,
+		map[string]any{
+			"user_id":   userID,
+			"role_name": membership.RoleName,
+		},
+	)
+	return &pbiamv1.UpdateTenantMemberRoleResponse{Membership: iammapper.ToPBMembership(membership)}, nil
 }
 
 func (s *IAMCommandServer) CreateTenantInvite(
@@ -231,6 +270,9 @@ func (s *IAMCommandServer) AcceptTenantInvite(
 	user, err := s.userDirectory.GetByID(ctx, actorUserID)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
+	}
+	if s.requireVerifiedEmail && !user.EmailVerified {
+		return nil, iamStatusError(iamdomain.ErrEmailNotVerified)
 	}
 	membership, err := s.commands.AcceptInvite(ctx, req.InviteToken, actorUserID, user.Email)
 	if err != nil {
@@ -565,9 +607,15 @@ func (s *IAMQueryServer) ListTenantMembers(
 		item := page.Items[i]
 		out = append(out, iammapper.ToPBMembership(&item))
 	}
+	users := make([]*pbiamv1.DirectoryUser, 0, len(page.Users))
+	for _, user := range page.Users {
+		users = append(users, iammapper.ToPBDirectoryUser(user))
+	}
 	return &pbiamv1.ListTenantMembersResponse{
 		Memberships: out,
-		PageInfo:    iammapper.ToPBPageInfo(page),
+		PageInfo:    iammapper.ToPBPageInfo(page.Page),
+		Users:       users,
+		RootUserId:  uint64(page.RootUserID),
 	}, nil
 }
 

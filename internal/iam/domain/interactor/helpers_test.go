@@ -46,6 +46,8 @@ type iamTestState struct {
 	memberships             *membershipState
 	invites                 *inviteState
 	outboxRecords           []messaging.OutboxRecord
+	rootUserID              uint
+	orgStatements           []entity.PolicyStatement
 }
 
 type membershipState struct {
@@ -183,7 +185,9 @@ func newIAMTestUsecase(t *testing.T) (inputport.IAMUsecase, *iamTestState) {
 		Maybe()
 	orgRepo.EXPECT().
 		ListServiceControlPolicyStatements(mock.Anything, mock.Anything).
-		RunAndReturn(func(ctx context.Context, orgID string) ([]entity.PolicyStatement, error) { return nil, nil }).
+		RunAndReturn(func(context.Context, string) ([]entity.PolicyStatement, error) {
+			return state.orgStatements, nil
+		}).
 		Maybe()
 
 	tenantRepo.EXPECT().

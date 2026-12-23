@@ -2,21 +2,15 @@ package order
 
 import (
 	"time"
+
+	"github.com/tuannm99/podzone/pkg/ddd"
 )
 
-type CreateCustomerOrderCmd struct {
-	StoreID          string
-	CandidateID      string
-	CustomerName     string
-	Quantity         int
-	ProductType      string
-	ShipRegion       string
-	PreferredPartner string
-}
-
-type AdvanceCustomerOrderCmd struct {
+type AdvanceFulfillmentOrderCmd struct {
 	StoreID string
 	OrderID string
+	// Version is the one the caller saw. Nil changes any version.
+	Version *ddd.Version
 }
 
 type UpdateOrderQueueControlCmd struct {
@@ -25,6 +19,8 @@ type UpdateOrderQueueControlCmd struct {
 	OperatorAssignee string
 	ShipmentSlaDueAt *time.Time
 	IssueSlaDueAt    *time.Time
+	// Version is the one the caller saw. Nil changes any version.
+	Version *ddd.Version
 }
 
 type BulkUpdateOrdersCmd struct {

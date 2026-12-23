@@ -66,9 +66,7 @@ func (g *googleOauthImpl) FetchUserInfo(accessToken string) (*outputport.GoogleU
 	if err != nil {
 		return nil, err
 	}
-	q := req.URL.Query()
-	q.Add("access_token", accessToken)
-	req.URL.RawQuery = q.Encode()
+	req.Header.Set("Authorization", "Bearer "+accessToken)
 
 	resp, err := g.httpClient.Do(req)
 	if err != nil {

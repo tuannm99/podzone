@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -45,13 +46,39 @@ func TestLogin_Success(t *testing.T) {
 	tuc.AssertExpectations(t)
 }
 
+func TestLogin_RefusalsLookTheSame(t *testing.T) {
+	hashed, err := entity.GeneratePasswordHash("pass123")
+	require.NoError(t, err)
+	dbDown := errors.New("db down")
+
+	for name, tc := range map[string]struct {
+		user      *entity.User
+		lookupErr error
+		want      error
+	}{
+		"wrong password":          {user: &entity.User{Id: 1, Password: hashed}, want: entity.ErrWrongPassword},
+		"account has no password": {user: &entity.User{Id: 1}, want: entity.ErrWrongPassword},
+		"unknown account":         {lookupErr: entity.ErrUserNotFound, want: entity.ErrWrongPassword},
+		"lookup failed":           {lookupErr: dbDown, want: dbDown},
+	} {
+		t.Run(name, func(t *testing.T) {
+			uuc, tuc, ext, ur, sr := initMock()
+			ur.On("GetByUsernameOrEmail", "jdoe").Return(tc.user, tc.lookupErr)
+
+			resp, err := newUC(t, uuc, tuc, ext, ur, sr).Login(context.Background(), "jdoe", "nope")
+			require.Nil(t, resp)
+			require.Equal(t, tc.want, err)
+		})
+	}
+}
+
 func TestRegister_Success(t *testing.T) {
 	ctx := context.Background()
 	uuc, tuc, ext, ur, sr := initMock()
 
 	created := &entity.User{Id: 10, Username: "neo", Email: "neo@mx.io"}
 
-	ur.On("Create", entity.User{Username: "neo", Password: "TheOne!", Email: "neo@mx.io"}).Return(created, nil)
+	ur.On("Create", entity.User{Username: "neo", Password: "TheOne!!", Email: "neo@mx.io"}).Return(created, nil)
 	ur.On("UpdateById", uint(10), entity.User{InitialFrom: "podzone"}).Return(nil)
 	tuc.On(
 		"CreateJwtTokenForSession",
@@ -65,7 +92,7 @@ func TestRegister_Success(t *testing.T) {
 	uc := newUC(t, uuc, tuc, ext, ur, sr)
 
 	resp, err := uc.Register(ctx, inputport.RegisterCmd{
-		Username: "neo", Password: "TheOne!", Email: "neo@mx.io",
+		Username: "neo", Password: "TheOne!!", Email: "neo@mx.io",
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "jwt-register", resp.JwtToken)
@@ -84,7 +111,7 @@ func TestSwitchActiveTenant_Success(t *testing.T) {
 		JWTKey:         "app-key",
 		AppRedirectURL: "https://app.example.com/after-auth",
 	}
-	uc, state, _, _ := newStatefulAuthUC(
+	uc, state := newStatefulAuthUC(
 		t,
 		cfg,
 		uuc,
@@ -131,7 +158,7 @@ func TestSwitchActiveTenant_InactiveMembership(t *testing.T) {
 		JWTKey:         "app-key",
 		AppRedirectURL: "https://app.example.com/after-auth",
 	}
-	uc, _, _, _ := newStatefulAuthUC(
+	uc, _ := newStatefulAuthUC(
 		t,
 		cfg,
 		uuc,
@@ -155,7 +182,7 @@ func TestLogout(t *testing.T) {
 		JWTKey:         "app-key",
 		AppRedirectURL: "https://app.example.com/after-auth",
 	}
-	uc, state, _, _ := newStatefulAuthUC(
+	uc, state := newStatefulAuthUC(
 		t,
 		cfg,
 		&inputmocks.MockUserUsecase{},
@@ -196,7 +223,7 @@ func TestRefreshAccessToken_Success(t *testing.T) {
 		Email:    "neo@mx.io",
 		Username: "neo",
 	}, nil)
-	uc, state, _, _ := newStatefulAuthUC(
+	uc, state := newStatefulAuthUC(
 		t,
 		cfg,
 		&inputmocks.MockUserUsecase{},

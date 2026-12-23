@@ -171,6 +171,20 @@ func (r *OrganizationRepositoryImpl) GetMembership(
 	return organizationMembershipModelToEntity(row), nil
 }
 
+func (r *OrganizationRepositoryImpl) ListMemberUserIDs(ctx context.Context, orgID string) ([]uint, error) {
+	var ids []uint
+	err := r.db.SelectContext(
+		ctx,
+		&ids,
+		`SELECT user_id FROM iam_organization_memberships WHERE org_id = $1
+		 UNION
+		 SELECT root_user_id FROM iam_organizations WHERE id = $1 AND root_user_id IS NOT NULL
+		 ORDER BY 1`,
+		orgID,
+	)
+	return ids, err
+}
+
 func (r *OrganizationRepositoryImpl) ListMemberships(
 	ctx context.Context,
 	orgID string,
@@ -429,7 +443,8 @@ func (r *OrganizationRepositoryImpl) ListServiceControlPolicyStatements(
 ) ([]entity.PolicyStatement, error) {
 	var rows []policyStatementModel
 	if err := r.db.SelectContext(ctx, &rows,
-		`SELECT ps.id, ps.policy_id, p.name AS policy_name, ps.effect, ps.action_pattern, ps.resource_pattern, ps.conditions_json, ps.created_at
+		`SELECT ps.id, ps.policy_id, p.name AS policy_name, ps.effect, ps.action_pattern, ps.resource_pattern,
+			ps.conditions_json, ps.created_at
 		 FROM iam_org_service_control_policies osp
 		 JOIN iam_policies p ON p.id = osp.policy_id
 		 JOIN iam_policy_statements ps ON ps.policy_id = p.id

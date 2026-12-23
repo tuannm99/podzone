@@ -25,7 +25,7 @@ var File_auth_v1_auth_service_proto protoreflect.FileDescriptor
 
 const file_auth_v1_auth_service_proto_rawDesc = "" +
 	"\n" +
-	"\x1aauth/v1/auth_service.proto\x12\x04auth\x1a\x12auth/v1/auth.proto\x1a\x1aauth/v1/auth_session.proto\x1a\x1cgoogle/api/annotations.proto2\xef\x10\n" +
+	"\x1aauth/v1/auth_service.proto\x12\x04auth\x1a\x12auth/v1/auth.proto\x1a\x1aauth/v1/auth_session.proto\x1a\x1cgoogle/api/annotations.proto2\xac\x13\n" +
 	"\vAuthService\x12a\n" +
 	"\vGoogleLogin\x12\x18.auth.GoogleLoginRequest\x1a\x19.auth.GoogleLoginResponse\"\x1d\x82\xd3\xe4\x93\x02\x17\x12\x15/auth/v1/google/login\x12m\n" +
 	"\x0eGoogleCallback\x12\x1b.auth.GoogleCallbackRequest\x1a\x1c.auth.GoogleCallbackResponse\" \x82\xd3\xe4\x93\x02\x1a\x12\x18/auth/v1/google/callback\x12q\n" +
@@ -33,63 +33,75 @@ const file_auth_v1_auth_service_proto_rawDesc = "" +
 	"\x05Login\x12\x12.auth.LoginRequest\x1a\x13.auth.LoginResponse\"\x19\x82\xd3\xe4\x93\x02\x13:\x01*\"\x0e/auth/v1/login\x12W\n" +
 	"\bRegister\x12\x15.auth.RegisterRequest\x1a\x16.auth.RegisterResponse\"\x1c\x82\xd3\xe4\x93\x02\x16:\x01*\"\x11/auth/v1/register\x12b\n" +
 	"\fRefreshToken\x12\x19.auth.RefreshTokenRequest\x1a\x1a.auth.RefreshTokenResponse\"\x1b\x82\xd3\xe4\x93\x02\x15:\x01*\"\x10/auth/v1/refresh\x12O\n" +
-	"\x06Logout\x12\x13.auth.LogoutRequest\x1a\x14.auth.LogoutResponse\"\x1a\x82\xd3\xe4\x93\x02\x14:\x01*\"\x0f/auth/v1/logout\x12\x7f\n" +
+	"\x06Logout\x12\x13.auth.LogoutRequest\x1a\x14.auth.LogoutResponse\"\x1a\x82\xd3\xe4\x93\x02\x14:\x01*\"\x0f/auth/v1/logout\x12\x8d\x01\n" +
+	"\x15SendVerificationEmail\x12\".auth.SendVerificationEmailRequest\x1a#.auth.SendVerificationEmailResponse\"+\x82\xd3\xe4\x93\x02%:\x01*\" /auth/v1/email:send-verification\x12d\n" +
+	"\vVerifyEmail\x12\x18.auth.VerifyEmailRequest\x1a\x19.auth.VerifyEmailResponse\" \x82\xd3\xe4\x93\x02\x1a:\x01*\"\x15/auth/v1/email:verify\x12p\n" +
+	"\x0eForgotPassword\x12\x1b.auth.ForgotPasswordRequest\x1a\x1c.auth.ForgotPasswordResponse\"#\x82\xd3\xe4\x93\x02\x1d:\x01*\"\x18/auth/v1/password:forgot\x12l\n" +
+	"\rResetPassword\x12\x1a.auth.ResetPasswordRequest\x1a\x1b.auth.ResetPasswordResponse\"\"\x82\xd3\xe4\x93\x02\x1c:\x01*\"\x17/auth/v1/password:reset\x12\x7f\n" +
 	"\x12SwitchActiveTenant\x12\x1f.auth.SwitchActiveTenantRequest\x1a .auth.SwitchActiveTenantResponse\"&\x82\xd3\xe4\x93\x02 :\x01*\"\x1b/auth/v1/iam/tenants:switch\x12\x86\x01\n" +
 	"\x13AssumeSessionPolicy\x12 .auth.AssumeSessionPolicyRequest\x1a!.auth.AssumeSessionPolicyResponse\"*\x82\xd3\xe4\x93\x02$:\x01*\"\x1f/auth/v1/sessions:assume-policy\x12\x82\x01\n" +
 	"\x12ClearSessionPolicy\x12\x1f.auth.ClearSessionPolicyRequest\x1a .auth.ClearSessionPolicyResponse\")\x82\xd3\xe4\x93\x02#:\x01*\"\x1e/auth/v1/sessions:clear-policy\x12i\n" +
 	"\n" +
 	"AssumeRole\x12\x17.auth.AssumeRoleRequest\x1a\x18.auth.AssumeRoleResponse\"(\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/auth/v1/sessions:assume-role\x12\x82\x01\n" +
-	"\x10ClearAssumedRole\x12\x1d.auth.ClearAssumedRoleRequest\x1a\x1e.auth.ClearAssumedRoleResponse\"/\x82\xd3\xe4\x93\x02):\x01*\"$/auth/v1/sessions:clear-assumed-role\x12g\n" +
+	"\x10ClearAssumedRole\x12\x1d.auth.ClearAssumedRoleRequest\x1a\x1e.auth.ClearAssumedRoleResponse\"/\x82\xd3\xe4\x93\x02):\x01*\"$/auth/v1/sessions:clear-assumed-role\x12?\n" +
 	"\n" +
-	"GetSession\x12\x17.auth.GetSessionRequest\x1a\x18.auth.GetSessionResponse\"&\x82\xd3\xe4\x93\x02 \x12\x1e/auth/v1/sessions/{session_id}\x12`\n" +
+	"GetSession\x12\x17.auth.GetSessionRequest\x1a\x18.auth.GetSessionResponse\x12`\n" +
 	"\fListSessions\x12\x19.auth.ListSessionsRequest\x1a\x1a.auth.ListSessionsResponse\"\x19\x82\xd3\xe4\x93\x02\x13\x12\x11/auth/v1/sessions\x12p\n" +
 	"\rRevokeSession\x12\x1a.auth.RevokeSessionRequest\x1a\x1b.auth.RevokeSessionResponse\"&\x82\xd3\xe4\x93\x02 *\x1e/auth/v1/sessions/{session_id}\x12e\n" +
-	"\rListAuditLogs\x12\x1a.auth.ListAuditLogsRequest\x1a\x1b.auth.ListAuditLogsResponse\"\x1b\x82\xd3\xe4\x93\x02\x15\x12\x13/auth/v1/audit-logs\x12x\n" +
-	"\x11GetUserByIdentity\x12\x1e.auth.GetUserByIdentityRequest\x1a\x1f.auth.GetUserByIdentityResponse\"\"\x82\xd3\xe4\x93\x02\x1c\x12\x1a/auth/v1/users:by-identity\x12\x7f\n" +
-	"\x11EnsureUserByEmail\x12\x1e.auth.EnsureUserByEmailRequest\x1a\x1f.auth.EnsureUserByEmailResponse\")\x82\xd3\xe4\x93\x02#:\x01*\"\x1e/auth/v1/users:ensure-by-email\x12d\n" +
-	"\vGetUserByID\x12\x18.auth.GetUserByIDRequest\x1a\x19.auth.GetUserByIDResponse\" \x82\xd3\xe4\x93\x02\x1a\x12\x18/auth/v1/users/{user_id}\x12<\n" +
+	"\rListAuditLogs\x12\x1a.auth.ListAuditLogsRequest\x1a\x1b.auth.ListAuditLogsResponse\"\x1b\x82\xd3\xe4\x93\x02\x15\x12\x13/auth/v1/audit-logs\x12T\n" +
+	"\x11GetUserByIdentity\x12\x1e.auth.GetUserByIdentityRequest\x1a\x1f.auth.GetUserByIdentityResponse\x12T\n" +
+	"\x11EnsureUserByEmail\x12\x1e.auth.EnsureUserByEmailRequest\x1a\x1f.auth.EnsureUserByEmailResponse\x12B\n" +
+	"\vGetUserByID\x12\x18.auth.GetUserByIDRequest\x1a\x19.auth.GetUserByIDResponse\x12<\n" +
 	"\tListUsers\x12\x16.auth.ListUsersRequest\x1a\x17.auth.ListUsersResponseB<Z:github.com/tuannm99/podzone/pkg/api/proto/auth/v1;pbauthv1b\x06proto3"
 
 var file_auth_v1_auth_service_proto_goTypes = []any{
-	(*GoogleLoginRequest)(nil),          // 0: auth.GoogleLoginRequest
-	(*GoogleCallbackRequest)(nil),       // 1: auth.GoogleCallbackRequest
-	(*ExchangeGoogleLoginRequest)(nil),  // 2: auth.ExchangeGoogleLoginRequest
-	(*LoginRequest)(nil),                // 3: auth.LoginRequest
-	(*RegisterRequest)(nil),             // 4: auth.RegisterRequest
-	(*RefreshTokenRequest)(nil),         // 5: auth.RefreshTokenRequest
-	(*LogoutRequest)(nil),               // 6: auth.LogoutRequest
-	(*SwitchActiveTenantRequest)(nil),   // 7: auth.SwitchActiveTenantRequest
-	(*AssumeSessionPolicyRequest)(nil),  // 8: auth.AssumeSessionPolicyRequest
-	(*ClearSessionPolicyRequest)(nil),   // 9: auth.ClearSessionPolicyRequest
-	(*AssumeRoleRequest)(nil),           // 10: auth.AssumeRoleRequest
-	(*ClearAssumedRoleRequest)(nil),     // 11: auth.ClearAssumedRoleRequest
-	(*GetSessionRequest)(nil),           // 12: auth.GetSessionRequest
-	(*ListSessionsRequest)(nil),         // 13: auth.ListSessionsRequest
-	(*RevokeSessionRequest)(nil),        // 14: auth.RevokeSessionRequest
-	(*ListAuditLogsRequest)(nil),        // 15: auth.ListAuditLogsRequest
-	(*GetUserByIdentityRequest)(nil),    // 16: auth.GetUserByIdentityRequest
-	(*EnsureUserByEmailRequest)(nil),    // 17: auth.EnsureUserByEmailRequest
-	(*GetUserByIDRequest)(nil),          // 18: auth.GetUserByIDRequest
-	(*ListUsersRequest)(nil),            // 19: auth.ListUsersRequest
-	(*GoogleLoginResponse)(nil),         // 20: auth.GoogleLoginResponse
-	(*GoogleCallbackResponse)(nil),      // 21: auth.GoogleCallbackResponse
-	(*LoginResponse)(nil),               // 22: auth.LoginResponse
-	(*RegisterResponse)(nil),            // 23: auth.RegisterResponse
-	(*RefreshTokenResponse)(nil),        // 24: auth.RefreshTokenResponse
-	(*LogoutResponse)(nil),              // 25: auth.LogoutResponse
-	(*SwitchActiveTenantResponse)(nil),  // 26: auth.SwitchActiveTenantResponse
-	(*AssumeSessionPolicyResponse)(nil), // 27: auth.AssumeSessionPolicyResponse
-	(*ClearSessionPolicyResponse)(nil),  // 28: auth.ClearSessionPolicyResponse
-	(*AssumeRoleResponse)(nil),          // 29: auth.AssumeRoleResponse
-	(*ClearAssumedRoleResponse)(nil),    // 30: auth.ClearAssumedRoleResponse
-	(*GetSessionResponse)(nil),          // 31: auth.GetSessionResponse
-	(*ListSessionsResponse)(nil),        // 32: auth.ListSessionsResponse
-	(*RevokeSessionResponse)(nil),       // 33: auth.RevokeSessionResponse
-	(*ListAuditLogsResponse)(nil),       // 34: auth.ListAuditLogsResponse
-	(*GetUserByIdentityResponse)(nil),   // 35: auth.GetUserByIdentityResponse
-	(*EnsureUserByEmailResponse)(nil),   // 36: auth.EnsureUserByEmailResponse
-	(*GetUserByIDResponse)(nil),         // 37: auth.GetUserByIDResponse
-	(*ListUsersResponse)(nil),           // 38: auth.ListUsersResponse
+	(*GoogleLoginRequest)(nil),            // 0: auth.GoogleLoginRequest
+	(*GoogleCallbackRequest)(nil),         // 1: auth.GoogleCallbackRequest
+	(*ExchangeGoogleLoginRequest)(nil),    // 2: auth.ExchangeGoogleLoginRequest
+	(*LoginRequest)(nil),                  // 3: auth.LoginRequest
+	(*RegisterRequest)(nil),               // 4: auth.RegisterRequest
+	(*RefreshTokenRequest)(nil),           // 5: auth.RefreshTokenRequest
+	(*LogoutRequest)(nil),                 // 6: auth.LogoutRequest
+	(*SendVerificationEmailRequest)(nil),  // 7: auth.SendVerificationEmailRequest
+	(*VerifyEmailRequest)(nil),            // 8: auth.VerifyEmailRequest
+	(*ForgotPasswordRequest)(nil),         // 9: auth.ForgotPasswordRequest
+	(*ResetPasswordRequest)(nil),          // 10: auth.ResetPasswordRequest
+	(*SwitchActiveTenantRequest)(nil),     // 11: auth.SwitchActiveTenantRequest
+	(*AssumeSessionPolicyRequest)(nil),    // 12: auth.AssumeSessionPolicyRequest
+	(*ClearSessionPolicyRequest)(nil),     // 13: auth.ClearSessionPolicyRequest
+	(*AssumeRoleRequest)(nil),             // 14: auth.AssumeRoleRequest
+	(*ClearAssumedRoleRequest)(nil),       // 15: auth.ClearAssumedRoleRequest
+	(*GetSessionRequest)(nil),             // 16: auth.GetSessionRequest
+	(*ListSessionsRequest)(nil),           // 17: auth.ListSessionsRequest
+	(*RevokeSessionRequest)(nil),          // 18: auth.RevokeSessionRequest
+	(*ListAuditLogsRequest)(nil),          // 19: auth.ListAuditLogsRequest
+	(*GetUserByIdentityRequest)(nil),      // 20: auth.GetUserByIdentityRequest
+	(*EnsureUserByEmailRequest)(nil),      // 21: auth.EnsureUserByEmailRequest
+	(*GetUserByIDRequest)(nil),            // 22: auth.GetUserByIDRequest
+	(*ListUsersRequest)(nil),              // 23: auth.ListUsersRequest
+	(*GoogleLoginResponse)(nil),           // 24: auth.GoogleLoginResponse
+	(*GoogleCallbackResponse)(nil),        // 25: auth.GoogleCallbackResponse
+	(*LoginResponse)(nil),                 // 26: auth.LoginResponse
+	(*RegisterResponse)(nil),              // 27: auth.RegisterResponse
+	(*RefreshTokenResponse)(nil),          // 28: auth.RefreshTokenResponse
+	(*LogoutResponse)(nil),                // 29: auth.LogoutResponse
+	(*SendVerificationEmailResponse)(nil), // 30: auth.SendVerificationEmailResponse
+	(*VerifyEmailResponse)(nil),           // 31: auth.VerifyEmailResponse
+	(*ForgotPasswordResponse)(nil),        // 32: auth.ForgotPasswordResponse
+	(*ResetPasswordResponse)(nil),         // 33: auth.ResetPasswordResponse
+	(*SwitchActiveTenantResponse)(nil),    // 34: auth.SwitchActiveTenantResponse
+	(*AssumeSessionPolicyResponse)(nil),   // 35: auth.AssumeSessionPolicyResponse
+	(*ClearSessionPolicyResponse)(nil),    // 36: auth.ClearSessionPolicyResponse
+	(*AssumeRoleResponse)(nil),            // 37: auth.AssumeRoleResponse
+	(*ClearAssumedRoleResponse)(nil),      // 38: auth.ClearAssumedRoleResponse
+	(*GetSessionResponse)(nil),            // 39: auth.GetSessionResponse
+	(*ListSessionsResponse)(nil),          // 40: auth.ListSessionsResponse
+	(*RevokeSessionResponse)(nil),         // 41: auth.RevokeSessionResponse
+	(*ListAuditLogsResponse)(nil),         // 42: auth.ListAuditLogsResponse
+	(*GetUserByIdentityResponse)(nil),     // 43: auth.GetUserByIdentityResponse
+	(*EnsureUserByEmailResponse)(nil),     // 44: auth.EnsureUserByEmailResponse
+	(*GetUserByIDResponse)(nil),           // 45: auth.GetUserByIDResponse
+	(*ListUsersResponse)(nil),             // 46: auth.ListUsersResponse
 }
 var file_auth_v1_auth_service_proto_depIdxs = []int32{
 	0,  // 0: auth.AuthService.GoogleLogin:input_type -> auth.GoogleLoginRequest
@@ -99,41 +111,49 @@ var file_auth_v1_auth_service_proto_depIdxs = []int32{
 	4,  // 4: auth.AuthService.Register:input_type -> auth.RegisterRequest
 	5,  // 5: auth.AuthService.RefreshToken:input_type -> auth.RefreshTokenRequest
 	6,  // 6: auth.AuthService.Logout:input_type -> auth.LogoutRequest
-	7,  // 7: auth.AuthService.SwitchActiveTenant:input_type -> auth.SwitchActiveTenantRequest
-	8,  // 8: auth.AuthService.AssumeSessionPolicy:input_type -> auth.AssumeSessionPolicyRequest
-	9,  // 9: auth.AuthService.ClearSessionPolicy:input_type -> auth.ClearSessionPolicyRequest
-	10, // 10: auth.AuthService.AssumeRole:input_type -> auth.AssumeRoleRequest
-	11, // 11: auth.AuthService.ClearAssumedRole:input_type -> auth.ClearAssumedRoleRequest
-	12, // 12: auth.AuthService.GetSession:input_type -> auth.GetSessionRequest
-	13, // 13: auth.AuthService.ListSessions:input_type -> auth.ListSessionsRequest
-	14, // 14: auth.AuthService.RevokeSession:input_type -> auth.RevokeSessionRequest
-	15, // 15: auth.AuthService.ListAuditLogs:input_type -> auth.ListAuditLogsRequest
-	16, // 16: auth.AuthService.GetUserByIdentity:input_type -> auth.GetUserByIdentityRequest
-	17, // 17: auth.AuthService.EnsureUserByEmail:input_type -> auth.EnsureUserByEmailRequest
-	18, // 18: auth.AuthService.GetUserByID:input_type -> auth.GetUserByIDRequest
-	19, // 19: auth.AuthService.ListUsers:input_type -> auth.ListUsersRequest
-	20, // 20: auth.AuthService.GoogleLogin:output_type -> auth.GoogleLoginResponse
-	21, // 21: auth.AuthService.GoogleCallback:output_type -> auth.GoogleCallbackResponse
-	22, // 22: auth.AuthService.ExchangeGoogleLogin:output_type -> auth.LoginResponse
-	22, // 23: auth.AuthService.Login:output_type -> auth.LoginResponse
-	23, // 24: auth.AuthService.Register:output_type -> auth.RegisterResponse
-	24, // 25: auth.AuthService.RefreshToken:output_type -> auth.RefreshTokenResponse
-	25, // 26: auth.AuthService.Logout:output_type -> auth.LogoutResponse
-	26, // 27: auth.AuthService.SwitchActiveTenant:output_type -> auth.SwitchActiveTenantResponse
-	27, // 28: auth.AuthService.AssumeSessionPolicy:output_type -> auth.AssumeSessionPolicyResponse
-	28, // 29: auth.AuthService.ClearSessionPolicy:output_type -> auth.ClearSessionPolicyResponse
-	29, // 30: auth.AuthService.AssumeRole:output_type -> auth.AssumeRoleResponse
-	30, // 31: auth.AuthService.ClearAssumedRole:output_type -> auth.ClearAssumedRoleResponse
-	31, // 32: auth.AuthService.GetSession:output_type -> auth.GetSessionResponse
-	32, // 33: auth.AuthService.ListSessions:output_type -> auth.ListSessionsResponse
-	33, // 34: auth.AuthService.RevokeSession:output_type -> auth.RevokeSessionResponse
-	34, // 35: auth.AuthService.ListAuditLogs:output_type -> auth.ListAuditLogsResponse
-	35, // 36: auth.AuthService.GetUserByIdentity:output_type -> auth.GetUserByIdentityResponse
-	36, // 37: auth.AuthService.EnsureUserByEmail:output_type -> auth.EnsureUserByEmailResponse
-	37, // 38: auth.AuthService.GetUserByID:output_type -> auth.GetUserByIDResponse
-	38, // 39: auth.AuthService.ListUsers:output_type -> auth.ListUsersResponse
-	20, // [20:40] is the sub-list for method output_type
-	0,  // [0:20] is the sub-list for method input_type
+	7,  // 7: auth.AuthService.SendVerificationEmail:input_type -> auth.SendVerificationEmailRequest
+	8,  // 8: auth.AuthService.VerifyEmail:input_type -> auth.VerifyEmailRequest
+	9,  // 9: auth.AuthService.ForgotPassword:input_type -> auth.ForgotPasswordRequest
+	10, // 10: auth.AuthService.ResetPassword:input_type -> auth.ResetPasswordRequest
+	11, // 11: auth.AuthService.SwitchActiveTenant:input_type -> auth.SwitchActiveTenantRequest
+	12, // 12: auth.AuthService.AssumeSessionPolicy:input_type -> auth.AssumeSessionPolicyRequest
+	13, // 13: auth.AuthService.ClearSessionPolicy:input_type -> auth.ClearSessionPolicyRequest
+	14, // 14: auth.AuthService.AssumeRole:input_type -> auth.AssumeRoleRequest
+	15, // 15: auth.AuthService.ClearAssumedRole:input_type -> auth.ClearAssumedRoleRequest
+	16, // 16: auth.AuthService.GetSession:input_type -> auth.GetSessionRequest
+	17, // 17: auth.AuthService.ListSessions:input_type -> auth.ListSessionsRequest
+	18, // 18: auth.AuthService.RevokeSession:input_type -> auth.RevokeSessionRequest
+	19, // 19: auth.AuthService.ListAuditLogs:input_type -> auth.ListAuditLogsRequest
+	20, // 20: auth.AuthService.GetUserByIdentity:input_type -> auth.GetUserByIdentityRequest
+	21, // 21: auth.AuthService.EnsureUserByEmail:input_type -> auth.EnsureUserByEmailRequest
+	22, // 22: auth.AuthService.GetUserByID:input_type -> auth.GetUserByIDRequest
+	23, // 23: auth.AuthService.ListUsers:input_type -> auth.ListUsersRequest
+	24, // 24: auth.AuthService.GoogleLogin:output_type -> auth.GoogleLoginResponse
+	25, // 25: auth.AuthService.GoogleCallback:output_type -> auth.GoogleCallbackResponse
+	26, // 26: auth.AuthService.ExchangeGoogleLogin:output_type -> auth.LoginResponse
+	26, // 27: auth.AuthService.Login:output_type -> auth.LoginResponse
+	27, // 28: auth.AuthService.Register:output_type -> auth.RegisterResponse
+	28, // 29: auth.AuthService.RefreshToken:output_type -> auth.RefreshTokenResponse
+	29, // 30: auth.AuthService.Logout:output_type -> auth.LogoutResponse
+	30, // 31: auth.AuthService.SendVerificationEmail:output_type -> auth.SendVerificationEmailResponse
+	31, // 32: auth.AuthService.VerifyEmail:output_type -> auth.VerifyEmailResponse
+	32, // 33: auth.AuthService.ForgotPassword:output_type -> auth.ForgotPasswordResponse
+	33, // 34: auth.AuthService.ResetPassword:output_type -> auth.ResetPasswordResponse
+	34, // 35: auth.AuthService.SwitchActiveTenant:output_type -> auth.SwitchActiveTenantResponse
+	35, // 36: auth.AuthService.AssumeSessionPolicy:output_type -> auth.AssumeSessionPolicyResponse
+	36, // 37: auth.AuthService.ClearSessionPolicy:output_type -> auth.ClearSessionPolicyResponse
+	37, // 38: auth.AuthService.AssumeRole:output_type -> auth.AssumeRoleResponse
+	38, // 39: auth.AuthService.ClearAssumedRole:output_type -> auth.ClearAssumedRoleResponse
+	39, // 40: auth.AuthService.GetSession:output_type -> auth.GetSessionResponse
+	40, // 41: auth.AuthService.ListSessions:output_type -> auth.ListSessionsResponse
+	41, // 42: auth.AuthService.RevokeSession:output_type -> auth.RevokeSessionResponse
+	42, // 43: auth.AuthService.ListAuditLogs:output_type -> auth.ListAuditLogsResponse
+	43, // 44: auth.AuthService.GetUserByIdentity:output_type -> auth.GetUserByIdentityResponse
+	44, // 45: auth.AuthService.EnsureUserByEmail:output_type -> auth.EnsureUserByEmailResponse
+	45, // 46: auth.AuthService.GetUserByID:output_type -> auth.GetUserByIDResponse
+	46, // 47: auth.AuthService.ListUsers:output_type -> auth.ListUsersResponse
+	24, // [24:48] is the sub-list for method output_type
+	0,  // [0:24] is the sub-list for method input_type
 	0,  // [0:0] is the sub-list for extension type_name
 	0,  // [0:0] is the sub-list for extension extendee
 	0,  // [0:0] is the sub-list for field type_name

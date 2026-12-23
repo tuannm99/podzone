@@ -13,7 +13,9 @@ import (
 	"github.com/tuannm99/podzone/internal/auth/domain"
 	"github.com/tuannm99/podzone/internal/auth/domain/inputport"
 	"github.com/tuannm99/podzone/internal/auth/domain/outputport"
+	"github.com/tuannm99/podzone/internal/auth/infrastructure/background"
 	"github.com/tuannm99/podzone/internal/auth/infrastructure/iamclient"
+	"github.com/tuannm99/podzone/internal/auth/infrastructure/mail"
 	"github.com/tuannm99/podzone/internal/auth/infrastructure/repository"
 	"github.com/tuannm99/podzone/internal/auth/migrations"
 	"github.com/tuannm99/podzone/pkg/pdlog"
@@ -36,6 +38,12 @@ var Module = fx.Options(
 
 		fx.Annotate(domain.NewTokenUsecase, fx.As(new(inputport.TokenUsecase))),
 		fx.Annotate(domain.NewUserUsecase, fx.As(new(inputport.UserUsecase))),
+		fx.Annotate(repository.NewEmailTokenRepositoryImpl, fx.As(new(outputport.EmailTokenRepository))),
+		fx.Annotate(repository.NewEmailLimiterImpl, fx.As(new(outputport.EmailLimiter))),
+		fx.Annotate(mail.NewSMTPMailer, fx.As(new(outputport.Mailer))),
+		fx.Annotate(background.NewRunner, fx.As(new(outputport.BackgroundRunner))),
+
+		fx.Annotate(domain.NewAccountEmailUsecase, fx.As(new(inputport.AccountEmailUsecase))),
 		fx.Annotate(domain.NewAuthUsecase, fx.As(new(inputport.AuthUsecase))),
 	),
 )

@@ -55,12 +55,27 @@ func (r *IAMProjectionRepositoryImpl) UpsertTenantMembership(
 		Insert("iam_tenant_memberships_projection").
 		Columns("tenant_id", "user_id", "role_name", "status").
 		Values(tenantID, userID, roleName, status).
-		Suffix(`ON CONFLICT (tenant_id, user_id) DO UPDATE SET role_name = EXCLUDED.role_name, status = EXCLUDED.status, updated_at = now()`).
+		Suffix(`ON CONFLICT (tenant_id, user_id) DO UPDATE SET role_name = EXCLUDED.role_name,
+			status = EXCLUDED.status, updated_at = now()`).
 		ToSql()
 	if err != nil {
 		return err
 	}
 	_, err = r.db.ExecContext(ctx, query, args...)
+	return err
+}
+
+func (r *IAMProjectionRepositoryImpl) DeleteTenantMembership(
+	ctx context.Context,
+	tenantID string,
+	userID uint,
+) error {
+	_, err := r.db.ExecContext(
+		ctx,
+		`DELETE FROM iam_tenant_memberships_projection WHERE tenant_id = $1 AND user_id = $2`,
+		tenantID,
+		userID,
+	)
 	return err
 }
 

@@ -239,6 +239,47 @@ services:
     cpus: 1.0
     restart: unless-stopped
 
+  # Catches every mail sent in Docker dev. The mails hold sign-in links, so the
+  # inbox is open to this machine only.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    container_name: podzone-mailpit
+    ports:
+      - '127.0.0.1:8025:8025'
+    mem_limit: 64m
+    cpus: 0.25
+    restart: unless-stopped
+
+  # Object storage with an S3 API for designs, mockups and print files. Browsers use
+  # it through signed URLs.
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.59
+    container_name: podzone-seaweedfs
+    command:
+      - server
+      - -dir=/data
+      - -ip=seaweedfs
+      - -ip.bind=0.0.0.0
+      - -s3
+      - -volume.max=100
+      - -master.volumeSizeLimitMB=1024
+    environment:
+      AWS_ACCESS_KEY_ID: podzone-dev
+      AWS_SECRET_ACCESS_KEY: podzone-dev-secret
+    volumes:
+      - podzone_seaweedfs_data:/data
+    ports:
+      - '127.0.0.1:8333:8333'
+    healthcheck:
+      # A request without a signature gets 403 once the storage is ready.
+      test: ['CMD-SHELL', 'wget -S -O /dev/null http://127.0.0.1:8333/ 2>&1 | grep -q " 403 "']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    mem_limit: 512m
+    cpus: 0.5
+    restart: unless-stopped
+
   apisix-dashboard:
     image: apache/apisix-dashboard:latest
     container_name: podzone-apisix-dashboard
@@ -257,3 +298,4 @@ volumes:
   podzone_mongo_data:
   podzone_elasticsearch_data:
   podzone_etcd_data:
+  podzone_seaweedfs_data:

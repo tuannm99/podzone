@@ -8,6 +8,8 @@ flowchart TB
         AuthProto["auth/v1"]
         CatalogProto["catalog/v1"]
         PartnerProto["partner/v1"]
+        DesignProto["design/v1"]
+        MockupProto["mockup/v1"]
         CommonProto["common/v1"]
     end
 
@@ -15,6 +17,8 @@ flowchart TB
         AuthGRPC["Auth gRPC handlers"]
         IAMGRPC["IAM gRPC handlers"]
         PartnerGRPC["Partner gRPC handlers"]
+        DesignGRPC["Design gRPC handlers"]
+        MockupGRPC["Mockup gRPC handlers"]
         CatalogGRPC["Catalog gRPC handlers"]
         Gateway["gRPC Gateway registrars"]
         BackofficeGraphQL["Backoffice GraphQL schema/resolvers"]
@@ -24,11 +28,15 @@ flowchart TB
     AuthProto --> IAMGRPC
     CatalogProto --> CatalogGRPC
     PartnerProto --> PartnerGRPC
+    DesignProto --> DesignGRPC
+    MockupProto --> MockupGRPC
     CommonProto --> Gateway
 
     AuthProto --> Gateway
     CatalogProto --> Gateway
     PartnerProto --> Gateway
+    DesignProto --> Gateway
+    MockupProto --> Gateway
 ```
 
 ## Auth and IAM Proto Split

@@ -64,9 +64,9 @@ to the legacy group). Table below lists the canonical path only.
 | `GET /requests/:id` | — | `200` `Request` | `404` not found/workspace mismatch | |
 | `GET /requests/:id/readiness` | — | `200` `{request_id, request_status, readiness, failure_reason, ui_state}` | `404`, `401` | Full contract: [`05-transport-contracts.md`](../../05-transport-contracts.md) Slice 0.3, [PZEP-0001](../../../09-pzep/PZEP-0001-onboarding-store-readiness-endpoint.md) |
 | `GET /requests/:id/transitions` | query: `collection.*` | `200` `{items: []RequestTransition, pageInfo}` | — | Audit trail of status changes |
-| `POST /requests/:id/retry` | — | `204` | error mapped via `writeStoreError` | Requeues a failed/blocked request |
-| `POST /requests/:id/approve` | — | `204` | requires `authorizeApproval` | For `pending_approval` requests |
-| `POST /requests/:id/reject` | — | `204` | requires `authorizeApproval` | |
+| `POST /requests/:id/retry` | — | `204` | error mapped via `writeStoreError` | Requeues a request in `failed`, `failed_retryable` or `pending_platform_setup`; any other status is refused |
+| `POST /requests/:id/approve` | — | `204` | requires `authorizeApproval` | For `requested` and `pending_approval` requests |
+| `POST /requests/:id/reject` | — | `204` | requires `authorizeApproval` | For `requested` and `pending_approval` requests; any other status is refused |
 
 `Controller.UpdateStoreRequestStatus` (`{status}` body,
 `StoreInteractor.UpdateStoreRequestStatus`) is implemented but **not

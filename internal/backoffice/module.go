@@ -10,9 +10,9 @@ import (
 	"github.com/tuannm99/podzone/internal/backoffice/controller/graphql/resolver"
 	backofficehttp "github.com/tuannm99/podzone/internal/backoffice/controller/httphandler"
 	catalogctx "github.com/tuannm99/podzone/internal/backoffice/domain/catalog"
-	orderctx "github.com/tuannm99/podzone/internal/backoffice/domain/order"
 	routingctx "github.com/tuannm99/podzone/internal/backoffice/domain/routing"
 	storectx "github.com/tuannm99/podzone/internal/backoffice/domain/store"
+	"github.com/tuannm99/podzone/internal/backoffice/infrastructure/mockupplatform"
 	partnerdirectory "github.com/tuannm99/podzone/internal/backoffice/infrastructure/partnerdirectory"
 	catalogrepo "github.com/tuannm99/podzone/internal/backoffice/infrastructure/repository/catalog"
 	routingrepo "github.com/tuannm99/podzone/internal/backoffice/infrastructure/repository/routing"
@@ -43,28 +43,34 @@ var Module = fx.Options(
 	fx.Provide(
 		newTenantDBConfig,
 		boconfig.NewConfigFromKoanf,
-		fx.Annotate(NewTenantAuthorizer, fx.As(new(TenantAuthorizer))),
+		fx.Annotate(
+			NewTenantAuthorizer,
+			fx.As(new(TenantAuthorizer)),
+			fx.As(new(storectx.StoreAccess)),
+			fx.As(new(routingctx.BuyerContactAccess)),
+		),
 
 		fx.Annotate(NewTenantBootstrapper, fx.As(new(TenantBootstrapper)), fx.As(new(tenancy.Readiness))),
 		fx.Annotate(storeaccess.New, fx.As(new(storeaccess.Access))),
 		fx.Annotate(tenancy.New, fx.As(new(tenancy.Runtime))),
 		fx.Annotate(partnerdirectory.New, fx.As(new(routingctx.PartnerDirectory))),
+		fx.Annotate(mockupplatform.New, fx.As(new(catalogctx.DesignRevisions))),
 		fx.Annotate(dddinprocess.NewNoopEventDispatcher, fx.As(new(ddd.EventDispatcher))),
 		fx.Annotate(ddd.NewUUIDGenerator, fx.As(new(ddd.IDGenerator))),
 		fx.Annotate(ddd.NewSystemClock, fx.As(new(ddd.Clock))),
 
 		// --- Infrastructure layer ---
 		fx.Annotate(storerepo.New, fx.As(new(storectx.StoreRepository))),
-		fx.Annotate(catalogrepo.New, fx.As(new(catalogctx.ProductSetupRepository))),
+		fx.Annotate(catalogrepo.New, fx.As(new(catalogctx.ProductRepository))),
 		fx.Annotate(
 			routingrepo.New,
 			fx.As(new(routingctx.OrderRoutingRepository)),
-			fx.As(new(orderctx.CustomerOrderQueryRepository)),
+			fx.As(new(routingctx.CustomerOrderRepository)),
 		),
 
 		// --- Domain layer ---
 		fx.Annotate(backofficestore.NewInteractor, fx.As(new(storectx.StoreUsecase))),
-		fx.Annotate(backofficecatalog.NewInteractor, fx.As(new(catalogctx.ProductSetupUsecase))),
+		fx.Annotate(backofficecatalog.NewInteractor, fx.As(new(catalogctx.ProductUsecase))),
 		fx.Annotate(
 			backofficeoperations.NewOrderRoutingInteractor,
 			fx.As(new(backofficeoperations.OrderRoutingUsecase)),

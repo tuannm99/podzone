@@ -8,6 +8,8 @@ flowchart TB
     IAM["IAM Service"]
     Backoffice["Backoffice Service"]
     Partner["Partner Service"]
+    Design["Design Service"]
+    Mockup["Mockup Service"]
     Catalog["Catalog Service"]
     Onboarding["Onboarding Service"]
 
@@ -15,6 +17,10 @@ flowchart TB
     IAMDB["iam DB (Postgres)"]
     BackofficeDB["backoffice DB (Postgres, tenant-routed)"]
     PartnerDB["partner DB (Postgres)"]
+    DesignDB["design DB (Postgres)"]
+    DesignFiles["S3 bucket of designs"]
+    MockupDB["mockup DB (Postgres)"]
+    Objects["S3 bucket of templates, mockups and print files"]
     CatalogDB["catalog DB (not yet implemented)"]
     Mongo["Mongo (onboarding, 10 collections)"]
     Redis["Redis / Valkey"]
@@ -24,6 +30,11 @@ flowchart TB
     IAM --> IAMDB
     Backoffice --> BackofficeDB
     Partner --> PartnerDB
+    Design --> DesignDB
+    Design --> DesignFiles
+    Mockup -->|"copies art, read only"| DesignFiles
+    Mockup --> MockupDB
+    Mockup --> Objects
     Catalog --> CatalogDB
     Onboarding --> Mongo
     Onboarding -->|"publishes route projection"| Redis
@@ -91,16 +102,15 @@ grep evidence).
 ```mermaid
 flowchart LR
     Stores["stores"]
-    ProductSetup["product_setup_*"]
-    RoutedOrders["routed_orders (legacy, still written)"]
-    CustomerOrders["customer_orders (current aggregate)"]
+    Products["products + product_variants"]
+    RoutedOrders["routed_orders (one per partner)"]
+    CustomerOrders["customer_orders + customer_order_lines"]
     Activities["routed_order_activities"]
 
-    Stores --> ProductSetup
-    Stores --> RoutedOrders
+    Stores --> Products
     Stores --> CustomerOrders
     RoutedOrders --> Activities
-    CustomerOrders --> Activities
+    CustomerOrders --> RoutedOrders
 ```
 
 ## Notes

@@ -37,8 +37,9 @@ func startElasticsearch(t *testing.T) {
 	defer cancel()
 
 	req := testcontainers.ContainerRequest{
-		Image:        "elasticsearch:8.12.0",
-		ExposedPorts: []string{"9200/tcp"},
+		Image:              "elasticsearch:8.12.0",
+		ExposedPorts:       []string{"9200/tcp"},
+		HostConfigModifier: publishOnIPv4("9200/tcp"),
 		Env: map[string]string{
 			"discovery.type":         "single-node",
 			"xpack.security.enabled": "false",
@@ -60,7 +61,7 @@ func startElasticsearch(t *testing.T) {
 		return
 	}
 
-	host, err := esC.Host(ctx)
+	host, err := ipv4Host(ctx, esC)
 	if err != nil {
 		errES = err
 		return

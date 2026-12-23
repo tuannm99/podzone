@@ -4,12 +4,13 @@ import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { AuthService } from '../core/auth/auth.service';
+import { VerifyEmailBanner } from '../features/auth/verify-email-banner/verify-email-banner.component';
 import { Button } from '../shared/ui/button/button.component';
 import { NavList, type NavListItem } from '../shared/ui/nav-list/nav-list.component';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, NavList, MatIconModule, Button],
+  imports: [RouterOutlet, RouterLink, NavList, MatIconModule, Button, VerifyEmailBanner],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
 })
@@ -26,7 +27,10 @@ export class Shell {
     return [
       { label: 'Home', href: `/t/${tenantId}/backoffice`, exact: true },
       { label: 'Stores', href: `/t/${tenantId}/backoffice/stores`, exact: true },
-      { label: 'Orders', href: `/t/${tenantId}/backoffice/orders`, exact: true },
+      { label: 'Products', href: `/t/${tenantId}/backoffice/products` },
+      { label: 'Orders', href: `/t/${tenantId}/backoffice/orders` },
+      { label: 'Fulfillment', href: `/t/${tenantId}/backoffice/fulfillment`, exact: true },
+      { label: 'Members', href: `/t/${tenantId}/members`, exact: true },
     ];
   });
 
@@ -44,14 +48,17 @@ export class Shell {
 
   protected readonly headerTitle = computed(() => {
     const url = this.currentUrl();
-    const active = this.platformNavItems().find((item) => url.startsWith(item.href));
+    // The longest match: every Backoffice page is below Home.
+    const active = this.platformNavItems()
+      .filter((item) => url.startsWith(item.href))
+      .sort((a, b) => b.href.length - a.href.length)[0];
     return active?.label ?? 'Backoffice';
   });
 
   protected readonly currentUser = this.auth.currentUser;
+  protected readonly displayName = this.auth.displayName;
   protected readonly userInitial = computed(() => {
-    const user = this.currentUser();
-    const label = user?.username || user?.email || '';
+    const label = this.displayName();
     return label ? label.charAt(0).toUpperCase() : '?';
   });
 

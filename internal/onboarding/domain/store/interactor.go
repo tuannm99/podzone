@@ -226,10 +226,7 @@ func (s *StoreInteractor) RetryStoreRequest(ctx context.Context, id string) erro
 			return err
 		}
 	}
-	if !isValidStatusTransition(
-		storeinputport.RequestStatus(request.Status),
-		storeinputport.RequestStatusQueued,
-	) {
+	if !isRetryableStatus(request.Status) {
 		return ErrInvalidStatus
 	}
 	if err := s.repo.UpdateStatus(ctx, id, storeentity.RequestStatusQueued); err != nil {
@@ -333,12 +330,27 @@ func (s *StoreInteractor) UpdateStoreRequestStatus(
 	return nil
 }
 
+// isRetryableStatus is narrower than "may move to queued": requests waiting for
+// approval, or rejected, can also move there, but only through an approver.
+func isRetryableStatus(status storeentity.RequestStatus) bool {
+	switch status {
+	case storeentity.RequestStatusFailed,
+		storeentity.RequestStatusFailedRetryable,
+		storeentity.RequestStatusPendingPlatformSetup:
+		return true
+	default:
+		return false
+	}
+}
+
 func isValidStatusTransition(current, next storeinputport.RequestStatus) bool {
 	switch current {
 	case "":
 		return next == storeinputport.RequestStatusRequested || next == storeinputport.RequestStatusPendingApproval
 	case storeinputport.RequestStatusRequested:
-		return next == storeinputport.RequestStatusPendingApproval || next == storeinputport.RequestStatusQueued
+		return next == storeinputport.RequestStatusPendingApproval ||
+			next == storeinputport.RequestStatusQueued ||
+			next == storeinputport.RequestStatusRejected
 	case storeinputport.RequestStatusPendingApproval:
 		return next == storeinputport.RequestStatusQueued || next == storeinputport.RequestStatusRejected
 	case storeinputport.RequestStatusQueued:

@@ -86,6 +86,72 @@
         ]
       }
     },
+    "/auth/v1/email:send-verification": {
+      "post": {
+        "summary": "Mails a new verification link to the signed-in user.",
+        "operationId": "AuthService_SendVerificationEmail",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/authSendVerificationEmailResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/authSendVerificationEmailRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AuthService"
+        ]
+      }
+    },
+    "/auth/v1/email:verify": {
+      "post": {
+        "summary": "The caller must be signed in to the account the link was sent for.\nOtherwise a stranger could register somebody's address and have the owner\nconfirm it by opening the mail.",
+        "operationId": "AuthService_VerifyEmail",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/authVerifyEmailResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/authVerifyEmailRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AuthService"
+        ]
+      }
+    },
     "/auth/v1/google/callback": {
       "get": {
         "operationId": "AuthService_GoogleCallback",
@@ -280,6 +346,72 @@
         ]
       }
     },
+    "/auth/v1/password:forgot": {
+      "post": {
+        "summary": "Answers the same whether or not the email has an account.",
+        "operationId": "AuthService_ForgotPassword",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/authForgotPasswordResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/authForgotPasswordRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AuthService"
+        ]
+      }
+    },
+    "/auth/v1/password:reset": {
+      "post": {
+        "summary": "Sets the password, marks the email verified and ends every session.",
+        "operationId": "AuthService_ResetPassword",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/authResetPasswordResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/authResetPasswordRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AuthService"
+        ]
+      }
+    },
     "/auth/v1/refresh": {
       "post": {
         "operationId": "AuthService_RefreshToken",
@@ -407,34 +539,6 @@
       }
     },
     "/auth/v1/sessions/{sessionId}": {
-      "get": {
-        "operationId": "AuthService_GetSession",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/authGetSessionResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "sessionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "tags": [
-          "AuthService"
-        ]
-      },
       "delete": {
         "operationId": "AuthService_RevokeSession",
         "responses": {
@@ -584,99 +688,6 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/authClearSessionPolicyRequest"
-            }
-          }
-        ],
-        "tags": [
-          "AuthService"
-        ]
-      }
-    },
-    "/auth/v1/users/{userId}": {
-      "get": {
-        "operationId": "AuthService_GetUserByID",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/authGetUserByIDResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "userId",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uint64"
-          }
-        ],
-        "tags": [
-          "AuthService"
-        ]
-      }
-    },
-    "/auth/v1/users:by-identity": {
-      "get": {
-        "operationId": "AuthService_GetUserByIdentity",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/authGetUserByIdentityResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "tags": [
-          "AuthService"
-        ]
-      }
-    },
-    "/auth/v1/users:ensure-by-email": {
-      "post": {
-        "operationId": "AuthService_EnsureUserByEmail",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/authEnsureUserByEmailResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/authEnsureUserByEmailRequest"
             }
           }
         ],
@@ -838,14 +849,6 @@
         }
       }
     },
-    "authEnsureUserByEmailRequest": {
-      "type": "object",
-      "properties": {
-        "email": {
-          "type": "string"
-        }
-      }
-    },
     "authEnsureUserByEmailResponse": {
       "type": "object",
       "properties": {
@@ -854,6 +857,10 @@
         },
         "created": {
           "type": "boolean"
+        },
+        "unclaimed": {
+          "type": "boolean",
+          "description": "Nobody has signed in to the account yet, and only the owner of the email\ncan. It is safe to give it access although the email is not verified."
         }
       }
     },
@@ -864,6 +871,17 @@
           "type": "string"
         }
       }
+    },
+    "authForgotPasswordRequest": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string"
+        }
+      }
+    },
+    "authForgotPasswordResponse": {
+      "type": "object"
     },
     "authGetSessionResponse": {
       "type": "object",
@@ -1076,7 +1094,31 @@
         }
       }
     },
+    "authResetPasswordRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string"
+        },
+        "username": {
+          "type": "string",
+          "description": "Required for the first password of an account created by email. Ignored\notherwise."
+        }
+      }
+    },
+    "authResetPasswordResponse": {
+      "type": "object"
+    },
     "authRevokeSessionResponse": {
+      "type": "object"
+    },
+    "authSendVerificationEmailRequest": {
+      "type": "object"
+    },
+    "authSendVerificationEmailResponse": {
       "type": "object"
     },
     "authSession": {
@@ -1218,6 +1260,17 @@
           "type": "boolean"
         }
       }
+    },
+    "authVerifyEmailRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string"
+        }
+      }
+    },
+    "authVerifyEmailResponse": {
+      "type": "object"
     },
     "commonCollectionFilter": {
       "type": "object",

@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 	_ "github.com/lib/pq"
 	"github.com/stretchr/testify/require"
 
+	"github.com/tuannm99/podzone/internal/auth/domain"
 	"github.com/tuannm99/podzone/internal/auth/domain/entity"
 	"github.com/tuannm99/podzone/internal/auth/migrations"
 	"github.com/tuannm99/podzone/pkg/collection"
@@ -106,6 +108,134 @@ func TestUserRepository_GetByUsernameOrEmail_NotFound(t *testing.T) {
 	require.Nil(t, u)
 }
 
+func TestUserRepository_GetByUsername_IgnoresEmail(t *testing.T) {
+	repo, db := setupRepo(t)
+	insertUser(t, db, entity.User{Username: "someone", Email: "google_1"})
+
+	u, err := repo.GetByUsername("google_1")
+	require.ErrorIs(t, err, entity.ErrUserNotFound)
+	require.Nil(t, u)
+
+	id := insertUser(t, db, entity.User{Username: "google_1", Email: "a@b.com"})
+	u, err = repo.GetByUsername("google_1")
+	require.NoError(t, err)
+	require.Equal(t, id, u.Id)
+}
+
+func TestUserRepository_GoogleSignIn(t *testing.T) {
+	repo, db := setupRepo(t)
+	uc := domain.NewUserUsecase(repo)
+	google := func(sub, email string) entity.User {
+		return entity.User{
+			Username:    entity.GoogleUsernamePrefix + sub,
+			Email:       email,
+			FullName:    "Name " + sub,
+			InitialFrom: entity.UserSourceGoogle,
+		}
+	}
+
+	first, err := uc.CreateNewAfterAuthCallback(google("1", "one@x.io"))
+	require.NoError(t, err)
+	second, err := uc.CreateNewAfterAuthCallback(google("2", "two@x.io"))
+	require.NoError(t, err)
+	require.NotEqual(t, first.Id, second.Id)
+
+	again, err := uc.CreateNewAfterAuthCallback(google("1", "renamed@x.io"))
+	require.NoError(t, err)
+	require.Equal(t, first.Id, again.Id)
+	require.Equal(t, "Name 1", again.FullName)
+
+	insertUser(t, db, entity.User{Username: "owner", Email: "owner@x.io"})
+	_, err = uc.CreateNewAfterAuthCallback(google("3", "owner@x.io"))
+	require.ErrorIs(t, err, entity.ErrOAuthAccountExists)
+}
+
+func TestUserRepository_InvitedUserClaimsAccountWithGoogle(t *testing.T) {
+	repo, db := setupRepo(t)
+	uc := domain.NewUserUsecase(repo)
+	google := func(sub, email string) entity.User {
+		return entity.User{
+			Username:    entity.GoogleUsernamePrefix + sub,
+			Email:       email,
+			FullName:    "Name " + sub,
+			InitialFrom: entity.UserSourceGoogle,
+		}
+	}
+
+	// More than one person can be invited.
+	bob, err := repo.CreateByEmailIfNotExisted("Bob@x.io")
+	require.NoError(t, err)
+	eve, err := repo.CreateByEmailIfNotExisted("eve@x.io")
+	require.NoError(t, err)
+	require.NotEqual(t, bob.Id, eve.Id)
+
+	claimed, err := uc.CreateNewAfterAuthCallback(google("1", "bob@x.io"))
+	require.NoError(t, err)
+	require.Equal(t, bob.Id, claimed.Id)
+	require.Equal(t, "google_1", claimed.Username)
+	require.Equal(t, "Name 1", claimed.FullName)
+
+	// Claimed once: another Google account with the same email is refused.
+	_, err = uc.CreateNewAfterAuthCallback(google("2", "Bob@x.io"))
+	require.ErrorIs(t, err, entity.ErrOAuthAccountExists)
+
+	// A row created before invited usernames existed.
+	var old uint
+	require.NoError(t, db.Get(
+		&old, `INSERT INTO users (email, initial_from) VALUES ('old@x.io', 'google') RETURNING id`,
+	))
+	claimed, err = uc.CreateNewAfterAuthCallback(google("3", "old@x.io"))
+	require.NoError(t, err)
+	require.Equal(t, old, claimed.Id)
+}
+
+func TestUserRepository_ClaimInvited_RefusesAccountsWithAnOwner(t *testing.T) {
+	repo, db := setupRepo(t)
+	rows := []struct{ username, email, password, source string }{
+		{"owner", "password@x.io", "hash", "podzone"},
+		// Registered with an empty password: its owner still holds a session.
+		{"", "empty-password@x.io", "", "podzone"},
+		{"invited_1", "invited-with-password@x.io", "hash", "google"},
+		{"google_1", "google@x.io", "", "google"},
+	}
+	for _, r := range rows {
+		_, err := db.Exec(
+			`INSERT INTO users (username, email, password, initial_from) VALUES ($1, $2, $3, $4)`,
+			r.username, r.email, r.password, r.source,
+		)
+		require.NoError(t, err)
+		_, err = repo.ClaimInvited(entity.User{Username: "google_9", Email: r.email})
+		require.ErrorIs(t, err, entity.ErrUserNotFound, r.email)
+	}
+}
+
+func TestUserRepository_EmailIsNotTakenOverByAUsername(t *testing.T) {
+	repo, db := setupRepo(t)
+	insertUser(t, db, entity.User{Username: "bob@x.io", Email: "other@x.io"})
+	insertUser(t, db, entity.User{Username: "someone", Email: "alice"})
+
+	_, err := repo.GetByEmail("bob@x.io")
+	require.ErrorIs(t, err, entity.ErrUserNotFound)
+
+	bob, err := repo.CreateByEmailIfNotExisted("bob@x.io")
+	require.NoError(t, err)
+	require.Equal(t, "bob@x.io", bob.Email)
+	found, err := repo.GetByUsernameOrEmail("bob@x.io")
+	require.NoError(t, err)
+	require.Equal(t, bob.Id, found.Id)
+
+	alice := insertUser(t, db, entity.User{Username: "alice", Email: "alice@x.io"})
+	found, err = repo.GetByUsernameOrEmail("alice")
+	require.NoError(t, err)
+	require.Equal(t, alice, found.Id)
+
+	// An older account whose username is an email can still be found by it.
+	old := insertUser(t, db, entity.User{Username: "old@x.io", Email: "new@x.io"})
+	found, err = repo.GetByUsernameOrEmail("old@x.io")
+	require.NoError(t, err)
+	require.Equal(t, old, found.Id)
+}
+
 func TestUserRepository_ListSearchesAndPaginates(t *testing.T) {
 	repo, db := setupRepo(t)
 
@@ -129,6 +259,26 @@ func TestUserRepository_ListSearchesAndPaginates(t *testing.T) {
 	require.False(t, page.HasNext)
 	require.True(t, page.HasPrevious)
 	require.Empty(t, page.Items[0].Password)
+}
+
+// IAM restricts a list to the members of a workspace by adding a filter, so a
+// second filter on the same field must narrow the result, not replace the first.
+func TestUserRepository_ListRequiresEveryFilter(t *testing.T) {
+	repo, db := setupRepo(t)
+	alice := fmt.Sprint(insertUser(t, db, entity.User{Username: "alice", Email: "alice@example.com"}))
+	bob := fmt.Sprint(insertUser(t, db, entity.User{Username: "bob", Email: "bob@example.com"}))
+	carol := fmt.Sprint(insertUser(t, db, entity.User{Username: "carol", Email: "carol@example.com"}))
+
+	page, err := repo.List(context.Background(), collection.Query{
+		Search: "example.com",
+		Filters: []collection.Filter{
+			{Field: "id", Operator: collection.FilterIn, Values: []string{bob, carol}},
+			{Field: "id", Operator: collection.FilterIn, Values: []string{alice, bob}},
+		},
+	})
+	require.NoError(t, err)
+	require.Equal(t, int64(1), page.Total)
+	require.Equal(t, "bob", page.Items[0].Username)
 }
 
 func TestUserRepository_GetByID(t *testing.T) {

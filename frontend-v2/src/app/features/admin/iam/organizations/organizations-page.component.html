@@ -27,12 +27,12 @@
 
     <app-data-table
       [columns]="columns()"
-      [rows]="service.organizations.value()?.items ?? []"
+      [rows]="service.rows()"
       [loading]="service.organizations.isLoading()"
       [error]="service.organizations.error()?.message ?? ''"
       emptyTitle="No organizations"
       emptyCopy="No organizations match the current search."
-      [totalCount]="service.organizations.value()?.pageInfo?.total ?? 0"
+      [totalCount]="service.total()"
       [pageSize]="service.query().pageSize"
       [pageIndex]="service.query().page - 1"
       (pageChange)="onPageChange($event)"

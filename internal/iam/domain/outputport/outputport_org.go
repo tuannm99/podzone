@@ -27,6 +27,8 @@ type OrganizationQueryRepository interface {
 	GetByRootUserID(ctx context.Context, userID uint) (*entity.Organization, error)
 	IsRoot(ctx context.Context, orgID string, userID uint) (bool, error)
 	GetMembership(ctx context.Context, orgID string, userID uint) (*entity.OrganizationMembership, error)
+	// ListMemberUserIDs includes the root user.
+	ListMemberUserIDs(ctx context.Context, orgID string) ([]uint, error)
 	ListMemberships(
 		ctx context.Context,
 		orgID string,

@@ -49,7 +49,12 @@ func TestAssumeRole_Success(t *testing.T) {
 		Maybe()
 	sessionRepo.EXPECT().
 		UpdateSessionPolicy(mock.Anything, "session-1", mock.Anything, mock.Anything).
-		RunAndReturn(func(ctx context.Context, id string, statements []entity.SessionPolicyStatement, updatedAt time.Time) error {
+		RunAndReturn(func(
+			ctx context.Context,
+			id string,
+			statements []entity.SessionPolicyStatement,
+			updatedAt time.Time,
+		) error {
 			item := state.sessions[id]
 			item.SessionPolicy = append([]entity.SessionPolicyStatement(nil), statements...)
 			item.UpdatedAt = updatedAt
@@ -100,6 +105,7 @@ func TestAssumeRole_Success(t *testing.T) {
 		tenantAccessChecker,
 		roleAssumer,
 		outputmocks.NewMockAccountBootstrapper(t),
+		newAccountEmailStub(t),
 		cfg,
 	)
 	state.sessions["session-1"] = entity.Session{
@@ -180,6 +186,7 @@ func TestAssumeRole_IAMDeny(t *testing.T) {
 		tenantAccessChecker,
 		roleAssumer,
 		outputmocks.NewMockAccountBootstrapper(t),
+		newAccountEmailStub(t),
 		cfg,
 	)
 	state.sessions["session-1"] = entity.Session{
@@ -266,6 +273,7 @@ func TestClearAssumedRole_PreservesSessionPolicy(t *testing.T) {
 		tenantAccessChecker,
 		roleAssumer,
 		outputmocks.NewMockAccountBootstrapper(t),
+		newAccountEmailStub(t),
 		cfg,
 	)
 	state.sessions["session-1"] = entity.Session{

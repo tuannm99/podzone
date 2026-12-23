@@ -53,6 +53,7 @@ packages:
       AuthUsecase:
       TokenUsecase:
       UserUsecase:
+      AccountEmailUsecase:
 
   github.com/tuannm99/podzone/internal/auth/domain/outputport:
     config:
@@ -68,6 +69,10 @@ packages:
       RoleAssumer:
       AccountBootstrapper:
       IAMProjectionRepository:
+      EmailTokenRepository:
+      Mailer:
+      EmailLimiter:
+      BackgroundRunner:
 
   github.com/tuannm99/podzone/internal/backoffice:
     config:
@@ -82,26 +87,24 @@ packages:
     interfaces:
       StoreUsecase:
       StoreRepository:
+      StoreAccess:
 
   github.com/tuannm99/podzone/internal/backoffice/domain/catalog:
     config:
       dir: internal/backoffice/domain/catalog/mocks
     interfaces:
-      ProductSetupUsecase:
-      ProductSetupRepository:
-
-  github.com/tuannm99/podzone/internal/backoffice/domain/order:
-    config:
-      dir: internal/backoffice/domain/order/mocks
-    interfaces:
-      CustomerOrderQueryRepository:
+      ProductUsecase:
+      ProductRepository:
+      DesignRevisions:
 
   github.com/tuannm99/podzone/internal/backoffice/domain/routing:
     config:
       dir: internal/backoffice/domain/routing/mocks
     interfaces:
       OrderRoutingRepository:
+      CustomerOrderRepository:
       PartnerDirectory:
+      BuyerContactAccess:
 
   github.com/tuannm99/podzone/internal/backoffice/application/operations:
     config:

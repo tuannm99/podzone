@@ -56,8 +56,16 @@ export function storeStatusLabel(status: StoreRequestStatus): string {
     .join(' ');
 }
 
+// Only failures the backend can move back to `queued`. It always refuses
+// `failed_non_retryable`.
+const retryableStatuses: StoreRequestStatus[] = [
+  'failed',
+  'failed_retryable',
+  'pending_platform_setup',
+];
+
 export function isRetryableStatus(status: StoreRequestStatus): boolean {
-  return failedStatuses.includes(status);
+  return retryableStatuses.includes(status);
 }
 
 // Statuses where the backend may still transition the request without user

@@ -13,6 +13,7 @@ import (
 	"github.com/tuannm99/podzone/internal/auth/domain/entity"
 	"github.com/tuannm99/podzone/internal/auth/domain/inputport"
 	"github.com/tuannm99/podzone/internal/auth/domain/outputport"
+	"github.com/tuannm99/podzone/pkg/pdlog"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
@@ -23,29 +24,35 @@ import (
 type AuthServer struct {
 	pbauthv1.UnimplementedAuthServiceServer
 	authUC         inputport.AuthUsecase
+	emailUC        inputport.AccountEmailUsecase
 	sessionRep     outputport.SessionRepository
 	auditRep       outputport.AuditLogRepository
 	userRepo       outputport.UserRepository
 	jwtSecret      string
 	jwtKey         string
 	appRedirectURL string
+	logger         pdlog.Logger
 }
 
 func NewAuthServer(
 	authUC inputport.AuthUsecase,
+	emailUC inputport.AccountEmailUsecase,
 	sessionRep outputport.SessionRepository,
 	auditRep outputport.AuditLogRepository,
 	userRepo outputport.UserRepository,
 	cfg config.AuthConfig,
+	logger pdlog.Logger,
 ) *AuthServer {
 	return &AuthServer{
 		authUC:         authUC,
+		emailUC:        emailUC,
 		sessionRep:     sessionRep,
 		auditRep:       auditRep,
 		userRepo:       userRepo,
 		jwtSecret:      cfg.JWTSecret,
 		jwtKey:         cfg.JWTKey,
 		appRedirectURL: cfg.AppRedirectURL,
+		logger:         logger,
 	}
 }
 
@@ -91,14 +98,26 @@ func authStatusError(err error) error {
 	case errors.Is(err, entity.ErrUserAlreadyExists),
 		errors.Is(err, entity.ErrUsernameExisted),
 		errors.Is(err, entity.ErrEmailExisted),
+		errors.Is(err, entity.ErrInvalidUsername),
+		errors.Is(err, entity.ErrInvalidEmail),
+		errors.Is(err, entity.ErrInvalidPassword),
+		errors.Is(err, entity.ErrEmailTokenInvalid),
 		errors.Is(err, entity.ErrInvalidSessionPolicy),
 		errors.Is(err, entity.ErrInvalidUserID):
 		return status.Error(codes.InvalidArgument, err.Error())
 	case errors.Is(err, entity.ErrSessionNotFound),
 		errors.Is(err, entity.ErrSessionRevoked),
+		errors.Is(err, entity.ErrOAuthSessionExpired),
 		errors.Is(err, entity.ErrRefreshTokenInvalid),
 		errors.Is(err, entity.ErrRefreshTokenExpired):
 		return status.Error(codes.Unauthenticated, err.Error())
+	case errors.Is(err, entity.ErrMembershipNotFound),
+		errors.Is(err, entity.ErrInactiveMembership):
+		return status.Error(codes.PermissionDenied, err.Error())
+	case errors.Is(err, entity.ErrTooManyEmails):
+		return status.Error(codes.ResourceExhausted, err.Error())
+	case errors.Is(err, entity.ErrMailUnavailable):
+		return status.Error(codes.Unavailable, err.Error())
 	default:
 		return status.Error(codes.Internal, err.Error())
 	}

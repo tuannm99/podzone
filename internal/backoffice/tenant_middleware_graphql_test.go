@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -26,6 +27,7 @@ import (
 	"github.com/tuannm99/podzone/internal/backoffice/controller/graphql/resolver"
 	cataloginputmocks "github.com/tuannm99/podzone/internal/backoffice/domain/catalog/mocks"
 	routingctx "github.com/tuannm99/podzone/internal/backoffice/domain/routing"
+	"github.com/tuannm99/podzone/internal/backoffice/domain/shared"
 	storectx "github.com/tuannm99/podzone/internal/backoffice/domain/store"
 	storemocks "github.com/tuannm99/podzone/internal/backoffice/domain/store/mocks"
 	backofficemocks "github.com/tuannm99/podzone/internal/backoffice/mocks"
@@ -33,6 +35,8 @@ import (
 	"github.com/tuannm99/podzone/internal/backoffice/runtime/storeaccess"
 	"github.com/tuannm99/podzone/internal/backoffice/runtime/tenancy"
 	"github.com/tuannm99/podzone/pkg/collection"
+	"github.com/tuannm99/podzone/pkg/ddd"
+	"github.com/tuannm99/podzone/pkg/pdlog"
 	"github.com/tuannm99/podzone/pkg/toolkit"
 	"github.com/vektah/gqlparser/v2/ast"
 )
@@ -80,31 +84,24 @@ func TestTenantMiddlewareGraphQLInjectsIdentityAndChecksPermission(t *testing.T)
 			items := []routingctx.RoutedOrder{
 				{
 					ID:               "ord-1",
-					CandidateID:      "cand-1",
 					ProductTitle:     "Vintage Tee",
 					Partner:          "Print Partner A",
 					Quantity:         1,
-					Total:            "$20.00",
 					CustomerName:     "Alex",
 					Status:           routingctx.RoutedOrderStatusQueued,
 					ShipmentStatus:   routingctx.RoutedOrderShipmentStatusAwaitingLabel,
 					OperatorAssignee: "unassigned",
-					BaseCostSnapshot: "$8.00",
-					FulfillmentCost:  "$8.00",
-					ShippingCost:     "$0.00",
-					IssueCost:        "$0.00",
 					IssueResolution:  routingctx.RoutedOrderIssueResolutionMonitor,
-					RealizedMargin:   "$12.00",
 					SettlementStatus: routingctx.RoutedOrderSettlementStatusPending,
 				},
 			}
 			return collection.NewPage(items, int64(len(items)), query.Collection), nil
 		}).
 		Once()
-	productUC := cataloginputmocks.NewMockProductSetupUsecase(t)
+	productUC := cataloginputmocks.NewMockProductUsecase(t)
 
 	srv := newBackofficeGraphQLTestServer(t, authz, &resolver.Resolver{
-		ProductSetupUsecase: productUC,
+		ProductUsecase:      productUC,
 		OrderRoutingUsecase: orderUC,
 	}, bootstrapper, storeaccess.New(storeRepo))
 
@@ -157,15 +154,15 @@ func TestTenantMiddlewareGraphQLInjectsStoreScope(t *testing.T) {
 			require.Equal(t, storeID, currentStoreID)
 			require.Equal(t, storeID, query.StoreID)
 			items := []routingctx.RoutedOrder{
-				{ID: "ord-1", CandidateID: "cand-1", ProductTitle: "Vintage Tee"},
+				{ID: "ord-1", ProductTitle: "Vintage Tee"},
 			}
 			return collection.NewPage(items, int64(len(items)), query.Collection), nil
 		}).
 		Once()
-	productUC := cataloginputmocks.NewMockProductSetupUsecase(t)
+	productUC := cataloginputmocks.NewMockProductUsecase(t)
 
 	srv := newBackofficeGraphQLTestServer(t, authz, &resolver.Resolver{
-		ProductSetupUsecase: productUC,
+		ProductUsecase:      productUC,
 		OrderRoutingUsecase: orderUC,
 	}, bootstrapper, storeaccess.New(storeRepo))
 
@@ -182,7 +179,7 @@ func TestTenantMiddlewareGraphQLInjectsStoreScope(t *testing.T) {
 
 func TestTenantMiddlewareGraphQLRejectsMissingAuthorization(t *testing.T) {
 	srv := newBackofficeGraphQLTestServer(t, backofficemocks.NewMockTenantAuthorizer(t), &resolver.Resolver{
-		ProductSetupUsecase: cataloginputmocks.NewMockProductSetupUsecase(t),
+		ProductUsecase:      cataloginputmocks.NewMockProductUsecase(t),
 		OrderRoutingUsecase: operationsmocks.NewMockOrderRoutingUsecase(t),
 	}, backofficemocks.NewMockTenantBootstrapper(t), nil)
 
@@ -216,7 +213,7 @@ func TestTenantMiddlewareGraphQLRejectsPermissionDenied(t *testing.T) {
 		Once()
 	bootstrapper.EXPECT().EnsureReady(mock.Anything, "tenant-ops").Return(nil).Once()
 	srv := newBackofficeGraphQLTestServer(t, authz, &resolver.Resolver{
-		ProductSetupUsecase: cataloginputmocks.NewMockProductSetupUsecase(t),
+		ProductUsecase:      cataloginputmocks.NewMockProductUsecase(t),
 		OrderRoutingUsecase: operationsmocks.NewMockOrderRoutingUsecase(t),
 	}, bootstrapper, nil)
 
@@ -244,6 +241,26 @@ func TestGraphQLErrorReportsPermissionMappingFailure(t *testing.T) {
 	assert.Equal(t, "Query.newField", err.Extensions["field"])
 }
 
+func TestGraphQLErrorCodesOfTypedErrors(t *testing.T) {
+	for _, tt := range []struct {
+		err  error
+		code string
+	}{
+		{shared.NewFieldError("title", "title is required"), graphQLErrorCodeBadUserInput},
+		{fmt.Errorf("%w: unsupported sort", collection.ErrInvalidQuery), graphQLErrorCodeBadUserInput},
+		{&shared.ConflictError{Message: "the SKU is already used"}, graphQLErrorCodeConflict},
+		{ddd.ErrVersionConflict, graphQLErrorCodeConflict},
+		{&shared.NotFoundError{Message: "product not found"}, graphQLErrorCodeNotFound},
+		// Clients end the session on UNAUTHENTICATED, whatever a product is called.
+		{&shared.PreconditionError{Message: `product "Session tee" is not active`}, graphQLErrorCodeFailed},
+	} {
+		err := graphQLError(context.Background(), tt.err)
+		assert.Equal(t, tt.code, err.Extensions["code"], tt.err)
+	}
+	err := graphQLError(context.Background(), shared.NewFieldError("title", "title is required"))
+	assert.Equal(t, "title", err.Extensions["field"])
+}
+
 func TestTenantMiddlewareGraphQLRejectsUnknownStore(t *testing.T) {
 	tokenUC := authdomain.NewTokenUsecase(authconfig.AuthConfig{
 		JWTSecret: "secret",
@@ -264,7 +281,7 @@ func TestTenantMiddlewareGraphQLRejectsUnknownStore(t *testing.T) {
 	bootstrapper.EXPECT().EnsureReady(mock.Anything, "tenant-ops").Return(nil).Once()
 
 	srv := newBackofficeGraphQLTestServer(t, authz, &resolver.Resolver{
-		ProductSetupUsecase: cataloginputmocks.NewMockProductSetupUsecase(t),
+		ProductUsecase:      cataloginputmocks.NewMockProductUsecase(t),
 		OrderRoutingUsecase: operationsmocks.NewMockOrderRoutingUsecase(t),
 	}, bootstrapper, storeaccess.New(storeRepo))
 
@@ -296,7 +313,7 @@ func TestTenantMiddlewareGraphQLRejectsBootstrapFailure(t *testing.T) {
 	authz.EXPECT().AuthorizeTenant(mock.Anything, "session-3", "42", "tenant-ops").Return(nil).Once()
 	bootstrapper.EXPECT().EnsureReady(mock.Anything, "tenant-ops").Return(errors.New("tenant bootstrap failed")).Once()
 	srv := newBackofficeGraphQLTestServer(t, authz, &resolver.Resolver{
-		ProductSetupUsecase: cataloginputmocks.NewMockProductSetupUsecase(t),
+		ProductUsecase:      cataloginputmocks.NewMockProductUsecase(t),
 		OrderRoutingUsecase: operationsmocks.NewMockOrderRoutingUsecase(t),
 	}, bootstrapper, nil)
 
@@ -307,6 +324,36 @@ func TestTenantMiddlewareGraphQLRejectsBootstrapFailure(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &payload))
 	require.Len(t, payload.Errors, 1)
 	assert.Contains(t, payload.Errors[0].Message, "tenant bootstrap failed")
+}
+
+func TestTenantMiddlewareGraphQLRejectsTenantMismatch(t *testing.T) {
+	tokenUC := authdomain.NewTokenUsecase(authconfig.AuthConfig{
+		JWTSecret: "secret",
+		JWTKey:    "app-key",
+	})
+	token, err := tokenUC.CreateJwtTokenForSession(authentity.User{
+		Id:       42,
+		Email:    "ops@podzone.io",
+		Username: "ops",
+	}, "tenant-b", "session-3")
+	require.NoError(t, err)
+
+	// No expectations: authorization, bootstrap and resolvers must not run.
+	srv := newBackofficeGraphQLTestServer(t, backofficemocks.NewMockTenantAuthorizer(t), &resolver.Resolver{
+		ProductUsecase:      cataloginputmocks.NewMockProductUsecase(t),
+		OrderRoutingUsecase: operationsmocks.NewMockOrderRoutingUsecase(t),
+	}, backofficemocks.NewMockTenantBootstrapper(t), nil)
+
+	rec := doGraphQLRequest(t, srv, "Bearer "+token, map[string]string{
+		"X-Tenant-ID": "tenant-a",
+	})
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	var payload graphQLResponse
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &payload))
+	require.Len(t, payload.Errors, 1)
+	assert.Equal(t, graphQLErrorCodeTenantMismatch, payload.Errors[0].Extensions["code"])
+	assert.Empty(t, payload.Data.RoutedOrders.Items)
 }
 
 func newBackofficeGraphQLTestServer(
@@ -329,7 +376,7 @@ func newBackofficeGraphQLTestServer(
 			JWTSecret: "secret",
 			JWTKey:    "app-key",
 		},
-	}, authz, tenancy.New(bootstrapper, storeAccess, nil)))
+	}, authz, tenancy.New(bootstrapper, storeAccess, nil), pdlog.NopLogger{}))
 	return srv
 }
 

@@ -2,7 +2,9 @@ package backoffice
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -10,6 +12,7 @@ import (
 	pbauthv1 "github.com/tuannm99/podzone/pkg/api/proto/auth/v1"
 	pbiamv1 "github.com/tuannm99/podzone/pkg/api/proto/iam/v1"
 	"github.com/tuannm99/podzone/pkg/pdlog"
+	"github.com/tuannm99/podzone/pkg/toolkit"
 	"go.uber.org/fx"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -59,7 +62,7 @@ type authClientParams struct {
 	Config    boconfig.Config
 }
 
-func NewTenantAuthorizer(p authClientParams) (TenantAuthorizer, error) {
+func NewTenantAuthorizer(p authClientParams) (*authTenantAuthorizer, error) {
 	authAddr := p.Config.Auth.GRPCHost + ":" + p.Config.Auth.GRPCPort
 	authConn, err := grpc.NewClient(
 		authAddr,
@@ -99,8 +102,13 @@ func NewTenantAuthorizer(p authClientParams) (TenantAuthorizer, error) {
 
 func (a *authTenantAuthorizer) AuthorizeTenant(ctx context.Context, sessionID, userID, tenantID string) error {
 	sessionResp, err := a.authClient.GetSession(ctx, &pbauthv1.GetSessionRequest{SessionId: sessionID})
+	if code := status.Code(err); code == codes.NotFound || code == codes.Unauthenticated {
+		return fmt.Errorf("session not found")
+	}
 	if err != nil {
-		return mapAuthzError("session validation failed", err)
+		// Not an UNAUTHENTICATED answer: clients end the session on that one, and
+		// an outage of auth says nothing about the session.
+		return mapAuthzError("auth service check failed", err)
 	}
 	session := sessionResp.GetSession()
 	if session == nil {
@@ -163,6 +171,75 @@ func (a *authTenantAuthorizer) RequirePermission(
 		return &PermissionDeniedError{Permission: permission, Resource: resource}
 	}
 	return nil
+}
+
+// maxResourcesPerCheck is IAM's limit for one CheckPermissionForResources.
+const maxResourcesPerCheck = 500
+
+// ReadableStoreIDs keeps the stores that RequirePermission would let the current
+// user read.
+func (a *authTenantAuthorizer) ReadableStoreIDs(ctx context.Context, storeIDs []string) ([]string, error) {
+	tenantID, err := toolkit.GetTenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	userID, err := toolkit.GetUserID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	userIDNum, err := parseUserID(userID)
+	if err != nil {
+		return nil, err
+	}
+
+	readable := make([]string, 0, len(storeIDs))
+	for chunk := range slices.Chunk(storeIDs, maxResourcesPerCheck) {
+		storeByResource := make(map[string]string, len(chunk))
+		resources := make([]string, 0, len(chunk))
+		for _, storeID := range chunk {
+			resource := storeResource(tenantID, storeID)
+			storeByResource[resource] = storeID
+			resources = append(resources, resource)
+		}
+		resp, err := a.iamClient.CheckPermissionForResources(ctx, &pbiamv1.CheckPermissionForResourcesRequest{
+			TenantId:   tenantID,
+			UserId:     userIDNum,
+			Permission: "store:read",
+			Resources:  resources,
+		})
+		if err != nil {
+			return nil, mapAuthzError("store access check failed", err)
+		}
+		for _, resource := range resp.GetAllowedResources() {
+			if storeID, ok := storeByResource[resource]; ok {
+				readable = append(readable, storeID)
+			}
+		}
+	}
+	return readable, nil
+}
+
+// CanSeeBuyerContact lets those see a buyer's email, phone and address who may
+// change orders of the store.
+func (a *authTenantAuthorizer) CanSeeBuyerContact(ctx context.Context, storeID string) (bool, error) {
+	tenantID, err := toolkit.GetTenantID(ctx)
+	if err != nil {
+		return false, err
+	}
+	userID, err := toolkit.GetUserID(ctx)
+	if err != nil {
+		return false, err
+	}
+	err = a.RequirePermission(ctx, userID, tenantID, "store:update", storeResource(tenantID, storeID))
+	var denied *PermissionDeniedError
+	if errors.As(err, &denied) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func storeResource(tenantID, storeID string) string {
+	return "podzone:tenant/" + strings.TrimSpace(tenantID) + "/store/" + strings.TrimSpace(storeID)
 }
 
 func parseUserID(userID string) (uint64, error) {

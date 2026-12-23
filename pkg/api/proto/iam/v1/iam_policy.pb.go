@@ -5426,6 +5426,120 @@ func (x *CheckPermissionResponse) GetAllowed() bool {
 	return false
 }
 
+type CheckPermissionForResourcesRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	TenantId   string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	UserId     uint64                 `protobuf:"varint,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Permission string                 `protobuf:"bytes,3,opt,name=permission,proto3" json:"permission,omitempty"`
+	// At most 500.
+	Resources     []string `protobuf:"bytes,4,rep,name=resources,proto3" json:"resources,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckPermissionForResourcesRequest) Reset() {
+	*x = CheckPermissionForResourcesRequest{}
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[99]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckPermissionForResourcesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckPermissionForResourcesRequest) ProtoMessage() {}
+
+func (x *CheckPermissionForResourcesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[99]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckPermissionForResourcesRequest.ProtoReflect.Descriptor instead.
+func (*CheckPermissionForResourcesRequest) Descriptor() ([]byte, []int) {
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{99}
+}
+
+func (x *CheckPermissionForResourcesRequest) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *CheckPermissionForResourcesRequest) GetUserId() uint64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *CheckPermissionForResourcesRequest) GetPermission() string {
+	if x != nil {
+		return x.Permission
+	}
+	return ""
+}
+
+func (x *CheckPermissionForResourcesRequest) GetResources() []string {
+	if x != nil {
+		return x.Resources
+	}
+	return nil
+}
+
+type CheckPermissionForResourcesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The requested resources that are allowed, in request order.
+	AllowedResources []string `protobuf:"bytes,1,rep,name=allowed_resources,json=allowedResources,proto3" json:"allowed_resources,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *CheckPermissionForResourcesResponse) Reset() {
+	*x = CheckPermissionForResourcesResponse{}
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[100]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckPermissionForResourcesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckPermissionForResourcesResponse) ProtoMessage() {}
+
+func (x *CheckPermissionForResourcesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[100]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckPermissionForResourcesResponse.ProtoReflect.Descriptor instead.
+func (*CheckPermissionForResourcesResponse) Descriptor() ([]byte, []int) {
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{100}
+}
+
+func (x *CheckPermissionForResourcesResponse) GetAllowedResources() []string {
+	if x != nil {
+		return x.AllowedResources
+	}
+	return nil
+}
+
 type ListTenantUserPoliciesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TenantId      string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
@@ -5437,7 +5551,7 @@ type ListTenantUserPoliciesRequest struct {
 
 func (x *ListTenantUserPoliciesRequest) Reset() {
 	*x = ListTenantUserPoliciesRequest{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[99]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5449,7 +5563,7 @@ func (x *ListTenantUserPoliciesRequest) String() string {
 func (*ListTenantUserPoliciesRequest) ProtoMessage() {}
 
 func (x *ListTenantUserPoliciesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[99]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5462,7 +5576,7 @@ func (x *ListTenantUserPoliciesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTenantUserPoliciesRequest.ProtoReflect.Descriptor instead.
 func (*ListTenantUserPoliciesRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{99}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *ListTenantUserPoliciesRequest) GetTenantId() string {
@@ -5496,7 +5610,7 @@ type ListTenantUserPoliciesResponse struct {
 
 func (x *ListTenantUserPoliciesResponse) Reset() {
 	*x = ListTenantUserPoliciesResponse{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[100]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5508,7 +5622,7 @@ func (x *ListTenantUserPoliciesResponse) String() string {
 func (*ListTenantUserPoliciesResponse) ProtoMessage() {}
 
 func (x *ListTenantUserPoliciesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[100]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5521,7 +5635,7 @@ func (x *ListTenantUserPoliciesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTenantUserPoliciesResponse.ProtoReflect.Descriptor instead.
 func (*ListTenantUserPoliciesResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{100}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *ListTenantUserPoliciesResponse) GetPolicies() []*Policy {
@@ -5551,7 +5665,7 @@ type PutTenantUserInlinePolicyRequest struct {
 
 func (x *PutTenantUserInlinePolicyRequest) Reset() {
 	*x = PutTenantUserInlinePolicyRequest{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[101]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5563,7 +5677,7 @@ func (x *PutTenantUserInlinePolicyRequest) String() string {
 func (*PutTenantUserInlinePolicyRequest) ProtoMessage() {}
 
 func (x *PutTenantUserInlinePolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[101]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5576,7 +5690,7 @@ func (x *PutTenantUserInlinePolicyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutTenantUserInlinePolicyRequest.ProtoReflect.Descriptor instead.
 func (*PutTenantUserInlinePolicyRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{101}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *PutTenantUserInlinePolicyRequest) GetTenantId() string {
@@ -5622,7 +5736,7 @@ type PutTenantUserInlinePolicyResponse struct {
 
 func (x *PutTenantUserInlinePolicyResponse) Reset() {
 	*x = PutTenantUserInlinePolicyResponse{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[102]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5634,7 +5748,7 @@ func (x *PutTenantUserInlinePolicyResponse) String() string {
 func (*PutTenantUserInlinePolicyResponse) ProtoMessage() {}
 
 func (x *PutTenantUserInlinePolicyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[102]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5647,7 +5761,7 @@ func (x *PutTenantUserInlinePolicyResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use PutTenantUserInlinePolicyResponse.ProtoReflect.Descriptor instead.
 func (*PutTenantUserInlinePolicyResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{102}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{104}
 }
 
 type GetTenantUserInlinePolicyRequest struct {
@@ -5661,7 +5775,7 @@ type GetTenantUserInlinePolicyRequest struct {
 
 func (x *GetTenantUserInlinePolicyRequest) Reset() {
 	*x = GetTenantUserInlinePolicyRequest{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[103]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5673,7 +5787,7 @@ func (x *GetTenantUserInlinePolicyRequest) String() string {
 func (*GetTenantUserInlinePolicyRequest) ProtoMessage() {}
 
 func (x *GetTenantUserInlinePolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[103]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5686,7 +5800,7 @@ func (x *GetTenantUserInlinePolicyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTenantUserInlinePolicyRequest.ProtoReflect.Descriptor instead.
 func (*GetTenantUserInlinePolicyRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{103}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *GetTenantUserInlinePolicyRequest) GetTenantId() string {
@@ -5719,7 +5833,7 @@ type GetTenantUserInlinePolicyResponse struct {
 
 func (x *GetTenantUserInlinePolicyResponse) Reset() {
 	*x = GetTenantUserInlinePolicyResponse{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[104]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5731,7 +5845,7 @@ func (x *GetTenantUserInlinePolicyResponse) String() string {
 func (*GetTenantUserInlinePolicyResponse) ProtoMessage() {}
 
 func (x *GetTenantUserInlinePolicyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[104]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5744,7 +5858,7 @@ func (x *GetTenantUserInlinePolicyResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use GetTenantUserInlinePolicyResponse.ProtoReflect.Descriptor instead.
 func (*GetTenantUserInlinePolicyResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{104}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *GetTenantUserInlinePolicyResponse) GetPolicy() *UserInlinePolicy {
@@ -5765,7 +5879,7 @@ type ListTenantUserInlinePoliciesRequest struct {
 
 func (x *ListTenantUserInlinePoliciesRequest) Reset() {
 	*x = ListTenantUserInlinePoliciesRequest{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[105]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5777,7 +5891,7 @@ func (x *ListTenantUserInlinePoliciesRequest) String() string {
 func (*ListTenantUserInlinePoliciesRequest) ProtoMessage() {}
 
 func (x *ListTenantUserInlinePoliciesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[105]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5790,7 +5904,7 @@ func (x *ListTenantUserInlinePoliciesRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use ListTenantUserInlinePoliciesRequest.ProtoReflect.Descriptor instead.
 func (*ListTenantUserInlinePoliciesRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{105}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *ListTenantUserInlinePoliciesRequest) GetTenantId() string {
@@ -5824,7 +5938,7 @@ type ListTenantUserInlinePoliciesResponse struct {
 
 func (x *ListTenantUserInlinePoliciesResponse) Reset() {
 	*x = ListTenantUserInlinePoliciesResponse{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[106]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5836,7 +5950,7 @@ func (x *ListTenantUserInlinePoliciesResponse) String() string {
 func (*ListTenantUserInlinePoliciesResponse) ProtoMessage() {}
 
 func (x *ListTenantUserInlinePoliciesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[106]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5849,7 +5963,7 @@ func (x *ListTenantUserInlinePoliciesResponse) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use ListTenantUserInlinePoliciesResponse.ProtoReflect.Descriptor instead.
 func (*ListTenantUserInlinePoliciesResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{106}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *ListTenantUserInlinePoliciesResponse) GetPolicies() []*UserInlinePolicy {
@@ -5877,7 +5991,7 @@ type DeleteTenantUserInlinePolicyRequest struct {
 
 func (x *DeleteTenantUserInlinePolicyRequest) Reset() {
 	*x = DeleteTenantUserInlinePolicyRequest{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[107]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5889,7 +6003,7 @@ func (x *DeleteTenantUserInlinePolicyRequest) String() string {
 func (*DeleteTenantUserInlinePolicyRequest) ProtoMessage() {}
 
 func (x *DeleteTenantUserInlinePolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[107]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5902,7 +6016,7 @@ func (x *DeleteTenantUserInlinePolicyRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use DeleteTenantUserInlinePolicyRequest.ProtoReflect.Descriptor instead.
 func (*DeleteTenantUserInlinePolicyRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{107}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *DeleteTenantUserInlinePolicyRequest) GetTenantId() string {
@@ -5934,7 +6048,7 @@ type DeleteTenantUserInlinePolicyResponse struct {
 
 func (x *DeleteTenantUserInlinePolicyResponse) Reset() {
 	*x = DeleteTenantUserInlinePolicyResponse{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[108]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5946,7 +6060,7 @@ func (x *DeleteTenantUserInlinePolicyResponse) String() string {
 func (*DeleteTenantUserInlinePolicyResponse) ProtoMessage() {}
 
 func (x *DeleteTenantUserInlinePolicyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[108]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5959,7 +6073,7 @@ func (x *DeleteTenantUserInlinePolicyResponse) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use DeleteTenantUserInlinePolicyResponse.ProtoReflect.Descriptor instead.
 func (*DeleteTenantUserInlinePolicyResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{108}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{110}
 }
 
 type AttachTenantUserPolicyRequest struct {
@@ -5973,7 +6087,7 @@ type AttachTenantUserPolicyRequest struct {
 
 func (x *AttachTenantUserPolicyRequest) Reset() {
 	*x = AttachTenantUserPolicyRequest{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[109]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5985,7 +6099,7 @@ func (x *AttachTenantUserPolicyRequest) String() string {
 func (*AttachTenantUserPolicyRequest) ProtoMessage() {}
 
 func (x *AttachTenantUserPolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[109]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5998,7 +6112,7 @@ func (x *AttachTenantUserPolicyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachTenantUserPolicyRequest.ProtoReflect.Descriptor instead.
 func (*AttachTenantUserPolicyRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{109}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{111}
 }
 
 func (x *AttachTenantUserPolicyRequest) GetTenantId() string {
@@ -6030,7 +6144,7 @@ type AttachTenantUserPolicyResponse struct {
 
 func (x *AttachTenantUserPolicyResponse) Reset() {
 	*x = AttachTenantUserPolicyResponse{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[110]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6042,7 +6156,7 @@ func (x *AttachTenantUserPolicyResponse) String() string {
 func (*AttachTenantUserPolicyResponse) ProtoMessage() {}
 
 func (x *AttachTenantUserPolicyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[110]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6055,7 +6169,7 @@ func (x *AttachTenantUserPolicyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachTenantUserPolicyResponse.ProtoReflect.Descriptor instead.
 func (*AttachTenantUserPolicyResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{110}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{112}
 }
 
 type DetachTenantUserPolicyRequest struct {
@@ -6069,7 +6183,7 @@ type DetachTenantUserPolicyRequest struct {
 
 func (x *DetachTenantUserPolicyRequest) Reset() {
 	*x = DetachTenantUserPolicyRequest{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[111]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6081,7 +6195,7 @@ func (x *DetachTenantUserPolicyRequest) String() string {
 func (*DetachTenantUserPolicyRequest) ProtoMessage() {}
 
 func (x *DetachTenantUserPolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[111]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6094,7 +6208,7 @@ func (x *DetachTenantUserPolicyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DetachTenantUserPolicyRequest.ProtoReflect.Descriptor instead.
 func (*DetachTenantUserPolicyRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{111}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *DetachTenantUserPolicyRequest) GetTenantId() string {
@@ -6126,7 +6240,7 @@ type DetachTenantUserPolicyResponse struct {
 
 func (x *DetachTenantUserPolicyResponse) Reset() {
 	*x = DetachTenantUserPolicyResponse{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[112]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6138,7 +6252,7 @@ func (x *DetachTenantUserPolicyResponse) String() string {
 func (*DetachTenantUserPolicyResponse) ProtoMessage() {}
 
 func (x *DetachTenantUserPolicyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[112]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6151,7 +6265,7 @@ func (x *DetachTenantUserPolicyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DetachTenantUserPolicyResponse.ProtoReflect.Descriptor instead.
 func (*DetachTenantUserPolicyResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{112}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{114}
 }
 
 type PutTenantUserPermissionBoundaryRequest struct {
@@ -6165,7 +6279,7 @@ type PutTenantUserPermissionBoundaryRequest struct {
 
 func (x *PutTenantUserPermissionBoundaryRequest) Reset() {
 	*x = PutTenantUserPermissionBoundaryRequest{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[113]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6177,7 +6291,7 @@ func (x *PutTenantUserPermissionBoundaryRequest) String() string {
 func (*PutTenantUserPermissionBoundaryRequest) ProtoMessage() {}
 
 func (x *PutTenantUserPermissionBoundaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[113]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6190,7 +6304,7 @@ func (x *PutTenantUserPermissionBoundaryRequest) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use PutTenantUserPermissionBoundaryRequest.ProtoReflect.Descriptor instead.
 func (*PutTenantUserPermissionBoundaryRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{113}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *PutTenantUserPermissionBoundaryRequest) GetTenantId() string {
@@ -6222,7 +6336,7 @@ type PutTenantUserPermissionBoundaryResponse struct {
 
 func (x *PutTenantUserPermissionBoundaryResponse) Reset() {
 	*x = PutTenantUserPermissionBoundaryResponse{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[114]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6234,7 +6348,7 @@ func (x *PutTenantUserPermissionBoundaryResponse) String() string {
 func (*PutTenantUserPermissionBoundaryResponse) ProtoMessage() {}
 
 func (x *PutTenantUserPermissionBoundaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[114]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6247,7 +6361,7 @@ func (x *PutTenantUserPermissionBoundaryResponse) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use PutTenantUserPermissionBoundaryResponse.ProtoReflect.Descriptor instead.
 func (*PutTenantUserPermissionBoundaryResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{114}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{116}
 }
 
 type GetTenantUserPermissionBoundaryRequest struct {
@@ -6260,7 +6374,7 @@ type GetTenantUserPermissionBoundaryRequest struct {
 
 func (x *GetTenantUserPermissionBoundaryRequest) Reset() {
 	*x = GetTenantUserPermissionBoundaryRequest{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[115]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6272,7 +6386,7 @@ func (x *GetTenantUserPermissionBoundaryRequest) String() string {
 func (*GetTenantUserPermissionBoundaryRequest) ProtoMessage() {}
 
 func (x *GetTenantUserPermissionBoundaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[115]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6285,7 +6399,7 @@ func (x *GetTenantUserPermissionBoundaryRequest) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use GetTenantUserPermissionBoundaryRequest.ProtoReflect.Descriptor instead.
 func (*GetTenantUserPermissionBoundaryRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{115}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{117}
 }
 
 func (x *GetTenantUserPermissionBoundaryRequest) GetTenantId() string {
@@ -6311,7 +6425,7 @@ type GetTenantUserPermissionBoundaryResponse struct {
 
 func (x *GetTenantUserPermissionBoundaryResponse) Reset() {
 	*x = GetTenantUserPermissionBoundaryResponse{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[116]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6323,7 +6437,7 @@ func (x *GetTenantUserPermissionBoundaryResponse) String() string {
 func (*GetTenantUserPermissionBoundaryResponse) ProtoMessage() {}
 
 func (x *GetTenantUserPermissionBoundaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[116]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6336,7 +6450,7 @@ func (x *GetTenantUserPermissionBoundaryResponse) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use GetTenantUserPermissionBoundaryResponse.ProtoReflect.Descriptor instead.
 func (*GetTenantUserPermissionBoundaryResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{116}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *GetTenantUserPermissionBoundaryResponse) GetBoundary() *PermissionBoundary {
@@ -6356,7 +6470,7 @@ type DeleteTenantUserPermissionBoundaryRequest struct {
 
 func (x *DeleteTenantUserPermissionBoundaryRequest) Reset() {
 	*x = DeleteTenantUserPermissionBoundaryRequest{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[117]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6368,7 +6482,7 @@ func (x *DeleteTenantUserPermissionBoundaryRequest) String() string {
 func (*DeleteTenantUserPermissionBoundaryRequest) ProtoMessage() {}
 
 func (x *DeleteTenantUserPermissionBoundaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[117]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6381,7 +6495,7 @@ func (x *DeleteTenantUserPermissionBoundaryRequest) ProtoReflect() protoreflect.
 
 // Deprecated: Use DeleteTenantUserPermissionBoundaryRequest.ProtoReflect.Descriptor instead.
 func (*DeleteTenantUserPermissionBoundaryRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{117}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{119}
 }
 
 func (x *DeleteTenantUserPermissionBoundaryRequest) GetTenantId() string {
@@ -6406,7 +6520,7 @@ type DeleteTenantUserPermissionBoundaryResponse struct {
 
 func (x *DeleteTenantUserPermissionBoundaryResponse) Reset() {
 	*x = DeleteTenantUserPermissionBoundaryResponse{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[118]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6418,7 +6532,7 @@ func (x *DeleteTenantUserPermissionBoundaryResponse) String() string {
 func (*DeleteTenantUserPermissionBoundaryResponse) ProtoMessage() {}
 
 func (x *DeleteTenantUserPermissionBoundaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[118]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6431,7 +6545,7 @@ func (x *DeleteTenantUserPermissionBoundaryResponse) ProtoReflect() protoreflect
 
 // Deprecated: Use DeleteTenantUserPermissionBoundaryResponse.ProtoReflect.Descriptor instead.
 func (*DeleteTenantUserPermissionBoundaryResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{118}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{120}
 }
 
 type PutRolePermissionBoundaryRequest struct {
@@ -6444,7 +6558,7 @@ type PutRolePermissionBoundaryRequest struct {
 
 func (x *PutRolePermissionBoundaryRequest) Reset() {
 	*x = PutRolePermissionBoundaryRequest{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[119]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6456,7 +6570,7 @@ func (x *PutRolePermissionBoundaryRequest) String() string {
 func (*PutRolePermissionBoundaryRequest) ProtoMessage() {}
 
 func (x *PutRolePermissionBoundaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[119]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6469,7 +6583,7 @@ func (x *PutRolePermissionBoundaryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutRolePermissionBoundaryRequest.ProtoReflect.Descriptor instead.
 func (*PutRolePermissionBoundaryRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{119}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *PutRolePermissionBoundaryRequest) GetRoleName() string {
@@ -6494,7 +6608,7 @@ type PutRolePermissionBoundaryResponse struct {
 
 func (x *PutRolePermissionBoundaryResponse) Reset() {
 	*x = PutRolePermissionBoundaryResponse{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[120]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6506,7 +6620,7 @@ func (x *PutRolePermissionBoundaryResponse) String() string {
 func (*PutRolePermissionBoundaryResponse) ProtoMessage() {}
 
 func (x *PutRolePermissionBoundaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[120]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6519,7 +6633,7 @@ func (x *PutRolePermissionBoundaryResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use PutRolePermissionBoundaryResponse.ProtoReflect.Descriptor instead.
 func (*PutRolePermissionBoundaryResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{120}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{122}
 }
 
 type GetRolePermissionBoundaryRequest struct {
@@ -6531,7 +6645,7 @@ type GetRolePermissionBoundaryRequest struct {
 
 func (x *GetRolePermissionBoundaryRequest) Reset() {
 	*x = GetRolePermissionBoundaryRequest{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[121]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6543,7 +6657,7 @@ func (x *GetRolePermissionBoundaryRequest) String() string {
 func (*GetRolePermissionBoundaryRequest) ProtoMessage() {}
 
 func (x *GetRolePermissionBoundaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[121]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6556,7 +6670,7 @@ func (x *GetRolePermissionBoundaryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRolePermissionBoundaryRequest.ProtoReflect.Descriptor instead.
 func (*GetRolePermissionBoundaryRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{121}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *GetRolePermissionBoundaryRequest) GetRoleName() string {
@@ -6575,7 +6689,7 @@ type GetRolePermissionBoundaryResponse struct {
 
 func (x *GetRolePermissionBoundaryResponse) Reset() {
 	*x = GetRolePermissionBoundaryResponse{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[122]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6587,7 +6701,7 @@ func (x *GetRolePermissionBoundaryResponse) String() string {
 func (*GetRolePermissionBoundaryResponse) ProtoMessage() {}
 
 func (x *GetRolePermissionBoundaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[122]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6600,7 +6714,7 @@ func (x *GetRolePermissionBoundaryResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use GetRolePermissionBoundaryResponse.ProtoReflect.Descriptor instead.
 func (*GetRolePermissionBoundaryResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{122}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{124}
 }
 
 func (x *GetRolePermissionBoundaryResponse) GetBoundary() *RolePermissionBoundary {
@@ -6619,7 +6733,7 @@ type DeleteRolePermissionBoundaryRequest struct {
 
 func (x *DeleteRolePermissionBoundaryRequest) Reset() {
 	*x = DeleteRolePermissionBoundaryRequest{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[123]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6631,7 +6745,7 @@ func (x *DeleteRolePermissionBoundaryRequest) String() string {
 func (*DeleteRolePermissionBoundaryRequest) ProtoMessage() {}
 
 func (x *DeleteRolePermissionBoundaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[123]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6644,7 +6758,7 @@ func (x *DeleteRolePermissionBoundaryRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use DeleteRolePermissionBoundaryRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRolePermissionBoundaryRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{123}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *DeleteRolePermissionBoundaryRequest) GetRoleName() string {
@@ -6662,7 +6776,7 @@ type DeleteRolePermissionBoundaryResponse struct {
 
 func (x *DeleteRolePermissionBoundaryResponse) Reset() {
 	*x = DeleteRolePermissionBoundaryResponse{}
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[124]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6674,7 +6788,7 @@ func (x *DeleteRolePermissionBoundaryResponse) String() string {
 func (*DeleteRolePermissionBoundaryResponse) ProtoMessage() {}
 
 func (x *DeleteRolePermissionBoundaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_policy_proto_msgTypes[124]
+	mi := &file_iam_v1_iam_policy_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6687,7 +6801,7 @@ func (x *DeleteRolePermissionBoundaryResponse) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use DeleteRolePermissionBoundaryResponse.ProtoReflect.Descriptor instead.
 func (*DeleteRolePermissionBoundaryResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{124}
+	return file_iam_v1_iam_policy_proto_rawDescGZIP(), []int{126}
 }
 
 var File_iam_v1_iam_policy_proto protoreflect.FileDescriptor
@@ -7103,7 +7217,16 @@ const file_iam_v1_iam_policy_proto_rawDesc = "" +
 	"permission\x18\x02 \x01(\tR\n" +
 	"permission\"3\n" +
 	"\x17CheckPermissionResponse\x12\x18\n" +
-	"\aallowed\x18\x01 \x01(\bR\aallowed\"\x90\x01\n" +
+	"\aallowed\x18\x01 \x01(\bR\aallowed\"\x98\x01\n" +
+	"\"CheckPermissionForResourcesRequest\x12\x1b\n" +
+	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\x04R\x06userId\x12\x1e\n" +
+	"\n" +
+	"permission\x18\x03 \x01(\tR\n" +
+	"permission\x12\x1c\n" +
+	"\tresources\x18\x04 \x03(\tR\tresources\"R\n" +
+	"#CheckPermissionForResourcesResponse\x12+\n" +
+	"\x11allowed_resources\x18\x01 \x03(\tR\x10allowedResources\"\x90\x01\n" +
 	"\x1dListTenantUserPoliciesRequest\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\x04R\x06userId\x129\n" +
@@ -7194,7 +7317,7 @@ func file_iam_v1_iam_policy_proto_rawDescGZIP() []byte {
 	return file_iam_v1_iam_policy_proto_rawDescData
 }
 
-var file_iam_v1_iam_policy_proto_msgTypes = make([]protoimpl.MessageInfo, 125)
+var file_iam_v1_iam_policy_proto_msgTypes = make([]protoimpl.MessageInfo, 127)
 var file_iam_v1_iam_policy_proto_goTypes = []any{
 	(*PlatformRoleMembership)(nil),                       // 0: iam.PlatformRoleMembership
 	(*Permission)(nil),                                   // 1: iam.Permission
@@ -7295,96 +7418,98 @@ var file_iam_v1_iam_policy_proto_goTypes = []any{
 	(*CheckPermissionRequest)(nil),                       // 96: iam.CheckPermissionRequest
 	(*CheckPlatformPermissionRequest)(nil),               // 97: iam.CheckPlatformPermissionRequest
 	(*CheckPermissionResponse)(nil),                      // 98: iam.CheckPermissionResponse
-	(*ListTenantUserPoliciesRequest)(nil),                // 99: iam.ListTenantUserPoliciesRequest
-	(*ListTenantUserPoliciesResponse)(nil),               // 100: iam.ListTenantUserPoliciesResponse
-	(*PutTenantUserInlinePolicyRequest)(nil),             // 101: iam.PutTenantUserInlinePolicyRequest
-	(*PutTenantUserInlinePolicyResponse)(nil),            // 102: iam.PutTenantUserInlinePolicyResponse
-	(*GetTenantUserInlinePolicyRequest)(nil),             // 103: iam.GetTenantUserInlinePolicyRequest
-	(*GetTenantUserInlinePolicyResponse)(nil),            // 104: iam.GetTenantUserInlinePolicyResponse
-	(*ListTenantUserInlinePoliciesRequest)(nil),          // 105: iam.ListTenantUserInlinePoliciesRequest
-	(*ListTenantUserInlinePoliciesResponse)(nil),         // 106: iam.ListTenantUserInlinePoliciesResponse
-	(*DeleteTenantUserInlinePolicyRequest)(nil),          // 107: iam.DeleteTenantUserInlinePolicyRequest
-	(*DeleteTenantUserInlinePolicyResponse)(nil),         // 108: iam.DeleteTenantUserInlinePolicyResponse
-	(*AttachTenantUserPolicyRequest)(nil),                // 109: iam.AttachTenantUserPolicyRequest
-	(*AttachTenantUserPolicyResponse)(nil),               // 110: iam.AttachTenantUserPolicyResponse
-	(*DetachTenantUserPolicyRequest)(nil),                // 111: iam.DetachTenantUserPolicyRequest
-	(*DetachTenantUserPolicyResponse)(nil),               // 112: iam.DetachTenantUserPolicyResponse
-	(*PutTenantUserPermissionBoundaryRequest)(nil),       // 113: iam.PutTenantUserPermissionBoundaryRequest
-	(*PutTenantUserPermissionBoundaryResponse)(nil),      // 114: iam.PutTenantUserPermissionBoundaryResponse
-	(*GetTenantUserPermissionBoundaryRequest)(nil),       // 115: iam.GetTenantUserPermissionBoundaryRequest
-	(*GetTenantUserPermissionBoundaryResponse)(nil),      // 116: iam.GetTenantUserPermissionBoundaryResponse
-	(*DeleteTenantUserPermissionBoundaryRequest)(nil),    // 117: iam.DeleteTenantUserPermissionBoundaryRequest
-	(*DeleteTenantUserPermissionBoundaryResponse)(nil),   // 118: iam.DeleteTenantUserPermissionBoundaryResponse
-	(*PutRolePermissionBoundaryRequest)(nil),             // 119: iam.PutRolePermissionBoundaryRequest
-	(*PutRolePermissionBoundaryResponse)(nil),            // 120: iam.PutRolePermissionBoundaryResponse
-	(*GetRolePermissionBoundaryRequest)(nil),             // 121: iam.GetRolePermissionBoundaryRequest
-	(*GetRolePermissionBoundaryResponse)(nil),            // 122: iam.GetRolePermissionBoundaryResponse
-	(*DeleteRolePermissionBoundaryRequest)(nil),          // 123: iam.DeleteRolePermissionBoundaryRequest
-	(*DeleteRolePermissionBoundaryResponse)(nil),         // 124: iam.DeleteRolePermissionBoundaryResponse
-	(*v1.CollectionRequest)(nil),                         // 125: common.CollectionRequest
-	(*v1.PageInfo)(nil),                                  // 126: common.PageInfo
-	(*v1.PolicyStatement)(nil),                           // 127: common.PolicyStatement
+	(*CheckPermissionForResourcesRequest)(nil),           // 99: iam.CheckPermissionForResourcesRequest
+	(*CheckPermissionForResourcesResponse)(nil),          // 100: iam.CheckPermissionForResourcesResponse
+	(*ListTenantUserPoliciesRequest)(nil),                // 101: iam.ListTenantUserPoliciesRequest
+	(*ListTenantUserPoliciesResponse)(nil),               // 102: iam.ListTenantUserPoliciesResponse
+	(*PutTenantUserInlinePolicyRequest)(nil),             // 103: iam.PutTenantUserInlinePolicyRequest
+	(*PutTenantUserInlinePolicyResponse)(nil),            // 104: iam.PutTenantUserInlinePolicyResponse
+	(*GetTenantUserInlinePolicyRequest)(nil),             // 105: iam.GetTenantUserInlinePolicyRequest
+	(*GetTenantUserInlinePolicyResponse)(nil),            // 106: iam.GetTenantUserInlinePolicyResponse
+	(*ListTenantUserInlinePoliciesRequest)(nil),          // 107: iam.ListTenantUserInlinePoliciesRequest
+	(*ListTenantUserInlinePoliciesResponse)(nil),         // 108: iam.ListTenantUserInlinePoliciesResponse
+	(*DeleteTenantUserInlinePolicyRequest)(nil),          // 109: iam.DeleteTenantUserInlinePolicyRequest
+	(*DeleteTenantUserInlinePolicyResponse)(nil),         // 110: iam.DeleteTenantUserInlinePolicyResponse
+	(*AttachTenantUserPolicyRequest)(nil),                // 111: iam.AttachTenantUserPolicyRequest
+	(*AttachTenantUserPolicyResponse)(nil),               // 112: iam.AttachTenantUserPolicyResponse
+	(*DetachTenantUserPolicyRequest)(nil),                // 113: iam.DetachTenantUserPolicyRequest
+	(*DetachTenantUserPolicyResponse)(nil),               // 114: iam.DetachTenantUserPolicyResponse
+	(*PutTenantUserPermissionBoundaryRequest)(nil),       // 115: iam.PutTenantUserPermissionBoundaryRequest
+	(*PutTenantUserPermissionBoundaryResponse)(nil),      // 116: iam.PutTenantUserPermissionBoundaryResponse
+	(*GetTenantUserPermissionBoundaryRequest)(nil),       // 117: iam.GetTenantUserPermissionBoundaryRequest
+	(*GetTenantUserPermissionBoundaryResponse)(nil),      // 118: iam.GetTenantUserPermissionBoundaryResponse
+	(*DeleteTenantUserPermissionBoundaryRequest)(nil),    // 119: iam.DeleteTenantUserPermissionBoundaryRequest
+	(*DeleteTenantUserPermissionBoundaryResponse)(nil),   // 120: iam.DeleteTenantUserPermissionBoundaryResponse
+	(*PutRolePermissionBoundaryRequest)(nil),             // 121: iam.PutRolePermissionBoundaryRequest
+	(*PutRolePermissionBoundaryResponse)(nil),            // 122: iam.PutRolePermissionBoundaryResponse
+	(*GetRolePermissionBoundaryRequest)(nil),             // 123: iam.GetRolePermissionBoundaryRequest
+	(*GetRolePermissionBoundaryResponse)(nil),            // 124: iam.GetRolePermissionBoundaryResponse
+	(*DeleteRolePermissionBoundaryRequest)(nil),          // 125: iam.DeleteRolePermissionBoundaryRequest
+	(*DeleteRolePermissionBoundaryResponse)(nil),         // 126: iam.DeleteRolePermissionBoundaryResponse
+	(*v1.CollectionRequest)(nil),                         // 127: common.CollectionRequest
+	(*v1.PageInfo)(nil),                                  // 128: common.PageInfo
+	(*v1.PolicyStatement)(nil),                           // 129: common.PolicyStatement
 }
 var file_iam_v1_iam_policy_proto_depIdxs = []int32{
-	125, // 0: iam.ListPermissionsRequest.collection:type_name -> common.CollectionRequest
+	127, // 0: iam.ListPermissionsRequest.collection:type_name -> common.CollectionRequest
 	1,   // 1: iam.ListPermissionsResponse.permissions:type_name -> iam.Permission
-	126, // 2: iam.ListPermissionsResponse.page_info:type_name -> common.PageInfo
-	127, // 3: iam.GroupInlinePolicy.statements:type_name -> common.PolicyStatement
-	127, // 4: iam.UserInlinePolicy.statements:type_name -> common.PolicyStatement
+	128, // 2: iam.ListPermissionsResponse.page_info:type_name -> common.PageInfo
+	129, // 3: iam.GroupInlinePolicy.statements:type_name -> common.PolicyStatement
+	129, // 4: iam.UserInlinePolicy.statements:type_name -> common.PolicyStatement
 	4,   // 5: iam.ListServiceControlPoliciesResponse.policies:type_name -> iam.Policy
-	125, // 6: iam.ListPlatformRolesRequest.collection:type_name -> common.CollectionRequest
+	127, // 6: iam.ListPlatformRolesRequest.collection:type_name -> common.CollectionRequest
 	0,   // 7: iam.ListPlatformRolesResponse.memberships:type_name -> iam.PlatformRoleMembership
-	126, // 8: iam.ListPlatformRolesResponse.page_info:type_name -> common.PageInfo
-	127, // 9: iam.CreatePolicyRequest.statements:type_name -> common.PolicyStatement
+	128, // 8: iam.ListPlatformRolesResponse.page_info:type_name -> common.PageInfo
+	129, // 9: iam.CreatePolicyRequest.statements:type_name -> common.PolicyStatement
 	4,   // 10: iam.CreatePolicyResponse.policy:type_name -> iam.Policy
-	127, // 11: iam.CreatePolicyResponse.statements:type_name -> common.PolicyStatement
-	127, // 12: iam.CreatePolicyVersionRequest.statements:type_name -> common.PolicyStatement
+	129, // 11: iam.CreatePolicyResponse.statements:type_name -> common.PolicyStatement
+	129, // 12: iam.CreatePolicyVersionRequest.statements:type_name -> common.PolicyStatement
 	5,   // 13: iam.CreatePolicyVersionResponse.policy_version:type_name -> iam.PolicyVersion
-	127, // 14: iam.CreatePolicyVersionResponse.statements:type_name -> common.PolicyStatement
+	129, // 14: iam.CreatePolicyVersionResponse.statements:type_name -> common.PolicyStatement
 	4,   // 15: iam.GetPolicyResponse.policy:type_name -> iam.Policy
-	127, // 16: iam.GetPolicyResponse.statements:type_name -> common.PolicyStatement
-	125, // 17: iam.ListPolicyVersionsRequest.collection:type_name -> common.CollectionRequest
+	129, // 16: iam.GetPolicyResponse.statements:type_name -> common.PolicyStatement
+	127, // 17: iam.ListPolicyVersionsRequest.collection:type_name -> common.CollectionRequest
 	5,   // 18: iam.ListPolicyVersionsResponse.versions:type_name -> iam.PolicyVersion
-	126, // 19: iam.ListPolicyVersionsResponse.page_info:type_name -> common.PageInfo
-	125, // 20: iam.ListPoliciesRequest.collection:type_name -> common.CollectionRequest
+	128, // 19: iam.ListPolicyVersionsResponse.page_info:type_name -> common.PageInfo
+	127, // 20: iam.ListPoliciesRequest.collection:type_name -> common.CollectionRequest
 	4,   // 21: iam.ListPoliciesResponse.policies:type_name -> iam.Policy
-	126, // 22: iam.ListPoliciesResponse.page_info:type_name -> common.PageInfo
-	125, // 23: iam.ListPolicyAttachmentsRequest.collection:type_name -> common.CollectionRequest
+	128, // 22: iam.ListPoliciesResponse.page_info:type_name -> common.PageInfo
+	127, // 23: iam.ListPolicyAttachmentsRequest.collection:type_name -> common.CollectionRequest
 	6,   // 24: iam.ListPolicyAttachmentsResponse.attachments:type_name -> iam.PolicyAttachment
-	126, // 25: iam.ListPolicyAttachmentsResponse.page_info:type_name -> common.PageInfo
+	128, // 25: iam.ListPolicyAttachmentsResponse.page_info:type_name -> common.PageInfo
 	8,   // 26: iam.PutRoleTrustPolicyRequest.statements:type_name -> iam.RoleTrustStatement
 	8,   // 27: iam.GetRoleTrustPolicyResponse.statements:type_name -> iam.RoleTrustStatement
 	9,   // 28: iam.CreateGroupResponse.group:type_name -> iam.Group
-	125, // 29: iam.ListGroupsRequest.collection:type_name -> common.CollectionRequest
+	127, // 29: iam.ListGroupsRequest.collection:type_name -> common.CollectionRequest
 	9,   // 30: iam.ListGroupsResponse.groups:type_name -> iam.Group
-	126, // 31: iam.ListGroupsResponse.page_info:type_name -> common.PageInfo
-	125, // 32: iam.ListGroupMembersRequest.collection:type_name -> common.CollectionRequest
-	126, // 33: iam.ListGroupMembersResponse.page_info:type_name -> common.PageInfo
-	125, // 34: iam.ListGroupPoliciesRequest.collection:type_name -> common.CollectionRequest
+	128, // 31: iam.ListGroupsResponse.page_info:type_name -> common.PageInfo
+	127, // 32: iam.ListGroupMembersRequest.collection:type_name -> common.CollectionRequest
+	128, // 33: iam.ListGroupMembersResponse.page_info:type_name -> common.PageInfo
+	127, // 34: iam.ListGroupPoliciesRequest.collection:type_name -> common.CollectionRequest
 	4,   // 35: iam.ListGroupPoliciesResponse.policies:type_name -> iam.Policy
-	126, // 36: iam.ListGroupPoliciesResponse.page_info:type_name -> common.PageInfo
-	127, // 37: iam.PutGroupInlinePolicyRequest.statements:type_name -> common.PolicyStatement
+	128, // 36: iam.ListGroupPoliciesResponse.page_info:type_name -> common.PageInfo
+	129, // 37: iam.PutGroupInlinePolicyRequest.statements:type_name -> common.PolicyStatement
 	10,  // 38: iam.GetGroupInlinePolicyResponse.policy:type_name -> iam.GroupInlinePolicy
-	125, // 39: iam.ListGroupInlinePoliciesRequest.collection:type_name -> common.CollectionRequest
+	127, // 39: iam.ListGroupInlinePoliciesRequest.collection:type_name -> common.CollectionRequest
 	10,  // 40: iam.ListGroupInlinePoliciesResponse.policies:type_name -> iam.GroupInlinePolicy
-	126, // 41: iam.ListGroupInlinePoliciesResponse.page_info:type_name -> common.PageInfo
-	125, // 42: iam.ListPlatformUserPoliciesRequest.collection:type_name -> common.CollectionRequest
+	128, // 41: iam.ListGroupInlinePoliciesResponse.page_info:type_name -> common.PageInfo
+	127, // 42: iam.ListPlatformUserPoliciesRequest.collection:type_name -> common.CollectionRequest
 	4,   // 43: iam.ListPlatformUserPoliciesResponse.policies:type_name -> iam.Policy
-	126, // 44: iam.ListPlatformUserPoliciesResponse.page_info:type_name -> common.PageInfo
-	127, // 45: iam.PutPlatformUserInlinePolicyRequest.statements:type_name -> common.PolicyStatement
+	128, // 44: iam.ListPlatformUserPoliciesResponse.page_info:type_name -> common.PageInfo
+	129, // 45: iam.PutPlatformUserInlinePolicyRequest.statements:type_name -> common.PolicyStatement
 	11,  // 46: iam.GetPlatformUserInlinePolicyResponse.policy:type_name -> iam.UserInlinePolicy
-	125, // 47: iam.ListPlatformUserInlinePoliciesRequest.collection:type_name -> common.CollectionRequest
+	127, // 47: iam.ListPlatformUserInlinePoliciesRequest.collection:type_name -> common.CollectionRequest
 	11,  // 48: iam.ListPlatformUserInlinePoliciesResponse.policies:type_name -> iam.UserInlinePolicy
-	126, // 49: iam.ListPlatformUserInlinePoliciesResponse.page_info:type_name -> common.PageInfo
+	128, // 49: iam.ListPlatformUserInlinePoliciesResponse.page_info:type_name -> common.PageInfo
 	12,  // 50: iam.GetPlatformUserPermissionBoundaryResponse.boundary:type_name -> iam.PermissionBoundary
-	125, // 51: iam.ListTenantUserPoliciesRequest.collection:type_name -> common.CollectionRequest
+	127, // 51: iam.ListTenantUserPoliciesRequest.collection:type_name -> common.CollectionRequest
 	4,   // 52: iam.ListTenantUserPoliciesResponse.policies:type_name -> iam.Policy
-	126, // 53: iam.ListTenantUserPoliciesResponse.page_info:type_name -> common.PageInfo
-	127, // 54: iam.PutTenantUserInlinePolicyRequest.statements:type_name -> common.PolicyStatement
+	128, // 53: iam.ListTenantUserPoliciesResponse.page_info:type_name -> common.PageInfo
+	129, // 54: iam.PutTenantUserInlinePolicyRequest.statements:type_name -> common.PolicyStatement
 	11,  // 55: iam.GetTenantUserInlinePolicyResponse.policy:type_name -> iam.UserInlinePolicy
-	125, // 56: iam.ListTenantUserInlinePoliciesRequest.collection:type_name -> common.CollectionRequest
+	127, // 56: iam.ListTenantUserInlinePoliciesRequest.collection:type_name -> common.CollectionRequest
 	11,  // 57: iam.ListTenantUserInlinePoliciesResponse.policies:type_name -> iam.UserInlinePolicy
-	126, // 58: iam.ListTenantUserInlinePoliciesResponse.page_info:type_name -> common.PageInfo
+	128, // 58: iam.ListTenantUserInlinePoliciesResponse.page_info:type_name -> common.PageInfo
 	12,  // 59: iam.GetTenantUserPermissionBoundaryResponse.boundary:type_name -> iam.PermissionBoundary
 	13,  // 60: iam.GetRolePermissionBoundaryResponse.boundary:type_name -> iam.RolePermissionBoundary
 	61,  // [61:61] is the sub-list for method output_type
@@ -7405,7 +7530,7 @@ func file_iam_v1_iam_policy_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_iam_v1_iam_policy_proto_rawDesc), len(file_iam_v1_iam_policy_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   125,
+			NumMessages:   127,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

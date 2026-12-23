@@ -1,0 +1,59 @@
+<app-card>
+  <div class="page">
+    <div class="page__header">
+      <h1 class="page__title">Orders</h1>
+      @if (orders.canCreate()) {
+        <a
+          mat-flat-button
+          color="primary"
+          routerLink="new"
+          [queryParams]="{ storeId: orders.scope()?.storeId }"
+          >New order</a
+        >
+      }
+    </div>
+
+    @if (orders.scope(); as scope) {
+      <div class="page__controls">
+        <app-collection-toolbar
+          [search]="orders.query().search || ''"
+          searchPlaceholder="Search customer, product, SKU or order id"
+          (searchChange)="orders.updateQuery({ search: $event })"
+        />
+        <app-collection-filters
+          [fields]="fieldSpec"
+          [filters]="orders.query().filters || []"
+          (filtersChange)="orders.updateQuery({ filters: $event })"
+        />
+      </div>
+
+      <ng-template #customerCell let-row>
+        <a class="page__link" [routerLink]="[row.id]" [queryParams]="{ storeId: scope.storeId }">{{
+          row.customerName
+        }}</a>
+      </ng-template>
+      <ng-template #statusCell let-row>
+        <app-badge [tone]="statusOf(row).tone">{{ statusOf(row).label }}</app-badge>
+      </ng-template>
+      <ng-template #createdCell let-row>{{ row.createdAt | date: 'medium' }}</ng-template>
+
+      <app-data-table
+        [columns]="columns()"
+        [rows]="orders.rows()"
+        [loading]="orders.page.isLoading()"
+        [error]="orders.page.error()?.message ?? ''"
+        emptyTitle="No orders"
+        emptyCopy="Nothing matches the current search and filters."
+        [totalCount]="orders.total()"
+        [pageSize]="orders.query().pageSize"
+        [pageIndex]="orders.query().page - 1"
+        [sortActive]="orders.query().sortBy || 'createdAt'"
+        [sortDirection]="sortDirection()"
+        (pageChange)="onPageChange($event)"
+        (sortChange)="onSortChange($event)"
+      />
+    } @else {
+      <app-empty-block title="No store selected" copy="Choose a store to see its orders." />
+    }
+  </div>
+</app-card>

@@ -39,6 +39,14 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0018](./PZEP-0018-store-authorization-iam-single-authority.md) | Backoffice store authorization — IAM as the single authority (MT5, MT7) | Done | 2026-07-26 |
 | [PZEP-0019](./PZEP-0019-staging-k8s-survivability-track-a.md) | Staging Kubernetes survivability, Track A (PS8, PS9, PS10, PS11) | Done | 2026-07-27 |
 | [PZEP-0020](./PZEP-0020-frontend-v2-admin-console.md) | frontend-v2 admin console — cross-tenant onboarding review, readiness debug, IAM section | Done (tenant directory dropped — no backend RPC) | 2026-07-27 |
+| [PZEP-0021](./PZEP-0021-frontend-v2-workspace-entry.md) | frontend-v2 workspace entry — create first workspace, URL/session tenant sync | Implementing (QA pending) | 2026-12-22 |
+| [PZEP-0022](./PZEP-0022-google-sign-in-on-frontend-v2.md) | Google sign-in on frontend-v2 — identity by `sub`, root organization, callback page | Implementing | 2026-12-22 |
+| [PZEP-0023](./PZEP-0023-email-verification-and-password-setup.md) | Email verification, password reset, first password for people added by email | Implementing (QA pending) | 2026-12-22 |
+| [PZEP-0024](./PZEP-0024-workspace-members-and-store-list.md) | Workspace members screen, and a Backoffice store list that follows IAM (RS19) | Implemented | 2026-12-22 |
+| [PZEP-0025](./PZEP-0025-product-and-order-model.md) | Products with variants, orders with lines, one fulfillment order per partner | Implemented | 2026-12-22 |
+| [PZEP-0026](./PZEP-0026-mockup-platform.md) | Our own mockup platform — designs, templates, rendering, print files | Implemented | 2026-12-22 |
+| [PZEP-0027](./PZEP-0027-fulfillment-operations.md) | Work on a fulfillment order in the browser — partner, production, shipment, issue, costs | Implemented | 2026-12-23 |
+| [PZEP-0028](./PZEP-0028-mockup-views-and-design-editor.md) | Views of a product, a Design service, and an editor that guests can try | Implementing | 2026-12-23 |
 
 ## Links Back To Delivery
 

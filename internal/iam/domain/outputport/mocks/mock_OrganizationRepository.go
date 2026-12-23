@@ -784,6 +784,74 @@ func (_c *MockOrganizationRepository_ListByUserID_Call) RunAndReturn(run func(ct
 	return _c
 }
 
+// ListMemberUserIDs provides a mock function for the type MockOrganizationRepository
+func (_mock *MockOrganizationRepository) ListMemberUserIDs(ctx context.Context, orgID string) ([]uint, error) {
+	ret := _mock.Called(ctx, orgID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListMemberUserIDs")
+	}
+
+	var r0 []uint
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]uint, error)); ok {
+		return returnFunc(ctx, orgID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []uint); ok {
+		r0 = returnFunc(ctx, orgID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uint)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, orgID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOrganizationRepository_ListMemberUserIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListMemberUserIDs'
+type MockOrganizationRepository_ListMemberUserIDs_Call struct {
+	*mock.Call
+}
+
+// ListMemberUserIDs is a helper method to define mock.On call
+//   - ctx context.Context
+//   - orgID string
+func (_e *MockOrganizationRepository_Expecter) ListMemberUserIDs(ctx interface{}, orgID interface{}) *MockOrganizationRepository_ListMemberUserIDs_Call {
+	return &MockOrganizationRepository_ListMemberUserIDs_Call{Call: _e.mock.On("ListMemberUserIDs", ctx, orgID)}
+}
+
+func (_c *MockOrganizationRepository_ListMemberUserIDs_Call) Run(run func(ctx context.Context, orgID string)) *MockOrganizationRepository_ListMemberUserIDs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOrganizationRepository_ListMemberUserIDs_Call) Return(uints []uint, err error) *MockOrganizationRepository_ListMemberUserIDs_Call {
+	_c.Call.Return(uints, err)
+	return _c
+}
+
+func (_c *MockOrganizationRepository_ListMemberUserIDs_Call) RunAndReturn(run func(ctx context.Context, orgID string) ([]uint, error)) *MockOrganizationRepository_ListMemberUserIDs_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListMemberships provides a mock function for the type MockOrganizationRepository
 func (_mock *MockOrganizationRepository) ListMemberships(ctx context.Context, orgID string, query collection.Query) (collection.Page[entity.OrganizationMembership], error) {
 	ret := _mock.Called(ctx, orgID, query)

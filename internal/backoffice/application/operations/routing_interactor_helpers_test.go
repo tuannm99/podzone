@@ -3,22 +3,24 @@ package operations_test
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 
 	"github.com/tuannm99/podzone/internal/backoffice/application/operations"
 	catalogentity "github.com/tuannm99/podzone/internal/backoffice/domain/catalog"
 	catalogoutputmocks "github.com/tuannm99/podzone/internal/backoffice/domain/catalog/mocks"
 	exceptionctx "github.com/tuannm99/podzone/internal/backoffice/domain/exception"
 	orderctx "github.com/tuannm99/podzone/internal/backoffice/domain/order"
-	orderoutputmocks "github.com/tuannm99/podzone/internal/backoffice/domain/order/mocks"
 	routingctx "github.com/tuannm99/podzone/internal/backoffice/domain/routing"
 	routingoutputmocks "github.com/tuannm99/podzone/internal/backoffice/domain/routing/mocks"
 	settlementctx "github.com/tuannm99/podzone/internal/backoffice/domain/settlement"
+	"github.com/tuannm99/podzone/internal/backoffice/domain/shared"
 	"github.com/tuannm99/podzone/internal/backoffice/runtime/scope"
 	"github.com/tuannm99/podzone/pkg/ddd"
 	"github.com/tuannm99/podzone/pkg/toolkit"
@@ -40,7 +42,7 @@ type (
 	RoutingPartnerOption             = routingctx.RoutingPartnerOption
 	RecommendRoutedOrderPartnerQuery = routingctx.RecommendRoutedOrderPartnerQuery
 	BulkUpdateRoutedOrdersCmd        = operations.BulkUpdateRoutedOrdersCmd
-	CreateRoutedOrderCmd             = operations.CreateRoutedOrderCmd
+	AdvanceRoutedOrderCmd            = operations.AdvanceRoutedOrderCmd
 	ForceRerouteBlockedOrderCmd      = routingctx.ForceRerouteBlockedOrderCmd
 	OpenOrderExceptionCmd            = exceptionctx.OpenOrderExceptionCmd
 	UpdateOrderExceptionStatusCmd    = operations.UpdateOrderExceptionStatusCmd
@@ -77,7 +79,11 @@ const (
 )
 
 type testOrderRoutingHarness struct {
-	orders map[string]RoutedOrder
+	orders          map[string]RoutedOrder
+	customerOrders  []routingctx.Order
+	productVersions map[string]int64
+	// beforeCreate runs in place of a request at the same time.
+	beforeCreate func()
 }
 
 func newTestOrderRoutingHarness() *testOrderRoutingHarness {
@@ -88,12 +94,19 @@ func (h *testOrderRoutingHarness) mustSeed(order RoutedOrder) {
 	if strings.TrimSpace(order.StoreID) == "" {
 		order.StoreID = testRoutingStoreID
 	}
+	order.Currency = shared.CurrencyUSD
+	if order.Quantity == 0 {
+		order.Quantity = 1
+	}
+	if order.ProductTitle == "" {
+		order.ProductTitle = "Vintage Tee"
+	}
 	h.orders[order.ID] = cloneOrder(order)
 }
 
 func newOrderRoutingTestInteractor(
 	t *testing.T,
-	candidates map[string]catalogentity.ProductSetupCandidate,
+	products ...catalogentity.Product,
 ) (
 	OrderRoutingUsecase,
 	*testOrderRoutingHarness,
@@ -101,17 +114,10 @@ func newOrderRoutingTestInteractor(
 	t.Helper()
 
 	ordersMock := routingoutputmocks.NewMockOrderRoutingRepository(t)
-	customerOrdersMock := orderoutputmocks.NewMockCustomerOrderQueryRepository(t)
-	productsMock := catalogoutputmocks.NewMockProductSetupRepository(t)
+	customerOrdersMock := routingoutputmocks.NewMockCustomerOrderRepository(t)
+	productsMock := catalogoutputmocks.NewMockProductRepository(t)
 	partnersMock := routingoutputmocks.NewMockPartnerDirectory(t)
 	orderState := newTestOrderRoutingHarness()
-	productState := map[string]catalogentity.ProductSetupCandidate{}
-	for id, candidate := range candidates {
-		if strings.TrimSpace(candidate.StoreID) == "" {
-			candidate.StoreID = testRoutingStoreID
-		}
-		productState[id] = candidate
-	}
 	partnerState := []PartnerRoutingProfile{
 		{
 			ID:                    "prt-1",
@@ -146,18 +152,6 @@ func newOrderRoutingTestInteractor(
 			},
 		},
 	}
-
-	ordersMock.EXPECT().
-		ListByStore(mock.Anything, mock.Anything).
-		RunAndReturn(func(_ context.Context, storeID string) ([]RoutedOrder, error) {
-			orders := make([]RoutedOrder, 0, len(orderState.orders))
-			for _, order := range orderState.orders {
-				if order.StoreID == storeID {
-					orders = append(orders, cloneOrder(order))
-				}
-			}
-			return orders, nil
-		}).Maybe()
 
 	ordersMock.EXPECT().
 		ListActivityFeed(mock.Anything, mock.Anything).
@@ -239,21 +233,12 @@ func newOrderRoutingTestInteractor(
 		Maybe()
 
 	ordersMock.EXPECT().
-		GetByID(mock.Anything, mock.Anything).
-		RunAndReturn(func(_ context.Context, id string) (*RoutedOrder, error) {
+		GetByID(mock.Anything, mock.Anything, mock.Anything).
+		RunAndReturn(func(_ context.Context, storeID string, id string) (*RoutedOrder, error) {
 			order, ok := orderState.orders[id]
-			if !ok {
-				return nil, nil
+			if !ok || order.StoreID != storeID {
+				return nil, routingctx.ErrRoutedOrderNotFound
 			}
-			cloned := cloneOrder(order)
-			return &cloned, nil
-		}).
-		Maybe()
-
-	ordersMock.EXPECT().
-		Create(mock.Anything, mock.Anything).
-		RunAndReturn(func(_ context.Context, order RoutedOrder) (*RoutedOrder, error) {
-			orderState.orders[order.ID] = cloneOrder(order)
 			cloned := cloneOrder(order)
 			return &cloned, nil
 		}).
@@ -272,74 +257,49 @@ func newOrderRoutingTestInteractor(
 		Maybe()
 
 	customerOrdersMock.EXPECT().
-		GetCustomerOrder(mock.Anything, mock.Anything, mock.Anything).
-		RunAndReturn(func(_ context.Context, storeID string, id string) (*orderctx.CustomerOrder, error) {
-			order, ok := orderState.orders[id]
-			if !ok || order.StoreID != storeID {
-				return nil, ddd.ErrNotFound
-			}
-			return rehydrateTestCustomerOrder(order)
-		}).
-		Maybe()
-
-	productsMock.EXPECT().
-		GetCandidateByID(mock.Anything, mock.Anything, mock.Anything).
-		RunAndReturn(func(_ context.Context, storeID string, id string) (*catalogentity.ProductSetupCandidate, error) {
-			candidate, ok := productState[id]
-			if !ok || candidate.StoreID != storeID {
-				return nil, nil
-			}
-			copyCandidate := candidate
-			return &copyCandidate, nil
-		}).
-		Maybe()
-
-	productsMock.EXPECT().
-		GetCandidateByDraftID(mock.Anything, mock.Anything, mock.Anything).
-		RunAndReturn(func(_ context.Context, storeID string, draftID string) (*catalogentity.ProductSetupCandidate, error) {
-			for _, candidate := range productState {
-				if candidate.StoreID == storeID && candidate.DraftID == draftID {
-					copyCandidate := candidate
-					return &copyCandidate, nil
+		FindOrderByRequestID(mock.Anything, testRoutingStoreID, mock.Anything).
+		RunAndReturn(func(_ context.Context, _ string, requestID string) (*routingctx.Order, error) {
+			for _, order := range orderState.customerOrders {
+				if order.RequestID == requestID {
+					return &order, nil
 				}
 			}
 			return nil, nil
 		}).
 		Maybe()
-
-	productsMock.EXPECT().
-		ListCandidates(mock.Anything, mock.Anything).
-		RunAndReturn(func(_ context.Context, storeID string) ([]catalogentity.ProductSetupCandidate, error) {
-			candidates := make([]catalogentity.ProductSetupCandidate, 0, len(productState))
-			for _, candidate := range productState {
-				if candidate.StoreID == storeID {
-					candidates = append(candidates, candidate)
+	customerOrdersMock.EXPECT().
+		CreateOrder(mock.Anything, mock.Anything, mock.Anything).
+		RunAndReturn(func(_ context.Context, order routingctx.Order, versions map[string]int64) error {
+			if orderState.beforeCreate != nil {
+				orderState.beforeCreate()
+			}
+			for _, existing := range orderState.customerOrders {
+				if existing.RequestID == order.RequestID {
+					return routingctx.ErrRequestIDUsed
 				}
 			}
-			return candidates, nil
+			orderState.customerOrders = append(orderState.customerOrders, order)
+			orderState.productVersions = versions
+			return nil
 		}).
 		Maybe()
 
 	productsMock.EXPECT().
-		ListDrafts(mock.Anything, mock.Anything).
-		Return([]catalogentity.ProductSetupDraft(nil), nil).
+		ListByVariantIDs(mock.Anything, testRoutingStoreID, mock.Anything).
+		RunAndReturn(func(_ context.Context, _ string, variantIDs []string) ([]catalogentity.Product, error) {
+			var found []catalogentity.Product
+			for _, product := range products {
+				if slices.ContainsFunc(product.Variants, func(variant catalogentity.Variant) bool {
+					return slices.Contains(variantIDs, variant.ID)
+				}) {
+					found = append(found, product)
+				}
+			}
+			return found, nil
+		}).
 		Maybe()
-	productsMock.EXPECT().
-		GetDraftByID(mock.Anything, mock.Anything, mock.Anything).
-		Return((*catalogentity.ProductSetupDraft)(nil), nil).
-		Maybe()
-	productsMock.EXPECT().
-		CreateDraft(mock.Anything, mock.Anything).
-		Return((*catalogentity.ProductSetupDraft)(nil), fmt.Errorf("not implemented")).
-		Maybe()
-	productsMock.EXPECT().
-		CreateCandidate(mock.Anything, mock.Anything).
-		Return((*catalogentity.ProductSetupCandidate)(nil), fmt.Errorf("not implemented")).
-		Maybe()
-	productsMock.EXPECT().
-		UpdateCandidateStatus(mock.Anything, mock.Anything, mock.Anything, mock.Anything).
-		Return((*catalogentity.ProductSetupCandidate)(nil), fmt.Errorf("not implemented")).
-		Maybe()
+
+	contactMock := routingoutputmocks.NewMockBuyerContactAccess(t)
 
 	partnersMock.EXPECT().
 		ListActivePartners(mock.Anything, mock.Anything).
@@ -353,6 +313,7 @@ func newOrderRoutingTestInteractor(
 		customerOrdersMock,
 		productsMock,
 		partnersMock,
+		contactMock,
 		ddd.EventDispatcher(nil),
 		ddd.NewUUIDGenerator(),
 		ddd.NewFixedClock(time.Date(2026, 6, 4, 10, 30, 0, 0, time.UTC)),
@@ -360,27 +321,43 @@ func newOrderRoutingTestInteractor(
 	return interactor, orderState
 }
 
-func rehydrateTestCustomerOrder(order RoutedOrder) (*orderctx.CustomerOrder, error) {
-	return orderctx.RehydrateCustomerOrder(orderctx.CustomerOrderSnapshot{
-		ID:                 order.ID,
-		Version:            order.AggregateVersion,
-		StoreID:            order.StoreID,
-		CandidateID:        order.CandidateID,
-		ProductTitle:       order.ProductTitle,
-		Quantity:           order.Quantity,
-		Total:              order.Total,
-		CustomerName:       order.CustomerName,
-		Status:             order.Status,
-		Partner:            order.Partner,
-		OperatorAssignee:   order.OperatorAssignee,
-		ShipmentSlaDueAt:   order.ShipmentSlaDueAt,
-		IssueSlaDueAt:      order.IssueSlaDueAt,
-		ExceptionStatus:    order.ExceptionStatus,
-		RoutingBlockCode:   order.RoutingBlockCode,
-		RoutingBlockReason: order.RoutingBlockReason,
-		SettlementStatus:   order.SettlementStatus,
-		UpdatedAt:          order.UpdatedAt,
-	})
+// product has one active variant with the id "<id>-v".
+func product(t *testing.T, id string, productType string, baseCost string, price string) catalogentity.Product {
+	t.Helper()
+	return catalogentity.Product{
+		ID:          id,
+		StoreID:     testRoutingStoreID,
+		Version:     4,
+		Title:       "Product " + id,
+		ProductType: productType,
+		Currency:    shared.CurrencyUSD,
+		Status:      catalogentity.ProductStatusActive,
+		Variants: []catalogentity.Variant{{
+			ID:          id + "-v",
+			SKU:         strings.ToUpper(id),
+			Color:       "Black",
+			Size:        "M",
+			BaseCost:    usd(t, baseCost),
+			RetailPrice: usd(t, price),
+			Status:      catalogentity.VariantStatusActive,
+		}},
+	}
+}
+
+func orderCmd(lines ...orderctx.OrderedVariant) operations.CreateOrderCmd {
+	return operations.CreateOrderCmd{
+		RequestID: "req-1",
+		Buyer:     orderctx.Buyer{Name: "Alex POD", Email: "alex@example.com"},
+		Address:   orderctx.Address{Line1: "1 Main St", City: "Austin", Region: "TX", Country: "us"},
+		Lines:     lines,
+	}
+}
+
+func usd(t *testing.T, raw string) shared.Money {
+	t.Helper()
+	money, err := shared.ParseMoney(raw, shared.CurrencyUSD)
+	require.NoError(t, err)
+	return money
 }
 
 func cloneOrder(order RoutedOrder) RoutedOrder {

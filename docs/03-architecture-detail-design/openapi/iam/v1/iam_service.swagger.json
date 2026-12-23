@@ -2849,80 +2849,9 @@
         "tags": [
           "IAMService"
         ]
-      },
-      "post": {
-        "operationId": "IAMService_AddTenantMember",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/iamAddTenantMemberResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "tenantId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/iamIAMServiceAddTenantMemberBody"
-            }
-          }
-        ],
-        "tags": [
-          "IAMService"
-        ]
       }
     },
     "/auth/v1/iam/tenants/{tenantId}/members/{userId}": {
-      "get": {
-        "operationId": "IAMService_GetTenantMembership",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/iamGetTenantMembershipResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "tenantId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "userId",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uint64"
-          }
-        ],
-        "tags": [
-          "IAMService"
-        ]
-      },
       "delete": {
         "operationId": "IAMService_RemoveTenantMember",
         "responses": {
@@ -2952,6 +2881,49 @@
             "required": true,
             "type": "string",
             "format": "uint64"
+          }
+        ],
+        "tags": [
+          "IAMService"
+        ]
+      },
+      "patch": {
+        "operationId": "IAMService_UpdateTenantMemberRole",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/iamUpdateTenantMemberRoleResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uint64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/iamIAMServiceUpdateTenantMemberRoleBody"
+            }
           }
         ],
         "tags": [
@@ -3784,6 +3756,18 @@
     "iamAttachTenantUserPolicyResponse": {
       "type": "object"
     },
+    "iamCheckPermissionForResourcesResponse": {
+      "type": "object",
+      "properties": {
+        "allowedResources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The requested resources that are allowed, in request order."
+        }
+      }
+    },
     "iamCheckPermissionRequest": {
       "type": "object",
       "properties": {
@@ -4291,18 +4275,6 @@
         }
       }
     },
-    "iamIAMServiceAddTenantMemberBody": {
-      "type": "object",
-      "properties": {
-        "userId": {
-          "type": "string",
-          "format": "uint64"
-        },
-        "roleName": {
-          "type": "string"
-        }
-      }
-    },
     "iamIAMServiceAddTenantMemberByIdentityBody": {
       "type": "object",
       "properties": {
@@ -4469,6 +4441,14 @@
           "type": "string"
         },
         "orgId": {
+          "type": "string"
+        }
+      }
+    },
+    "iamIAMServiceUpdateTenantMemberRoleBody": {
+      "type": "object",
+      "properties": {
+        "roleName": {
           "type": "string"
         }
       }
@@ -4725,6 +4705,19 @@
         },
         "pageInfo": {
           "$ref": "#/definitions/commonPageInfo"
+        },
+        "users": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/iamDirectoryUser"
+          },
+          "description": "The people behind the memberships on this page."
+        },
+        "rootUserId": {
+          "type": "string",
+          "format": "uint64",
+          "description": "The root of the workspace's organization, who cannot be removed or demoted.\n0 when the workspace has none."
         }
       }
     },
@@ -5295,6 +5288,14 @@
         },
         "updatedAt": {
           "type": "string"
+        }
+      }
+    },
+    "iamUpdateTenantMemberRoleResponse": {
+      "type": "object",
+      "properties": {
+        "membership": {
+          "$ref": "#/definitions/iamTenantMembership"
         }
       }
     },

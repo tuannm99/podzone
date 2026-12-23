@@ -37,117 +37,6 @@ func (_m *MockOauthStateRepository) EXPECT() *MockOauthStateRepository_Expecter 
 	return &MockOauthStateRepository_Expecter{mock: &_m.Mock}
 }
 
-// Del provides a mock function for the type MockOauthStateRepository
-func (_mock *MockOauthStateRepository) Del(key string) error {
-	ret := _mock.Called(key)
-
-	if len(ret) == 0 {
-		panic("no return value specified for Del")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(string) error); ok {
-		r0 = returnFunc(key)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockOauthStateRepository_Del_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Del'
-type MockOauthStateRepository_Del_Call struct {
-	*mock.Call
-}
-
-// Del is a helper method to define mock.On call
-//   - key string
-func (_e *MockOauthStateRepository_Expecter) Del(key interface{}) *MockOauthStateRepository_Del_Call {
-	return &MockOauthStateRepository_Del_Call{Call: _e.mock.On("Del", key)}
-}
-
-func (_c *MockOauthStateRepository_Del_Call) Run(run func(key string)) *MockOauthStateRepository_Del_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 string
-		if args[0] != nil {
-			arg0 = args[0].(string)
-		}
-		run(
-			arg0,
-		)
-	})
-	return _c
-}
-
-func (_c *MockOauthStateRepository_Del_Call) Return(err error) *MockOauthStateRepository_Del_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockOauthStateRepository_Del_Call) RunAndReturn(run func(key string) error) *MockOauthStateRepository_Del_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// Get provides a mock function for the type MockOauthStateRepository
-func (_mock *MockOauthStateRepository) Get(key string) (string, error) {
-	ret := _mock.Called(key)
-
-	if len(ret) == 0 {
-		panic("no return value specified for Get")
-	}
-
-	var r0 string
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(string) (string, error)); ok {
-		return returnFunc(key)
-	}
-	if returnFunc, ok := ret.Get(0).(func(string) string); ok {
-		r0 = returnFunc(key)
-	} else {
-		r0 = ret.Get(0).(string)
-	}
-	if returnFunc, ok := ret.Get(1).(func(string) error); ok {
-		r1 = returnFunc(key)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockOauthStateRepository_Get_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Get'
-type MockOauthStateRepository_Get_Call struct {
-	*mock.Call
-}
-
-// Get is a helper method to define mock.On call
-//   - key string
-func (_e *MockOauthStateRepository_Expecter) Get(key interface{}) *MockOauthStateRepository_Get_Call {
-	return &MockOauthStateRepository_Get_Call{Call: _e.mock.On("Get", key)}
-}
-
-func (_c *MockOauthStateRepository_Get_Call) Run(run func(key string)) *MockOauthStateRepository_Get_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 string
-		if args[0] != nil {
-			arg0 = args[0].(string)
-		}
-		run(
-			arg0,
-		)
-	})
-	return _c
-}
-
-func (_c *MockOauthStateRepository_Get_Call) Return(s string, err error) *MockOauthStateRepository_Get_Call {
-	_c.Call.Return(s, err)
-	return _c
-}
-
-func (_c *MockOauthStateRepository_Get_Call) RunAndReturn(run func(key string) (string, error)) *MockOauthStateRepository_Get_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // Set provides a mock function for the type MockOauthStateRepository
 func (_mock *MockOauthStateRepository) Set(key string, duration time.Duration) error {
 	ret := _mock.Called(key, duration)
@@ -264,6 +153,66 @@ func (_c *MockOauthStateRepository_SetValue_Call) Return(err error) *MockOauthSt
 }
 
 func (_c *MockOauthStateRepository_SetValue_Call) RunAndReturn(run func(key string, value string, duration time.Duration) error) *MockOauthStateRepository_SetValue_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Take provides a mock function for the type MockOauthStateRepository
+func (_mock *MockOauthStateRepository) Take(key string) (string, error) {
+	ret := _mock.Called(key)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Take")
+	}
+
+	var r0 string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string) (string, error)); ok {
+		return returnFunc(key)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string) string); ok {
+		r0 = returnFunc(key)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	if returnFunc, ok := ret.Get(1).(func(string) error); ok {
+		r1 = returnFunc(key)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOauthStateRepository_Take_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Take'
+type MockOauthStateRepository_Take_Call struct {
+	*mock.Call
+}
+
+// Take is a helper method to define mock.On call
+//   - key string
+func (_e *MockOauthStateRepository_Expecter) Take(key interface{}) *MockOauthStateRepository_Take_Call {
+	return &MockOauthStateRepository_Take_Call{Call: _e.mock.On("Take", key)}
+}
+
+func (_c *MockOauthStateRepository_Take_Call) Run(run func(key string)) *MockOauthStateRepository_Take_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOauthStateRepository_Take_Call) Return(s string, err error) *MockOauthStateRepository_Take_Call {
+	_c.Call.Return(s, err)
+	return _c
+}
+
+func (_c *MockOauthStateRepository_Take_Call) RunAndReturn(run func(key string) (string, error)) *MockOauthStateRepository_Take_Call {
 	_c.Call.Return(run)
 	return _c
 }

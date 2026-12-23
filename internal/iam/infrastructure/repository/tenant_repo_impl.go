@@ -61,7 +61,12 @@ func (r *TenantRepositoryImpl) Create(ctx context.Context, tenant entity.Tenant)
 
 func (r *TenantRepositoryImpl) GetByID(ctx context.Context, tenantID string) (*entity.Tenant, error) {
 	var out tenantModel
-	if err := r.db.GetContext(ctx, &out, `SELECT id, slug, name, org_id, created_at, updated_at FROM tenants WHERE id = $1`, tenantID); err != nil {
+	if err := r.db.GetContext(
+		ctx,
+		&out,
+		`SELECT id, slug, name, org_id, created_at, updated_at FROM tenants WHERE id = $1`,
+		tenantID,
+	); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, entity.ErrTenantNotFound
 		}

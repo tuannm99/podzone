@@ -14,6 +14,7 @@ type Config struct {
 	Auth                 RPCConfig      `mapstructure:"auth"`
 	IAM                  RPCConfig      `mapstructure:"iam"`
 	Partner              RPCConfig      `mapstructure:"partner"`
+	Mockup               RPCConfig      `mapstructure:"mockup"`
 	InternalServiceToken string         `mapstructure:"internal_service_token"`
 	TenantDB             TenantDBConfig `mapstructure:"tenant_db"`
 }
@@ -110,6 +111,12 @@ func NewConfigFromKoanf(k *koanf.Koanf) (Config, error) {
 	if cfg.Partner.GRPCPort == "" {
 		cfg.Partner.GRPCPort = k.String("backoffice.partner.grpc_port")
 	}
+	if cfg.Mockup.GRPCHost == "" {
+		cfg.Mockup.GRPCHost = k.String("backoffice.mockup.grpc_host")
+	}
+	if cfg.Mockup.GRPCPort == "" {
+		cfg.Mockup.GRPCPort = k.String("backoffice.mockup.grpc_port")
+	}
 	if cfg.Auth.JWTSecret == "" {
 		return cfg, fmt.Errorf("missing config: backoffice.auth.jwt_secret")
 	}
@@ -130,6 +137,12 @@ func NewConfigFromKoanf(k *koanf.Koanf) (Config, error) {
 	}
 	if cfg.Partner.GRPCPort == "" {
 		cfg.Partner.GRPCPort = "50054"
+	}
+	if cfg.Mockup.GRPCHost == "" {
+		cfg.Mockup.GRPCHost = "localhost"
+	}
+	if cfg.Mockup.GRPCPort == "" {
+		cfg.Mockup.GRPCPort = "50055"
 	}
 	return cfg, nil
 }

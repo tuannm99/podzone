@@ -22,6 +22,10 @@ No sprint task should be assigned to an agent unless it links to:
 - acceptance criteria;
 - verification command.
 
+## Next Sprint
+
+- [Sprint 2: Backbone on frontend-v2](./sprint-02-backbone-on-frontend-v2.md) — phase 2 implemented, CI and QA pending
+
 ## Current Sprint
 
 - [Sprint 0: Delivery Foundation And Backbone Flow](./sprint-00-foundation.md)

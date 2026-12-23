@@ -76,7 +76,7 @@ func TestIAMService_AddMember_AppendsOutboxEvent(t *testing.T) {
 	var payload map[string]any
 	require.NoError(t, json.Unmarshal(state.outboxRecords[0].Envelope.Payload, &payload))
 	require.Equal(t, tenant.ID, payload["tenant_id"])
-	require.Equal(t, float64(11), payload["user_id"])
+	require.InDelta(t, 11, payload["user_id"], 0)
 	require.Equal(t, entity.RoleTenantViewer, payload["role_name"])
 }
 

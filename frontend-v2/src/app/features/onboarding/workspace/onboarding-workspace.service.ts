@@ -1,12 +1,16 @@
-import { HttpClient } from '@angular/common/http';
-import { Injectable, computed, inject, resource } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Injectable, computed, inject, resource, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/auth/auth.service';
 import { httpErrorMessage } from '../../../core/http/http-error';
 import { TenantStorageService } from '../../../core/storage/tenant-storage.service';
-import type { TenantMembership } from './workspace.types';
+import type {
+  CreateWorkspaceInput,
+  CreateWorkspaceResult,
+  TenantMembership,
+} from './workspace.types';
 
 type ListTenantsResult =
   | { success: true; data: TenantMembership[]; message: string }
@@ -34,8 +38,19 @@ export class OnboardingWorkspaceService {
   });
 
   readonly activeMemberships = computed(() =>
-    (this.memberships.value() ?? []).filter((membership) => membership.status === 'active'),
+    (this.memberships.hasValue() ? this.memberships.value() : []).filter(
+      (membership) => membership.status === 'active',
+    ),
   );
+
+  // The backend lets a user create a workspace only while they belong to none,
+  // active or not. Unknown (loading, failed) is not "none".
+  readonly canCreateWorkspace = computed(
+    () => this.memberships.hasValue() && this.memberships.value().length === 0,
+  );
+
+  private readonly _creating = signal(false);
+  readonly creating = this._creating.asReadonly();
 
   readonly selectedTenantId = computed(() => this.tenantStorage.getTenantId());
 
@@ -46,6 +61,34 @@ export class OnboardingWorkspaceService {
     }
     this.tenantStorage.setTenantId(tenantId);
     return { success: true, message: '' };
+  }
+
+  async createWorkspace(input: CreateWorkspaceInput): Promise<CreateWorkspaceResult> {
+    this._creating.set(true);
+    try {
+      const response = await firstValueFrom(
+        this.http.post<{ tenant?: { id?: string } }>(
+          `${environment.apiBaseUrl}/auth/v1/iam/tenants`,
+          input,
+        ),
+      );
+      const tenantId = response.tenant?.id ?? '';
+      const opened = await this.selectWorkspace(tenantId);
+      if (opened.success) return { success: true, tenantId };
+
+      // It exists now, so list it instead of offering to create a duplicate.
+      this.memberships.reload();
+      return { success: false, reason: 'created-not-opened', message: opened.message };
+    } catch (error) {
+      const slugTaken = error instanceof HttpErrorResponse && error.status === 409;
+      return {
+        success: false,
+        reason: slugTaken ? 'slug-taken' : 'failed',
+        message: httpErrorMessage(error, 'Failed to create workspace'),
+      };
+    } finally {
+      this._creating.set(false);
+    }
   }
 
   private async listUserTenants(userId: number): Promise<ListTenantsResult> {

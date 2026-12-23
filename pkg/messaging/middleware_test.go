@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestChainMiddleware(t *testing.T) {
@@ -31,6 +32,6 @@ func TestChainMiddleware(t *testing.T) {
 	}
 
 	err := Chain(handler, m1, m2).Handle(context.Background(), Envelope{ID: "evt_1"})
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, []string{"m1.before", "m2.before", "handle", "m2.after", "m1.after"}, calls)
 }

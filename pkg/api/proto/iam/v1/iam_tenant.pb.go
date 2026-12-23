@@ -1782,6 +1782,110 @@ func (x *AddTenantMemberByIdentityResponse) GetCreatedUser() bool {
 	return false
 }
 
+type UpdateTenantMemberRoleRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TenantId      string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	UserId        uint64                 `protobuf:"varint,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	RoleName      string                 `protobuf:"bytes,3,opt,name=role_name,json=roleName,proto3" json:"role_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateTenantMemberRoleRequest) Reset() {
+	*x = UpdateTenantMemberRoleRequest{}
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateTenantMemberRoleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateTenantMemberRoleRequest) ProtoMessage() {}
+
+func (x *UpdateTenantMemberRoleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateTenantMemberRoleRequest.ProtoReflect.Descriptor instead.
+func (*UpdateTenantMemberRoleRequest) Descriptor() ([]byte, []int) {
+	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *UpdateTenantMemberRoleRequest) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *UpdateTenantMemberRoleRequest) GetUserId() uint64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *UpdateTenantMemberRoleRequest) GetRoleName() string {
+	if x != nil {
+		return x.RoleName
+	}
+	return ""
+}
+
+type UpdateTenantMemberRoleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Membership    *TenantMembership      `protobuf:"bytes,1,opt,name=membership,proto3" json:"membership,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateTenantMemberRoleResponse) Reset() {
+	*x = UpdateTenantMemberRoleResponse{}
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateTenantMemberRoleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateTenantMemberRoleResponse) ProtoMessage() {}
+
+func (x *UpdateTenantMemberRoleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateTenantMemberRoleResponse.ProtoReflect.Descriptor instead.
+func (*UpdateTenantMemberRoleResponse) Descriptor() ([]byte, []int) {
+	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *UpdateTenantMemberRoleResponse) GetMembership() *TenantMembership {
+	if x != nil {
+		return x.Membership
+	}
+	return nil
+}
+
 type CreateTenantInviteRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TenantId      string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
@@ -1793,7 +1897,7 @@ type CreateTenantInviteRequest struct {
 
 func (x *CreateTenantInviteRequest) Reset() {
 	*x = CreateTenantInviteRequest{}
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[30]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1805,7 +1909,7 @@ func (x *CreateTenantInviteRequest) String() string {
 func (*CreateTenantInviteRequest) ProtoMessage() {}
 
 func (x *CreateTenantInviteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[30]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1818,7 +1922,7 @@ func (x *CreateTenantInviteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTenantInviteRequest.ProtoReflect.Descriptor instead.
 func (*CreateTenantInviteRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{30}
+	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *CreateTenantInviteRequest) GetTenantId() string {
@@ -1853,7 +1957,7 @@ type CreateTenantInviteResponse struct {
 
 func (x *CreateTenantInviteResponse) Reset() {
 	*x = CreateTenantInviteResponse{}
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[31]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1865,7 +1969,7 @@ func (x *CreateTenantInviteResponse) String() string {
 func (*CreateTenantInviteResponse) ProtoMessage() {}
 
 func (x *CreateTenantInviteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[31]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1878,7 +1982,7 @@ func (x *CreateTenantInviteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTenantInviteResponse.ProtoReflect.Descriptor instead.
 func (*CreateTenantInviteResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{31}
+	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *CreateTenantInviteResponse) GetInvite() *TenantInvite {
@@ -1912,7 +2016,7 @@ type ListTenantInvitesRequest struct {
 
 func (x *ListTenantInvitesRequest) Reset() {
 	*x = ListTenantInvitesRequest{}
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[32]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1924,7 +2028,7 @@ func (x *ListTenantInvitesRequest) String() string {
 func (*ListTenantInvitesRequest) ProtoMessage() {}
 
 func (x *ListTenantInvitesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[32]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1937,7 +2041,7 @@ func (x *ListTenantInvitesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTenantInvitesRequest.ProtoReflect.Descriptor instead.
 func (*ListTenantInvitesRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{32}
+	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ListTenantInvitesRequest) GetTenantId() string {
@@ -1964,7 +2068,7 @@ type ListTenantInvitesResponse struct {
 
 func (x *ListTenantInvitesResponse) Reset() {
 	*x = ListTenantInvitesResponse{}
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[33]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1976,7 +2080,7 @@ func (x *ListTenantInvitesResponse) String() string {
 func (*ListTenantInvitesResponse) ProtoMessage() {}
 
 func (x *ListTenantInvitesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[33]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1989,7 +2093,7 @@ func (x *ListTenantInvitesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTenantInvitesResponse.ProtoReflect.Descriptor instead.
 func (*ListTenantInvitesResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{33}
+	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListTenantInvitesResponse) GetInvites() []*TenantInvite {
@@ -2015,7 +2119,7 @@ type RevokeTenantInviteRequest struct {
 
 func (x *RevokeTenantInviteRequest) Reset() {
 	*x = RevokeTenantInviteRequest{}
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[34]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2027,7 +2131,7 @@ func (x *RevokeTenantInviteRequest) String() string {
 func (*RevokeTenantInviteRequest) ProtoMessage() {}
 
 func (x *RevokeTenantInviteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[34]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2040,7 +2144,7 @@ func (x *RevokeTenantInviteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeTenantInviteRequest.ProtoReflect.Descriptor instead.
 func (*RevokeTenantInviteRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{34}
+	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *RevokeTenantInviteRequest) GetInviteId() string {
@@ -2058,7 +2162,7 @@ type RevokeTenantInviteResponse struct {
 
 func (x *RevokeTenantInviteResponse) Reset() {
 	*x = RevokeTenantInviteResponse{}
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[35]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2070,7 +2174,7 @@ func (x *RevokeTenantInviteResponse) String() string {
 func (*RevokeTenantInviteResponse) ProtoMessage() {}
 
 func (x *RevokeTenantInviteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[35]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2083,7 +2187,7 @@ func (x *RevokeTenantInviteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeTenantInviteResponse.ProtoReflect.Descriptor instead.
 func (*RevokeTenantInviteResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{35}
+	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{37}
 }
 
 type AcceptTenantInviteRequest struct {
@@ -2095,7 +2199,7 @@ type AcceptTenantInviteRequest struct {
 
 func (x *AcceptTenantInviteRequest) Reset() {
 	*x = AcceptTenantInviteRequest{}
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[36]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2107,7 +2211,7 @@ func (x *AcceptTenantInviteRequest) String() string {
 func (*AcceptTenantInviteRequest) ProtoMessage() {}
 
 func (x *AcceptTenantInviteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[36]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2120,7 +2224,7 @@ func (x *AcceptTenantInviteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptTenantInviteRequest.ProtoReflect.Descriptor instead.
 func (*AcceptTenantInviteRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{36}
+	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *AcceptTenantInviteRequest) GetInviteToken() string {
@@ -2139,7 +2243,7 @@ type AcceptTenantInviteResponse struct {
 
 func (x *AcceptTenantInviteResponse) Reset() {
 	*x = AcceptTenantInviteResponse{}
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[37]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2151,7 +2255,7 @@ func (x *AcceptTenantInviteResponse) String() string {
 func (*AcceptTenantInviteResponse) ProtoMessage() {}
 
 func (x *AcceptTenantInviteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[37]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2164,7 +2268,7 @@ func (x *AcceptTenantInviteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptTenantInviteResponse.ProtoReflect.Descriptor instead.
 func (*AcceptTenantInviteResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{37}
+	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *AcceptTenantInviteResponse) GetMembership() *TenantMembership {
@@ -2184,7 +2288,7 @@ type GetTenantMembershipRequest struct {
 
 func (x *GetTenantMembershipRequest) Reset() {
 	*x = GetTenantMembershipRequest{}
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[38]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2196,7 +2300,7 @@ func (x *GetTenantMembershipRequest) String() string {
 func (*GetTenantMembershipRequest) ProtoMessage() {}
 
 func (x *GetTenantMembershipRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[38]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2209,7 +2313,7 @@ func (x *GetTenantMembershipRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTenantMembershipRequest.ProtoReflect.Descriptor instead.
 func (*GetTenantMembershipRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{38}
+	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *GetTenantMembershipRequest) GetTenantId() string {
@@ -2235,7 +2339,7 @@ type GetTenantMembershipResponse struct {
 
 func (x *GetTenantMembershipResponse) Reset() {
 	*x = GetTenantMembershipResponse{}
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[39]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2247,7 +2351,7 @@ func (x *GetTenantMembershipResponse) String() string {
 func (*GetTenantMembershipResponse) ProtoMessage() {}
 
 func (x *GetTenantMembershipResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[39]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2260,7 +2364,7 @@ func (x *GetTenantMembershipResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTenantMembershipResponse.ProtoReflect.Descriptor instead.
 func (*GetTenantMembershipResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{39}
+	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GetTenantMembershipResponse) GetMembership() *TenantMembership {
@@ -2279,7 +2383,7 @@ type ListUserTenantsRequest struct {
 
 func (x *ListUserTenantsRequest) Reset() {
 	*x = ListUserTenantsRequest{}
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[40]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2291,7 +2395,7 @@ func (x *ListUserTenantsRequest) String() string {
 func (*ListUserTenantsRequest) ProtoMessage() {}
 
 func (x *ListUserTenantsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[40]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2304,7 +2408,7 @@ func (x *ListUserTenantsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUserTenantsRequest.ProtoReflect.Descriptor instead.
 func (*ListUserTenantsRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{40}
+	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ListUserTenantsRequest) GetUserId() uint64 {
@@ -2323,7 +2427,7 @@ type ListUserTenantsResponse struct {
 
 func (x *ListUserTenantsResponse) Reset() {
 	*x = ListUserTenantsResponse{}
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[41]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2335,7 +2439,7 @@ func (x *ListUserTenantsResponse) String() string {
 func (*ListUserTenantsResponse) ProtoMessage() {}
 
 func (x *ListUserTenantsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[41]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2348,7 +2452,7 @@ func (x *ListUserTenantsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUserTenantsResponse.ProtoReflect.Descriptor instead.
 func (*ListUserTenantsResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{41}
+	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ListUserTenantsResponse) GetMemberships() []*TenantMembership {
@@ -2368,7 +2472,7 @@ type ListTenantMembersRequest struct {
 
 func (x *ListTenantMembersRequest) Reset() {
 	*x = ListTenantMembersRequest{}
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[42]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2380,7 +2484,7 @@ func (x *ListTenantMembersRequest) String() string {
 func (*ListTenantMembersRequest) ProtoMessage() {}
 
 func (x *ListTenantMembersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[42]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2393,7 +2497,7 @@ func (x *ListTenantMembersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTenantMembersRequest.ProtoReflect.Descriptor instead.
 func (*ListTenantMembersRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{42}
+	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ListTenantMembersRequest) GetTenantId() string {
@@ -2411,16 +2515,21 @@ func (x *ListTenantMembersRequest) GetCollection() *v1.CollectionRequest {
 }
 
 type ListTenantMembersResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Memberships   []*TenantMembership    `protobuf:"bytes,1,rep,name=memberships,proto3" json:"memberships,omitempty"`
-	PageInfo      *v1.PageInfo           `protobuf:"bytes,2,opt,name=page_info,json=pageInfo,proto3" json:"page_info,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Memberships []*TenantMembership    `protobuf:"bytes,1,rep,name=memberships,proto3" json:"memberships,omitempty"`
+	PageInfo    *v1.PageInfo           `protobuf:"bytes,2,opt,name=page_info,json=pageInfo,proto3" json:"page_info,omitempty"`
+	// The people behind the memberships on this page.
+	Users []*DirectoryUser `protobuf:"bytes,3,rep,name=users,proto3" json:"users,omitempty"`
+	// The root of the workspace's organization, who cannot be removed or demoted.
+	// 0 when the workspace has none.
+	RootUserId    uint64 `protobuf:"varint,4,opt,name=root_user_id,json=rootUserId,proto3" json:"root_user_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListTenantMembersResponse) Reset() {
 	*x = ListTenantMembersResponse{}
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[43]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2432,7 +2541,7 @@ func (x *ListTenantMembersResponse) String() string {
 func (*ListTenantMembersResponse) ProtoMessage() {}
 
 func (x *ListTenantMembersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[43]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2445,7 +2554,7 @@ func (x *ListTenantMembersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTenantMembersResponse.ProtoReflect.Descriptor instead.
 func (*ListTenantMembersResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{43}
+	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ListTenantMembersResponse) GetMemberships() []*TenantMembership {
@@ -2462,6 +2571,20 @@ func (x *ListTenantMembersResponse) GetPageInfo() *v1.PageInfo {
 	return nil
 }
 
+func (x *ListTenantMembersResponse) GetUsers() []*DirectoryUser {
+	if x != nil {
+		return x.Users
+	}
+	return nil
+}
+
+func (x *ListTenantMembersResponse) GetRootUserId() uint64 {
+	if x != nil {
+		return x.RootUserId
+	}
+	return 0
+}
+
 type RemoveTenantMemberRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TenantId      string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
@@ -2472,7 +2595,7 @@ type RemoveTenantMemberRequest struct {
 
 func (x *RemoveTenantMemberRequest) Reset() {
 	*x = RemoveTenantMemberRequest{}
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[44]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2484,7 +2607,7 @@ func (x *RemoveTenantMemberRequest) String() string {
 func (*RemoveTenantMemberRequest) ProtoMessage() {}
 
 func (x *RemoveTenantMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[44]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2497,7 +2620,7 @@ func (x *RemoveTenantMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveTenantMemberRequest.ProtoReflect.Descriptor instead.
 func (*RemoveTenantMemberRequest) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{44}
+	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *RemoveTenantMemberRequest) GetTenantId() string {
@@ -2522,7 +2645,7 @@ type RemoveTenantMemberResponse struct {
 
 func (x *RemoveTenantMemberResponse) Reset() {
 	*x = RemoveTenantMemberResponse{}
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[45]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2534,7 +2657,7 @@ func (x *RemoveTenantMemberResponse) String() string {
 func (*RemoveTenantMemberResponse) ProtoMessage() {}
 
 func (x *RemoveTenantMemberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_iam_v1_iam_tenant_proto_msgTypes[45]
+	mi := &file_iam_v1_iam_tenant_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2547,7 +2670,7 @@ func (x *RemoveTenantMemberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveTenantMemberResponse.ProtoReflect.Descriptor instead.
 func (*RemoveTenantMemberResponse) Descriptor() ([]byte, []int) {
-	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{45}
+	return file_iam_v1_iam_tenant_proto_rawDescGZIP(), []int{47}
 }
 
 var File_iam_v1_iam_tenant_proto protoreflect.FileDescriptor
@@ -2690,7 +2813,15 @@ const file_iam_v1_iam_tenant_proto_rawDesc = "" +
 	"\trole_name\x18\x03 \x01(\tR\broleName\"_\n" +
 	"!AddTenantMemberByIdentityResponse\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\x04R\x06userId\x12!\n" +
-	"\fcreated_user\x18\x02 \x01(\bR\vcreatedUser\"k\n" +
+	"\fcreated_user\x18\x02 \x01(\bR\vcreatedUser\"r\n" +
+	"\x1dUpdateTenantMemberRoleRequest\x12\x1b\n" +
+	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\x04R\x06userId\x12\x1b\n" +
+	"\trole_name\x18\x03 \x01(\tR\broleName\"W\n" +
+	"\x1eUpdateTenantMemberRoleResponse\x125\n" +
+	"\n" +
+	"membership\x18\x01 \x01(\v2\x15.iam.TenantMembershipR\n" +
+	"membership\"k\n" +
 	"\x19CreateTenantInviteRequest\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x1b\n" +
@@ -2732,10 +2863,13 @@ const file_iam_v1_iam_tenant_proto_rawDesc = "" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x129\n" +
 	"\n" +
 	"collection\x18\x02 \x01(\v2\x19.common.CollectionRequestR\n" +
-	"collection\"\x83\x01\n" +
+	"collection\"\xcf\x01\n" +
 	"\x19ListTenantMembersResponse\x127\n" +
 	"\vmemberships\x18\x01 \x03(\v2\x15.iam.TenantMembershipR\vmemberships\x12-\n" +
-	"\tpage_info\x18\x02 \x01(\v2\x10.common.PageInfoR\bpageInfo\"Q\n" +
+	"\tpage_info\x18\x02 \x01(\v2\x10.common.PageInfoR\bpageInfo\x12(\n" +
+	"\x05users\x18\x03 \x03(\v2\x12.iam.DirectoryUserR\x05users\x12 \n" +
+	"\froot_user_id\x18\x04 \x01(\x04R\n" +
+	"rootUserId\"Q\n" +
 	"\x19RemoveTenantMemberRequest\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\x04R\x06userId\"\x1c\n" +
@@ -2753,7 +2887,7 @@ func file_iam_v1_iam_tenant_proto_rawDescGZIP() []byte {
 	return file_iam_v1_iam_tenant_proto_rawDescData
 }
 
-var file_iam_v1_iam_tenant_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
+var file_iam_v1_iam_tenant_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
 var file_iam_v1_iam_tenant_proto_goTypes = []any{
 	(*Tenant)(nil),                               // 0: iam.Tenant
 	(*Organization)(nil),                         // 1: iam.Organization
@@ -2785,54 +2919,58 @@ var file_iam_v1_iam_tenant_proto_goTypes = []any{
 	(*AddTenantMemberResponse)(nil),              // 27: iam.AddTenantMemberResponse
 	(*AddTenantMemberByIdentityRequest)(nil),     // 28: iam.AddTenantMemberByIdentityRequest
 	(*AddTenantMemberByIdentityResponse)(nil),    // 29: iam.AddTenantMemberByIdentityResponse
-	(*CreateTenantInviteRequest)(nil),            // 30: iam.CreateTenantInviteRequest
-	(*CreateTenantInviteResponse)(nil),           // 31: iam.CreateTenantInviteResponse
-	(*ListTenantInvitesRequest)(nil),             // 32: iam.ListTenantInvitesRequest
-	(*ListTenantInvitesResponse)(nil),            // 33: iam.ListTenantInvitesResponse
-	(*RevokeTenantInviteRequest)(nil),            // 34: iam.RevokeTenantInviteRequest
-	(*RevokeTenantInviteResponse)(nil),           // 35: iam.RevokeTenantInviteResponse
-	(*AcceptTenantInviteRequest)(nil),            // 36: iam.AcceptTenantInviteRequest
-	(*AcceptTenantInviteResponse)(nil),           // 37: iam.AcceptTenantInviteResponse
-	(*GetTenantMembershipRequest)(nil),           // 38: iam.GetTenantMembershipRequest
-	(*GetTenantMembershipResponse)(nil),          // 39: iam.GetTenantMembershipResponse
-	(*ListUserTenantsRequest)(nil),               // 40: iam.ListUserTenantsRequest
-	(*ListUserTenantsResponse)(nil),              // 41: iam.ListUserTenantsResponse
-	(*ListTenantMembersRequest)(nil),             // 42: iam.ListTenantMembersRequest
-	(*ListTenantMembersResponse)(nil),            // 43: iam.ListTenantMembersResponse
-	(*RemoveTenantMemberRequest)(nil),            // 44: iam.RemoveTenantMemberRequest
-	(*RemoveTenantMemberResponse)(nil),           // 45: iam.RemoveTenantMemberResponse
-	(*v1.CollectionRequest)(nil),                 // 46: common.CollectionRequest
-	(*v1.PageInfo)(nil),                          // 47: common.PageInfo
+	(*UpdateTenantMemberRoleRequest)(nil),        // 30: iam.UpdateTenantMemberRoleRequest
+	(*UpdateTenantMemberRoleResponse)(nil),       // 31: iam.UpdateTenantMemberRoleResponse
+	(*CreateTenantInviteRequest)(nil),            // 32: iam.CreateTenantInviteRequest
+	(*CreateTenantInviteResponse)(nil),           // 33: iam.CreateTenantInviteResponse
+	(*ListTenantInvitesRequest)(nil),             // 34: iam.ListTenantInvitesRequest
+	(*ListTenantInvitesResponse)(nil),            // 35: iam.ListTenantInvitesResponse
+	(*RevokeTenantInviteRequest)(nil),            // 36: iam.RevokeTenantInviteRequest
+	(*RevokeTenantInviteResponse)(nil),           // 37: iam.RevokeTenantInviteResponse
+	(*AcceptTenantInviteRequest)(nil),            // 38: iam.AcceptTenantInviteRequest
+	(*AcceptTenantInviteResponse)(nil),           // 39: iam.AcceptTenantInviteResponse
+	(*GetTenantMembershipRequest)(nil),           // 40: iam.GetTenantMembershipRequest
+	(*GetTenantMembershipResponse)(nil),          // 41: iam.GetTenantMembershipResponse
+	(*ListUserTenantsRequest)(nil),               // 42: iam.ListUserTenantsRequest
+	(*ListUserTenantsResponse)(nil),              // 43: iam.ListUserTenantsResponse
+	(*ListTenantMembersRequest)(nil),             // 44: iam.ListTenantMembersRequest
+	(*ListTenantMembersResponse)(nil),            // 45: iam.ListTenantMembersResponse
+	(*RemoveTenantMemberRequest)(nil),            // 46: iam.RemoveTenantMemberRequest
+	(*RemoveTenantMemberResponse)(nil),           // 47: iam.RemoveTenantMemberResponse
+	(*v1.CollectionRequest)(nil),                 // 48: common.CollectionRequest
+	(*v1.PageInfo)(nil),                          // 49: common.PageInfo
 }
 var file_iam_v1_iam_tenant_proto_depIdxs = []int32{
-	46, // 0: iam.ListDirectoryUsersRequest.collection:type_name -> common.CollectionRequest
+	48, // 0: iam.ListDirectoryUsersRequest.collection:type_name -> common.CollectionRequest
 	5,  // 1: iam.ListDirectoryUsersResponse.users:type_name -> iam.DirectoryUser
-	47, // 2: iam.ListDirectoryUsersResponse.page_info:type_name -> common.PageInfo
+	49, // 2: iam.ListDirectoryUsersResponse.page_info:type_name -> common.PageInfo
 	0,  // 3: iam.CreateTenantResponse.tenant:type_name -> iam.Tenant
 	3,  // 4: iam.CreateTenantResponse.owner_membership:type_name -> iam.TenantMembership
 	1,  // 5: iam.CreateOrganizationResponse.organization:type_name -> iam.Organization
 	1,  // 6: iam.EnsureRootOrganizationResponse.organization:type_name -> iam.Organization
-	46, // 7: iam.ListOrganizationsRequest.collection:type_name -> common.CollectionRequest
+	48, // 7: iam.ListOrganizationsRequest.collection:type_name -> common.CollectionRequest
 	1,  // 8: iam.ListOrganizationsResponse.organizations:type_name -> iam.Organization
-	47, // 9: iam.ListOrganizationsResponse.page_info:type_name -> common.PageInfo
-	46, // 10: iam.ListOrganizationMembersRequest.collection:type_name -> common.CollectionRequest
+	49, // 9: iam.ListOrganizationsResponse.page_info:type_name -> common.PageInfo
+	48, // 10: iam.ListOrganizationMembersRequest.collection:type_name -> common.CollectionRequest
 	2,  // 11: iam.ListOrganizationMembersResponse.memberships:type_name -> iam.OrganizationMembership
-	47, // 12: iam.ListOrganizationMembersResponse.page_info:type_name -> common.PageInfo
-	4,  // 13: iam.CreateTenantInviteResponse.invite:type_name -> iam.TenantInvite
-	46, // 14: iam.ListTenantInvitesRequest.collection:type_name -> common.CollectionRequest
-	4,  // 15: iam.ListTenantInvitesResponse.invites:type_name -> iam.TenantInvite
-	47, // 16: iam.ListTenantInvitesResponse.page_info:type_name -> common.PageInfo
-	3,  // 17: iam.AcceptTenantInviteResponse.membership:type_name -> iam.TenantMembership
-	3,  // 18: iam.GetTenantMembershipResponse.membership:type_name -> iam.TenantMembership
-	3,  // 19: iam.ListUserTenantsResponse.memberships:type_name -> iam.TenantMembership
-	46, // 20: iam.ListTenantMembersRequest.collection:type_name -> common.CollectionRequest
-	3,  // 21: iam.ListTenantMembersResponse.memberships:type_name -> iam.TenantMembership
-	47, // 22: iam.ListTenantMembersResponse.page_info:type_name -> common.PageInfo
-	23, // [23:23] is the sub-list for method output_type
-	23, // [23:23] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	49, // 12: iam.ListOrganizationMembersResponse.page_info:type_name -> common.PageInfo
+	3,  // 13: iam.UpdateTenantMemberRoleResponse.membership:type_name -> iam.TenantMembership
+	4,  // 14: iam.CreateTenantInviteResponse.invite:type_name -> iam.TenantInvite
+	48, // 15: iam.ListTenantInvitesRequest.collection:type_name -> common.CollectionRequest
+	4,  // 16: iam.ListTenantInvitesResponse.invites:type_name -> iam.TenantInvite
+	49, // 17: iam.ListTenantInvitesResponse.page_info:type_name -> common.PageInfo
+	3,  // 18: iam.AcceptTenantInviteResponse.membership:type_name -> iam.TenantMembership
+	3,  // 19: iam.GetTenantMembershipResponse.membership:type_name -> iam.TenantMembership
+	3,  // 20: iam.ListUserTenantsResponse.memberships:type_name -> iam.TenantMembership
+	48, // 21: iam.ListTenantMembersRequest.collection:type_name -> common.CollectionRequest
+	3,  // 22: iam.ListTenantMembersResponse.memberships:type_name -> iam.TenantMembership
+	49, // 23: iam.ListTenantMembersResponse.page_info:type_name -> common.PageInfo
+	5,  // 24: iam.ListTenantMembersResponse.users:type_name -> iam.DirectoryUser
+	25, // [25:25] is the sub-list for method output_type
+	25, // [25:25] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_iam_v1_iam_tenant_proto_init() }
@@ -2846,7 +2984,7 @@ func file_iam_v1_iam_tenant_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_iam_v1_iam_tenant_proto_rawDesc), len(file_iam_v1_iam_tenant_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   46,
+			NumMessages:   48,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

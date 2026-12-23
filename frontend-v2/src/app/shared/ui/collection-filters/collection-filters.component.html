@@ -48,16 +48,29 @@
 
         <label class="collection-filters__field-group">
           <span class="collection-filters__field-label">Value</span>
-          <input
-            class="collection-filters__input"
-            [placeholder]="
-              effectiveOperator() === 'FILTER_OPERATOR_IN'
-                ? 'Comma-separated values'
-                : 'Filter value'
-            "
-            [value]="value()"
-            (input)="value.set($any($event.target).value)"
-          />
+          @if (valueOptions().length > 0) {
+            <select
+              class="collection-filters__select"
+              (change)="value.set($any($event.target).value)"
+            >
+              @for (option of valueOptions(); track option.value) {
+                <option [value]="option.value" [selected]="option.value === value()">
+                  {{ option.label }}
+                </option>
+              }
+            </select>
+          } @else {
+            <input
+              class="collection-filters__input"
+              [placeholder]="
+                effectiveOperator() === 'FILTER_OPERATOR_IN'
+                  ? 'Comma-separated values'
+                  : 'Filter value'
+              "
+              [value]="value()"
+              (input)="value.set($any($event.target).value)"
+            />
+          }
         </label>
 
         @if (effectiveOperator() === 'FILTER_OPERATOR_IN') {
@@ -77,7 +90,7 @@
         @for (filter of filters(); track filter.field + filter.operator; let index = $index) {
           <mat-chip (removed)="removeFilter(index)">
             {{ labelFor(filter.field) }} {{ operatorLabels[filter.operator] }}
-            {{ filter.values.join(', ') }}
+            {{ valuesFor(filter) }}
             <button matChipRemove aria-label="Remove filter">
               <mat-icon>cancel</mat-icon>
             </button>

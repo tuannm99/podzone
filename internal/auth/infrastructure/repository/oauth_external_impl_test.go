@@ -19,6 +19,10 @@ func TestGoogleOauthImpl_FetchUserInfo_WithLocalServer(t *testing.T) {
 			}
 		}()
 		ts = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.RawQuery != "" || r.Header.Get("Authorization") != "Bearer fake-token" {
+				http.Error(w, "token must be in the header only", http.StatusUnauthorized)
+				return
+			}
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"email":  "jdoe@example.com",
 				"name":   "John Doe",

@@ -55,8 +55,9 @@ func startMongo(t *testing.T) {
 	defer cancel()
 
 	req := testcontainers.ContainerRequest{
-		Image:        "mongo:8.0",
-		ExposedPorts: []string{"27017/tcp"},
+		Image:              "mongo:8.0",
+		ExposedPorts:       []string{"27017/tcp"},
+		HostConfigModifier: publishOnIPv4("27017/tcp"),
 		Env: map[string]string{
 			"MONGO_INITDB_ROOT_USERNAME": "podzone",
 			"MONGO_INITDB_ROOT_PASSWORD": "podzone123",
@@ -64,7 +65,7 @@ func startMongo(t *testing.T) {
 		WaitingFor: wait.ForAll(
 			wait.ForListeningPort("27017/tcp"),
 			wait.ForLog("Waiting for connections"),
-		).WithStartupTimeout(2 * time.Minute),
+		).WithDeadline(2 * time.Minute),
 	}
 	reuse := reuseEnabled()
 	if reuse {
@@ -80,7 +81,7 @@ func startMongo(t *testing.T) {
 		return
 	}
 
-	host, err := mongoC.Host(ctx)
+	host, err := ipv4Host(ctx, mongoC)
 	if err != nil {
 		errMongo = err
 		return

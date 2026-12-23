@@ -1,6 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { Component, effect, inject } from '@angular/core';
 
 import { StoreStorageService } from '../../../core/storage/store-storage.service';
 import { Badge } from '../../../shared/ui/badge/badge.component';
@@ -18,27 +16,18 @@ import { TenantHomeService } from './tenant-home.service';
   styleUrl: './tenant-home-page.component.scss',
 })
 export class TenantHomePage {
-  private readonly route = inject(ActivatedRoute);
   private readonly storeStorage = inject(StoreStorageService);
   protected readonly home = inject(TenantHomeService);
 
-  private readonly paramMap = toSignal(this.route.paramMap, { requireSync: true });
-  private readonly queryParamMap = toSignal(this.route.queryParamMap, { requireSync: true });
-
-  protected readonly tenantId = computed(() => this.paramMap().get('tenantId') ?? '');
-  // Query param wins (fresh handoff from M3); falls back to the persisted
-  // active store for direct/reload navigation - mirrors frontend/'s
-  // TenantWorkspaceProvider `initialStoreID` pattern.
-  protected readonly storeId = computed(() => {
-    const tenantId = this.tenantId();
-    const requested = this.queryParamMap().get('storeId') ?? '';
-    return requested || this.storeStorage.getStoreId(tenantId);
-  });
+  protected readonly tenantId = this.home.tenantId;
+  protected readonly storeId = this.home.storeId;
 
   constructor() {
-    const tenantId = this.tenantId();
-    const storeId = this.storeId();
-    if (tenantId && storeId) this.storeStorage.setStoreId(tenantId, storeId);
-    this.home.setScope(tenantId, storeId);
+    // localStorage write-back: remembers the store for the next direct visit.
+    effect(() => {
+      const tenantId = this.tenantId();
+      const storeId = this.storeId();
+      if (tenantId && storeId) this.storeStorage.setStoreId(tenantId, storeId);
+    });
   }
 }

@@ -2,7 +2,6 @@ package operations
 
 import (
 	"context"
-	"strings"
 
 	exceptionctx "github.com/tuannm99/podzone/internal/backoffice/domain/exception"
 	routingctx "github.com/tuannm99/podzone/internal/backoffice/domain/routing"
@@ -31,11 +30,8 @@ func (i *ExceptionInteractor) OpenOrderException(
 	if err != nil {
 		return nil, err
 	}
-	order, err := i.orders.GetByID(ctx, strings.TrimSpace(cmd.OrderID))
+	order, err := loadOrder(ctx, i.orders, storeID, cmd.OrderID, cmd.Version)
 	if err != nil {
-		return nil, err
-	}
-	if err := routingctx.EnsureOrderStore(order, storeID); err != nil {
 		return nil, err
 	}
 	now := i.clock.Now()
@@ -61,11 +57,8 @@ func (i *ExceptionInteractor) UpdateOrderExceptionStatus(
 	if err != nil {
 		return nil, err
 	}
-	order, err := i.orders.GetByID(ctx, strings.TrimSpace(cmd.OrderID))
+	order, err := loadOrder(ctx, i.orders, storeID, cmd.OrderID, cmd.Version)
 	if err != nil {
-		return nil, err
-	}
-	if err := routingctx.EnsureOrderStore(order, storeID); err != nil {
 		return nil, err
 	}
 	now := i.clock.Now()

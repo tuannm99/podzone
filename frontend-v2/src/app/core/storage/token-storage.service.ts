@@ -7,7 +7,9 @@ const USER_KEY = 'user_info';
 export type StoredUser = {
   id?: string;
   username?: string;
+  fullName?: string;
   email?: string;
+  emailVerified?: boolean;
   [key: string]: unknown;
 };
 

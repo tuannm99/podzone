@@ -2,11 +2,14 @@ package grpchandler
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/tuannm99/podzone/internal/auth/domain/entity"
 	inputport "github.com/tuannm99/podzone/internal/auth/domain/inputport"
@@ -39,6 +42,38 @@ func TestLogin_OK(t *testing.T) {
 	require.NotNil(t, res)
 	assert.Equal(t, "jwt-token", res.JwtToken)
 	assert.Equal(t, "neo@mx.io", res.UserInfo.Email)
+}
+
+func TestLogin_Errors(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err  error
+		code codes.Code
+	}{
+		"wrong password": {entity.ErrWrongPassword, codes.Unauthenticated},
+		"IAM is down": {
+			fmt.Errorf("bootstrap: %w", status.Error(codes.Unavailable, "down")), codes.Unavailable,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv, authUC, _, _, _ := newAuthServer(t)
+			authUC.EXPECT().Login(mock.Anything, "neo", "x").Return(nil, tc.err)
+
+			_, err := srv.Login(context.Background(), &pbauthv1.LoginRequest{Username: "neo", Password: "x"})
+			require.Equal(t, tc.code, status.Code(err))
+		})
+	}
+}
+
+func TestSwitchActiveTenant_NotAnActiveMember(t *testing.T) {
+	for _, cause := range []error{entity.ErrMembershipNotFound, entity.ErrInactiveMembership} {
+		srv, authUC, _, _, _ := newAuthServer(t)
+		authUC.EXPECT().SwitchActiveTenant(mock.Anything, uint(7), "tenant-1", "token").Return(nil, cause)
+
+		_, err := srv.SwitchActiveTenant(authContextForUser(t, 7), &pbauthv1.SwitchActiveTenantRequest{
+			UserId: 7, TenantId: "tenant-1", AccessToken: "token",
+		})
+		require.Equal(t, codes.PermissionDenied, status.Code(err))
+	}
 }
 
 func TestSwitchActiveTenant_OK(t *testing.T) {
@@ -128,12 +163,13 @@ func TestGetUserByIdentity_OK(t *testing.T) {
 }
 
 func TestEnsureUserByEmail_OK(t *testing.T) {
-	srv, _, _, _, userRepo := newAuthServer(t)
-	userRepo.EXPECT().GetByUsernameOrEmail("neo@mx.io").Return(nil, entity.ErrUserNotFound)
-	userRepo.EXPECT().CreateByEmailIfNotExisted("neo@mx.io").Return(&entity.User{
-		Id:    9,
-		Email: "neo@mx.io",
-	}, nil)
+	srv, emailUC := newEmailServer(t)
+	emailUC.EXPECT().EnsureAccount(mock.Anything, "neo@mx.io").Return(&entity.User{
+		Id:          9,
+		Email:       "neo@mx.io",
+		Username:    "invited_1",
+		InitialFrom: entity.UserSourceGoogle,
+	}, true, nil)
 
 	res, err := srv.EnsureUserByEmail(context.Background(), &pbauthv1.EnsureUserByEmailRequest{
 		Email: "neo@mx.io",
@@ -144,6 +180,8 @@ func TestEnsureUserByEmail_OK(t *testing.T) {
 	assert.EqualValues(t, 9, res.UserInfo.Id)
 	assert.Equal(t, "neo@mx.io", res.UserInfo.Email)
 	assert.True(t, res.Created)
+	assert.True(t, res.Unclaimed)
+	assert.False(t, res.UserInfo.EmailVerified)
 }
 
 func TestGetUserByID_OK(t *testing.T) {

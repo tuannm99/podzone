@@ -2,6 +2,7 @@ import type { CollectionFieldSpec } from '../../../shared/services/collection-fi
 
 export type RoutedOrder = {
   id: string;
+  customerOrderId: string;
   productTitle: string;
   partner: string;
   customerName: string;
@@ -33,7 +34,7 @@ export const routedOrderFieldSpec: CollectionFieldSpec<RoutedOrder>[] = [
   { field: 'shipmentStatus', label: 'Shipment status', kind: 'text', filterable: true },
   { field: 'operatorAssignee', label: 'Assignee', kind: 'text', filterable: true },
   { field: 'settlementStatus', label: 'Settlement status', kind: 'text', filterable: true },
-  { field: 'realizedMargin', label: 'Realized margin', kind: 'text', filterable: true },
+  { field: 'realizedMargin', label: 'Realized margin', kind: 'number', filterable: true },
   { field: 'createdAt', label: 'Created', kind: 'timestamp', filterable: true, sortable: true },
   { field: 'updatedAt', label: 'Updated', kind: 'timestamp', filterable: true, sortable: true },
   { field: 'shipmentSlaDueAt', label: 'Shipment SLA due', kind: 'timestamp', filterable: true },

@@ -18,12 +18,12 @@
 
     <app-data-table
       [columns]="columns()"
-      [rows]="service.policies.value()?.items ?? []"
+      [rows]="service.rows()"
       [loading]="service.policies.isLoading()"
       [error]="service.policies.error()?.message ?? ''"
       emptyTitle="No policies"
       emptyCopy="No policies match the current search."
-      [totalCount]="service.policies.value()?.pageInfo?.total ?? 0"
+      [totalCount]="service.total()"
       [pageSize]="service.query().pageSize"
       [pageIndex]="service.query().page - 1"
       (pageChange)="onPageChange($event)"

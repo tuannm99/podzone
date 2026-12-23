@@ -8,6 +8,7 @@ import (
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
+	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/tuannm99/podzone/internal/auth/domain/entity"
 	"github.com/tuannm99/podzone/internal/auth/domain/outputport"
@@ -68,6 +69,7 @@ var userColumns = []string{
 	"initial_from",
 	"age",
 	"dob",
+	"email_verified_at",
 	"created_at",
 	"updated_at",
 }
@@ -84,6 +86,7 @@ var userDirectoryColumns = []string{
 	"initial_from",
 	"age",
 	"dob",
+	"email_verified_at",
 	"created_at",
 	"updated_at",
 }
@@ -109,15 +112,34 @@ func hashIfSet(plain string) (string, error) {
 
 // GetByUsernameOrEmail implements outputport.UserRepository.
 func (u *UserRepositoryImpl) GetByUsernameOrEmail(identity string) (*entity.User, error) {
+	first, second := u.GetByUsername, u.GetByEmail
+	if strings.Contains(identity, "@") {
+		first, second = second, first
+	}
+	user, err := first(identity)
+	if errors.Is(err, entity.ErrUserNotFound) {
+		return second(identity)
+	}
+	return user, err
+}
+
+// GetByEmail implements outputport.UserRepository.
+func (u *UserRepositoryImpl) GetByEmail(email string) (*entity.User, error) {
+	return u.getOne(sq.Eq{"email": email})
+}
+
+// GetByUsername implements outputport.UserRepository.
+func (u *UserRepositoryImpl) GetByUsername(username string) (*entity.User, error) {
+	return u.getOne(sq.Eq{"username": username})
+}
+
+func (u *UserRepositoryImpl) getOne(where sq.Sqlizer) (*entity.User, error) {
 	ctx := context.Background()
 
 	qb := psql.
 		Select(userColumns...).
 		From("users").
-		Where(sq.Or{
-			sq.Eq{"email": identity},
-			sq.Eq{"username": identity},
-		}).
+		Where(where).
 		Limit(1)
 
 	query, args, err := qb.ToSql()
@@ -251,19 +273,22 @@ func (u *UserRepositoryImpl) Create(e entity.User) (*entity.User, error) {
 	now := time.Now().UTC()
 	m.CreatedAt = now
 	m.UpdatedAt = now
+	if e.EmailVerified {
+		m.EmailVerifiedAt = &now
+	}
 
 	qb := psql.
 		Insert("users").
 		Columns(
 			"username", "email", "password",
 			"full_name", "middle_name", "first_name", "last_name",
-			"address", "initial_from", "age", "dob",
+			"address", "initial_from", "age", "dob", "email_verified_at",
 			"created_at", "updated_at",
 		).
 		Values(
 			m.Username, m.Email, m.Password,
 			m.FullName, m.MiddleName, m.FirstName, m.LastName,
-			m.Address, m.InitialFrom, m.Age, m.Dob,
+			m.Address, m.InitialFrom, m.Age, m.Dob, m.EmailVerifiedAt,
 			m.CreatedAt, m.UpdatedAt,
 		).
 		Suffix("RETURNING " + strings.Join(userColumns, ","))
@@ -290,8 +315,11 @@ func (u *UserRepositoryImpl) CreateByEmailIfNotExisted(email string) (*entity.Us
 
 	qb := psql.
 		Insert("users").
-		Columns("email", "initial_from", "created_at", "updated_at").
-		Values(email, "google", sq.Expr("NOW()"), sq.Expr("NOW()")).
+		Columns("username", "email", "initial_from", "created_at", "updated_at").
+		Values(
+			entity.InvitedUsernamePrefix+uuid.NewString(), email, entity.UserSourceGoogle,
+			sq.Expr("NOW()"), sq.Expr("NOW()"),
+		).
 		Suffix("ON CONFLICT (email) DO NOTHING RETURNING " + strings.Join(userColumns, ","))
 
 	query, args, err := qb.ToSql()
@@ -303,7 +331,53 @@ func (u *UserRepositoryImpl) CreateByEmailIfNotExisted(email string) (*entity.Us
 	if err := u.db.QueryRowxContext(ctx, query, args...).StructScan(&out); err == nil {
 		return out.ToEntity()
 	}
-	return u.GetByUsernameOrEmail(email)
+	return u.GetByEmail(email)
+}
+
+// unclaimed is entity.User.IsUnclaimed as a condition.
+var unclaimed = sq.And{
+	sq.Eq{"password": "", "initial_from": entity.UserSourceGoogle},
+	sq.Or{
+		sq.Expr("STARTS_WITH(username, ?)", entity.InvitedUsernamePrefix),
+		sq.Eq{"username": ""},
+	},
+}
+
+// ClaimInvited implements outputport.UserRepository. The conditions are part of
+// the UPDATE, so an account can be claimed only once.
+func (u *UserRepositoryImpl) ClaimInvited(e entity.User) (*entity.User, error) {
+	now := time.Now().UTC()
+	invited := sq.And{sq.Expr("LOWER(email) = LOWER(?)", e.Email), unclaimed}
+	query, args, err := psql.
+		Update("users").
+		SetMap(sq.Eq{
+			"username":          e.Username,
+			"full_name":         e.FullName,
+			"first_name":        e.FirstName,
+			"last_name":         e.LastName,
+			"email_verified_at": now,
+			"updated_at":        now,
+		}).
+		Where(invited).
+		// Emails are stored as typed, so two rows may differ only in case.
+		Where(sq.Expr("id = (?)", sq.Select("MIN(id)").From("users").Where(invited))).
+		Suffix("RETURNING " + strings.Join(userColumns, ",")).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	var out model.User
+	if err := u.db.QueryRowxContext(context.Background(), query, args...).StructScan(&out); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, entity.ErrUserNotFound
+		}
+		if isUniqueViolation(err) {
+			return nil, entity.ErrUserAlreadyExists
+		}
+		return nil, err
+	}
+	return out.ToEntity()
 }
 
 // Update implements outputport.UserRepository.

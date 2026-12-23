@@ -90,12 +90,8 @@ service IAMService {
     };
   }
 
-  rpc AddTenantMember(AddTenantMemberRequest) returns (AddTenantMemberResponse) {
-    option (google.api.http) = {
-      post: "/auth/v1/iam/tenants/{tenant_id}/members"
-      body: "*"
-    };
-  }
+  // No HTTP route: people are added by email or username, never by a guessed id.
+  rpc AddTenantMember(AddTenantMemberRequest) returns (AddTenantMemberResponse);
 
   rpc AddTenantMemberByIdentity(AddTenantMemberByIdentityRequest) returns (AddTenantMemberByIdentityResponse) {
     option (google.api.http) = {
@@ -130,11 +126,8 @@ service IAMService {
     };
   }
 
-  rpc GetTenantMembership(GetTenantMembershipRequest) returns (GetTenantMembershipResponse) {
-    option (google.api.http) = {
-      get: "/auth/v1/iam/tenants/{tenant_id}/members/{user_id}"
-    };
-  }
+  // Internal: no HTTP mapping, because the caller is not authenticated here.
+  rpc GetTenantMembership(GetTenantMembershipRequest) returns (GetTenantMembershipResponse);
 
   rpc CheckPermission(CheckPermissionRequest) returns (CheckPermissionResponse) {
     option (google.api.http) = {
@@ -395,6 +388,12 @@ service IAMService {
     };
   }
 
+  rpc UpdateTenantMemberRole(UpdateTenantMemberRoleRequest) returns (UpdateTenantMemberRoleResponse) {
+    option (google.api.http) = {
+      patch: "/auth/v1/iam/tenants/{tenant_id}/members/{user_id}"
+      body: "*"
+    };
+  }
   rpc RemoveTenantMember(RemoveTenantMemberRequest) returns (RemoveTenantMemberResponse) {
     option (google.api.http) = {
       delete: "/auth/v1/iam/tenants/{tenant_id}/members/{user_id}"
@@ -549,6 +548,7 @@ service IAMCommandService {
   rpc DetachPlatformUserPolicy(DetachPlatformUserPolicyRequest) returns (DetachPlatformUserPolicyResponse);
   rpc PutPlatformUserPermissionBoundary(PutPlatformUserPermissionBoundaryRequest) returns (PutPlatformUserPermissionBoundaryResponse);
   rpc DeletePlatformUserPermissionBoundary(DeletePlatformUserPermissionBoundaryRequest) returns (DeletePlatformUserPermissionBoundaryResponse);
+  rpc UpdateTenantMemberRole(UpdateTenantMemberRoleRequest) returns (UpdateTenantMemberRoleResponse);
   rpc RemoveTenantMember(RemoveTenantMemberRequest) returns (RemoveTenantMemberResponse);
   rpc PutTenantUserInlinePolicy(PutTenantUserInlinePolicyRequest) returns (PutTenantUserInlinePolicyResponse);
   rpc DeleteTenantUserInlinePolicy(DeleteTenantUserInlinePolicyRequest) returns (DeleteTenantUserInlinePolicyResponse);
@@ -571,6 +571,7 @@ service IAMQueryService {
   rpc ListTenantInvites(ListTenantInvitesRequest) returns (ListTenantInvitesResponse);
   rpc GetTenantMembership(GetTenantMembershipRequest) returns (GetTenantMembershipResponse);
   rpc CheckPermission(CheckPermissionRequest) returns (CheckPermissionResponse);
+  rpc CheckPermissionForResources(CheckPermissionForResourcesRequest) returns (CheckPermissionForResourcesResponse);
   rpc CheckPlatformPermission(CheckPlatformPermissionRequest) returns (CheckPermissionResponse);
   rpc ListUserTenants(ListUserTenantsRequest) returns (ListUserTenantsResponse);
   rpc ListPlatformRoles(ListPlatformRolesRequest) returns (ListPlatformRolesResponse);

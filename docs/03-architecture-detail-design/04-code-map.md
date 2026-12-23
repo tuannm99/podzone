@@ -28,6 +28,8 @@ flowchart TB
     IAM["internal/iam"]
     Backoffice["internal/backoffice"]
     Partner["internal/partner"]
+    Design["internal/design"]
+    Mockup["internal/mockup"]
     Catalog["internal/catalog"]
     Onboarding["internal/onboarding"]
     Gateway["internal/grpcgateway + internal/gateway"]
@@ -37,9 +39,17 @@ flowchart TB
     Backoffice --> Auth
     Backoffice --> IAM
     Backoffice --> Partner
+    Backoffice --> Mockup
+    Design --> Mockup
+    Design --> Auth
+    Design --> IAM
+    Mockup --> Auth
+    Mockup --> IAM
     Gateway --> Auth
     Gateway --> IAM
     Gateway --> Partner
+    Gateway --> Design
+    Gateway --> Mockup
     Gateway --> Catalog
 ```
 

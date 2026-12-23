@@ -25,112 +25,38 @@ func (s *interactor) CheckPermissionForResource(
 	permission string,
 	resource string,
 ) (bool, error) {
-	resource = strings.TrimSpace(resource)
-	if resource == "" {
-		resource = "*"
-	}
-	if assumedRole, ok := entity.GetAssumedRole(ctx); ok {
-		if assumedRole.RoleScope == entity.PolicyScopeTenant && assumedRole.TenantID != strings.TrimSpace(tenantID) {
-			return false, nil
-		}
-		return s.evaluateAssumedRolePermission(ctx, entity.AccessRequest{
-			TenantID:   tenantID,
-			UserID:     userID,
-			Action:     permission,
-			Resource:   resource,
-			Attributes: requestAttributesFromContext(ctx),
-		}, assumedRole.RoleID, permission)
-	}
-	tenant, err := s.tenantQueries.GetByID(ctx, tenantID)
+	decide, err := s.tenantDecider(ctx, tenantID, userID, permission)
 	if err != nil {
 		return false, err
 	}
-	membership, err := s.membershipForAuthorization(ctx, tenant, userID)
+	return decide(resource)
+}
+
+func (s *interactor) CheckPermissionForResources(
+	ctx context.Context,
+	tenantID string,
+	userID uint,
+	permission string,
+	resources []string,
+) ([]string, error) {
+	if len(resources) > entity.MaxResourcesPerCheck {
+		return nil, entity.ErrTooManyResources
+	}
+	decide, err := s.tenantDecider(ctx, tenantID, userID, permission)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	if membership.Status != entity.MembershipStatusActive {
-		return false, entity.ErrInactiveMembership
-	}
-	request := entity.AccessRequest{
-		TenantID:   tenantID,
-		OrgID:      tenant.OrgID,
-		UserID:     userID,
-		Action:     permission,
-		Resource:   resource,
-		Attributes: requestAttributesFromContext(ctx),
-	}
-	statements, err := s.policyQueries.ListTenantUserStatements(ctx, tenantID, userID)
-	if err != nil {
-		return false, err
-	}
-	groupStatements, err := s.policyQueries.ListTenantGroupStatements(ctx, tenantID, userID)
-	if err != nil {
-		return false, err
-	}
-	statements = append(statements, groupStatements...)
-	if len(statements) > 0 {
-		result := explainPolicyStatements("identity", request, statements)
-		if !result.Allowed {
-			if result.Reason == "explicit deny matched" {
-				return false, nil
-			}
-			goto tenantRoleEvaluation
+	allowedResources := make([]string, 0, len(resources))
+	for _, resource := range resources {
+		allowed, err := decide(resource)
+		if err != nil {
+			return nil, err
 		}
-		if !s.evaluateTenantUserBoundary(ctx, request, tenantID, userID) {
-			return false, nil
-		}
-		if !s.evaluateOrganizationSCP(ctx, request, tenant.OrgID) {
-			return false, nil
-		}
-		sessionStatements := entity.GetSessionPolicyStatements(ctx)
-		if len(sessionStatements) > 0 {
-			return evaluatePolicyStatements(request, sessionStatements), nil
-		}
-		return true, nil
-	}
-tenantRoleEvaluation:
-	roleStatements, err := s.policyQueries.ListRoleStatements(ctx, membership.RoleID)
-	if err != nil {
-		return false, err
-	}
-	if len(roleStatements) > 0 {
-		allowed := evaluatePolicyStatements(request, roleStatements)
 		if allowed {
-			if !s.evaluateRoleBoundary(ctx, request, membership.RoleID) {
-				return false, nil
-			}
-			if !s.evaluateTenantUserBoundary(ctx, request, tenantID, userID) {
-				return false, nil
-			}
-			if !s.evaluateOrganizationSCP(ctx, request, tenant.OrgID) {
-				return false, nil
-			}
-			sessionStatements := entity.GetSessionPolicyStatements(ctx)
-			if len(sessionStatements) > 0 {
-				return evaluatePolicyStatements(request, sessionStatements), nil
-			}
-			return true, nil
+			allowedResources = append(allowedResources, resource)
 		}
 	}
-	allowed, err := s.roleQueries.RoleHasPermission(ctx, membership.RoleID, permission)
-	if err != nil || !allowed {
-		return allowed, err
-	}
-	if !s.evaluateRoleBoundary(ctx, request, membership.RoleID) {
-		return false, nil
-	}
-	if !s.evaluateTenantUserBoundary(ctx, request, tenantID, userID) {
-		return false, nil
-	}
-	if !s.evaluateOrganizationSCP(ctx, request, tenant.OrgID) {
-		return false, nil
-	}
-	sessionStatements := entity.GetSessionPolicyStatements(ctx)
-	if len(sessionStatements) > 0 {
-		return evaluatePolicyStatements(request, sessionStatements), nil
-	}
-	return true, nil
+	return allowedResources, nil
 }
 
 func (s *interactor) membershipForAuthorization(
@@ -377,44 +303,6 @@ func (s *interactor) SimulateAccess(
 	return &identity, nil
 }
 
-func (s *interactor) evaluateAssumedRolePermission(
-	ctx context.Context,
-	request entity.AccessRequest,
-	roleID uint64,
-	permission string,
-) (bool, error) {
-	statements, err := s.policyQueries.ListRoleStatements(ctx, roleID)
-	if err != nil {
-		return false, err
-	}
-	if len(statements) > 0 {
-		allowed := evaluatePolicyStatements(request, statements)
-		if !allowed {
-			return false, nil
-		}
-		if !s.evaluateRoleBoundary(ctx, request, roleID) {
-			return false, nil
-		}
-		sessionStatements := entity.GetSessionPolicyStatements(ctx)
-		if len(sessionStatements) > 0 {
-			return evaluatePolicyStatements(request, sessionStatements), nil
-		}
-		return true, nil
-	}
-	allowed, err := s.roleQueries.RoleHasPermission(ctx, roleID, permission)
-	if err != nil || !allowed {
-		return allowed, err
-	}
-	if !s.evaluateRoleBoundary(ctx, request, roleID) {
-		return false, nil
-	}
-	sessionStatements := entity.GetSessionPolicyStatements(ctx)
-	if len(sessionStatements) > 0 {
-		return evaluatePolicyStatements(request, sessionStatements), nil
-	}
-	return true, nil
-}
-
 func (s *interactor) evaluatePlatformUserBoundary(ctx context.Context, request entity.AccessRequest, userID uint) bool {
 	statements, err := s.policyQueries.GetPlatformUserPermissionBoundaryStatements(ctx, userID)
 	if err != nil {
@@ -426,39 +314,8 @@ func (s *interactor) evaluatePlatformUserBoundary(ctx context.Context, request e
 	return evaluatePolicyStatements(request, statements)
 }
 
-func (s *interactor) evaluateTenantUserBoundary(
-	ctx context.Context,
-	request entity.AccessRequest,
-	tenantID string,
-	userID uint,
-) bool {
-	statements, err := s.policyQueries.GetTenantUserPermissionBoundaryStatements(ctx, tenantID, userID)
-	if err != nil {
-		return false
-	}
-	if len(statements) == 0 {
-		return true
-	}
-	return evaluatePolicyStatements(request, statements)
-}
-
 func (s *interactor) evaluateRoleBoundary(ctx context.Context, request entity.AccessRequest, roleID uint64) bool {
 	statements, err := s.roleQueries.GetPermissionBoundaryStatements(ctx, roleID)
-	if err != nil {
-		return false
-	}
-	if len(statements) == 0 {
-		return true
-	}
-	return evaluatePolicyStatements(request, statements)
-}
-
-func (s *interactor) evaluateOrganizationSCP(ctx context.Context, request entity.AccessRequest, orgID string) bool {
-	orgID = strings.TrimSpace(orgID)
-	if orgID == "" {
-		return true
-	}
-	statements, err := s.orgQueries.ListServiceControlPolicyStatements(ctx, orgID)
 	if err != nil {
 		return false
 	}

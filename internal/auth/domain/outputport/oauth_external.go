@@ -26,8 +26,9 @@ type GoogleOauthExternal interface {
 }
 
 type OauthStateRepository interface {
-	Get(key string) (string, error)
+	// Take reads and deletes the key in one step, so a value is used once.
+	// It returns entity.ErrOAuthSessionExpired when the key does not exist.
+	Take(key string) (string, error)
 	Set(key string, duration time.Duration) error
 	SetValue(key, value string, duration time.Duration) error
-	Del(key string) error
 }

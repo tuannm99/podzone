@@ -1,4 +1,4 @@
-FROM golang:1.26.5-alpine AS builder
+FROM golang:1.26.12-alpine AS builder
 
 ARG SERVICE_NAME
 WORKDIR /app
@@ -10,7 +10,7 @@ COPY cmd/${SERVICE_NAME}/ cmd/${SERVICE_NAME}/
 COPY pkg/ pkg/
 COPY internal/${SERVICE_NAME}/ internal/${SERVICE_NAME}/
 
-RUN CGO_ENABLED=0 GOOS=linux go build -o /app/${SERVICE_NAME} ./cmd/${SERVICE_NAME}/main.go
+RUN CGO_ENABLED=0 GOOS=linux go build -o /app/${SERVICE_NAME} ./cmd/${SERVICE_NAME}
 
 # -----------------------------------------
 

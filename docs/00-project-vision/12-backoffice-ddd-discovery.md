@@ -28,8 +28,8 @@ The current `RoutedOrder` should be treated as a composed read model during migr
 | Capability             | Current surface                                     | Target DDD interpretation                                             |
 | ---------------------- | --------------------------------------------------- | --------------------------------------------------------------------- |
 | Store entry            | Store GraphQL + tenant middleware                   | `Workspace` controls active store scope and readiness                 |
-| Product setup          | Catalog GraphQL + `ProductSetup` models             | `Catalog Setup` owns merchant product setup and publish readiness     |
-| Order creation         | `createRoutedOrder`                                 | `Order Operations` records customer order facts                       |
+| Product setup          | `products`, `createProduct`, `updateProduct`        | `Catalog Setup` owns merchant product setup and publish readiness     |
+| Order creation         | `createOrder`, `orders`                             | `Order Operations` records customer order facts                       |
 | Partner recommendation | `routedOrderRecommendation`                         | `Routing` evaluates eligible partners and block reasons               |
 | Forced reroute         | `forceRerouteBlockedOrder`                          | `Routing` owns overrideable routing decision changes                  |
 | Order progression      | `advanceRoutedOrder`                                | Needs decision: order lifecycle command or fulfillment-derived status |
