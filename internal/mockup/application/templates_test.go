@@ -3,7 +3,7 @@
 package application_test
 
 // The race detector needs more than ten minutes for the 400 photos of the templates, so this test
-// runs without it. CI has a step of its own for it.
+// runs only without it.
 
 import (
 	"image"
