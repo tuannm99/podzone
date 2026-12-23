@@ -392,4 +392,4 @@ SRS-MOCKUP-001 would say:
 Answered by the project owner on 2026-12-23:
 
 - Guests get previews from the browser only, small and with a mark, and no print files.
-- The photos stay in the repository, at about 60 MB after slice 2.
+- The photos stay in the repository, at about 70 MB after slice 2.
