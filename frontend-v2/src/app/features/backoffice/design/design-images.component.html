@@ -1,0 +1,81 @@
+@let renders = revisions.renders();
+<div class="page__header">
+  <h2 class="page__section-title">Images and print files</h2>
+  <div class="page__actions">
+    @if (approved() && !blocked()) {
+      <app-badge tone="success">Approved</app-badge>
+    } @else if (canEdit() && renders.total > 0) {
+      <app-button
+        [loading]="revisions.approving()"
+        [disabled]="!!cannotApprove()"
+        (buttonClick)="onApprove()"
+        >Approve</app-button
+      >
+    }
+  </div>
+</div>
+@if (failure()) {
+  <app-error-alert>{{ failure() }}</app-error-alert>
+}
+@if (!revisions.approvedId()) {
+  <p class="page__note">
+    No design is approved yet, so new orders of this product have no print file.
+  </p>
+} @else if (!approved()) {
+  <p class="page__note">
+    New orders still print the design that was approved before. Approve this one to change that.
+  </p>
+}
+@if (canEdit() && renders.total > 0 && cannotApprove()) {
+  <p class="page__note" role="status">{{ cannotApprove() }}</p>
+}
+@if (renders.pending > 0) {
+  <app-loading-inline
+    [label]="
+      'Making images: ' + (renders.total - renders.pending) + ' of ' + renders.total + ' ready…'
+    "
+  />
+}
+@if (renders.total === 0) {
+  <app-empty-block
+    title="No images yet"
+    copy="Generate in the editor makes the chosen photos in every color of the product and one print file for each side."
+  />
+} @else {
+  <ul class="images">
+    @for (render of renders.mockups; track render.view + '/' + render.color) {
+      <li class="images__item">
+        @if (render.url) {
+          <a [href]="render.url" rel="noopener">
+            <img
+              [src]="render.url"
+              [alt]="'Mockup ' + words(render.view) + ' in ' + render.color"
+            />
+          </a>
+        } @else {
+          <div class="images__waiting">
+            <app-badge [tone]="tones[render.status]">{{ humanize(render.status) }}</app-badge>
+            @if (render.error) {
+              <span class="page__error">{{ render.error }}</span>
+            }
+          </div>
+        }
+        <span>{{ render.color }}, {{ words(render.view) }}</span>
+      </li>
+    }
+  </ul>
+  <div class="page__actions">
+    @for (render of renders.prints; track render.side) {
+      @if (render.status === 'done') {
+        <app-button variant="stroked" (buttonClick)="onDownload(render.side)"
+          >Print file: {{ words(render.side) }}</app-button
+        >
+      } @else {
+        <span class="page__note"
+          >Print file {{ words(render.side) }}: {{ humanize(render.status) }}
+          {{ render.error }}</span
+        >
+      }
+    }
+  </div>
+}

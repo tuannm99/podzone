@@ -2,6 +2,7 @@ package grpchandler
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"google.golang.org/grpc/codes"
@@ -57,7 +58,7 @@ func (s *Server) CreateDesignUpload(
 	if err != nil {
 		return nil, err
 	}
-	design, url, err := s.usecase.CreateUpload(ctx, scope, req.Name, req.SizeBytes)
+	design, url, err := s.usecase.CreateUpload(ctx, scope, req.Name, req.SizeBytes, req.Drawn)
 	if err != nil {
 		return nil, s.statusOf(err)
 	}
@@ -123,32 +124,72 @@ func (s *Server) GetDesign(
 	return converted, s.statusOf(err)
 }
 
-func (s *Server) CreateRevision(
+func (s *Server) GetDraft(ctx context.Context, req *pbdesignv1.GetDraftRequest) (*pbdesignv1.Draft, error) {
+	scope, err := s.require(ctx, req, permissionRead)
+	if err != nil {
+		return nil, err
+	}
+	draft, err := s.usecase.GetDraft(ctx, scope, req.ProductId)
+	if err != nil {
+		return nil, s.statusOf(err)
+	}
+	out := &pbdesignv1.Draft{
+		ProductId: draft.ProductID, TemplateId: draft.TemplateID, Number: draft.Number, RevisionId: draft.RevisionID,
+	}
+	if draft.Number == 0 {
+		return out, nil
+	}
+	document, err := json.Marshal(draft.Document)
+	if err != nil {
+		return nil, s.statusOf(err)
+	}
+	out.Document, out.UpdatedAt = string(document), timestamppb.New(draft.UpdatedAt)
+	for _, design := range draft.Designs {
+		converted, err := s.design(ctx, design)
+		if err != nil {
+			return nil, s.statusOf(err)
+		}
+		out.Designs = append(out.Designs, converted)
+	}
+	return out, nil
+}
+
+func (s *Server) SaveDraft(
 	ctx context.Context,
-	req *pbdesignv1.CreateRevisionRequest,
-) (*pbdesignv1.CreateRevisionResponse, error) {
+	req *pbdesignv1.SaveDraftRequest,
+) (*pbdesignv1.SaveDraftResponse, error) {
 	scope, err := s.require(ctx, req, permissionUpdate)
 	if err != nil {
 		return nil, err
 	}
-	placements := make([]domain.Placement, 0, len(req.Placements))
-	for _, placement := range req.Placements {
-		placements = append(placements, domain.Placement{
-			Side:            placement.GetSide(),
-			DesignID:        placement.GetDesignId(),
-			CenterXMM:       placement.GetCenterXMm(),
-			CenterYMM:       placement.GetCenterYMm(),
-			WidthMM:         placement.GetWidthMm(),
-			RotationDegrees: placement.GetRotationDegrees(),
-		})
-	}
-	id, err := s.usecase.CreateRevision(ctx, application.CreateRevisionCmd{
-		Scope: scope, ProductID: req.ProductId, TemplateID: req.TemplateId, Placements: placements,
+	number, err := s.usecase.SaveDraft(ctx, application.SaveDraftCmd{
+		Scope: scope, ProductID: req.ProductId, TemplateID: req.TemplateId, Document: req.Document, Number: req.Number,
 	})
 	if err != nil {
 		return nil, s.statusOf(err)
 	}
-	return &pbdesignv1.CreateRevisionResponse{RevisionId: id}, nil
+	return &pbdesignv1.SaveDraftResponse{Number: number}, nil
+}
+
+func (s *Server) PublishDraft(
+	ctx context.Context,
+	req *pbdesignv1.PublishDraftRequest,
+) (*pbdesignv1.PublishDraftResponse, error) {
+	scope, err := s.require(ctx, req, permissionUpdate)
+	if err != nil {
+		return nil, err
+	}
+	drawn := make(map[string]string, len(req.Drawn))
+	for _, side := range req.Drawn {
+		drawn[side.GetSide()] = side.GetDesignId()
+	}
+	id, err := s.usecase.PublishDraft(ctx, application.PublishDraftCmd{
+		Scope: scope, ProductID: req.ProductId, Number: req.Number, Drawn: drawn,
+	})
+	if err != nil {
+		return nil, s.statusOf(err)
+	}
+	return &pbdesignv1.PublishDraftResponse{RevisionId: id}, nil
 }
 
 func (s *Server) design(ctx context.Context, design domain.Design) (*pbdesignv1.Design, error) {
@@ -161,7 +202,10 @@ func (s *Server) design(ctx context.Context, design domain.Design) (*pbdesignv1.
 		return out, nil
 	}
 	var err error
-	out.PreviewUrl, err = s.objects.DownloadURL(ctx, design.Image.PreviewKey, "")
+	if out.PreviewUrl, err = s.objects.DownloadURL(ctx, design.Image.PreviewKey, ""); err != nil {
+		return nil, err
+	}
+	out.ImageUrl, err = s.objects.DownloadURL(ctx, design.Image.Key, "")
 	return out, err
 }
 
@@ -176,6 +220,8 @@ func (s *Server) statusOf(err error) error {
 		return nil
 	case errors.Is(err, domain.ErrNotFound):
 		return status.Error(codes.NotFound, "not found")
+	case errors.Is(err, domain.ErrDraftChanged):
+		return status.Error(codes.Aborted, domain.ErrDraftChanged.Error())
 	case errors.As(err, &invalid):
 		return status.Error(codes.InvalidArgument, invalid.Message)
 	case errors.As(err, &precondition):

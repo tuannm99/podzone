@@ -662,6 +662,11 @@
             "type": "object",
             "$ref": "#/definitions/mockupTemplateView"
           }
+        },
+        "minDpi": {
+          "type": "number",
+          "format": "double",
+          "description": "Below this resolution a revision cannot be approved."
         }
       }
     },
@@ -674,13 +679,6 @@
         "hex": {
           "type": "string",
           "description": "Such as #1a1a1a."
-        },
-        "baseUrls": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "string"
-          },
-          "description": "Photos of sides that this color does not tint, by side name."
         }
       }
     },
@@ -690,22 +688,6 @@
         "name": {
           "type": "string"
         },
-        "imageWidth": {
-          "type": "integer",
-          "format": "int32"
-        },
-        "imageHeight": {
-          "type": "integer",
-          "format": "int32"
-        },
-        "printCorners": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/mockupPoint"
-          },
-          "description": "Top left, top right, bottom right and bottom left of the print area in the photo."
-        },
         "printWidthMm": {
           "type": "number",
           "format": "double"
@@ -714,31 +696,9 @@
           "type": "number",
           "format": "double"
         },
-        "baseUrl": {
-          "type": "string"
-        },
-        "maskUrl": {
-          "type": "string",
-          "description": "Opaque where the side takes ink."
-        },
-        "shadingUrl": {
-          "type": "string"
-        },
-        "displacementUrl": {
-          "type": "string",
-          "description": "Moves the design along folds: a pixel shows the point of the flat design that is\n(red - 128) / 127 * displacement_px to the right and as much for green further down."
-        },
-        "displacementPx": {
-          "type": "number",
-          "format": "double"
-        },
-        "productMaskUrl": {
-          "type": "string",
-          "description": "Opaque where the product is, which a color tints."
-        },
         "mainView": {
           "type": "string",
-          "description": "The name of the view that shows the side in the editor. It is always made."
+          "description": "The name of the view that shows the side as a whole. It is always made."
         },
         "overlaps": {
           "type": "array",
@@ -748,7 +708,36 @@
           "description": "Sides that cannot have a design at the same time."
         }
       },
-      "description": "A place for a print, such as front or left-sleeve. The photo is the one of its main view."
+      "description": "A place for a print, such as front or left-sleeve."
+    },
+    "mockupTemplateSurface": {
+      "type": "object",
+      "properties": {
+        "side": {
+          "type": "string"
+        },
+        "printCorners": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/mockupPoint"
+          },
+          "description": "Top left, top right, bottom right and bottom left of the print area. They are outside the\nphoto when it shows only a part."
+        },
+        "maskUrl": {
+          "type": "string",
+          "description": "Opaque where the side takes ink."
+        },
+        "displacementUrl": {
+          "type": "string",
+          "description": "Moves the design along folds: a pixel shows the point of the flat design that is\n(red - 128) / 127 * displacement_px to the right and as much for green further down."
+        },
+        "displacementPx": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "description": "Where a photo shows a side."
     },
     "mockupTemplateView": {
       "type": "object",
@@ -760,14 +749,41 @@
           "type": "string",
           "description": "angle, detail or scene."
         },
-        "sides": {
-          "type": "array",
-          "items": {
+        "imageWidth": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "imageHeight": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "colorUrls": {
+          "type": "object",
+          "additionalProperties": {
             "type": "string"
           },
-          "description": "The sides that the photo shows."
+          "description": "Photos of colors that do not tint the base, by the name of the color."
+        },
+        "maskUrl": {
+          "type": "string",
+          "description": "Opaque where the product is, which a color tints."
+        },
+        "shadingUrl": {
+          "type": "string",
+          "description": "Gray: white leaves a design as it is, darker is shadow."
+        },
+        "surfaces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/mockupTemplateSurface"
+          }
         }
-      }
+      },
+      "description": "One photo of the product. All its layers have the same size."
     },
     "protobufAny": {
       "type": "object",

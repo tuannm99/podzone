@@ -1,0 +1,193 @@
+@if (loadError(); as text) {
+  <div class="editor__message">
+    <app-error-alert>{{ text }}</app-error-alert>
+    <div class="page__actions">
+      <app-button (buttonClick)="retry()">Try again</app-button>
+      <a class="page__link" [routerLink]="back()" [queryParams]="backParams()"
+        >Back to the product</a
+      >
+    </div>
+  </div>
+} @else if (!ready()) {
+  <div class="editor__message">
+    @if (products.scope()) {
+      <app-loading-block label="Opening the editor…" />
+    } @else {
+      <app-error-alert>Choose a store first.</app-error-alert>
+    }
+  </div>
+} @else {
+  <header class="editor__header">
+    <a
+      class="icon-button"
+      aria-label="Back to the product"
+      title="Back to the product"
+      [routerLink]="back()"
+      [queryParams]="backParams()"
+    >
+      <mat-icon>arrow_back</mat-icon>
+    </a>
+    <h1 class="editor__title">{{ editor.product()?.title }}</h1>
+    @if (editor.canEdit()) {
+      <span class="editor__saved" role="status">{{ saveText() }}</span>
+      <button
+        type="button"
+        class="icon-button"
+        aria-label="Undo"
+        title="Undo (Ctrl+Z)"
+        [disabled]="editor.readOnly() || editor.history().at === 0"
+        (click)="editor.undo()"
+      >
+        <mat-icon>undo</mat-icon>
+      </button>
+      <button
+        type="button"
+        class="icon-button"
+        aria-label="Redo"
+        title="Redo (Ctrl+Shift+Z)"
+        [disabled]="editor.readOnly() || editor.history().at === editor.history().steps.length - 1"
+        (click)="editor.redo()"
+      >
+        <mat-icon>redo</mat-icon>
+      </button>
+    } @else {
+      <span class="editor__saved">Read only</span>
+    }
+    <app-button class="editor__images" variant="stroked" (buttonClick)="togglePanel('images')"
+      >Images</app-button
+    >
+    @if (editor.canEdit()) {
+      <app-button
+        [loading]="editor.busy() === 'generate'"
+        [disabled]="!!editor.busy() || !!editor.cannotGenerate()"
+        (buttonClick)="generate()"
+        >Generate</app-button
+      >
+    }
+  </header>
+
+  <div class="editor__notices">
+    @if (editor.saveState() === 'changed-elsewhere') {
+      <div class="editor__conflict" role="alert">
+        <span
+          >This design was changed in another window or by somebody else. Which one should
+          stay?</span
+        >
+        <app-button variant="stroked" (buttonClick)="editor.loadOther()"
+          >Load the other one</app-button
+        >
+        <app-button variant="stroked" (buttonClick)="editor.keepMine()">Keep mine</app-button>
+      </div>
+    } @else if (editor.saveState() === 'failed') {
+      <div class="editor__conflict" role="alert">
+        <span>Your last changes are not saved: {{ editor.saveError() }}</span>
+        <app-button variant="stroked" (buttonClick)="editor.save()">Try again</app-button>
+      </div>
+    }
+    @if (editor.failure()) {
+      <app-error-alert>{{ editor.failure() }}</app-error-alert>
+    }
+    @if (editor.progress()) {
+      <p class="editor__hint" role="status">{{ editor.progress() }}</p>
+    } @else if (editor.canEdit() && editor.cannotGenerate()) {
+      <p class="editor__hint">{{ editor.cannotGenerate() }}</p>
+    }
+  </div>
+
+  @if (stage(); as view) {
+    <app-stage-toolbar [stage]="view" />
+  }
+
+  <main class="editor__body">
+    <app-stage class="editor__stage" (picked)="leaveInputs()" (pointerenter)="leaveButtons()" />
+
+    <section
+      class="editor__panel editor__pictures"
+      aria-label="Pictures"
+      [class.editor__panel--open]="panel() === 'pictures'"
+    >
+      <h2 class="editor__heading">Pictures</h2>
+      <app-library-panel />
+    </section>
+    <section
+      class="editor__panel editor__settings"
+      aria-label="Settings"
+      [class.editor__panel--open]="panel() === 'settings'"
+    >
+      <h2 class="editor__heading">Settings</h2>
+      <app-properties-panel />
+    </section>
+    <section
+      class="editor__panel editor__layers"
+      aria-label="Layers"
+      [class.editor__panel--open]="panel() === 'layers'"
+    >
+      <h2 class="editor__heading">Layers</h2>
+      <app-layers-panel />
+    </section>
+    <section
+      class="editor__panel editor__history"
+      aria-label="History"
+      [class.editor__panel--open]="panel() === 'history'"
+    >
+      <h2 class="editor__heading">History</h2>
+      <ol class="editor__steps">
+        @for (step of steps(); track step.at) {
+          <li>
+            <button
+              type="button"
+              class="editor__step"
+              [class.editor__step--undone]="step.at > editor.history().at"
+              [attr.aria-current]="step.at === editor.history().at ? 'step' : null"
+              [disabled]="editor.readOnly()"
+              (click)="editor.goTo(step.at)"
+            >
+              {{ step.label }}
+            </button>
+          </li>
+        }
+      </ol>
+    </section>
+    <section
+      class="editor__panel editor__photos"
+      aria-label="Photos"
+      [class.editor__panel--open]="panel() === 'photos'"
+    >
+      <app-views-panel [shown]="stage()?.shownView()" (pick)="stage()?.showView($event)" />
+    </section>
+
+    @if (panel() === 'images') {
+      <aside class="editor__drawer" aria-label="Images">
+        <button
+          type="button"
+          class="icon-button editor__close"
+          aria-label="Close the images"
+          (click)="panel.set('')"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+        @if (editor.colors().missing.length > 0) {
+          <app-error-alert
+            >{{ editor.template()?.name }} has no photo in {{ editor.colors().missing.join(', ') }}.
+            Change the color of these variants or archive them before you approve.</app-error-alert
+          >
+        }
+        <app-design-images [blocked]="imagesBlocked()" />
+      </aside>
+    }
+  </main>
+
+  <nav class="editor__tabs" aria-label="Panels">
+    @for (item of panels; track item.name) {
+      <button
+        type="button"
+        class="editor__tab"
+        [attr.aria-pressed]="panel() === item.name"
+        (click)="togglePanel(item.name)"
+      >
+        <mat-icon>{{ item.icon }}</mat-icon>
+        {{ item.label }}
+      </button>
+    }
+  </nav>
+}

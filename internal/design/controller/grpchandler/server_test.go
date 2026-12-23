@@ -48,8 +48,16 @@ func TestEveryCallNeedsPermission(t *testing.T) {
 			_, err := server.GetDesign(t.Context(), &pbdesignv1.GetDesignRequest{TenantId: "t", StoreId: "s"})
 			return err
 		}, "store_config:read"},
-		"create revision": {func() error {
-			_, err := server.CreateRevision(t.Context(), &pbdesignv1.CreateRevisionRequest{TenantId: "t", StoreId: "s"})
+		"get draft": {func() error {
+			_, err := server.GetDraft(t.Context(), &pbdesignv1.GetDraftRequest{TenantId: "t", StoreId: "s"})
+			return err
+		}, "store_config:read"},
+		"save draft": {func() error {
+			_, err := server.SaveDraft(t.Context(), &pbdesignv1.SaveDraftRequest{TenantId: "t", StoreId: "s"})
+			return err
+		}, "store_config:update"},
+		"publish draft": {func() error {
+			_, err := server.PublishDraft(t.Context(), &pbdesignv1.PublishDraftRequest{TenantId: "t", StoreId: "s"})
 			return err
 		}, "store_config:update"},
 	} {

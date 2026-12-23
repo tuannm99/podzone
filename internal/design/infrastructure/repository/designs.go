@@ -28,6 +28,7 @@ type designRow struct {
 	StoreID       string    `db:"store_id"`
 	Name          string    `db:"name"`
 	Status        string    `db:"status"`
+	Drawn         bool      `db:"drawn"`
 	Error         string    `db:"error"`
 	UploadKey     string    `db:"upload_key"`
 	UploadBytes   int64     `db:"upload_bytes"`
@@ -52,6 +53,7 @@ func (row designRow) toDomain() domain.Design {
 		Scope:     domain.Scope{TenantID: row.TenantID, StoreID: row.StoreID},
 		Name:      row.Name,
 		Status:    row.Status,
+		Drawn:     row.Drawn,
 		Error:     row.Error,
 		UploadKey: row.UploadKey,
 		Bytes:     row.UploadBytes,
@@ -67,10 +69,10 @@ func (row designRow) toDomain() domain.Design {
 
 func (r *Repository) CreateDesign(ctx context.Context, design domain.Design) error {
 	_, err := execBuilder(ctx, r.db, psql.Insert("designs").
-		Columns("id", "tenant_id", "store_id", "name", "status", "upload_key", "upload_bytes", "created_at").
+		Columns("id", "tenant_id", "store_id", "name", "status", "upload_key", "upload_bytes", "drawn", "created_at").
 		Values(
 			design.ID, design.Scope.TenantID, design.Scope.StoreID, design.Name, design.Status,
-			design.UploadKey, design.Bytes, design.CreatedAt,
+			design.UploadKey, design.Bytes, design.Drawn, design.CreatedAt,
 		))
 	return err
 }
@@ -86,13 +88,31 @@ func (r *Repository) GetDesign(ctx context.Context, scope domain.Scope, id strin
 	return &design, nil
 }
 
+func (r *Repository) GetReadyDesigns(
+	ctx context.Context,
+	scope domain.Scope,
+	ids []string,
+) (map[string]domain.Design, error) {
+	designs := make(map[string]domain.Design, len(ids))
+	if len(ids) == 0 {
+		return designs, nil
+	}
+	var rows []designRow
+	err := selectBuilder(ctx, r.db, &rows, psql.Select("*").From("designs").
+		Where(inScope(scope)).Where(sq.Eq{"id": ids, "status": domain.DesignReady}))
+	for _, row := range rows {
+		designs[row.ID] = row.toDomain()
+	}
+	return designs, err
+}
+
 func (r *Repository) ListReadyDesigns(
 	ctx context.Context,
 	scope domain.Scope,
 	query collection.Query,
 ) (collection.Page[domain.Design], error) {
 	query, where, orderBy, err := designSpec.Compile(
-		query, inScope(scope), sq.Eq{"status": domain.DesignReady},
+		query, inScope(scope), sq.Eq{"status": domain.DesignReady, "drawn": false},
 	)
 	if err != nil {
 		return collection.Page[domain.Design]{}, err

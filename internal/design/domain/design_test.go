@@ -9,7 +9,7 @@ import (
 
 func TestNewDesign(t *testing.T) {
 	t.Parallel()
-	design, err := NewDesign("d", Scope{TenantID: "t", StoreID: "s"}, " Sun.png ", 10)
+	design, err := NewDesign("d", Scope{TenantID: "t", StoreID: "s"}, " Sun.png ", 10, false)
 	require.NoError(t, err)
 	assert.Equal(t, "Sun.png", design.Name)
 	assert.Equal(t, "tenants/t/uploads/d.png", design.UploadKey)
@@ -18,10 +18,10 @@ func TestNewDesign(t *testing.T) {
 	assert.NotEqual(t, original, preview)
 
 	var invalid *InvalidError
-	_, err = NewDesign("d", Scope{}, " ", 10)
+	_, err = NewDesign("d", Scope{}, " ", 10, false)
 	require.ErrorAs(t, err, &invalid)
-	_, err = NewDesign("d", Scope{}, "a", MaxDesignBytes+1)
+	_, err = NewDesign("d", Scope{}, "a", MaxDesignBytes+1, false)
 	require.ErrorAs(t, err, &invalid)
-	_, err = NewDesign("d", Scope{}, "a", 0)
+	_, err = NewDesign("d", Scope{}, "a", 0, false)
 	require.ErrorAs(t, err, &invalid)
 }

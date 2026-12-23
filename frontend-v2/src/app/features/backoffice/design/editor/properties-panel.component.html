@@ -1,0 +1,235 @@
+@if (editor.box(); as box) {
+  <div class="properties__fields">
+    @for (item of fields; track item.field) {
+      <label class="page__field">
+        {{ item.label }}
+        <input
+          #number
+          class="page__control"
+          type="number"
+          step="0.1"
+          [value]="round(box[item.field])"
+          [disabled]="fixed()"
+          (change)="edit(item.field, number)"
+        />
+      </label>
+    }
+    @if (editor.single()) {
+      <label class="properties__check">
+        <input
+          type="checkbox"
+          [checked]="proportional()"
+          (change)="proportional.set($any($event.target).checked)"
+        />
+        Keep ratio
+      </label>
+    }
+  </div>
+  <div class="properties__tools" role="group" aria-label="Arrange">
+    @for (item of edges; track item.edge) {
+      <button
+        type="button"
+        class="icon-button"
+        [attr.aria-label]="item.label"
+        [title]="item.label"
+        [disabled]="fixed()"
+        (click)="editor.align(item.edge)"
+      >
+        <mat-icon>{{ item.icon }}</mat-icon>
+      </button>
+    }
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Distribute horizontally"
+      title="Distribute horizontally"
+      [disabled]="fixed() || editor.selection().length < 3"
+      (click)="distribute('x')"
+    >
+      <mat-icon>horizontal_distribute</mat-icon>
+    </button>
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Distribute vertically"
+      title="Distribute vertically"
+      [disabled]="fixed() || editor.selection().length < 3"
+      (click)="distribute('y')"
+    >
+      <mat-icon>vertical_distribute</mat-icon>
+    </button>
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Flip horizontally"
+      title="Flip horizontally"
+      [disabled]="fixed()"
+      (click)="flip('x')"
+    >
+      <mat-icon>flip</mat-icon>
+    </button>
+    <button
+      type="button"
+      class="icon-button properties__upright"
+      aria-label="Flip vertically"
+      title="Flip vertically"
+      [disabled]="fixed()"
+      (click)="flip('y')"
+    >
+      <mat-icon>flip</mat-icon>
+    </button>
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Fit to the print area"
+      title="Fit to the print area"
+      [disabled]="fixed() || !editor.single()"
+      (click)="editor.fit()"
+    >
+      <mat-icon>fit_screen</mat-icon>
+    </button>
+  </div>
+}
+@if (first(); as layer) {
+  @let percent = round(layer.opacity * 100);
+  <div class="properties__fields">
+    <label class="page__field">
+      Opacity (%)
+      <input
+        #opacity
+        class="page__control"
+        type="number"
+        min="0"
+        max="100"
+        [value]="percent"
+        [disabled]="editor.readOnly()"
+        (change)="setOpacity(opacity)"
+      />
+    </label>
+    <label class="page__field properties__blend">
+      Blend mode
+      <select
+        class="page__control"
+        [disabled]="editor.readOnly()"
+        (change)="setBlend($any($event.target).value)"
+      >
+        @for (blend of blends; track blend) {
+          <option [value]="blend" [selected]="blend === layer.blend">
+            {{ humanize(words(blend)) }}
+          </option>
+        }
+      </select>
+    </label>
+    <input
+      #slider
+      class="properties__slider"
+      type="range"
+      aria-label="Opacity"
+      [value]="percent"
+      [disabled]="editor.readOnly()"
+      (input)="setOpacity(slider)"
+    />
+    @if (otherSides().length > 0) {
+      <label class="page__field properties__wide">
+        Copy to another side
+        <select
+          #target
+          class="page__control"
+          [disabled]="editor.readOnly()"
+          (change)="copy(target)"
+        >
+          <option value="">Choose a side</option>
+          @for (side of otherSides(); track side.name) {
+            <option [value]="side.name">{{ humanize(words(side.name)) }}</option>
+          }
+        </select>
+      </label>
+    }
+  </div>
+  @if (editor.locked()) {
+    <p class="page__note">This layer is locked. Unlock it to move or delete it.</p>
+  }
+  @if (quality(); as print) {
+    @if (print.coverage === 'outside') {
+      <p class="page__error" role="status">This picture is outside the print area.</p>
+    } @else if (print.coverage === 'cut') {
+      <p class="page__note" role="status">What is outside the print area will not be printed.</p>
+    }
+    @if (print.dpi < editor.minDpi()) {
+      <p class="page__error" role="status">
+        {{ print.dpi }} DPI is too low to print. Make the picture smaller or use a larger file. It
+        needs {{ editor.minDpi() }} DPI.
+      </p>
+    } @else if (print.dpi < editor.warnDpi()) {
+      <p class="page__note" role="status">
+        {{ print.dpi }} DPI. The print may look soft; {{ editor.warnDpi() }} DPI or more is better.
+      </p>
+    } @else {
+      <p class="page__note">{{ print.dpi }} DPI. Good for printing.</p>
+    }
+  }
+} @else {
+  <p class="page__note">
+    Print area: {{ round(editor.area().width) }} × {{ round(editor.area().height) }} mm. Select a
+    layer to change it.
+  </p>
+  @if (editor.templates().length > 1) {
+    <label class="page__field">
+      Product template
+      <select
+        class="page__control"
+        [disabled]="editor.readOnly()"
+        (change)="editor.chooseTemplate($any($event.target).value)"
+      >
+        @for (item of editor.templates(); track item.id) {
+          <option [value]="item.id" [selected]="item.id === editor.template()?.id">
+            {{ item.name }}
+          </option>
+        }
+      </select>
+    </label>
+  }
+  <div class="properties__tools" role="group" aria-label="Guides">
+    <button
+      type="button"
+      class="page__toggle"
+      [disabled]="editor.readOnly()"
+      (click)="addGuide('x')"
+    >
+      Vertical guide
+    </button>
+    <button
+      type="button"
+      class="page__toggle"
+      [disabled]="editor.readOnly()"
+      (click)="addGuide('y')"
+    >
+      Horizontal guide
+    </button>
+  </div>
+  @for (guide of editor.place().guides; track $index) {
+    <div class="properties__guide">
+      <label class="page__field">
+        {{ guide.axis === 'x' ? 'From the left (mm)' : 'From the top (mm)' }}
+        <input
+          #position
+          class="page__control"
+          type="number"
+          step="0.1"
+          [value]="guide.at"
+          [disabled]="editor.readOnly()"
+          (change)="moveGuide($index, position)"
+        />
+      </label>
+      <button
+        type="button"
+        class="icon-button"
+        aria-label="Remove the guide"
+        [disabled]="editor.readOnly()"
+        (click)="removeGuide($index)"
+      >
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+  }
+}

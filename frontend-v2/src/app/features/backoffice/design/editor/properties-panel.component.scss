@@ -1,0 +1,56 @@
+@use './controls';
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.properties__fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  align-items: end;
+}
+
+.properties__blend {
+  grid-column: span 2;
+}
+
+.properties__wide,
+.properties__slider {
+  grid-column: 1 / -1;
+}
+
+.properties__slider {
+  width: 100%;
+  margin: 0;
+}
+
+.properties__check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 2.25rem;
+  font: var(--mat-sys-body-small);
+}
+
+.properties__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.properties__upright mat-icon {
+  transform: rotate(90deg);
+}
+
+.properties__guide {
+  display: flex;
+  gap: 0.25rem;
+  align-items: end;
+
+  label {
+    flex: 1;
+  }
+}

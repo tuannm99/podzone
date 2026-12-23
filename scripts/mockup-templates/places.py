@@ -112,6 +112,12 @@ def surface(uvc, place, back=False, smooth=1 / 110, least=0.002):
     pad = 0.03
     near = sure & there & (s > -pad) & (s < 1 + pad) & (t > -pad) & (t < 1 + pad)
     near = ndimage.binary_opening(near, iterations=2)
+    # A sliver of the other end of a print that goes around a mug would spoil the fit.
+    parts, count = ndimage.label(near)
+    if count > 1:
+        sizes = np.bincount(parts.ravel())
+        sizes[0] = 0
+        near = (sizes > sizes.max() / 100)[parts]
     k = near & (s > 0) & (s < 1) & (t > 0) & (t < 1)
     if k.mean() < least:
         return None

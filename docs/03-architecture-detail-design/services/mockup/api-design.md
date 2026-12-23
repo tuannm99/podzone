@@ -24,8 +24,8 @@ request names `tenant_id` and `store_id`.
   without it, the first scene that shows a design is added. A view that shows none is refused.
 - A `Render` has a `view` when it is a mockup, and a `side` when it is a print file. A mockup may
   show several sides.
-- `TemplateSide` has the layers of its main view, for the editor. `Template.views` only names the
-  views and what they show.
+- `TemplateView` has the URLs of the layers of its photo, and a `surface` for each side that it
+  shows, so that the editor can draw every view. `TemplateSide` has the size of the print.
 - There are no events. The client asks again while jobs run.
 - `CheckRevision` keeps the images of a revision that passes, so it needs permission to
   change.
@@ -52,7 +52,7 @@ sequenceDiagram
     participant BO as Backoffice
 
     Note over Merchant,D: upload and check, see the Design service
-    Merchant->>D: CreateRevision(placements with design ids)
+    Merchant->>D: PublishDraft
     D->>M: CreateRevision(placements with art)
     M->>S: copy the art
     Merchant->>M: RenderRevision(colors, views)

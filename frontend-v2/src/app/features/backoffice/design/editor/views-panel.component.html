@@ -1,0 +1,24 @@
+<ul class="views">
+  @for (item of editor.views(); track item.view.name) {
+    @let label = humanize(words(item.view.name));
+    <li class="views__view" [class.views__view--shown]="shown() === item.view.name">
+      <button
+        type="button"
+        class="views__photo"
+        [attr.aria-label]="'Show ' + label"
+        (click)="pick.emit(item.view)"
+      >
+        <app-view-thumb [view]="item.view" />
+      </button>
+      <label class="views__choice">
+        <input
+          type="checkbox"
+          [checked]="item.chosen"
+          [disabled]="!item.shown || item.fixed || editor.readOnly()"
+          (change)="editor.chooseView(item.view.name, $any($event.target).checked)"
+        />
+        {{ label }}
+      </label>
+    </li>
+  }
+</ul>

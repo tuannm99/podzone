@@ -5,7 +5,9 @@
 .collection-toolbar__control {
   display: flex;
   align-items: stretch;
+  box-sizing: border-box;
   width: 16rem;
+  max-width: 100%;
   height: 2.25rem;
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 0.5rem;

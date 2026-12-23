@@ -1,0 +1,118 @@
+<div class="toolbar" role="toolbar" aria-label="Tools">
+  <label class="toolbar__select">
+    Side
+    <select
+      class="page__control"
+      [value]="editor.sideName()"
+      (change)="editor.sideName.set($any($event.target).value)"
+    >
+      @for (side of editor.template()?.sides; track side.name) {
+        <option [value]="side.name" [selected]="side.name === editor.sideName()">
+          {{ humanize(words(side.name)) }}
+        </option>
+      }
+    </select>
+  </label>
+  <label class="toolbar__select">
+    Color
+    <select
+      class="page__control"
+      [value]="editor.colorName()"
+      (change)="editor.colorName.set($any($event.target).value)"
+    >
+      @for (color of editor.template()?.colors; track color.name) {
+        <option [value]="color.name" [selected]="color.name === editor.colorName()">
+          {{ color.name }}
+        </option>
+      }
+    </select>
+  </label>
+  <div class="toolbar__group" role="group" aria-label="Show">
+    <button
+      type="button"
+      class="toolbar__mode"
+      [attr.aria-pressed]="stage().mode() === 'product'"
+      (click)="stage().mode.set('product')"
+    >
+      On the product
+    </button>
+    <button
+      type="button"
+      class="toolbar__mode"
+      [attr.aria-pressed]="stage().mode() === 'flat'"
+      (click)="stage().mode.set('flat')"
+    >
+      Flat
+    </button>
+  </div>
+  <div class="toolbar__group" role="group" aria-label="Pointer">
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Move"
+      title="Move (V)"
+      [attr.aria-pressed]="stage().tool() === 'move'"
+      (click)="stage().tool.set('move')"
+    >
+      <mat-icon>near_me</mat-icon>
+    </button>
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Hand"
+      title="Hand (H, or hold Space)"
+      [attr.aria-pressed]="stage().tool() === 'hand'"
+      (click)="stage().tool.set('hand')"
+    >
+      <mat-icon>pan_tool</mat-icon>
+    </button>
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Grid"
+      title="Grid of 10 mm"
+      [attr.aria-pressed]="stage().grid()"
+      (click)="stage().grid.set(!stage().grid())"
+    >
+      <mat-icon>grid_on</mat-icon>
+    </button>
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Snap"
+      title="Snap (hold Ctrl to move freely)"
+      [attr.aria-pressed]="stage().snapping()"
+      (click)="stage().snapping.set(!stage().snapping())"
+    >
+      <mat-icon>filter_center_focus</mat-icon>
+    </button>
+  </div>
+  <div class="toolbar__group" role="group" aria-label="Zoom">
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Zoom out"
+      title="Zoom out (-)"
+      (click)="stage().zoomTo(stage().zoom() / 1.25)"
+    >
+      <mat-icon>remove</mat-icon>
+    </button>
+    <button
+      type="button"
+      class="toolbar__mode"
+      title="Show everything (Ctrl+0)"
+      (click)="stage().fit()"
+    >
+      {{ Math.round(stage().zoom() * 100) }}%
+    </button>
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Zoom in"
+      title="Zoom in (+)"
+      (click)="stage().zoomTo(stage().zoom() * 1.25)"
+    >
+      <mat-icon>add</mat-icon>
+    </button>
+  </div>
+</div>

@@ -7,123 +7,759 @@
   "sides": [
     {
       "name": "front",
+      "widthMm": 304.8,
+      "heightMm": 406.4,
+      "view": "front"
+    },
+    {
+      "name": "back",
+      "widthMm": 304.8,
+      "heightMm": 406.4,
+      "view": "back"
+    },
+    {
+      "name": "left-sleeve",
+      "widthMm": 101.6,
+      "heightMm": 355.6,
+      "view": "left-sleeve"
+    },
+    {
+      "name": "right-sleeve",
+      "widthMm": 101.6,
+      "heightMm": 355.6,
+      "view": "right-sleeve"
+    }
+  ],
+  "views": [
+    {
+      "name": "front",
+      "kind": "angle",
       "base": "front-base.jpg",
       "mask": "front-mask.png",
       "shading": "front-shading.jpg",
-      "displacement": "front-displacement.png",
-      "displacementPx": 9.68,
-      "printArea": {
-        "corners": [
-          {
-            "x": 689,
-            "y": 482
-          },
-          {
-            "x": 1310,
-            "y": 484
-          },
-          {
-            "x": 1312,
-            "y": 1310
-          },
-          {
-            "x": 691,
-            "y": 1308
-          }
-        ],
-        "widthMm": 304.8,
-        "heightMm": 406.4
+      "bases": {
+        "Black": "front-dark.jpg"
       },
-      "scenes": [
+      "surfaces": [
         {
-          "name": "worn",
-          "base": "front-worn-base.jpg",
-          "mask": "front-worn-mask.png",
-          "shading": "front-worn-shading.jpg",
-          "displacement": "front-worn-displacement.png",
-          "displacementPx": 31.79,
+          "side": "front",
           "corners": [
             {
-              "x": 683,
-              "y": 382
+              "x": 689.2,
+              "y": 481.9
             },
             {
-              "x": 1327,
-              "y": 386
+              "x": 1309.7,
+              "y": 483.7
             },
             {
-              "x": 1329,
-              "y": 1324
+              "x": 1311.5,
+              "y": 1310.0
             },
             {
-              "x": 685,
-              "y": 1319
+              "x": 691.1,
+              "y": 1308.3
             }
           ],
-          "bases": {
-            "Black": "front-worn-dark.jpg"
-          }
+          "mask": "front-front-area.png",
+          "displacement": "front-front-displacement.png",
+          "displacementPx": 6.35
+        },
+        {
+          "side": "left-sleeve",
+          "corners": [
+            {
+              "x": 1589.4,
+              "y": 534.1
+            },
+            {
+              "x": 1782.6,
+              "y": 475.7
+            },
+            {
+              "x": 1933.1,
+              "y": 1169.6
+            },
+            {
+              "x": 1739.9,
+              "y": 1227.9
+            }
+          ],
+          "mask": "front-left-sleeve-area.png",
+          "displacement": "front-left-sleeve-displacement.png",
+          "displacementPx": 13.67
+        },
+        {
+          "side": "right-sleeve",
+          "corners": [
+            {
+              "x": 209.4,
+              "y": 472.1
+            },
+            {
+              "x": 403.3,
+              "y": 530.7
+            },
+            {
+              "x": 235.5,
+              "y": 1218.3
+            },
+            {
+              "x": 41.7,
+              "y": 1159.7
+            }
+          ],
+          "mask": "front-right-sleeve-area.png",
+          "displacement": "front-right-sleeve-displacement.png",
+          "displacementPx": 14.68
         }
       ]
     },
     {
       "name": "back",
+      "kind": "angle",
       "base": "back-base.jpg",
       "mask": "back-mask.png",
       "shading": "back-shading.jpg",
-      "displacement": "back-displacement.png",
-      "displacementPx": 12.04,
-      "printArea": {
-        "corners": [
-          {
-            "x": 689,
-            "y": 501
-          },
-          {
-            "x": 1307,
-            "y": 500
-          },
-          {
-            "x": 1314,
-            "y": 1310
-          },
-          {
-            "x": 696,
-            "y": 1310
-          }
-        ],
-        "widthMm": 304.8,
-        "heightMm": 406.4
+      "bases": {
+        "Black": "back-dark.jpg"
       },
-      "scenes": [
+      "surfaces": [
         {
-          "name": "worn",
-          "base": "back-worn-base.jpg",
-          "mask": "back-worn-mask.png",
-          "shading": "back-worn-shading.jpg",
-          "displacement": "back-worn-displacement.png",
-          "displacementPx": 17.55,
+          "side": "back",
           "corners": [
             {
-              "x": 664,
-              "y": 406
+              "x": 689.4,
+              "y": 501.0
             },
             {
-              "x": 1334,
-              "y": 406
+              "x": 1307.0,
+              "y": 500.4
             },
             {
-              "x": 1336,
-              "y": 1347
+              "x": 1313.7,
+              "y": 1309.8
             },
             {
-              "x": 666,
-              "y": 1348
+              "x": 696.1,
+              "y": 1310.4
             }
           ],
-          "bases": {
-            "Black": "back-worn-dark.jpg"
-          }
+          "mask": "back-back-area.png",
+          "displacement": "back-back-displacement.png",
+          "displacementPx": 5.26
+        },
+        {
+          "side": "left-sleeve",
+          "corners": [
+            {
+              "x": 208.5,
+              "y": 475.8
+            },
+            {
+              "x": 401.2,
+              "y": 539.7
+            },
+            {
+              "x": 237.0,
+              "y": 1223.0
+            },
+            {
+              "x": 44.4,
+              "y": 1159.1
+            }
+          ],
+          "mask": "back-left-sleeve-area.png",
+          "displacement": "back-left-sleeve-displacement.png",
+          "displacementPx": 16.16
+        },
+        {
+          "side": "right-sleeve",
+          "corners": [
+            {
+              "x": 1600.1,
+              "y": 537.4
+            },
+            {
+              "x": 1792.3,
+              "y": 479.1
+            },
+            {
+              "x": 1938.1,
+              "y": 1169.7
+            },
+            {
+              "x": 1745.9,
+              "y": 1228.0
+            }
+          ],
+          "mask": "back-right-sleeve-area.png",
+          "displacement": "back-right-sleeve-displacement.png",
+          "displacementPx": 15.51
+        }
+      ]
+    },
+    {
+      "name": "left",
+      "kind": "angle",
+      "base": "left-base.jpg",
+      "mask": "left-mask.png",
+      "shading": "left-shading.jpg",
+      "bases": {
+        "Black": "left-dark.jpg"
+      },
+      "surfaces": [
+        {
+          "side": "front",
+          "corners": [
+            {
+              "x": 672.8,
+              "y": 387.3
+            },
+            {
+              "x": 1114.4,
+              "y": 429.0
+            },
+            {
+              "x": 1059.8,
+              "y": 1369.0
+            },
+            {
+              "x": 618.2,
+              "y": 1327.2
+            }
+          ],
+          "mask": "left-front-area.png",
+          "displacement": "left-front-displacement.png",
+          "displacementPx": 43.96
+        },
+        {
+          "side": "left-sleeve",
+          "corners": [
+            {
+              "x": 1379.2,
+              "y": 595.3
+            },
+            {
+              "x": 1549.9,
+              "y": 582.1
+            },
+            {
+              "x": 1612.3,
+              "y": 1351.8
+            },
+            {
+              "x": 1441.5,
+              "y": 1365.0
+            }
+          ],
+          "mask": "left-left-sleeve-area.png",
+          "displacement": "left-left-sleeve-displacement.png",
+          "displacementPx": 18.66
+        }
+      ]
+    },
+    {
+      "name": "right",
+      "kind": "angle",
+      "base": "right-base.jpg",
+      "mask": "right-mask.png",
+      "shading": "right-shading.jpg",
+      "bases": {
+        "Black": "right-dark.jpg"
+      },
+      "surfaces": [
+        {
+          "side": "front",
+          "corners": [
+            {
+              "x": 897.1,
+              "y": 426.0
+            },
+            {
+              "x": 1323.7,
+              "y": 396.9
+            },
+            {
+              "x": 1385.5,
+              "y": 1328.3
+            },
+            {
+              "x": 958.8,
+              "y": 1357.4
+            }
+          ],
+          "mask": "right-front-area.png",
+          "displacement": "right-front-displacement.png",
+          "displacementPx": 47.61
+        },
+        {
+          "side": "right-sleeve",
+          "corners": [
+            {
+              "x": 457.3,
+              "y": 565.6
+            },
+            {
+              "x": 617.5,
+              "y": 579.2
+            },
+            {
+              "x": 549.0,
+              "y": 1349.6
+            },
+            {
+              "x": 388.7,
+              "y": 1336.1
+            }
+          ],
+          "mask": "right-right-sleeve-area.png",
+          "displacement": "right-right-sleeve-displacement.png",
+          "displacementPx": 17.24
+        }
+      ]
+    },
+    {
+      "name": "left-sleeve",
+      "kind": "angle",
+      "base": "left-sleeve-base.jpg",
+      "mask": "left-sleeve-mask.png",
+      "shading": "left-sleeve-shading.jpg",
+      "bases": {
+        "Black": "left-sleeve-dark.jpg"
+      },
+      "surfaces": [
+        {
+          "side": "front",
+          "corners": [
+            {
+              "x": 271.1,
+              "y": 35.4
+            },
+            {
+              "x": 587.5,
+              "y": 135.0
+            },
+            {
+              "x": 486.4,
+              "y": 1579.3
+            },
+            {
+              "x": 170.1,
+              "y": 1479.7
+            }
+          ],
+          "mask": "left-sleeve-front-area.png",
+          "displacement": "left-sleeve-front-displacement.png",
+          "displacementPx": 64.17
+        },
+        {
+          "side": "back",
+          "corners": [
+            {
+              "x": 1121.6,
+              "y": 175.3
+            },
+            {
+              "x": 1230.8,
+              "y": 36.0
+            },
+            {
+              "x": 1228.8,
+              "y": 1471.8
+            },
+            {
+              "x": 1119.6,
+              "y": 1611.0
+            }
+          ],
+          "mask": "left-sleeve-back-area.png",
+          "displacement": "left-sleeve-back-displacement.png",
+          "displacementPx": 11.75
+        },
+        {
+          "side": "left-sleeve",
+          "corners": [
+            {
+              "x": 846.6,
+              "y": 421.7
+            },
+            {
+              "x": 1108.0,
+              "y": 415.8
+            },
+            {
+              "x": 1134.1,
+              "y": 1625.3
+            },
+            {
+              "x": 872.8,
+              "y": 1631.3
+            }
+          ],
+          "mask": "left-sleeve-left-sleeve-area.png",
+          "displacement": "left-sleeve-left-sleeve-displacement.png",
+          "displacementPx": 22.66
+        }
+      ]
+    },
+    {
+      "name": "right-sleeve",
+      "kind": "angle",
+      "base": "right-sleeve-base.jpg",
+      "mask": "right-sleeve-mask.png",
+      "shading": "right-sleeve-shading.jpg",
+      "bases": {
+        "Black": "right-sleeve-dark.jpg"
+      },
+      "surfaces": [
+        {
+          "side": "front",
+          "corners": [
+            {
+              "x": 1377.0,
+              "y": 164.1
+            },
+            {
+              "x": 1725.7,
+              "y": 64.0
+            },
+            {
+              "x": 1875.5,
+              "y": 1498.1
+            },
+            {
+              "x": 1526.7,
+              "y": 1598.2
+            }
+          ],
+          "mask": "right-sleeve-front-area.png",
+          "displacement": "right-sleeve-front-displacement.png",
+          "displacementPx": 70.98
+        },
+        {
+          "side": "back",
+          "corners": [
+            {
+              "x": 790.8,
+              "y": 62.1
+            },
+            {
+              "x": 884.2,
+              "y": 184.2
+            },
+            {
+              "x": 893.7,
+              "y": 1626.6
+            },
+            {
+              "x": 800.3,
+              "y": 1504.5
+            }
+          ],
+          "mask": "right-sleeve-back-area.png",
+          "displacement": "right-sleeve-back-displacement.png",
+          "displacementPx": 15.39
+        },
+        {
+          "side": "right-sleeve",
+          "corners": [
+            {
+              "x": 893.2,
+              "y": 411.1
+            },
+            {
+              "x": 1154.7,
+              "y": 417.1
+            },
+            {
+              "x": 1127.2,
+              "y": 1630.2
+            },
+            {
+              "x": 865.8,
+              "y": 1624.2
+            }
+          ],
+          "mask": "right-sleeve-right-sleeve-area.png",
+          "displacement": "right-sleeve-right-sleeve-displacement.png",
+          "displacementPx": 22.49
+        }
+      ]
+    },
+    {
+      "name": "collar",
+      "kind": "detail",
+      "base": "collar-base.jpg",
+      "mask": "collar-mask.png",
+      "shading": "collar-shading.jpg",
+      "bases": {
+        "Black": "collar-dark.jpg"
+      },
+      "surfaces": [
+        {
+          "side": "front",
+          "corners": [
+            {
+              "x": -3.1,
+              "y": 1188.4
+            },
+            {
+              "x": 1984.4,
+              "y": 1194.2
+            },
+            {
+              "x": 1989.4,
+              "y": 3797.3
+            },
+            {
+              "x": 1.9,
+              "y": 3791.5
+            }
+          ],
+          "mask": "collar-front-area.png",
+          "displacement": "collar-front-displacement.png",
+          "displacementPx": 16.14
+        }
+      ]
+    },
+    {
+      "name": "cuff",
+      "kind": "detail",
+      "base": "cuff-base.jpg",
+      "mask": "cuff-mask.png",
+      "shading": "cuff-shading.jpg",
+      "bases": {
+        "Black": "cuff-dark.jpg"
+      },
+      "surfaces": [
+        {
+          "side": "left-sleeve",
+          "corners": [
+            {
+              "x": 604.6,
+              "y": -2640.2
+            },
+            {
+              "x": 1141.1,
+              "y": -2695.0
+            },
+            {
+              "x": 1399.8,
+              "y": 74.6
+            },
+            {
+              "x": 863.4,
+              "y": 129.4
+            }
+          ],
+          "mask": "cuff-left-sleeve-area.png",
+          "displacement": "cuff-left-sleeve-displacement.png",
+          "displacementPx": 39.88
+        }
+      ]
+    },
+    {
+      "name": "fabric",
+      "kind": "detail",
+      "base": "fabric-base.jpg",
+      "mask": "fabric-mask.png",
+      "shading": "fabric-shading.jpg",
+      "bases": {
+        "Black": "fabric-dark.jpg"
+      },
+      "surfaces": [
+        {
+          "side": "front",
+          "corners": [
+            {
+              "x": -983.0,
+              "y": 242.9
+            },
+            {
+              "x": 1831.0,
+              "y": -546.2
+            },
+            {
+              "x": 1833.4,
+              "y": 2723.7
+            },
+            {
+              "x": -980.6,
+              "y": 3512.8
+            }
+          ],
+          "mask": "fabric-front-area.png",
+          "displacement": "fabric-front-displacement.png",
+          "displacementPx": 29.12
+        }
+      ]
+    },
+    {
+      "name": "front-worn",
+      "kind": "scene",
+      "base": "front-worn-base.jpg",
+      "mask": "front-worn-mask.png",
+      "shading": "front-worn-shading.jpg",
+      "bases": {
+        "Black": "front-worn-dark.jpg"
+      },
+      "surfaces": [
+        {
+          "side": "front",
+          "corners": [
+            {
+              "x": 685.6,
+              "y": 396.0
+            },
+            {
+              "x": 1328.5,
+              "y": 400.8
+            },
+            {
+              "x": 1323.7,
+              "y": 1330.4
+            },
+            {
+              "x": 680.8,
+              "y": 1325.5
+            }
+          ],
+          "mask": "front-worn-front-area.png",
+          "displacement": "front-worn-front-displacement.png",
+          "displacementPx": 25.36
+        },
+        {
+          "side": "left-sleeve",
+          "corners": [
+            {
+              "x": 1571.7,
+              "y": 547.4
+            },
+            {
+              "x": 1723.2,
+              "y": 517.7
+            },
+            {
+              "x": 1817.6,
+              "y": 1300.4
+            },
+            {
+              "x": 1666.1,
+              "y": 1330.0
+            }
+          ],
+          "mask": "front-worn-left-sleeve-area.png",
+          "displacement": "front-worn-left-sleeve-displacement.png",
+          "displacementPx": 11.76
+        },
+        {
+          "side": "right-sleeve",
+          "corners": [
+            {
+              "x": 284.4,
+              "y": 504.7
+            },
+            {
+              "x": 425.5,
+              "y": 531.7
+            },
+            {
+              "x": 330.0,
+              "y": 1315.0
+            },
+            {
+              "x": 188.9,
+              "y": 1287.9
+            }
+          ],
+          "mask": "front-worn-right-sleeve-area.png",
+          "displacement": "front-worn-right-sleeve-displacement.png",
+          "displacementPx": 12.09
+        }
+      ]
+    },
+    {
+      "name": "back-worn",
+      "kind": "scene",
+      "base": "back-worn-base.jpg",
+      "mask": "back-worn-mask.png",
+      "shading": "back-worn-shading.jpg",
+      "bases": {
+        "Black": "back-worn-dark.jpg"
+      },
+      "surfaces": [
+        {
+          "side": "back",
+          "corners": [
+            {
+              "x": 664.0,
+              "y": 406.1
+            },
+            {
+              "x": 1333.7,
+              "y": 405.7
+            },
+            {
+              "x": 1335.9,
+              "y": 1347.1
+            },
+            {
+              "x": 666.3,
+              "y": 1347.5
+            }
+          ],
+          "mask": "back-worn-back-area.png",
+          "displacement": "back-worn-back-displacement.png",
+          "displacementPx": 16.16
+        },
+        {
+          "side": "left-sleeve",
+          "corners": [
+            {
+              "x": 285.1,
+              "y": 515.5
+            },
+            {
+              "x": 423.0,
+              "y": 543.3
+            },
+            {
+              "x": 325.2,
+              "y": 1326.2
+            },
+            {
+              "x": 187.3,
+              "y": 1298.5
+            }
+          ],
+          "mask": "back-worn-left-sleeve-area.png",
+          "displacement": "back-worn-left-sleeve-displacement.png",
+          "displacementPx": 11.28
+        },
+        {
+          "side": "right-sleeve",
+          "corners": [
+            {
+              "x": 1569.8,
+              "y": 544.4
+            },
+            {
+              "x": 1728.3,
+              "y": 509.2
+            },
+            {
+              "x": 1816.9,
+              "y": 1290.2
+            },
+            {
+              "x": 1658.3,
+              "y": 1325.4
+            }
+          ],
+          "mask": "back-worn-right-sleeve-area.png",
+          "displacement": "back-worn-right-sleeve-displacement.png",
+          "displacementPx": 15.06
         }
       ]
     }
@@ -135,11 +771,7 @@
     },
     {
       "name": "Black",
-      "hex": "#1e1e21",
-      "bases": {
-        "front": "front-dark.jpg",
-        "back": "back-dark.jpg"
-      }
+      "hex": "#1e1e21"
     },
     {
       "name": "Grey",
