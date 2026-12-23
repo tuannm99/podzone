@@ -1,7 +1,7 @@
 // Lines of the pen. Each node has a handle on both sides, and between two nodes is a cubic curve.
-import { type Path, type Shape } from './art';
-import { contentMatrix, type Art, type Box, type ShapeLayer } from './document';
-import { apply, applyInverse, type Point } from './geometry';
+import { type Path, type Shape } from "./art";
+import { contentMatrix, type Art, type Box, type ShapeLayer } from "./document";
+import { apply, applyInverse, type Point } from "./geometry";
 
 // `before` and `after` are the ends of the handles. A corner has them where it is.
 export type Node = { at: Point; before: Point; after: Point };
@@ -87,7 +87,7 @@ export function flatten(nodes: Node[], closed: boolean): number[] {
 }
 
 // The line of an open path is on both sides of it, so the path is that much smaller than the box.
-export const insetOf = ({ path, border }: Shape, { width, height }: Omit<Box, 'x' | 'y'>) =>
+export const insetOf = ({ path, border }: Shape, { width, height }: Omit<Box, "x" | "y">) =>
   path?.closed || !border ? 0 : Math.min(border.width, width, height) / 2;
 
 // Puts the path on a canvas. The middle of the box is at 0, 0.
@@ -155,7 +155,7 @@ export function withNodes(layer: ShapeLayer, nodes: Node[], closed: boolean): Sh
       part(y, middle.y, inner.height),
     ]),
   );
-  const shape: Shape = { ...layer.shape, kind: 'path', path: { closed, nodes: numbers } };
+  const shape: Shape = { ...layer.shape, kind: "path", path: { closed, nodes: numbers } };
   return { ...layer, ...at, width, height, shape };
 }
 
@@ -171,11 +171,11 @@ export function isSmooth({ at, before, after }: Node): boolean {
 // Moves a node with its handles, or one handle. The other one stays opposite when it was, unless
 // `alone` says no.
 export function moveNode(node: Node, part: NodePart, to: Point, alone: boolean): Node {
-  if (part === 'at') {
+  if (part === "at") {
     const by = { x: to.x - node.at.x, y: to.y - node.at.y };
     return mapNode(node, ({ x, y }) => ({ x: x + by.x, y: y + by.y }));
   }
-  const other = part === 'before' ? 'after' : 'before';
+  const other = part === "before" ? "after" : "before";
   const moved = { ...node, [part]: to };
   if (alone || !isSmooth(node)) return moved;
   const { at } = node;

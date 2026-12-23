@@ -1,9 +1,10 @@
-import { imageLayer, type ImageLayer } from './document';
-import { healPixels, similarPlace } from './heal';
-import { minCut } from './min-cut';
-import type { Pixels } from './pixels';
-import { flatWarp, hasPixels, isFlat, withPixels } from './settings';
-import { findSubject, subjectMask } from './subject';
+import { describe, expect, it } from "vitest";
+import { imageLayer, type ImageLayer } from "./document";
+import { healPixels, similarPlace } from "./heal";
+import { minCut } from "./min-cut";
+import type { Pixels } from "./pixels";
+import { flatWarp, hasPixels, isFlat, withPixels } from "./settings";
+import { findSubject, subjectMask } from "./subject";
 import {
   WARPS,
   fromPart,
@@ -14,7 +15,7 @@ import {
   unwarpPoint,
   warpPixels,
   warpPoint,
-} from './warp';
+} from "./warp";
 
 function picture(width: number, height: number, color: (x: number, y: number) => number[]): Pixels {
   const data = new Uint8ClampedArray(width * height * 4);
@@ -31,20 +32,20 @@ const at = ({ data, width }: Pixels, x: number, y: number) =>
 // The same noise each time.
 const noise = (x: number, y: number) => ((x * 7919 + y * 104_729) % 17) - 8;
 
-describe('Warp', () => {
+describe("Warp", () => {
   const box = { x: 100, y: 80, width: 60, height: 40, rotation: 30 };
 
-  it('leaves a layer alone when no point was moved', () => {
+  it("leaves a layer alone when no point was moved", () => {
     const point = warpPoint(flatWarp, { x: 0.2, y: 0.7 });
     expect(point.x).toBeCloseTo(0.2);
     expect(point.y).toBeCloseTo(0.7);
-    expect(hasPixels(withPixels(imageLayer('design', 'Badge', box), { warp: flatWarp }))).toBe(
+    expect(hasPixels(withPixels(imageLayer("design", "Badge", box), { warp: flatWarp }))).toBe(
       false,
     );
     for (const kind of WARPS) expect(isFlat(readyWarp(kind, 0))).toBe(true);
   });
 
-  it('finds where a bent point comes from', () => {
+  it("finds where a bent point comes from", () => {
     for (const kind of WARPS) {
       for (const bend of [-0.6, 0.6]) {
         const warp = readyWarp(kind, bend);
@@ -61,19 +62,19 @@ describe('Warp', () => {
     }
   });
 
-  it('goes between a turned, mirrored and cropped layer and the place', () => {
+  it("goes between a turned, mirrored and cropped layer and the place", () => {
     const layer: ImageLayer = {
-      ...imageLayer('design', 'Badge', box),
+      ...imageLayer("design", "Badge", box),
       flipX: true,
       crop: { left: 0.2, top: 0, right: 0.1, bottom: 0.3 },
-      warp: readyWarp('flag', 0.5),
+      warp: readyWarp("flag", 0.5),
     };
     const back = toPart(layer, fromPart(layer, { x: 0.4, y: 0.5 }));
     expect(back.x).toBeCloseTo(0.4, 4);
     expect(back.y).toBeCloseTo(0.5, 4);
   });
 
-  it('moves a corner with its handles, and stays in the limits of the server', () => {
+  it("moves a corner with its handles, and stays in the limits of the server", () => {
     const corner = moveControl(flatWarp, 0, { x: -0.1, y: 0 });
     expect(corner[0]).toBeCloseTo(-0.1);
     expect(corner[2]).toBeCloseTo(1 / 3 - 0.1, 3);
@@ -83,7 +84,7 @@ describe('Warp', () => {
     expect(stretchOf(undefined)).toEqual({ x: 1, y: 1 });
   });
 
-  it('draws the same pixels without a bend, and no gaps with one', () => {
+  it("draws the same pixels without a bend, and no gaps with one", () => {
     const from = picture(40, 30, (x, y) => [x * 6, y * 8, 90]);
     const into = picture(44, 34, () => [0, 0, 0, 0]);
     warpPixels(from, flatWarp, into, { left: 2, top: 2 });
@@ -99,7 +100,7 @@ describe('Warp', () => {
     expect(at(into, 0, 0)[3]).toBe(0);
 
     const large = picture(120, 90, () => [0, 0, 0, 0]);
-    warpPixels(from, readyWarp('arc', 0.7), large, { left: 40, top: 30 });
+    warpPixels(from, readyWarp("arc", 0.7), large, { left: 40, top: 30 });
     for (let y = 0; y < 90; y++) {
       const row = Array.from({ length: 120 }, (_, x) => at(large, x, y)[3]);
       const seen = row.flatMap((alpha, x) => (alpha > 250 ? [x] : []));
@@ -110,8 +111,8 @@ describe('Warp', () => {
   });
 });
 
-describe('Heal', () => {
-  it('takes the pattern from elsewhere and keeps the light', () => {
+describe("Heal", () => {
+  it("takes the pattern from elsewhere and keeps the light", () => {
     // Darker to the right, with a red spot.
     const light = (x: number) => 200 - x * 2;
     const isSpot = (x: number, y: number) => Math.hypot(x - 45, y - 20) < 5;
@@ -131,7 +132,7 @@ describe('Heal', () => {
     expect(at(whole, 10, 10)).toEqual([180, 180, 180, 255]);
   });
 
-  it('finds a place that looks like what is around the line', () => {
+  it("finds a place that looks like what is around the line", () => {
     // Stripes, with a spot on a light one.
     const sample = picture(120, 120, (x, y) => {
       if (Math.hypot(x - 60, y - 60) < 4) return [255, 0, 0];
@@ -149,8 +150,8 @@ describe('Heal', () => {
   });
 });
 
-describe('Subject', () => {
-  it('cuts where it is the cheapest', () => {
+describe("Subject", () => {
+  it("cuts where it is the cheapest", () => {
     // Three pixels: the middle one is closer to the left one.
     const links = new Float32Array(3 * 8);
     links[0 * 8] = links[1 * 8 + 1] = 5;
@@ -158,7 +159,7 @@ describe('Subject', () => {
     expect(Array.from(minCut(3, 1, new Float32Array([9, -0.5, -9]), links))).toEqual([1, 1, 0]);
   });
 
-  it('agrees with every other way to cut a small picture', () => {
+  it("agrees with every other way to cut a small picture", () => {
     let seed = 7;
     const random = () => (seed = (seed * 16_807) % 2_147_483_647) / 2_147_483_647;
     const steps = [1, 0, 0, 1, 1, 1, -1, 1];
@@ -193,7 +194,7 @@ describe('Subject', () => {
     }
   });
 
-  it('finds what a photo shows, and does not need its box to be exact', () => {
+  it("finds what a photo shows, and does not need its box to be exact", () => {
     const isBall = (x: number, y: number) => Math.hypot(x - 80, y - 60) < 30;
     const photo = picture(160, 120, (x, y) => {
       const grain = noise(x, y);

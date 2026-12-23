@@ -1,4 +1,4 @@
-import type { Box, Size } from './document';
+import type { Box, Size } from "./document";
 
 export type Point = { x: number; y: number };
 export type Bounds = { left: number; top: number; right: number; bottom: number };
@@ -66,17 +66,17 @@ export const overlap = (a: Bounds, b: Bounds) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 // Where a box is compared with the print area. Up to 0.1 mm is not worth a warning.
-export function coverage(box: Box, area: Size): 'inside' | 'cut' | 'outside' {
+export function coverage(box: Box, area: Size): "inside" | "cut" | "outside" {
   const bounds = boundsOf([box])!;
   const all = { left: 0, top: 0, right: area.width, bottom: area.height };
-  if (!overlap(bounds, all)) return 'outside';
+  if (!overlap(bounds, all)) return "outside";
   const slack = 0.1;
   const inside =
     bounds.left >= -slack &&
     bounds.top >= -slack &&
     bounds.right <= area.width + slack &&
     bounds.bottom <= area.height + slack;
-  return inside ? 'inside' : 'cut';
+  return inside ? "inside" : "cut";
 }
 
 // As large as the area allows, upright and centered.
@@ -165,8 +165,8 @@ export function applyInverse(m: Matrix, point: Point): Point {
 
 // Millimeters of the area to pixels of a photo. It ignores perspective, which only the
 // generated mockup shows.
-export function toPhoto(printCorners: Point[], area: Size): Matrix {
-  const [topLeft, topRight, , bottomLeft] = printCorners;
+export function toPhoto(corners: Point[], area: Size): Matrix {
+  const [topLeft, topRight, , bottomLeft] = corners;
   return {
     a: (topRight.x - topLeft.x) / area.width,
     b: (topRight.y - topLeft.y) / area.width,

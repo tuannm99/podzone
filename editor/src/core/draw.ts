@@ -1,7 +1,7 @@
 // The only place that draws layers: for the editor, for the previews and for the print.
-import { shapePath, styleOf, type Text } from './art';
-import { tracePath } from './path';
-import { withClips, type Art, type Layer, type ShapeLayer, type TextLayer } from './document';
+import { shapePath, styleOf, type Text } from "./art";
+import { tracePath } from "./path";
+import { withClips, type Art, type Layer, type ShapeLayer, type TextLayer } from "./document";
 import {
   RasterCache,
   cookedPicture,
@@ -10,16 +10,16 @@ import {
   rasterOf,
   type Content,
   type Picture,
-} from './raster';
-import type { TextLayout } from './text';
+} from "./raster";
+import type { TextLayout } from "./text";
 
 type Context = CanvasRenderingContext2D;
 
 // What layers need from outside. Undefined while it is loading, and then the layer is left out.
 export type Sources = {
-  image(designId: string): Picture | undefined;
+  image(pictureId: string): Picture | undefined;
   // A small copy of the picture. It is the same for the editor and the print.
-  sample(designId: string): Picture | undefined;
+  sample(pictureId: string): Picture | undefined;
   text(text: Text): { font: string; layout: TextLayout } | undefined;
   cache: RasterCache;
 };
@@ -30,12 +30,12 @@ const MIN_STEP_MM = 3;
 
 // An empty canvas with the same size and transform.
 function another(context: Context): Context {
-  const canvas = document.createElement('canvas');
+  const canvas = document.createElement("canvas");
   canvas.width = context.canvas.width;
   canvas.height = context.canvas.height;
-  const out = canvas.getContext('2d')!;
+  const out = canvas.getContext("2d")!;
   out.setTransform(context.getTransform());
-  out.imageSmoothingQuality = 'high';
+  out.imageSmoothingQuality = "high";
   return out;
 }
 
@@ -55,7 +55,7 @@ function put(
 }
 
 const operationOf = (layer: Layer): GlobalCompositeOperation =>
-  layer.blend === 'normal' ? 'source-over' : layer.blend;
+  layer.blend === "normal" ? "source-over" : layer.blend;
 
 // Draws from bottom to top. The transform of the context takes millimeters.
 export function drawLayers(context: Context, layers: Layer[], sources: Sources) {
@@ -66,14 +66,14 @@ export function drawLayers(context: Context, layers: Layer[], sources: Sources) 
     }
     // The base alone, then the clipped layers in it, and then all of that like the base.
     const inner = another(context);
-    drawLayer(inner, { ...base, opacity: 1, blend: 'normal' }, sources);
+    drawLayer(inner, { ...base, opacity: 1, blend: "normal" }, sources);
     const shape = another(context);
-    put(shape, inner, 1, 'source-over');
+    put(shape, inner, 1, "source-over");
     for (const clip of clips) {
       const alone = another(context);
-      drawArt(alone, { ...clip, opacity: 1, blend: 'normal' }, sources);
-      if (clip.blend !== 'normal') put(alone, shape, 1, 'destination-in');
-      const operation = clip.blend === 'normal' ? 'source-atop' : operationOf(clip);
+      drawArt(alone, { ...clip, opacity: 1, blend: "normal" }, sources);
+      if (clip.blend !== "normal") put(alone, shape, 1, "destination-in");
+      const operation = clip.blend === "normal" ? "source-atop" : operationOf(clip);
       put(inner, alone, clip.opacity, operation);
     }
     put(context, inner, base.opacity, operationOf(base));
@@ -81,9 +81,9 @@ export function drawLayers(context: Context, layers: Layer[], sources: Sources) 
 }
 
 function drawLayer(context: Context, layer: Layer, sources: Sources) {
-  if (layer.type !== 'group') {
+  if (layer.type !== "group") {
     drawArt(context, layer, sources);
-  } else if (layer.blend !== 'normal') {
+  } else if (layer.blend !== "normal") {
     const inner = another(context);
     drawLayers(inner, layer.layers, sources);
     put(context, inner, layer.opacity, operationOf(layer));
@@ -92,15 +92,15 @@ function drawLayer(context: Context, layer: Layer, sources: Sources) {
   } else {
     // The layers in the group blend with what is below it, and the result fades.
     const inner = another(context);
-    put(inner, context, 1, 'source-over');
+    put(inner, context, 1, "source-over");
     drawLayers(inner, layer.layers, sources);
     context.save();
     context.resetTransform();
-    context.globalCompositeOperation = 'destination-in';
+    context.globalCompositeOperation = "destination-in";
     context.globalAlpha = 1 - layer.opacity;
     context.fillRect(0, 0, context.canvas.width, context.canvas.height);
     context.restore();
-    put(context, inner, layer.opacity, 'lighter');
+    put(context, inner, layer.opacity, "lighter");
   }
 }
 
@@ -108,8 +108,8 @@ function drawLayer(context: Context, layer: Layer, sources: Sources) {
 // blends or fades.
 const hasParts = (layer: Art) =>
   !!layer.pattern ||
-  (layer.type === 'text' && !!layer.text.outline) ||
-  (layer.type === 'shape' && !!layer.shape.border && !!layer.shape.fill);
+  (layer.type === "text" && !!layer.text.outline) ||
+  (layer.type === "shape" && !!layer.shape.border && !!layer.shape.fill);
 
 // Pixels for a millimeter.
 function scaleOf(context: Context): number {
@@ -118,7 +118,7 @@ function scaleOf(context: Context): number {
 }
 
 function drawArt(context: Context, layer: Art, sources: Sources) {
-  const simple = layer.opacity === 1 && layer.blend === 'normal';
+  const simple = layer.opacity === 1 && layer.blend === "normal";
   const target = hasParts(layer) && !simple ? another(context) : context;
   target.save();
   if (target === context) {
@@ -141,12 +141,12 @@ function drawInPlace(context: Context, layer: Art, sources: Sources, scale: numb
   const { content, id } = found;
   const { cache } = sources;
   if (!layer.pattern && !layer.effects && !layer.warp) {
-    if (layer.type === 'image') {
+    if (layer.type === "image") {
       const picture = cookedPicture(layer, content, scale, cache);
       if (picture) drawPicture(context, layer, picture);
       return;
     }
-    if (layer.type !== 'paint' && !layer.mask && !layer.adjust) {
+    if (layer.type !== "paint" && !layer.mask && !layer.adjust) {
       content.draw(context);
       return;
     }
@@ -162,18 +162,18 @@ function drawInPlace(context: Context, layer: Art, sources: Sources, scale: numb
 // How to draw what is in the layer, and the object that changes with it.
 function contentOf(layer: Art, sources: Sources): { content: Content; id: object } | undefined {
   switch (layer.type) {
-    case 'image': {
-      const picture = sources.image(layer.designId);
-      const sample = sources.sample(layer.designId);
+    case "image": {
+      const picture = sources.image(layer.pictureId);
+      const sample = sources.sample(layer.pictureId);
       return picture && { id: picture, content: { picture, sample, draw: () => undefined } };
     }
-    case 'text':
+    case "text":
       return sources.text(layer.text)
         ? { id: layer.text, content: { draw: (context) => drawText(context, layer, sources) } }
         : undefined;
-    case 'shape':
+    case "shape":
       return { id: layer.shape, content: { draw: (context) => drawShape(context, layer) } };
-    case 'paint': {
+    case "paint": {
       const { paint, width, height } = layer;
       const draw = (context: Context) => {
         context.scale(width / paint.width, height / paint.height);
@@ -251,7 +251,7 @@ function drawTile(
 }
 
 function drawShape(context: Context, { shape, width, height }: ShapeLayer) {
-  if (shape.kind === 'path') {
+  if (shape.kind === "path") {
     context.beginPath();
     tracePath(context, shape, width, height);
   } else {
@@ -264,8 +264,8 @@ function drawShape(context: Context, { shape, width, height }: ShapeLayer) {
   if (shape.border && shape.path && !shape.path.closed) {
     context.strokeStyle = shape.border.color;
     context.lineWidth = shape.border.width;
-    context.lineCap = 'round';
-    context.lineJoin = 'round';
+    context.lineCap = "round";
+    context.lineJoin = "round";
     context.stroke();
   } else if (shape.border) {
     // Half of a line is outside of its path, so twice the width ends at the edge.
@@ -284,7 +284,7 @@ function drawText(context: Context, layer: TextLayer, sources: Sources) {
   const { layout, font } = source;
   const { fill, outline, arc } = layer.text;
   const [width, height] = [layout.width * FONT_PX, layout.height * FONT_PX];
-  const letters = (target: Context, how: 'fillText' | 'strokeText') => {
+  const letters = (target: Context, how: "fillText" | "strokeText") => {
     target.font = font;
     for (const { text, x, y, width, angle } of layout.glyphs) {
       if (angle === 0) {
@@ -302,18 +302,18 @@ function drawText(context: Context, layer: TextLayer, sources: Sources) {
   if (outline) {
     context.strokeStyle = outline.color;
     context.lineWidth = outline.width * 2 * FONT_PX;
-    context.lineJoin = 'round';
-    letters(context, 'strokeText');
+    context.lineJoin = "round";
+    letters(context, "strokeText");
   }
-  if (arc === 0 || fill.kind === 'solid') {
+  if (arc === 0 || fill.kind === "solid") {
     context.fillStyle = styleOf(context, fill, width, height);
-    letters(context, 'fillText');
+    letters(context, "fillText");
     return;
   }
   // A gradient would turn with each letter, so it is poured into all of them at once.
   const inner = another(context);
-  letters(inner, 'fillText');
-  inner.globalCompositeOperation = 'source-in';
+  letters(inner, "fillText");
+  inner.globalCompositeOperation = "source-in";
   inner.fillStyle = styleOf(inner, fill, width, height);
   inner.fillRect(-width, -height, 2 * width, 2 * height);
   put(context, inner, context.globalAlpha, context.globalCompositeOperation);

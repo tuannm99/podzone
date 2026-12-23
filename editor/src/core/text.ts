@@ -1,6 +1,6 @@
 // Where the letters of a text are. All lengths are parts of the size of the font.
-import type { Text } from './art';
-import type { Size } from './document';
+import type { Text } from "./art";
+import type { Size } from "./document";
 
 // The width of a text, and how far its letters reach above and below the line.
 export type Measure = (text: string) => { width: number; ascent: number; descent: number };
@@ -15,15 +15,15 @@ const MIN_RADIUS = 0.3;
 
 // What a person sees as one letter, such as `ế` made of three characters.
 export function lettersOf(text: string): string[] {
-  return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].map(
+  return [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)].map(
     ({ segment }) => segment,
   );
 }
 
 export function layoutText(text: Text, measure: Measure): TextLayout {
   // Composed letters are the ones that fonts have.
-  const lines = text.content.normalize('NFC').split('\n');
-  const { ascent, descent } = measure('Ấg');
+  const lines = text.content.normalize("NFC").split("\n");
+  const { ascent, descent } = measure("Ấg");
   const spacing = text.letterSpacing;
   const whole = text.arc === 0 && spacing === 0;
   const rows = lines.map((line) => {
@@ -31,7 +31,7 @@ export function layoutText(text: Text, measure: Measure): TextLayout {
       const { width } = measure(line);
       return { width, letters: line ? [{ text: line, at: 0, width }] : [] };
     }
-    let before = '';
+    let before = "";
     let at = 0;
     const letters = lettersOf(line).map((letter, index) => {
       // Of the whole beginning, so that pairs like `AV` stay close.
@@ -47,7 +47,7 @@ export function layoutText(text: Text, measure: Measure): TextLayout {
   const height = lines.length * text.lineHeight;
   const startOf = (row: number) => {
     const free = width - rows[row].width;
-    return text.align === 'left' ? 0 : text.align === 'right' ? free : free / 2;
+    return text.align === "left" ? 0 : text.align === "right" ? free : free / 2;
   };
   const baseOf = (row: number) =>
     (row + 0.5) * text.lineHeight + (ascent - descent) / 2 - height / 2;

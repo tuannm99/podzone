@@ -1,6 +1,6 @@
 // Copies one part of a picture over another one, so that the light and color around it stay
 // (PZEP-0028). Both parts and the mask have the same size.
-import type { Pixels } from './pixels';
+import type { Pixels } from "./pixels";
 
 type Plane = { values: Float32Array; known: Float32Array; width: number; height: number };
 

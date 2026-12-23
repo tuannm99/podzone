@@ -58,7 +58,7 @@ export async function encodePng(
   dpi: number,
   strips: Iterable<Strip>,
 ): Promise<Blob> {
-  const compressor = new CompressionStream('deflate');
+  const compressor = new CompressionStream("deflate");
   const written = (async () => {
     const writer = compressor.writable.getWriter();
     let above: Uint8ClampedArray | undefined;
@@ -79,15 +79,15 @@ export async function encodePng(
   const parts: Uint8Array<ArrayBuffer>[] = [
     Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a),
     // 8 bits, red green blue and alpha.
-    chunk('IHDR', Uint8Array.of(...numbers(width, height), 8, 6, 0, 0, 0)),
-    chunk('sRGB', Uint8Array.of(0)),
-    chunk('pHYs', Uint8Array.of(...numbers(...Array(2).fill(Math.round(dpi / 0.0254))), 1)),
+    chunk("IHDR", Uint8Array.of(...numbers(width, height), 8, 6, 0, 0, 0)),
+    chunk("sRGB", Uint8Array.of(0)),
+    chunk("pHYs", Uint8Array.of(...numbers(...Array(2).fill(Math.round(dpi / 0.0254))), 1)),
   ];
   const reader = compressor.readable.getReader();
   for (let read = await reader.read(); !read.done; read = await reader.read()) {
-    parts.push(chunk('IDAT', new Uint8Array(read.value)));
+    parts.push(chunk("IDAT", new Uint8Array(read.value)));
   }
   await written;
-  parts.push(chunk('IEND', new Uint8Array()));
-  return new Blob(parts, { type: 'image/png' });
+  parts.push(chunk("IEND", new Uint8Array()));
+  return new Blob(parts, { type: "image/png" });
 }

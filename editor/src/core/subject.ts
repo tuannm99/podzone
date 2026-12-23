@@ -1,15 +1,15 @@
 // Finds the subject of a photo in a box around it (GrabCut, Rother and others, 2004). Then the
 // colors of the photo decide about soft edges such as fur (guided filter, He and others, 2010).
-import { NEIGHBORS, minCut } from './min-cut';
-import { blurPlane, type Pixels } from './pixels';
-import type { AreaStep } from './settings';
+import { NEIGHBORS, minCut } from "./min-cut";
+import { blurPlane, type Pixels } from "./pixels";
+import type { AreaStep } from "./settings";
 
 const SIDE = 240;
 const MODELS = 5;
 const ROUNDS = 3;
 const GAMMA = 50;
 
-type Area = AreaStep['area'];
+type Area = AreaStep["area"];
 
 // The average of the pixels in each larger pixel.
 function reduce({ data, width, height }: Pixels, side: number) {

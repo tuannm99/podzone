@@ -8,142 +8,97 @@
     {
       "id": "be-vietnam-pro",
       "name": "Be Vietnam Pro",
-      "weights": [
-        400,
-        700,
-        900
-      ],
+      "weights": [400, 700, 900],
       "italic": true
     },
     {
       "id": "montserrat",
       "name": "Montserrat",
-      "weights": [
-        400,
-        700,
-        900
-      ],
+      "weights": [400, 700, 900],
       "italic": true
     },
     {
       "id": "oswald",
       "name": "Oswald",
-      "weights": [
-        400,
-        700
-      ],
+      "weights": [400, 700],
       "italic": false
     },
     {
       "id": "anton",
       "name": "Anton",
-      "weights": [
-        400
-      ],
+      "weights": [400],
       "italic": false
     },
     {
       "id": "bungee",
       "name": "Bungee",
-      "weights": [
-        400
-      ],
+      "weights": [400],
       "italic": false
     },
     {
       "id": "bangers",
       "name": "Bangers",
-      "weights": [
-        400
-      ],
+      "weights": [400],
       "italic": false
     },
     {
       "id": "baloo-2",
       "name": "Baloo 2",
-      "weights": [
-        400,
-        800
-      ],
+      "weights": [400, 800],
       "italic": false
     },
     {
       "id": "roboto-slab",
       "name": "Roboto Slab",
-      "weights": [
-        400,
-        700
-      ],
+      "weights": [400, 700],
       "italic": false
     },
     {
       "id": "lora",
       "name": "Lora",
-      "weights": [
-        400,
-        700
-      ],
+      "weights": [400, 700],
       "italic": true
     },
     {
       "id": "playfair-display",
       "name": "Playfair Display",
-      "weights": [
-        400,
-        700,
-        900
-      ],
+      "weights": [400, 700, 900],
       "italic": true
     },
     {
       "id": "jetbrains-mono",
       "name": "JetBrains Mono",
-      "weights": [
-        400,
-        700
-      ],
+      "weights": [400, 700],
       "italic": true
     },
     {
       "id": "patrick-hand",
       "name": "Patrick Hand",
-      "weights": [
-        400
-      ],
+      "weights": [400],
       "italic": false
     },
     {
       "id": "charm",
       "name": "Charm",
-      "weights": [
-        400,
-        700
-      ],
+      "weights": [400, 700],
       "italic": false
     },
     {
       "id": "dancing-script",
       "name": "Dancing Script",
-      "weights": [
-        400,
-        700
-      ],
+      "weights": [400, 700],
       "italic": false
     },
     {
       "id": "lobster",
       "name": "Lobster",
-      "weights": [
-        400
-      ],
+      "weights": [400],
       "italic": false
     },
     {
       "id": "pacifico",
       "name": "Pacifico",
-      "weights": [
-        400
-      ],
+      "weights": [400],
       "italic": false
     }
   ]

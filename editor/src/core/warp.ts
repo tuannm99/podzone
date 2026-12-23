@@ -1,9 +1,9 @@
 // Bends a layer with the 4 x 4 control points of a Bezier surface. Points are parts of the box of
 // the layer: 0, 0 is its top left corner and 1, 1 the bottom right one.
-import { contentMatrix, fullSize, type Art } from './document';
-import { apply, applyInverse, type Point } from './geometry';
-import type { Pixels } from './pixels';
-import { noCrop, type Warp } from './settings';
+import { contentMatrix, fullSize, type Art } from "./document";
+import { apply, applyInverse, type Point } from "./geometry";
+import type { Pixels } from "./pixels";
+import { noCrop, type Warp } from "./settings";
 
 export const MIN_WARP = -1;
 export const MAX_WARP = 2;
@@ -107,7 +107,7 @@ export const boxMatrix = (layer: Art) => contentMatrix({ ...layer, crop: undefin
 
 // ---- Ready-made ones. `bend` is from -1 to 1.
 
-export const WARPS = ['arc', 'arch', 'bulge', 'flag', 'rise', 'fish', 'squeeze'] as const;
+export const WARPS = ["arc", "arch", "bulge", "flag", "rise", "fish", "squeeze"] as const;
 export type WarpKind = (typeof WARPS)[number];
 
 const moves: Record<WarpKind, (x: number, y: number, bend: number) => [number, number]> = {

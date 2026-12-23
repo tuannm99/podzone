@@ -1,7 +1,7 @@
 // Layers whose pixels change are drawn into a canvas of their own first. These are kept, because
 // they stay the same while a layer is moved, and while the print is drawn strip by strip.
-import { drawLine, newContext, readAll, type Context, type Line } from './canvas';
-import { fullSize, type Art, type ImageLayer, type Size } from './document';
+import { drawLine, newContext, readAll, type Context, type Line } from "./canvas";
+import { fullSize, type Art, type ImageLayer, type Size } from "./document";
 import {
   adjustPixels,
   alphaOf,
@@ -13,10 +13,10 @@ import {
   tint,
   wandRegion,
   type Pixels,
-} from './pixels';
-import { healPixels } from './heal';
-import { subjectMask, findSubject, type Subject } from './subject';
-import { warpBounds, warpPixels } from './warp';
+} from "./pixels";
+import { healPixels } from "./heal";
+import { subjectMask, findSubject, type Subject } from "./subject";
+import { warpBounds, warpPixels } from "./warp";
 import {
   noCrop,
   type Effects,
@@ -27,7 +27,7 @@ import {
   type SubjectStep,
   type WandStep,
   type Warp,
-} from './settings';
+} from "./settings";
 
 export type Picture = HTMLImageElement | HTMLCanvasElement;
 
@@ -48,11 +48,14 @@ export class RasterCache {
   private count = 0;
   private pixels = 0;
 
-  // `exact` is for the print: every size as asked for.
-  constructor(
-    private readonly maxPixels: number,
-    readonly exact: boolean,
-  ) {}
+  private readonly maxPixels: number;
+  // For the print: every size as asked for.
+  readonly exact: boolean;
+
+  constructor(maxPixels: number, exact: boolean) {
+    this.maxPixels = maxPixels;
+    this.exact = exact;
+  }
 
   // Settings never change, a change makes new ones. So the object itself is the key.
   idOf(item: object | undefined): number {
@@ -94,30 +97,30 @@ export class RasterCache {
 
 export function drawStrokes(context: Context, strokes: Stroke[]) {
   for (const stroke of strokes) {
-    context.globalCompositeOperation = stroke.erase ? 'destination-out' : 'source-over';
+    context.globalCompositeOperation = stroke.erase ? "destination-out" : "source-over";
     context.strokeStyle = stroke.color;
     drawLine(context, stroke);
   }
-  context.globalCompositeOperation = 'source-over';
+  context.globalCompositeOperation = "source-over";
 }
 
 // ---- Masks.
 
 const operations = {
-  only: 'destination-in',
-  add: 'source-over',
-  cut: 'destination-out',
+  only: "destination-in",
+  add: "source-over",
+  cut: "destination-out",
 } as const;
 
 function pathOfStep(context: Context, step: MaskStep, { width, height }: Size) {
   context.beginPath();
-  if (step.kind === 'rectangle' || step.kind === 'ellipse') {
+  if (step.kind === "rectangle" || step.kind === "ellipse") {
     const { area } = step;
     const [x, y] = [area.x * width, area.y * height];
     const [w, h] = [area.width * width, area.height * height];
-    if (step.kind === 'rectangle') context.rect(x, y, w, h);
+    if (step.kind === "rectangle") context.rect(x, y, w, h);
     else context.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, 2 * Math.PI);
-  } else if (step.kind === 'lasso') {
+  } else if (step.kind === "lasso") {
     for (let at = 0; at < step.points.length; at += 2) {
       context.lineTo(step.points[at] * width, step.points[at + 1] * height);
     }
@@ -163,7 +166,7 @@ function find(content: Context, step: FoundStep, { from, pixels }: Sample): Foun
   const picture = readAll(content);
   const { width, height } = picture;
   const { taken, patch } =
-    step.kind === 'wand'
+    step.kind === "wand"
       ? refineRegion(picture, pixels(), wandRegion(pixels(), step.wand), step.wand.tolerance)
       : subjectMask(picture, subjectOf(step, from, pixels));
   const [mask, colors] = [newContext(width, height), newContext(width, height)];
@@ -192,23 +195,23 @@ function applyMask(
   const sample = sampler(from);
   for (const step of steps) {
     mask.globalCompositeOperation = operations[step.op];
-    if (step.kind === 'brush') {
+    if (step.kind === "brush") {
       drawLine(mask, strokeOf(step, size));
-    } else if (step.kind === 'wand' || step.kind === 'subject') {
+    } else if (step.kind === "wand" || step.kind === "subject") {
       const found = cache.find(step, key, () => find(content, step, sample));
       mask.drawImage(found.mask, 0, 0);
       // The edge that stays gets the color of what stays.
-      if (step.op !== (step.kind === 'wand' ? 'cut' : 'only')) continue;
-      content.globalCompositeOperation = 'source-atop';
+      if (step.op !== (step.kind === "wand" ? "cut" : "only")) continue;
+      content.globalCompositeOperation = "source-atop";
       content.drawImage(found.patch, 0, 0);
     } else {
       pathOfStep(mask, step, size);
       mask.fill();
     }
   }
-  content.globalCompositeOperation = 'destination-in';
+  content.globalCompositeOperation = "destination-in";
   content.drawImage(mask.canvas, 0, 0);
-  content.globalCompositeOperation = 'source-over';
+  content.globalCompositeOperation = "source-over";
 }
 
 // ---- Copying parts of a picture over others.
@@ -217,7 +220,7 @@ function retouch(content: Context, step: RetouchStep) {
   const { width, height } = content.canvas;
   const line = strokeOf(step, { width, height });
   // Healing looks at what is around the line.
-  const reach = line.size / 2 + (step.kind === 'heal' ? Math.max(3, line.size * 0.15) : 1);
+  const reach = line.size / 2 + (step.kind === "heal" ? Math.max(3, line.size * 0.15) : 1);
   const at = (axis: 0 | 1) => line.points.filter((_, index) => index % 2 === axis);
   const [xs, ys] = [at(0), at(1)];
   const left = Math.max(0, Math.floor(Math.min(...xs) - reach));
@@ -232,8 +235,8 @@ function retouch(content: Context, step: RetouchStep) {
   source.drawImage(content.canvas, -left - shift.x, -top - shift.y);
   mask.translate(-left, -top);
   drawLine(mask, line);
-  if (step.kind === 'clone') {
-    source.globalCompositeOperation = 'destination-in';
+  if (step.kind === "clone") {
+    source.globalCompositeOperation = "destination-in";
     source.drawImage(mask.canvas, 0, 0);
     content.drawImage(source.canvas, left, top);
     return;
@@ -364,7 +367,7 @@ export function cookedPicture(
   });
 }
 
-function adjust(content: Context, settings: NonNullable<Art['adjust']>) {
+function adjust(content: Context, settings: NonNullable<Art["adjust"]>) {
   const pixels = readAll(content);
   adjustPixels(pixels, settings);
   content.putImageData(pixels, 0, 0);
@@ -412,7 +415,7 @@ export function rasterOf(
   const size = { width: width + 2 * margin, height: height + 2 * margin };
   const perMm = limited(scale, Math.max(size.width, size.height), cache.exact);
   const settings = [contentId, layer.mask, layer.adjust, layer.effects, layer.crop, warp];
-  if (layer.type === 'image') settings.push(layer.retouch);
+  if (layer.type === "image") settings.push(layer.retouch);
   const key = [...settings.map((item) => cache.idOf(item)), width, height, perMm].join();
   const canvas = cache.get(key, () => {
     // The scale of both directions, after the size was rounded to pixels.
@@ -424,7 +427,7 @@ export function rasterOf(
       return context;
     };
     let inner: Context;
-    if (layer.type === 'image') {
+    if (layer.type === "image") {
       inner = draw(warp ? 0 : margin);
       const picture = cookedPicture(layer, content, scale, cache);
       if (picture) drawPicture(inner, layer, picture);

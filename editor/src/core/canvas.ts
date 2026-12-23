@@ -1,16 +1,16 @@
 // Small things that everything that draws needs.
-import type { Pixels } from './pixels';
+import type { Pixels } from "./pixels";
 
 export type Context = CanvasRenderingContext2D;
 
 const LEVELS = 24;
 
 export function newContext(width: number, height: number, read = false): Context {
-  const canvas = document.createElement('canvas');
+  const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(width));
   canvas.height = Math.max(1, Math.round(height));
-  const context = canvas.getContext('2d', { willReadFrequently: read })!;
-  context.imageSmoothingQuality = 'high';
+  const context = canvas.getContext("2d", { willReadFrequently: read })!;
+  context.imageSmoothingQuality = "high";
   return context;
 }
 
@@ -23,8 +23,8 @@ export type Line = { points: number[]; size: number; hardness: number; opacity: 
 
 // Many lines in each other, from wide to narrow, that together become as opaque as they should.
 export function drawLine(context: Context, { points, size, hardness, opacity }: Line) {
-  context.lineCap = 'round';
-  context.lineJoin = 'round';
+  context.lineCap = "round";
+  context.lineJoin = "round";
   context.beginPath();
   context.moveTo(points[0], points[1]);
   // A line without length would not be seen.

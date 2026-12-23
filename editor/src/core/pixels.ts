@@ -1,6 +1,6 @@
 // Work on the pixels themselves, without a canvas. Colors are RGBA that is not multiplied with
 // alpha, as in ImageData.
-import type { Adjust, WandStep } from './settings';
+import type { Adjust, WandStep } from "./settings";
 
 export type Pixels = { data: Uint8ClampedArray<ArrayBuffer>; width: number; height: number };
 
@@ -52,7 +52,7 @@ export function adjustPixels({ data }: Pixels, adjust: Adjust) {
   const curve = toneCurve(adjust);
   const [m0, m1, m2, m3, m4, m5, m6, m7, m8] = colorMatrix(adjust);
   const amount = adjust.overlay?.amount ?? 0;
-  const [red, green, blue] = channelsOf(adjust.overlay?.color ?? '#000000');
+  const [red, green, blue] = channelsOf(adjust.overlay?.color ?? "#000000");
   for (let at = 0; at < data.length; at += 4) {
     if (data[at + 3] === 0) continue;
     const [r, g, b] = [curve[data[at]], curve[data[at + 1]], curve[data[at + 2]]];
@@ -208,7 +208,7 @@ function difference(data: Uint8ClampedArray, at: number, seed: ArrayLike<number>
   return (Math.max((colors * Math.min(a, b)) / 255, Math.abs(a - b)) / 255) * 100;
 }
 
-const seedOf = ({ data, width, height }: Pixels, { x, y }: WandStep['wand']) => {
+const seedOf = ({ data, width, height }: Pixels, { x, y }: WandStep["wand"]) => {
   const column = Math.min(Math.floor(x * width), width - 1);
   const row = Math.min(Math.floor(y * height), height - 1);
   const start = row * width + column;
@@ -217,7 +217,7 @@ const seedOf = ({ data, width, height }: Pixels, { x, y }: WandStep['wand']) => 
 
 // The pixels that the wand takes from a small copy of the picture. The editor and the print use
 // the same copy, so they take the same.
-export function wandRegion(sample: Pixels, wand: WandStep['wand']) {
+export function wandRegion(sample: Pixels, wand: WandStep["wand"]) {
   const { data, width, height } = sample;
   const { start, color } = seedOf(sample, wand);
   const region = new Uint8Array(width * height);
