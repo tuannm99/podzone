@@ -1,9 +1,9 @@
 # PZEP-0028: Views of a product, and a design editor that guests can try
 
 ## Status
-Implementing. Approved by the project owner on 2026-12-23.
+Implemented on 2026-12-23, slices 1 to 7. Approved by the project owner on the same day.
 
-Slices 1 to 7 are built.
+The manual checks in Safari, in Firefox and on a phone are still open.
 
 ## Date
 2026-12-23
