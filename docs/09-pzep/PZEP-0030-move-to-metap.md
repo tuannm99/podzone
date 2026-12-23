@@ -2,8 +2,8 @@
 
 ## Status
 
-Draft. The owner asked for the comparison on 2026-12-23 and gave the [direction](#direction-from-the-owner).
-The plan is not approved yet, and three points are [still open](#still-open).
+Approved by the project owner on 2026-12-23, with the three [choices](#choices) below. Step 1 comes first, and its
+result decides whether the rest follows.
 
 Compared: Podzone at `ece1510`, [metap](https://github.com/metap-org/metap) v1.2.0, and `tenant-manager`,
 `design-system` and `platform-ui` as of the same day.
@@ -174,9 +174,11 @@ old service is removed when its replacement works.
 
 Step 1 is the test of the whole idea and is small. Stop there if it does not give less code.
 
-## Still open
+## Choices
 
-1. One account for each workspace, as described above. If one account must reach many workspaces, that becomes a
+The owner agreed to all three on 2026-12-23.
+
+1. One account for each workspace, as described above. If later one account must reach many workspaces, that becomes a
    feature of `tenant-manager`, and changes a decision of metap (roadmap 128).
 2. React with `platform-ui` instead of Angular. It needs an ADR that replaces
    [ADR-0007](../08-adr/ADR-0007-frontend-v2-sole-active-app-frontend-frozen.md).
