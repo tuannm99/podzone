@@ -12,7 +12,7 @@ next to this repository, on the branches `claude/inspiring-goldberg-eo7zya-clear
 (cd ../../design-system && pnpm install && pnpm build)
 (cd ../../platform-ui && pnpm install)
 pnpm install
-make -C .. docker-dev-metap   # in another terminal: the server
+make -C .. dev   # in another terminal: the server
 pnpm dev                      # http://localhost:5180
 ```
 

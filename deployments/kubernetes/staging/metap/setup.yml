@@ -1,5 +1,5 @@
 # Brings the databases to the version of the image and stores the blank products. Run it before each new
-# version: `make k8s-metap`. It is a job and no part of the services, as two copies would migrate at once.
+# version: `make k8s`. It is a job and no part of the services, as two copies would migrate at once.
 apiVersion: batch/v1
 kind: Job
 metadata:

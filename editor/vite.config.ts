@@ -2,7 +2,7 @@ import path from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// The ingress of `make docker-dev-metap`. The Host header goes along, as it names the workspace.
+// The ingress of `make dev`. The Host header goes along, as it names the workspace.
 const target = process.env.API_URL ?? "http://localhost:8090";
 
 const api = { target };

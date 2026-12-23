@@ -26,13 +26,6 @@ linters:
   settings:
     lll:
       line-length: 120
-  exclusions:
-    rules:
-      # gqlgen writes these method signatures on one line and restores them
-      # on every regeneration, so wrapping them by hand does not last.
-      - path: internal/backoffice/controller/graphql/resolver/.*\.resolvers\.go
-        linters:
-          - lll
 
 issues:
   max-issues-per-linter: 0

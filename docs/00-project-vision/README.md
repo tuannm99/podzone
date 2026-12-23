@@ -14,6 +14,10 @@ The goal is not to restate implementation details. The goal is to clarify:
 - which business domains already exist in the repo
 - which product gaps still separate the current system from a production-grade POD operations platform
 
+The files describe the product as it was planned in 2026. The business is still that. Names of services in them, and what
+they say about the current system, are about the first code base; the present state is in
+[STATUS_CURRENT](../STATUS_CURRENT.md).
+
 ## Document map
 
 - [01-product-vision.md](./01-product-vision.md)
@@ -58,19 +62,6 @@ They intentionally distinguish between:
   What a seller-facing POD operations platform should support.
 - `Gap`
   What still needs to be designed or built.
-
-## Working assumptions
-
-The current repository suggests the following intended direction:
-
-- `AuthService` handles authentication, session lifecycle, OAuth, refresh, logout, and tenant switching.
-- `IAMService` handles tenant creation, memberships, role bindings, permissions, invites, platform roles, and audit-related admin actions.
-- `Backoffice` is the seller/admin portal and is the natural place for operational commerce workflows.
-- `Onboarding` manages infrastructure and tenant placement metadata.
-- `Catalog`, `Cart`, `Order`, and `Payment` are planned or partially scaffolded platform domains.
-- `pdtenantdb` is the runtime foundation for multi-tenant data access.
-
-For the updated product context, these docs now assume Podzone is moving toward a `POD-first operating platform`, not only a generic admin console.
 
 ## BA conclusion
 

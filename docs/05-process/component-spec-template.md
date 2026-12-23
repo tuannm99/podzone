@@ -41,9 +41,6 @@ package boundaries. Component specs belong under detail design docs, usually
 | Dependency | Type | Reason |
 |---|---|---|
 | Postgres | DB | ... |
-| Mongo | DB | ... |
-| Redis | Cache/Queue | ... |
-| Kafka | Event Bus | ... |
 
 ## Runtime Flows
 - ...

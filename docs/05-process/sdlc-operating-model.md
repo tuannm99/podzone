@@ -124,7 +124,7 @@ Required questions:
 - Which service owns the data?
 - Which commands and queries are required?
 - Which permissions guard reads and writes?
-- Does this need sync gRPC, async event, projection, or no cross-service call?
+- Does this need a job, or a change in metap?
 - Does this need an outbox, CDC, worker, or simple best-effort pub/sub?
 
 Gate:
@@ -137,7 +137,7 @@ Goal: lock the external and internal contract before implementation.
 
 Artifacts:
 
-- OpenAPI, proto, GraphQL schema, or REST contract notes;
+- the contract in the design of the service;
 - common error and pagination shape;
 - DTO examples.
 
@@ -334,15 +334,14 @@ Recommended sequence:
 9. Review with the checklist.
 10. Update status before the next slice.
 
-For Podzone, the first backbone flow should be:
+For Podzone it is:
 
 ```text
-sign in
-  -> choose workspace
-  -> request or select store
-  -> onboarding placement resolves
-  -> open store-scoped Backoffice
-  -> call one protected business API
+sign up or sign in at the address of a workspace
+  -> make a store and a partner
+  -> make a product, draw and approve its design
+  -> place an order
+  -> work on it until it is delivered
 ```
 
-Do not add broad product features until this flow is reliable.
+A change must not break it.

@@ -1,5 +1,8 @@
 # SRS-IAM-003 Platform Vs Organization Administration Surface
 
+> Not covered since 2026-12-24, see the [traceability matrix](../traceability-matrix.md). The text below is about the first
+> services.
+
 Parent: [Podzone SRS](../podzone-srs.md) · [Traceability Matrix](../traceability-matrix.md)
 
 The system shall present distinct administration surfaces for platform-level
@@ -32,4 +35,4 @@ judged sufficient for now.
 Linked docs:
 
 - `../../00-project-vision/02-actors-and-business-flows.md`
-- `../../03-architecture-detail-design/11-iam-platform.md`
+- [11-iam-platform.md](https://github.com/tuannm99/podzone/blob/0ef487f/docs/03-architecture-detail-design/11-iam-platform.md)

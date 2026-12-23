@@ -19,13 +19,8 @@ jobs:
     name: Detect changes
     runs-on: ubuntu-latest
     outputs:
-      be:            ${{ steps.f.outputs.be }}
-      fe-shell:      ${{ steps.f.outputs.fe-shell }}
-      fe-iam:        ${{ steps.f.outputs.fe-iam }}
-      fe-backoffice: ${{ steps.f.outputs.fe-backoffice }}
-      fe-onboarding: ${{ steps.f.outputs.fe-onboarding }}
-      fe-v2:         ${{ steps.f.outputs.fe-v2 }}
-      web:           ${{ steps.f.outputs.web }}
+      be:  ${{ steps.f.outputs.be }}
+      web: ${{ steps.f.outputs.web }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -40,32 +35,13 @@ jobs:
               - 'go.sum'
               - '.golangci.yml'
               - '.github/workflows/ci.yml'
-            fe-shell:
-              - 'frontend/src/**'
-              - 'frontend/packages/**'
-              - 'frontend/vite.config.ts'
-              - 'frontend/tsconfig*.json'
-              - 'frontend/package.json'
-              - 'frontend/package-lock.json'
-            fe-iam:
-              - 'frontend/apps/iam/**'
-              - 'frontend/packages/**'
-            fe-backoffice:
-              - 'frontend/apps/backoffice/**'
-              - 'frontend/packages/**'
-            fe-onboarding:
-              - 'frontend/apps/onboarding/**'
-              - 'frontend/packages/**'
-            fe-v2:
-              - 'frontend-v2/**'
-              - '.github/workflows/ci.yml'
             web:
               - 'web/**'
               - 'editor/**'
               - '.github/workflows/ci.yml'
 
   # Tests do not run here: they run locally before every push (`make test`, and
-  # `npm run test` in frontend-v2). Lint still compiles all Go code with its tests.
+  # `pnpm test` in web and editor). Lint still compiles all Go code with its tests.
 
   # ── backend: lint ───────────────────────────────────────────────────────────
   be-lint:
@@ -87,7 +63,7 @@ jobs:
           GOLANGCI_LINT_CACHE=/tmp/podzone-golangci-cache \
           go tool golangci-lint run --timeout=5m ./cmd/... ./internal/... ./pkg/...
 
-  # ── web and editor: the apps for the stack on metap (ADR-0011) ──────────────
+  # ── web and editor (ADR-0011) ───────────────────────────────────────────────
   # They link to checkouts of two metap repositories next to this one, until these are on npm.
   web:
     name: Web — format, lint, build
@@ -123,116 +99,6 @@ jobs:
         run: pnpm install --frozen-lockfile && pnpm format:check && pnpm lint && pnpm build
         working-directory: podzone/editor
 
-  # ── frontend-v2: the old app (Angular), frozen ──────────────────────────────────
-  fe-v2:
-    name: FE v2 — format, build
-    needs: changes
-    if: needs.changes.outputs.fe-v2 == 'true'
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend-v2
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: frontend-v2/package-lock.json
-
-      - run: npm ci
-      - run: npm run format:check
-      - run: npm run build
-
-  # ── frontend shared install step ─────────────────────────────────────────────
-  # Each FE job runs npm ci independently; setup-node caches the npm registry
-  # so installs are fast (~20s) without needing to share node_modules.
-
-  # ── frontend: shell (HOST) ───────────────────────────────────────────────────
-  fe-shell:
-    name: FE — shell build + lint
-    needs: changes
-    if: needs.changes.outputs.fe-shell == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - run: npm ci
-        working-directory: frontend
-
-      - run: npm run format:check
-        working-directory: frontend
-
-      - run: npm run lint
-        working-directory: frontend
-
-      - run: npm run build
-        working-directory: frontend
-
-  # ── frontend: IAM remote ─────────────────────────────────────────────────────
-  fe-iam:
-    name: FE — IAM build
-    needs: changes
-    if: needs.changes.outputs.fe-iam == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - run: npm ci
-        working-directory: frontend
-
-      - run: npm run build:iam
-        working-directory: frontend
-
-  # ── frontend: Backoffice remote ───────────────────────────────────────────────
-  fe-backoffice:
-    name: FE — Backoffice build
-    needs: changes
-    if: needs.changes.outputs.fe-backoffice == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - run: npm ci
-        working-directory: frontend
-      - run: npm run build:backoffice
-        working-directory: frontend
-
-  # ── frontend: Onboarding remote ───────────────────────────────────────────────
-  fe-onboarding:
-    name: FE — Onboarding build
-    needs: changes
-    if: needs.changes.outputs.fe-onboarding == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - run: npm ci
-        working-directory: frontend
-
-      - run: npm run build:onboarding
-        working-directory: frontend
-
   # ── vuln scan: nightly only ───────────────────────────────────────────────────
   govulncheck:
     name: Go vulnerability scan
@@ -246,4 +112,4 @@ jobs:
           cache: true
 
       - run: go install golang.org/x/vuln/cmd/govulncheck@latest
-      - run: govulncheck ./internal/... ./pkg/...
+      - run: govulncheck ./cmd/... ./internal/...

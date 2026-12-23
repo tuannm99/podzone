@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Checks the first path of the new stack (PZEP-0030, step 1) on a running Docker dev.
+"""Checks the first path on a running Docker dev.
 
-    make docker-dev-metap          in one terminal
-    make docker-dev-metap-check    in another
+    make dev          in one terminal
+    make dev-check    in another
 
 It signs up two workspaces with the same email, makes stores and a partner in the first, and tries
 to reach them from the second, also with the first one named in the X-Tenant-ID header or by its

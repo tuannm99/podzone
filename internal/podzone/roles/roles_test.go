@@ -77,8 +77,7 @@ type workspace struct {
 func newWorkspace(t *testing.T, database string, extra ...metadata.EntityDefinition) *workspace {
 	t.Helper()
 	ctx := context.Background()
-	testkit.EnsurePostgresDB(t, database)
-	dsn := testkit.PostgresDSNWithDB(t, database)
+	dsn := testkit.NewDatabase(t, database)
 	up := provision.ProductMigrations(migrate.Product{Name: "podzone", FS: migrations.FS})
 	require.NoError(t, up(ctx, dsn))
 	pool, err := pgxpool.New(ctx, dsn)

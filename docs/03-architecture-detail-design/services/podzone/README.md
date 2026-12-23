@@ -1,9 +1,8 @@
-# podzone service
+# The podzone service
 
-The service on [metap](https://github.com/metap-org/metap) that takes over from Partner and Backoffice, see
-[PZEP-0030](../../../09-pzep/PZEP-0030-move-to-metap.md) and
-[PZEP-0031](../../../09-pzep/PZEP-0031-full-move-to-metap-and-stores.md). Today it has stores, partners,
-products, designs and orders. The old services still run and are not connected to it.
+The one service of this repository, on [metap](https://github.com/metap-org/metap). It has stores, partners, products,
+designs and orders. Why it is built this way is in [PZEP-0030](../../../09-pzep/PZEP-0030-move-to-metap.md) and
+[PZEP-0031](../../../09-pzep/PZEP-0031-full-move-to-metap-and-stores.md).
 
 ## Parts
 
@@ -208,7 +207,7 @@ What people work on: the layers of each side. One for each product.
 |---|---|---|
 | `productId` | product of the same store | Unique |
 | `templateId` | [product template](#product-templates) | One version of it |
-| `document` | JSON, up to 900 KB | The layers, read strictly by `design.ParseDocument` |
+| `document` | JSON, up to 900 KB | [The layers](./design-document.md), read strictly by `design.ParseDocument` |
 | `revisionId` | revision | The one made of exactly this document, or empty |
 
 ### `pod.revisions`
@@ -248,7 +247,7 @@ databases of workspaces.
 | `source` | text | Hash of the folder, so that an unchanged one is not read again |
 
 `podzone import-templates <folder>...` stores them. Docker dev does it at each start with
-`deployments/mockup-templates`, whose README explains the folders. The public routes give links to the photos that work
+`deployments/mockup-templates`. [Product templates](./product-templates.md) explains the folders. The public routes give links to the photos that work
 for 30 minutes.
 
 ## Files
@@ -346,7 +345,7 @@ An approval needs the print files and a mockup of each side, in each color that 
 ## Limits
 
 - Two changes of a product at the same moment can leave it active without a price. `place` checks the price again.
-- An order cannot be cancelled or changed after it was placed. The old Backoffice could not do it either.
+- An order cannot be cancelled or changed after it was placed.
 
 - `go.mod` names commits of metap and `tenant-manager` that are not in a release yet. Use the releases once they are out.
 - The first history entries of a new workspace can take 30 seconds to appear.

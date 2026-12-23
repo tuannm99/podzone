@@ -1,190 +1,78 @@
+// Package testkit gives a test databases in a Postgres that runs in a container. The packages of one test
+// binary share it. Without Docker these tests are skipped.
 package testkit
 
 import (
 	"context"
 	"fmt"
-	"net"
-	"net/url"
-	"path"
-	"strconv"
-	"strings"
+	"net/netip"
+	"sync"
 	"testing"
 	"time"
 
-	"github.com/jmoiron/sqlx"
-	_ "github.com/lib/pq"
+	"github.com/jackc/pgx/v5"
+	_ "github.com/jackc/pgx/v5/stdlib" // The driver for the check that Postgres answers.
+	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/network"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 )
 
-type PostgresConnInfo struct {
-	Host     string
-	Port     int
-	User     string
-	Password string
-	DBName   string
-	SSLMode  string
-}
+const (
+	image        = "postgres:15"
+	port         = "5432/tcp"
+	startTimeout = 2 * time.Minute
+)
 
-func PostgresDSN(t *testing.T) string {
+// NewDatabase makes an empty database and returns its URL. The name must be new in the test binary.
+func NewDatabase(t *testing.T, name string) string {
 	t.Helper()
-	startPostgres(t)
-	if errPostgres != nil {
-		if isDockerUnavailable(errPostgres) {
-			t.Skipf("docker unavailable: %v", errPostgres)
-		}
-		t.Fatalf("start postgres container: %v", errPostgres)
-	}
-	registerCleanup(t, postgresC)
-	return postgresDSN
-}
-
-func PostgresDSNWithDB(t *testing.T, dbName string) string {
-	t.Helper()
-	u, err := url.Parse(PostgresDSN(t))
+	testcontainers.SkipIfProviderIsNotHealthy(t)
+	address, err := start()
 	if err != nil {
-		t.Fatalf("parse postgres dsn: %v", err)
+		t.Fatalf("starting postgres: %v", err)
 	}
-	u.Path = path.Join("/", dbName)
-	return u.String()
+	ctx := t.Context()
+	admin, err := pgx.Connect(ctx, url(address, "postgres"))
+	if err != nil {
+		t.Fatalf("connecting to postgres: %v", err)
+	}
+	defer admin.Close(ctx)
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{name}.Sanitize()); err != nil {
+		t.Fatalf("making the database %s: %v", name, err)
+	}
+	return url(address, name)
 }
 
-func PostgresInfo(t *testing.T) PostgresConnInfo {
-	t.Helper()
-	u, err := url.Parse(PostgresDSN(t))
-	if err != nil {
-		t.Fatalf("parse postgres dsn: %v", err)
-	}
-	host, portStr, err := net.SplitHostPort(u.Host)
-	if err != nil {
-		t.Fatalf("parse postgres host: %v", err)
-	}
-	port, err := strconv.Atoi(portStr)
-	if err != nil {
-		t.Fatalf("parse postgres port: %v", err)
-	}
-	user := ""
-	pass := ""
-	if u.User != nil {
-		user = u.User.Username()
-		pass, _ = u.User.Password()
-	}
-	dbName := strings.TrimPrefix(u.Path, "/")
-	sslMode := u.Query().Get("sslmode")
-	return PostgresConnInfo{
-		Host:     host,
-		Port:     port,
-		User:     user,
-		Password: pass,
-		DBName:   dbName,
-		SSLMode:  sslMode,
-	}
+func url(address, database string) string {
+	return fmt.Sprintf("postgres://postgres:postgres@%s/%s?sslmode=disable", address, database)
 }
 
-func PostgresDB(t *testing.T) *sqlx.DB {
-	t.Helper()
-	dsn := PostgresDSN(t)
-	var (
-		db  *sqlx.DB
-		err error
-	)
-	for attempt := 0; attempt < 8; attempt++ {
-		db, err = sqlx.Open("postgres", dsn)
-		if err == nil {
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			err = db.PingContext(ctx)
-			cancel()
-			if err == nil {
-				t.Cleanup(func() { _ = db.Close() })
-				return db
-			}
-			_ = db.Close()
-		}
-		time.Sleep(time.Duration(attempt+1) * 250 * time.Millisecond)
-	}
-	t.Fatalf("connect postgres: %v", err)
-	return nil
-}
-
-func EnsurePostgresDB(t *testing.T, dbName string) {
-	t.Helper()
-	adminDSN := PostgresDSNWithDB(t, "postgres")
-	admin, err := sqlx.Connect("postgres", adminDSN)
-	if err != nil {
-		t.Fatalf("connect postgres admin: %v", err)
-	}
-	defer admin.Close()
-
-	var exists bool
-	if err := admin.QueryRow(
-		`SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)`,
-		dbName,
-	).Scan(&exists); err != nil {
-		t.Fatalf("check db exists: %v", err)
-	}
-	if exists {
-		return
-	}
-	if _, err := admin.Exec(`CREATE DATABASE "` + dbName + `"`); err != nil {
-		t.Fatalf("create db %s: %v", dbName, err)
-	}
-}
-
-func startPostgres(t *testing.T) {
-	t.Helper()
-	postgresMu.Lock()
-	defer postgresMu.Unlock()
-	defer captureDockerPanic(&errPostgres)
-
-	if isContainerRunning(postgresC) {
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+// start runs the container once. Ryuk of testcontainers removes it after the tests.
+var start = sync.OnceValues(func() (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), startTimeout)
 	defer cancel()
-
-	req := testcontainers.ContainerRequest{
-		Image:              "postgres:15",
-		ExposedPorts:       []string{"5432/tcp"},
-		HostConfigModifier: publishOnIPv4("5432/tcp"),
-		Env: map[string]string{
-			"POSTGRES_USER":     "postgres",
-			"POSTGRES_PASSWORD": "postgres",
-			"POSTGRES_DB":       "postgres",
+	running, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
+		Started: true,
+		ContainerRequest: testcontainers.ContainerRequest{
+			Image:        image,
+			ExposedPorts: []string{port},
+			Env:          map[string]string{"POSTGRES_PASSWORD": "postgres"},
+			// Docker can take another host port for IPv6, and "localhost" is IPv6 first.
+			HostConfigModifier: func(config *container.HostConfig) {
+				config.PortBindings = network.PortMap{
+					network.MustParsePort(port): {{HostIP: netip.IPv4Unspecified()}},
+				}
+			},
+			// An open port does not prove that Postgres answers.
+			WaitingFor: wait.ForSQL(port, "pgx", func(_ string, port network.Port) string {
+				return url("127.0.0.1:"+port.Port(), "postgres")
+			}).WithStartupTimeout(startTimeout),
 		},
-		// An open port does not prove Postgres is answering, so run a query.
-		WaitingFor: wait.ForSQL("5432/tcp", "postgres", func(host string, port network.Port) string {
-			return postgresURL(preferIPv4(host), port.Port())
-		}).WithStartupTimeout(2 * time.Minute),
-	}
-	reuse := reuseEnabled()
-	if reuse {
-		req.Name = "podzone-it-postgres"
-	}
-
-	postgresC, errPostgres = testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
-		ContainerRequest: req,
-		Started:          true,
-		Reuse:            reuse,
 	})
-	if errPostgres != nil {
-		return
-	}
-
-	host, err := ipv4Host(ctx, postgresC)
 	if err != nil {
-		errPostgres = err
-		return
+		return "", err
 	}
-	port, err := postgresC.MappedPort(ctx, "5432/tcp")
-	if err != nil {
-		errPostgres = err
-		return
-	}
-	postgresDSN = postgresURL(host, port.Port())
-}
-
-func postgresURL(host, port string) string {
-	return fmt.Sprintf("postgres://postgres:postgres@%s/postgres?sslmode=disable", net.JoinHostPort(host, port))
-}
+	mapped, err := running.MappedPort(ctx, port)
+	return "127.0.0.1:" + mapped.Port(), err
+})

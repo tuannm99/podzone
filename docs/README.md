@@ -22,7 +22,7 @@ and follow the links below.
 Coding starts only after the target work links back to this chain.
 
 Read [STATUS_CURRENT.md](./STATUS_CURRENT.md) first — it is the living
-snapshot of recovery phase, backbone flow status, and known doc debt.
+snapshot of what works, what is missing and what comes next.
 
 ## Start Here
 
@@ -33,15 +33,15 @@ snapshot of recovery phase, backbone flow status, and known doc debt.
 2. [SRS](./01-srs/README.md)
    System requirements, MVP backbone, and traceability matrix.
 3. [Architecture Overall](./02-architecture-overall/README.md)
-   C4, system context, containers, data ownership, and runtime sequences.
+   System context, containers, and who owns which data.
 4. [Architecture Detail Design](./03-architecture-detail-design/README.md)
-   Module design, transport contracts, IAM, DDD, frontend, deployment, and OpenAPI.
+   Records, roles, actions, jobs, and deployment.
 5. [Sprints](./04-sprints/README.md)
    Small delivery slices that agents can implement.
 6. [Process](./05-process/README.md)
    SDLC rules, spec-first vertical slices, task templates, and review checklist.
 7. [Recovery](./06-recovery/README.md)
-   Current stabilization plan for the unstable agent-expanded codebase.
+   History of the first code base and its recovery.
 8. [Problems](./07-problems/)
    Dated issue notes and recovery evidence.
 9. [ADR](./08-adr/README.md)
@@ -54,27 +54,23 @@ snapshot of recovery phase, backbone flow status, and known doc debt.
     Concise runtime/infra incident notes from live debugging — search here
     before re-debugging a symptom that looks familiar.
 
-## Current Recovery Target
-
-The first flow to stabilize is:
+## Main flow
 
 ```text
-sign in
-  -> choose workspace
-  -> request or select store
-  -> onboarding placement resolves
-  -> open store-scoped Backoffice
-  -> call one protected business API
+sign up or sign in at the address of a workspace
+  -> make a store and a partner
+  -> make a product, draw and approve its design
+  -> place an order
+  -> work on it until it is delivered
 ```
 
-Primary docs:
+A change must not break it.
 
-- [SRS baseline](./01-srs/podzone-srs.md)
-- [Traceability matrix](./01-srs/traceability-matrix.md)
-- [Recovery plan](./06-recovery/recovery-plan.md)
-- [Backbone flow refactor](./06-recovery/backbone-flow-refactor.md)
-- [C4 architecture](./02-architecture-overall/01-c4.md)
-- [Sprint 0](./04-sprints/sprint-00-foundation.md)
+## History
+
+ADRs, PZEPs, sprints, problems and the knowledge base describe the code of their time. Links in them to files that are gone
+lead to the last commit that had them. The first services (`auth`, `iam`, `onboarding`, `backoffice`, `partner`, `design`,
+`mockup`) were removed on 2026-12-24.
 
 ## Agent Rule
 
@@ -82,7 +78,7 @@ An agent task is not ready unless it names:
 
 - governance rule: [Agent Working Rule](./00-governance/agent-working-rule.md);
 - SRS requirement ID;
-- requirement or recovery doc;
+- requirement doc;
 - architecture/C4 doc when relevant;
 - API/DB contract when relevant;
 - sprint slice or explicit task file;

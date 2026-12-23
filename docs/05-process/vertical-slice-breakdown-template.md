@@ -10,7 +10,7 @@ Use this after the requirement, UX state spec, contracts, and DB notes are ready
 - Requirement:
 - Figma/UI state spec:
 - Architecture/ADR:
-- API/proto/GraphQL contract:
+- API contract:
 - DB/migration note:
 
 ## Backbone Flow
@@ -93,7 +93,7 @@ Bad slice size:
 
 ### Contract Slice
 
-Use when API/proto/GraphQL must be locked before implementation.
+Use when API must be locked before implementation.
 
 Includes:
 
@@ -118,7 +118,7 @@ Includes:
 
 Does not include:
 
-- HTTP/gRPC/GraphQL handler unless needed for the slice.
+- HTTP handler unless needed for the slice.
 
 ### Persistence Slice
 
