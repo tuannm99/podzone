@@ -8,8 +8,8 @@ The owner asked for work without questions until 9:00 (UTC+7), with each decisio
 | # | Work | State |
 |---|---|---|
 | 1 | Fix the three gaps for workspaces with an address of their own | done, [metap 195](https://github.com/metap-org/metap/pull/195), [platform-ui 44](https://github.com/metap-org/platform-ui/pull/44) |
-| 2 | Step C, catalog: products and variants on metap | |
-| 3 | Step C, orders: order, lines, routing, exceptions, shipments, settlement as records and actions | |
+| 2 | Step C, catalog: products and variants on metap | done |
+| 3 | Step C, orders: order, lines, routing, exceptions, shipments, settlement as records and actions | done |
 | 4 | Screens for 2 and 3 in `web/` | |
 | 5 | Docs and a report | |
 
@@ -21,3 +21,11 @@ The owner asked for work without questions until 9:00 (UTC+7), with each decisio
 | 2 | Pull requests in this repository are merged when all checks pass | The owner did it this way so far |
 | 3 | The old services stay for now, also those that step B removes. New code is added next to them | Removing Auth and IAM stops the Backoffice before its replacement is there. The owner can remove them in one go after step C |
 | 4 | The link that cancels the deletion of a workspace keeps the common address | The address of a suspended workspace does not resolve |
+| 5 | The rules of orders and routing are copied from `internal/backoffice` with their tests, without its aggregates and events | The history and the outbox of metap replace these. The old code goes in one piece later, so the copy is short-lived |
+| 6 | Orders are written by actions only, also for an admin | A plain change could give an order any status or amount |
+| 7 | The buyer's email, phone and address are in a table of their own, without history | A designer or viewer must not see them. A separate table cannot leak through a list, a search or the history |
+| 8 | A SKU is stored in upper case | It was unique without regard to case before. This way the database keeps that rule |
+| 9 | A product goes back to draft, or to the archive and then to draft. It is no longer possible to go from archived to active in one step | Activation checks the prices, so there is one way to it |
+| 10 | Changing many fulfillments at once, the activity feed and the note list of the old Backoffice are left out | The history of each record shows who changed what. Many at once can come when somebody needs it |
+| 11 | The design of a product is not on the order line yet | Designs come with the design service in step D |
+| 12 | A new product with another status than draft is refused by our guard | metap takes any first status. That is right for an import, so metap stays as it is |

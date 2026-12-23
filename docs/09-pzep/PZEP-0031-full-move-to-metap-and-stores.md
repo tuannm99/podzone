@@ -203,6 +203,19 @@ Workspaces with an address of their own needed two more changes, both on top of 
 Left: the packages on npm, `web/` in CI and Docker, then removing Auth, IAM, Onboarding, Partner, Mongo and Kafka. The
 old services go after step C, not before it, because the Backoffice needs Auth and IAM until then.
 
+## Step C
+
+**Backend done, screens in progress.** The records and actions are in the
+[description of the service](../03-architecture-detail-design/services/podzone/README.md). The rules came over with their
+tests. Different from the old Backoffice:
+
+- The email, phone and address of a buyer are a table of their own.
+- The history of a record takes the place of the activity log and the notes.
+- Many orders at once, cancelling an order and the design of a product are not there. The old one could not cancel
+  either, and designs come in step D.
+
+Left: remove the old services in one go, and measure with 100 workspaces.
+
 ## Risks
 
 - metap has no product yet with a database for each tenant. We find its gaps first, as in step 1.

@@ -1,0 +1,240 @@
+package entities
+
+import (
+	"github.com/metap-org/metap/pkg/metadata"
+	"github.com/metap-org/metap/pkg/permission"
+	"github.com/metap-org/metap/pkg/reconciler"
+
+	"github.com/tuannm99/podzone/internal/podzone/domain/money"
+	"github.com/tuannm99/podzone/internal/podzone/domain/orders"
+)
+
+// What buyers ordered. These records are written by the actions of package ordering only.
+const (
+	Orders        = "pod.orders"
+	OrderContacts = "pod.order_contacts"
+	OrderLines    = "pod.order_lines"
+	Fulfillments  = "pod.fulfillments"
+)
+
+// OrderField names the order on each record that belongs to one.
+const OrderField = "orderId"
+
+// Actions of orders and fulfillments.
+const (
+	ActionPlace          = "place"
+	ActionRecommend      = "recommend"
+	ActionAdvance        = "advance"
+	ActionPartnerOptions = "partnerOptions"
+	ActionReroute        = "reroute"
+	ActionOpenIssue      = "openIssue"
+	ActionSetIssueStatus = "setIssueStatus"
+	ActionHandleIssue    = "handleIssue"
+	ActionShip           = "ship"
+	ActionSettle         = "settle"
+	ActionPlan           = "plan"
+)
+
+// OrderEntity is what one buyer ordered.
+func OrderEntity() metadata.EntityDefinition {
+	return StoreRecord(metadata.EntityDefinition{
+		Name:      Orders,
+		Label:     "Order",
+		TableName: reconciler.QualifiedTableNameIn(Orders, Schema),
+		Fields: []metadata.EntityField{
+			required("title", "Products", 300).Search(),
+			required("customerName", "Buyer", 200).Sort().Search(),
+			required("country", "Country", 2),
+			metadata.EnumField(Status, "Status", orders.OrderStatuses...).Require().Index(),
+			metadata.NewField("pieces", "Pieces", metadata.KindNumber).Require(),
+			metadata.EnumField("currency", "Currency", money.Currencies()...).Require(),
+			amount("subtotal", "Subtotal").Require(),
+			amount("discount", "Discount").Require(),
+			amount("shippingCharged", "Shipping paid by the buyer").Require(),
+			amount("tax", "Tax").Require(),
+			amount("total", "Total").Require(),
+			metadata.NewField("margin", "Margin", metadata.KindMoney),
+			required("requestId", "Request", 100).Uniq(),
+		},
+		ListViews: []metadata.EntityListView{{
+			Name: "default", Label: "Orders",
+			Fields:   []string{"title", "customerName", StoreField, "total", "currency", Status},
+			Filters:  []string{StoreField, Status, "requestId"},
+			MaxLimit: 100,
+		}},
+		Audit: &metadata.EntityAuditConfig{Enabled: true},
+		Actions: []metadata.EntityAction{
+			{
+				Name: ActionPlace, Label: "Place an order", Scope: metadata.ActionScopeEntity,
+				Description: "Copies the variants, chooses partners and starts their work. " +
+					"The same requestId returns the first order.",
+				Requires: permission.PolicyActionCreate,
+			},
+			{
+				Name: ActionRecommend, Label: "Compare partners", Scope: metadata.ActionScopeEntity,
+				Description: "Says which partners would make an order. Changes nothing.",
+				Requires:    permission.PolicyActionCreate,
+			},
+		},
+	})
+}
+
+// OrderContactEntity is how to reach the buyer. It is a record of its own, because only those who work on
+// orders may read it, and it has no history, so that nothing keeps a second copy.
+func OrderContactEntity() metadata.EntityDefinition {
+	return StoreRecord(metadata.EntityDefinition{
+		Name:      OrderContacts,
+		Label:     "Buyer contact",
+		TableName: reconciler.QualifiedTableNameIn(OrderContacts, Schema),
+		Fields: []metadata.EntityField{
+			SameStoreRef(OrderField, "Order", Orders, "title").Require().Uniq(),
+			short("email", "Email", 200),
+			short("phone", "Phone", 200),
+			required("addressLine1", "Address", 200),
+			short("addressLine2", "Address line 2", 200),
+			required("city", "City", 200),
+			short("region", "State or region", 200),
+			short("postalCode", "Postal code", 200),
+		},
+		ListViews: []metadata.EntityListView{{
+			Name: "default", Label: "Buyer contacts",
+			Fields: []string{OrderField, "email", "city"}, Filters: []string{StoreField, OrderField},
+			MaxLimit: 100,
+		}},
+	})
+}
+
+// FulfillmentEntity is the work of one partner for an order.
+func FulfillmentEntity() metadata.EntityDefinition {
+	date := func(name, label string) metadata.EntityField {
+		return metadata.NewField(name, label, metadata.KindDatetime)
+	}
+	action := func(name, label string) metadata.EntityAction {
+		return metadata.EntityAction{
+			Name: name, Label: label, Scope: metadata.ActionScopeRecord, Requires: permission.PolicyActionUpdate,
+		}
+	}
+	return StoreRecord(metadata.EntityDefinition{
+		Name:      Fulfillments,
+		Label:     "Fulfillment",
+		TableName: reconciler.QualifiedTableNameIn(Fulfillments, Schema),
+		Fields: []metadata.EntityField{
+			SameStoreRef(OrderField, "Order", Orders, "title").Require().Index(),
+			metadata.RefField("partnerId", "Partner", Partners, PartnerName).Index(),
+			required("title", "Products", 300).Search(),
+			required("customerName", "Buyer", 200).Search(),
+			required("country", "Country", 2),
+			metadata.NewField("pieces", "Pieces", metadata.KindNumber).Require(),
+			metadata.EnumField(Status, "Status", orders.Statuses...).Require().Index(),
+			short("summary", "Why this partner", 2000),
+			short("blockCode", "Block", 64),
+			short("blockReason", "Why it is blocked", 2000),
+
+			short("assignee", "Assigned to", 200).Search(),
+			date("shipBy", "Ship by").Sort(),
+			date("resolveIssueBy", "Resolve the issue by"),
+
+			metadata.EnumField("currency", "Currency", money.Currencies()...).Require(),
+			amount("total", "Paid by the buyer").Require(),
+			amount("fulfillmentCost", "Fulfillment cost"),
+			amount("shippingCost", "Shipping cost"),
+			amount("issueCost", "Issue cost"),
+			metadata.NewField("margin", "Margin", metadata.KindMoney),
+
+			metadata.EnumField("issueType", "Issue", orders.IssueTypes...),
+			metadata.EnumField("issueStatus", "Issue status", orders.IssueStatuses...).Index(),
+			metadata.EnumField("issueResolution", "Issue resolution", orders.IssueResolutions...),
+			note("issueNotes", "Issue notes"),
+
+			metadata.EnumField("shipmentStatus", "Shipment", orders.ShipmentStatuses...).Require().Index(),
+			short("carrier", "Carrier", 200),
+			short("trackingNumber", "Tracking number", 200).Search(),
+			short("trackingUrl", "Tracking link", 2000),
+			note("shipmentNotes", "Shipment notes"),
+			date("shippedAt", "Shipped"),
+			date("deliveredAt", "Delivered"),
+
+			metadata.EnumField("settlementStatus", "Settlement", orders.SettlementStatuses...).Require().Index(),
+			note("settlementNotes", "Settlement notes"),
+		},
+		ListViews: []metadata.EntityListView{{
+			Name: "default", Label: "Fulfillments",
+			Fields: []string{"title", "customerName", "partnerId", Status, "issueStatus", "shipmentStatus", "assignee"},
+			Filters: []string{
+				StoreField, OrderField, "partnerId", Status, "issueStatus", "shipmentStatus", "settlementStatus",
+			},
+			MaxLimit: 100,
+		}},
+		Audit: &metadata.EntityAuditConfig{Enabled: true},
+		Actions: []metadata.EntityAction{
+			action(ActionAdvance, "Next step"),
+			action(ActionPartnerOptions, "Compare partners"),
+			action(ActionReroute, "Choose a partner"),
+			action(ActionOpenIssue, "Report an issue"),
+			action(ActionSetIssueStatus, "Change the issue"),
+			action(ActionHandleIssue, "Record the cost of the issue"),
+			action(ActionShip, "Record the shipment"),
+			action(ActionSettle, "Record the costs"),
+			action(ActionPlan, "Assign"),
+		},
+	})
+}
+
+// OrderLineEntity is a copy of a variant as it was ordered, so a later change of the product does not
+// change the order. It refers to the variant too, which therefore cannot be deleted.
+func OrderLineEntity() metadata.EntityDefinition {
+	return StoreRecord(metadata.EntityDefinition{
+		Name:      OrderLines,
+		Label:     "Order line",
+		TableName: reconciler.QualifiedTableNameIn(OrderLines, Schema),
+		Fields: []metadata.EntityField{
+			SameStoreRef(OrderField, "Order", Orders, "title").Require().Index(),
+			SameStoreRef("fulfillmentId", "Fulfillment", Fulfillments, "title").Require().Index(),
+			metadata.NewField("position", "Position", metadata.KindNumber).Require().Sort(),
+			SameStoreRef("variantId", "Variant", Variants, VariantSKU).Require().Index(),
+			required("title", "Product", 200),
+			required(ProductType, "Product type", 64),
+			required(VariantSKU, "SKU", 64),
+			short(VariantColor, "Color", 64),
+			short(VariantSize, "Size", 64),
+			metadata.NewField("quantity", "Quantity", metadata.KindNumber).Require(),
+			amount("unitPrice", "Price").Require(),
+			amount("unitBaseCost", "Base cost"),
+			amount("discount", "Discount").Require(),
+		},
+		ListViews: []metadata.EntityListView{{
+			Name: "default", Label: "Order lines",
+			Fields:      []string{"position", "title", VariantSKU, VariantColor, VariantSize, "quantity", "unitPrice"},
+			Filters:     []string{StoreField, OrderField, "fulfillmentId", "variantId"},
+			DefaultSort: metadata.Ptr("position"),
+			MaxLimit:    100,
+		}},
+	})
+}
+
+func note(name, label string) metadata.EntityField {
+	return short(name, label, 2000).WithWidget(metadata.WidgetTextarea)
+}
+
+func init() {
+	metadata.SubmitEntity(OrderEntity)
+	metadata.SubmitEntity(OrderContactEntity)
+	metadata.SubmitEntity(FulfillmentEntity)
+	metadata.SubmitEntity(OrderLineEntity)
+
+	lines := []string{"title", VariantSKU, VariantColor, VariantSize, "quantity", "unitPrice", "discount"}
+	metadata.SubmitRelatedViews(Orders, func() []metadata.RelatedView {
+		return []metadata.RelatedView{
+			{Name: "lines", Label: "Lines", Entity: OrderLines, FilterField: OrderField, Fields: lines},
+			{
+				Name: "fulfillments", Label: "Fulfillments", Entity: Fulfillments, FilterField: OrderField,
+				Fields: []string{"title", "partnerId", Status, "shipmentStatus", "margin"},
+			},
+		}
+	})
+	metadata.SubmitRelatedViews(Fulfillments, func() []metadata.RelatedView {
+		return []metadata.RelatedView{
+			{Name: "lines", Label: "Lines", Entity: OrderLines, FilterField: "fulfillmentId", Fields: lines},
+		}
+	})
+}

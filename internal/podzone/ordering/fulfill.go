@@ -1,0 +1,181 @@
+package ordering
+
+import (
+	"bytes"
+	"context"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/metap-org/metap/pkg/action"
+
+	"github.com/tuannm99/podzone/internal/podzone/domain/orders"
+	"github.com/tuannm99/podzone/internal/podzone/entities"
+)
+
+// work is the fulfillment that an action changes: its rules, and the record around them.
+type work struct {
+	*orders.Fulfillment
+	data fulfillmentData
+}
+
+type changed struct {
+	ID          uuid.UUID `json:"id"`
+	Status      string    `json:"status"`
+	OrderStatus string    `json:"orderStatus"`
+}
+
+// change makes an action that changes one fulfillment. The order follows in the same transaction, and
+// one change at a time touches an order, so its status is that of all its fulfillments.
+func change[In any](
+	s service, name string, fn func(ctx context.Context, a *action.Ctx, work *work, in In) error,
+) action.Action {
+	return action.OnRecord(entities.Fulfillments, name,
+		func(ctx context.Context, a *action.Ctx, first fulfillmentData, in In) (changed, error) {
+			var out changed
+			err := a.Step(ctx, name, func(ctx context.Context) error {
+				return s.locker.WithKeyLock(ctx, a.Tenant, "podzone:order:"+first.OrderID.String(),
+					func(ctx context.Context) error {
+						var err error
+						out, err = apply(ctx, a, in, fn)
+						return err
+					})
+			})
+			return out, asError(err)
+		})
+}
+
+func apply[In any](
+	ctx context.Context, a *action.Ctx, in In, fn func(context.Context, *action.Ctx, *work, In) error,
+) (changed, error) {
+	var data fulfillmentData
+	// Another change may have ended while this one waited for the lock.
+	if err := a.LoadRecord(ctx, &data); err != nil {
+		return changed{}, err
+	}
+	w := &work{Fulfillment: data.fulfillment(), data: data}
+	before := object(data.with(w.Fulfillment))
+	if err := fn(ctx, a, w, in); err != nil {
+		return changed{}, err
+	}
+	after := object(w.data.with(w.Fulfillment))
+	if err := update(ctx, a, entities.Fulfillments, a.ID, a.Current.Version, before, after); err != nil {
+		return changed{}, err
+	}
+	status, err := followOrder(ctx, a, data.OrderID)
+	return changed{ID: a.ID, Status: w.Status, OrderStatus: status}, err
+}
+
+// followOrder gives the order the status and the margin that follow from its fulfillments.
+func followOrder(ctx context.Context, a *action.Ctx, id uuid.UUID) (string, error) {
+	got, err := a.Records.Get(ctx, entities.Orders, id, a.RC)
+	if err != nil {
+		return "", err
+	}
+	order, err := read[orderData](got.Record)
+	if err != nil {
+		return "", err
+	}
+	parts, err := all[fulfillmentData](ctx, a.Records, a.RC, entities.Fulfillments, "",
+		[2]string{entities.OrderField, id.String()})
+	if err != nil {
+		return "", err
+	}
+	work := make([]*orders.Fulfillment, 0, len(parts))
+	for _, part := range parts {
+		work = append(work, part.Data.fulfillment())
+	}
+	currency := order.Data.Currency
+	type followed struct {
+		Status string `json:"status"`
+		Margin amount `json:"margin"`
+	}
+	before := followed{order.Data.Status, amountOf(order.Data.Margin.in(currency))}
+	after := followed{
+		orders.OrderStatus(work),
+		amountOf(orders.OrderMargin(order.Data.ShippingCharged.in(currency), work)),
+	}
+	return after.Status, update(ctx, a, entities.Orders, id, order.Version, object(before), object(after))
+}
+
+// update writes the fields that changed. The history of a record then names these only.
+func update(
+	ctx context.Context, a *action.Ctx, entity string, id uuid.UUID, version int32, before, after action.Object,
+) error {
+	changes := action.Object{}
+	for field, value := range after {
+		if !bytes.Equal(before[field], value) {
+			changes[field] = value
+		}
+	}
+	if len(changes) == 0 {
+		return nil
+	}
+	_, err := a.Records.Update(ctx, entity, id, version, changes, a.RC, nil)
+	return err
+}
+
+func advance(_ context.Context, _ *action.Ctx, work *work, _ action.None) error {
+	return work.Advance()
+}
+
+func openIssue(_ context.Context, _ *action.Ctx, work *work, in struct {
+	IssueType string `json:"issueType"`
+},
+) error {
+	return work.OpenIssue(in.IssueType)
+}
+
+func setIssueStatus(_ context.Context, _ *action.Ctx, work *work, in struct {
+	IssueStatus string `json:"issueStatus"`
+},
+) error {
+	return work.SetIssueStatus(in.IssueStatus)
+}
+
+func handleIssue(_ context.Context, _ *action.Ctx, work *work, in struct {
+	IssueCost       amount `json:"issueCost"`
+	IssueResolution string `json:"issueResolution"`
+	IssueNotes      string `json:"issueNotes"`
+},
+) error {
+	return work.HandleIssue(string(in.IssueCost), in.IssueResolution, in.IssueNotes)
+}
+
+func ship(_ context.Context, _ *action.Ctx, work *work, in struct {
+	ShipmentStatus string `json:"shipmentStatus"`
+	Carrier        string `json:"carrier"`
+	TrackingNumber string `json:"trackingNumber"`
+	TrackingURL    string `json:"trackingUrl"`
+	ShipmentNotes  string `json:"shipmentNotes"`
+},
+) error {
+	return work.Ship(orders.Shipment{
+		Status: in.ShipmentStatus, Carrier: in.Carrier, TrackingNumber: in.TrackingNumber,
+		TrackingURL: in.TrackingURL, Notes: in.ShipmentNotes,
+	}, time.Now().UTC().Truncate(time.Second))
+}
+
+func settle(_ context.Context, _ *action.Ctx, work *work, in struct {
+	FulfillmentCost  amount `json:"fulfillmentCost"`
+	ShippingCost     amount `json:"shippingCost"`
+	SettlementStatus string `json:"settlementStatus"`
+	SettlementNotes  string `json:"settlementNotes"`
+},
+) error {
+	return work.Settle(
+		string(in.FulfillmentCost), string(in.ShippingCost), in.SettlementStatus, in.SettlementNotes,
+	)
+}
+
+// plan says who does the work and until when. It replaces all three.
+func plan(_ context.Context, _ *action.Ctx, work *work, in struct {
+	Assignee       string     `json:"assignee"`
+	ShipBy         *time.Time `json:"shipBy"`
+	ResolveIssueBy *time.Time `json:"resolveIssueBy"`
+},
+) error {
+	work.data.Assignee = optional(strings.TrimSpace(in.Assignee))
+	work.data.ShipBy, work.data.ResolveIssueBy = in.ShipBy, in.ResolveIssueBy
+	return nil
+}

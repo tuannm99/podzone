@@ -29,8 +29,8 @@ import (
 	"github.com/tuannm99/podzone/pkg/testkit"
 )
 
-// Two entities that only exist here: a product, and its variants. No entity of the service belongs
-// to a store yet.
+// Two entities that only exist here: a product, and its variants. They have none of the rules of the real
+// ones, which package ordering tests.
 const (
 	products = "pod.test_products"
 	variants = "pod.test_variants"
@@ -225,6 +225,9 @@ func TestARoleReachesItsOwnStoreOnly(t *testing.T) {
 		variants: {"admin": "rlcud", "store_manager": "rlcud", "designer": "rl", "operator": "rl", "viewer": "rl"},
 		// Tested below: a person has a role in a store that exists.
 		entities.Stores: nil,
+		// Tested on the policies themselves in TestTheRolesOfProductsAndOrders.
+		entities.Products: nil, entities.Variants: nil, entities.Orders: nil,
+		entities.OrderContacts: nil, entities.OrderLines: nil, entities.Fulfillments: nil,
 	}
 	for _, entity := range w.registry.Definitions() {
 		expected, known := tested[entity.Name]
@@ -317,4 +320,43 @@ func TestARecordStaysInItsStore(t *testing.T) {
 	w.add(variants, variant(inA))
 	_, err = w.records.Create(ctx, variants, variant(inB), admin, nil)
 	require.Error(t, err, "a variant of a product of another store")
+}
+
+func TestTheRolesOfProductsAndOrders(t *testing.T) {
+	w := newWorkspace(t, "roles_products_orders")
+	store := uuid.New()
+	// The letters are read, create, update, delete and transition.
+	for entity, expected := range map[string]map[string]string{
+		entities.Products:      {"store_manager": "rcudt", "designer": "rcudt", "operator": "r", "viewer": "r"},
+		entities.Variants:      {"store_manager": "rcudt", "designer": "rcudt", "operator": "r", "viewer": "r"},
+		entities.Orders:        {"store_manager": "rcu", "designer": "r", "operator": "rcu", "viewer": "r"},
+		entities.OrderLines:    {"store_manager": "rcu", "designer": "r", "operator": "rcu", "viewer": "r"},
+		entities.Fulfillments:  {"store_manager": "rcu", "designer": "r", "operator": "rcu", "viewer": "r"},
+		entities.OrderContacts: {"store_manager": "rc", "designer": "", "operator": "rc", "viewer": ""},
+	} {
+		people := map[string]*permission.RequestContext{roles.Member: w.person([]string{roles.Member}, uuid.Nil)}
+		for _, role := range roles.InStore {
+			people[role] = w.person([]string{roles.Member}, store, role)
+		}
+		for name, who := range people {
+			allowed := ""
+			for _, check := range []struct {
+				letter string
+				may    func(context.Context, *permission.RequestContext, string) (permission.PermissionDecision, error)
+			}{
+				{"r", w.permissions.CanReadEntity},
+				{"c", w.permissions.CanCreateEntity},
+				{"u", w.permissions.CanUpdateEntity},
+				{"d", w.permissions.CanDeleteEntity},
+				{"t", w.permissions.CanTransitionEntity},
+			} {
+				decision, err := check.may(context.Background(), who, entity)
+				require.NoError(t, err)
+				if decision.Allowed {
+					allowed += check.letter
+				}
+			}
+			require.Equal(t, expected[name], allowed, "%s on %s", name, entity)
+		}
+	}
 }

@@ -221,6 +221,53 @@ status, got = call("POST", PARTNERS, {"data": {**partner, "name": "Other"}}, tok
 check("but makes none", status == 403, (status, got))
 check("cannot give a role", call("POST", f"/admin/users/{member}/roles", {**grant, "role": "viewer"}, token)[0] == 403)
 
+# The member sells a shirt and works on the order.
+PRODUCTS, VARIANTS = "/api/pod.products", "/api/pod.variants"
+ORDERS, WORK = "/api/pod.orders", "/api/pod.fulfillments"
+
+
+def make(entity, data):
+    status, got = call("POST", entity, {"data": {"storeId": store["id"], **data}}, token)
+    need("the member makes " + entity.rsplit(".", 1)[1], status in (200, 201), (status, got))
+    return got["data"]
+
+
+def act(path, action, data=None, who=None):
+    return call("POST", f"{path}/actions/{action}", {"input": data or {}}, who or token)
+
+
+shirt = make(PRODUCTS, {"title": "Vintage Tee", "productType": "T-Shirt", "currency": "USD"})
+activate = PRODUCTS + "/" + shirt["id"] + "/transitions/activate"
+status, got = call("POST", activate, {"version": shirt["version"]}, token)
+check("a product without a price is not for sale", status == 409, (status, got))
+black = make(VARIANTS, {"productId": shirt["id"], "sku": "tee-b", "color": "Black", "baseCost": 8, "retailPrice": 20})
+status, got = call("POST", activate, {"version": shirt["version"]}, token)
+check("with a price it is", status == 200, (status, got))
+order = {
+    "storeId": store["id"], "requestId": uuid.uuid4().hex, "customerName": "Alex", "email": "alex@example.com",
+    "addressLine1": "1 Main St", "city": "Austin", "country": "US", "lines": [{"variantId": black["id"], "quantity": 2}],
+}
+status, got = act(ORDERS, "place", order)
+need("place an order", status == 200 and got["data"]["created"], (status, got))
+placed = got["data"]["id"]
+status, got = act(ORDERS, "place", order)
+check("the same request makes no second one", got.get("data") == {"id": placed, "status": "queued", "created": False}, got)
+status, got = act(ORDERS, "place", {**order, "storeId": second["id"], "requestId": "other"})
+check("nor one in the other store", status in (403, 404, 422), (status, got))
+status, got = call("GET", f"{WORK}?orderId={placed}", token=token)
+need("the partner has work", status == 200 and len(got["data"]) == 1, (status, got))
+work = got["data"][0]
+check("with a margin", float(work["data"]["margin"]) == 40 - 16 - 3.5, work)
+path = WORK + "/" + work["id"]
+status, got = call("PATCH", path, {"version": work["version"], "data": {"status": "shipped"}}, token_a)
+check("nobody writes the status past the rules", status == 403, (status, got))
+status, got = act(path, "ship", {"shipmentStatus": "in_transit"})
+check("a parcel on its way needs a carrier", status == 422, (status, got))
+status, got = act(path, "ship", {"shipmentStatus": "in_transit", "carrier": "DHL"})
+check("the order is shipped", status == 200 and got["data"]["orderStatus"] == "shipped", (status, got))
+status, got = act(path, "advance", who=token_b)
+check("B cannot touch it", status in (403, 404), (status, got))
+
 check("sign out", call("POST", "/auth/logout", token=token_a)[0] == 204)
 check("the token no longer works", call("GET", STORES, token=token_a)[0] == 401)
 

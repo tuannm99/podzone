@@ -1,4 +1,4 @@
-// podzone is the service for stores and partners, built on metap. Each workspace is a tenant of
+// podzone is the service for stores, partners, products and orders, built on metap. Each workspace is a tenant of
 // tenant-manager and has a database of its own. See docs/09-pzep/PZEP-0030-move-to-metap.md.
 //
 // Environment, besides what metap reads (DATABASE_URL, JWKS_KEYS_DIR, ...):
@@ -28,6 +28,7 @@ import (
 	_ "github.com/tuannm99/podzone/internal/podzone/entities"
 	"github.com/tuannm99/podzone/internal/podzone/guard"
 	"github.com/tuannm99/podzone/internal/podzone/migrations"
+	"github.com/tuannm99/podzone/internal/podzone/ordering"
 	_ "github.com/tuannm99/podzone/internal/podzone/roles"
 )
 
@@ -38,7 +39,12 @@ func main() {
 		Migrations:    migrations.FS,
 		MigrationsDir: "internal/podzone/migrations",
 		WrapBackend: func(state *web.State) (action.Backend, error) {
-			return guard.StoreRecord{Backend: guard.Partner{Backend: state.Crud}}, nil
+			return guard.All(state.Crud), nil
+		},
+		// The actions write orders behind the guards, which refuse every other write to them.
+		Actions: func(state *web.State, registry *action.Registry) error {
+			deps := action.Deps{Records: state.Crud, Sink: action.NewSink(state.Router)}
+			return ordering.Register(registry, deps, state.Router)
 		},
 	}
 	// Writing and running migrations needs no workspace.
