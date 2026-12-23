@@ -246,7 +246,7 @@ func document(designID string) domain.Document {
 			{ID: "g", Type: "group", Opacity: 1, Blend: "normal", Layers: []domain.Layer{}},
 			{
 				ID: "l", Type: "image", Opacity: 0.5, Blend: "multiply",
-				ImageLayer: &domain.ImageLayer{DesignID: designID, X: 1.25, Width: 2, Height: 3},
+				DesignID: designID, Box: &domain.Box{X: 1.25, Width: 2, Height: 3},
 			},
 		},
 	}}}

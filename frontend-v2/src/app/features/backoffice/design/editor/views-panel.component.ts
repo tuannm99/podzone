@@ -15,6 +15,8 @@ import { ViewThumb } from './view-thumb.component';
 export class ViewsPanel {
   // The name of the view on the stage.
   readonly shown = input<string>();
+  // Whether the server makes them, so that some can be chosen.
+  readonly choice = input(true);
   readonly pick = output<TemplateView>();
   protected readonly editor = inject(EditorService);
   protected readonly words = words;

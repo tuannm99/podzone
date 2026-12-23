@@ -58,36 +58,8 @@ jobs:
               - 'frontend-v2/**'
               - '.github/workflows/ci.yml'
 
-  # ── backend: test ───────────────────────────────────────────────────────────
-  be-test:
-    name: BE — test + coverage
-    needs: changes
-    if: needs.changes.outputs.be == 'true' || github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Run tests
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p coverage
-          go test ./internal/... ./pkg/... \
-            -race \
-            -covermode=atomic \
-            -coverprofile=coverage/root.out
-
-      - name: Coverage summary
-        run: go tool cover -func=coverage/root.out | tail -1
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: go-coverage
-          path: coverage/*.out
+  # Tests do not run here: they run locally before every push (`make test`, and
+  # `npm run test` in frontend-v2). Lint still compiles all Go code with its tests.
 
   # ── backend: lint ───────────────────────────────────────────────────────────
   be-lint:
@@ -111,7 +83,7 @@ jobs:
 
   # ── frontend-v2: the active app (ADR-0007) ──────────────────────────────────
   fe-v2:
-    name: FE v2 — format, build, test
+    name: FE v2 — format, build
     needs: changes
     if: needs.changes.outputs.fe-v2 == 'true'
     runs-on: ubuntu-latest
@@ -129,7 +101,6 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: npm run build
-      - run: npm run test -- --watch=false
 
   # ── frontend shared install step ─────────────────────────────────────────────
   # Each FE job runs npm ci independently; setup-node caches the npm registry

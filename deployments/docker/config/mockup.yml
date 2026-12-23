@@ -14,6 +14,7 @@ mockup:
   warn_dpi: 150
   min_dpi: 100
   max_waiting_jobs: 200
+  guest_secret: 'dev-guest-secret-that-is-long-enough'
   auth:
     jwt_secret: 'dev-secret'
     jwt_key: ''

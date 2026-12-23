@@ -86,6 +86,8 @@ backend service change, check the factors it touches:
 - Are repository/API tests added for important persistence or transport changes?
 - Were generated mocks updated when ports changed?
 - Were scoped test/lint/build commands run?
+- Did all tests pass locally before the push (`make test`, and `npm run test` in `frontend-v2`)? CI
+  checks only format, lint and build.
 - Did `git diff --check` pass?
 - If a check was skipped, is the reason explicit?
 

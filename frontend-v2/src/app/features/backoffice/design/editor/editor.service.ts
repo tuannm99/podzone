@@ -10,53 +10,73 @@ import {
   untracked,
 } from '@angular/core';
 
-import { ProductService } from '../../product-page/product.service';
-import type { StoreScope } from '../../store-scope';
-import { DesignApiService, DraftChangedError } from '../design-api.service';
-import { MockupApiService } from '../mockup-api.service';
 import {
-  MAX_DESIGN_BYTES,
   sameName,
   words,
   type Design,
-  type Revision,
   type Template,
   type TemplateSide,
   type TemplateView,
 } from '../mockup.types';
-import { RevisionService } from '../revision.service';
 import * as commands from './core/commands';
 import {
+  colorsOfFill,
+  newShape,
+  newText,
+  solid,
+  type Shape,
+  type ShapeKind,
+  type Text,
+} from './core/art';
+import type { Sources } from './core/draw';
+import { RasterCache } from './core/raster';
+import { noCrop } from './core/settings';
+import {
   allLayers,
+  fullSize,
   emptyDocument,
   findLayer,
   imageLayer,
   isImage,
   isLocked,
   placeOf,
-  plainImage,
-  selectedImages,
+  selectedArt,
   tooLarge,
-  visibleImages,
+  visibleArt,
   withPlace,
   type DesignDocument,
   type Place,
   type Size,
+  type Art,
+  type Box,
+  type ImageLayer,
+  type ShapeLayer,
+  type TextLayer,
+  shapeLayer,
+  textLayer,
 } from './core/document';
-import { boundsOf, boxOf, coverage, dpiOf, fitBox } from './core/geometry';
+import {
+  boundsOf,
+  boxOf,
+  coverage,
+  dpiOf,
+  fitBox,
+  pointOf,
+  round,
+  type Point,
+} from './core/geometry';
+import type { TextLayout } from './core/text';
 import { current, go, push, startHistory } from './core/history';
-import { printFile } from './core/print';
-import { Pictures, loadImage } from './pictures';
+import { DraftChangedError, EditorHome, type Work } from './editor-home';
+import { Fonts } from './fonts';
+import { Pictures } from './pictures';
 
 const SAVE_AFTER_MS = 1000;
 // Steps of the same kind belong together when they follow each other this fast.
 const MERGE_MS = 800;
 // Addresses of photos work for 15 minutes, and people work for longer.
 const RENEW_AFTER_MS = 10 * 60 * 1000;
-// The server deletes drawn files after a day.
-const REUSE_DRAWN_MS = 60 * 60 * 1000;
 
-export type Work = { templateId: string; document: DesignDocument };
 export type SaveState = 'saved' | 'waiting' | 'saving' | 'failed' | 'changed-elsewhere';
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -65,6 +85,13 @@ export const areaOf = (side: TemplateSide): Size => ({
   width: side.printWidthMm,
   height: side.printHeightMm,
 });
+
+// A pattern covers everything.
+export const coverOf = (layer: Art, area: Size) =>
+  layer.pattern ? 'inside' : coverage(layer, area);
+
+// A text is called like its beginning until somebody gives it another name.
+const nameFor = (text: Text) => text.content.trim().replace(/\s+/g, ' ').slice(0, 40);
 
 // Guides are saved, but they change nothing that is printed.
 function samePrint(a: Work, b: Work): boolean {
@@ -78,53 +105,25 @@ function samePrint(a: Work, b: Work): boolean {
   );
 }
 
-// Owns the draft of the product of the page (PZEP-0028): its steps, what is selected, saving, and
-// making a revision of it.
+// Owns what is drawn for a product (PZEP-0028): its steps, what is selected, and saving.
 @Injectable()
 export class EditorService {
-  private readonly api = inject(DesignApiService);
-  private readonly mockups = inject(MockupApiService);
-  private readonly products = inject(ProductService);
-  private readonly revisions = inject(RevisionService);
+  private readonly home = inject(EditorHome);
   readonly pictures = inject(Pictures);
-  readonly canEdit = this.products.canEdit;
-
-  readonly product = computed(() =>
-    this.products.product.hasValue() ? this.products.product.value() : undefined,
-  );
-
-  // ---- What is opened: the draft, or what was generated before drafts existed.
+  readonly fonts = inject(Fonts);
+  // What the layers are drawn with.
+  readonly sources: Sources = {
+    image: this.pictures.get,
+    sample: this.pictures.get,
+    text: this.fonts.get,
+    cache: new RasterCache(60_000_000, false),
+  };
+  readonly title = this.home.title;
+  readonly canEdit = this.home.canEdit;
 
   readonly opened = resource({
-    params: () => {
-      const scope = this.products.scope();
-      const productId = this.products.productId();
-      return scope && productId && this.revisions.saved.hasValue()
-        ? { scope, productId, revision: this.revisions.saved.value() }
-        : undefined;
-    },
-    loader: async ({ params: { scope, productId, revision } }) => {
-      const [catalog, draft] = await Promise.all([
-        this.mockups.listTemplates(),
-        this.api.getDraft(scope, productId),
-      ]);
-      const number = Number(draft.number);
-      const saved = number > 0 ? draft : undefined;
-      const templateId = saved?.templateId ?? revision?.templateId;
-      // Usually an older version of a template in the catalog.
-      const older =
-        templateId && !catalog.templates.some((item) => item.id === templateId)
-          ? await this.mockups.getTemplate(templateId)
-          : undefined;
-      const document = saved
-        ? (JSON.parse(saved.document) as DesignDocument)
-        : revision
-          ? documentOf(revision)
-          : emptyDocument;
-      const designs = saved ? (saved.designs ?? []) : (revision?.placements ?? []).map(designOf);
-      const published = !!revision && (!saved || saved.revisionId === revision.id);
-      return { at: Date.now(), catalog, older, templateId, document, designs, number, published };
-    },
+    params: () => this.home.request(),
+    loader: async () => ({ at: Date.now(), ...(await this.home.open()) }),
   });
   private readonly loaded = computed(() =>
     this.opened.hasValue() ? this.opened.value() : undefined,
@@ -140,11 +139,9 @@ export class EditorService {
       : catalog.templates;
   });
 
-  // Not the product itself, which changes with an approval. That must not begin a new history.
-  private readonly productType = computed(() => this.product()?.productType ?? '');
   private readonly opening = computed<Work>(() => {
     const loaded = this.loaded();
-    const type = this.productType();
+    const type = this.home.productType();
     const templates = this.templates();
     const usual = templates.find((item) => sameName(item.productType, type)) ?? templates[0];
     return {
@@ -161,7 +158,7 @@ export class EditorService {
     const now = Date.now();
     if (!id || now - (this.loaded()?.at ?? 0) < RENEW_AFTER_MS) return view;
     if (this.fresh?.id !== id || now - this.fresh.at >= RENEW_AFTER_MS) {
-      this.fresh = { id, at: now, template: this.mockups.getTemplate(id) };
+      this.fresh = { id, at: now, template: this.home.getTemplate(id) };
     }
     let views = this.template()?.views ?? [];
     try {
@@ -212,11 +209,10 @@ export class EditorService {
     const known = this.template()?.colors ?? [];
     const matched: string[] = [];
     const missing: string[] = [];
-    for (const variant of this.product()?.variants ?? []) {
-      if (variant.archived || !variant.color) continue;
-      const color = known.find((item) => sameName(item.name, variant.color))?.name;
+    for (const wanted of this.home.productColors()) {
+      const color = known.find((item) => sameName(item.name, wanted))?.name;
       const list = color ? matched : missing;
-      const name = color ?? variant.color;
+      const name = color ?? wanted;
       if (!list.some((item) => sameName(item, name))) list.push(name);
     }
     return { matched, missing };
@@ -281,20 +277,20 @@ export class EditorService {
   readonly selection = computed(() =>
     this.chosen().filter((id) => findLayer(this.place().layers, id)),
   );
-  readonly selectedImages = computed(() => selectedImages(this.place().layers, this.selection()));
-  // One picture, alone or in a selected group.
+  readonly selectedArt = computed(() => selectedArt(this.place().layers, this.selection()));
+  // One layer, alone or in a selected group.
   readonly single = computed(() => {
-    const images = this.selectedImages();
-    return images.length === 1 ? images[0] : undefined;
+    const art = this.selectedArt();
+    return art.length === 1 ? art[0] : undefined;
   });
   readonly locked = computed(() =>
     this.selection().some((id) => isLocked(this.place().layers, id)),
   );
-  // The frame around the selection. That of a single picture is turned with it.
+  // The frame around the selection. That of a single layer is turned with it.
   readonly box = computed(() => {
     const single = this.single();
     if (single) return single;
-    const bounds = boundsOf(this.selectedImages());
+    const bounds = boundsOf(this.selectedArt());
     return bounds && boxOf(bounds);
   });
 
@@ -331,11 +327,27 @@ export class EditorService {
 
   fit() {
     const layer = this.single();
-    const size = layer && this.sizeOf(layer.designId);
-    if (!layer || !size) return;
+    if (!layer) return;
+    // A layer that was stretched gets its own shape back if it has one.
+    const size = this.naturalSize(layer) ?? layer;
     this.change('Fit', (place, _, area) =>
       commands.setBox(place, layer.id, fitBox(size, area), area),
     );
+  }
+
+  // The shape of a picture or a text without stretching.
+  private naturalSize(layer: Art): Size | undefined {
+    if (layer.type === 'image') {
+      const size = this.sizeOf(layer.designId);
+      const { left, top, right, bottom } = layer.crop ?? noCrop;
+      return (
+        size && {
+          width: size.width * (1 - left - right),
+          height: size.height * (1 - top - bottom),
+        }
+      );
+    }
+    return layer.type === 'text' ? this.fonts.get(layer.text)?.layout : undefined;
   }
 
   remove() {
@@ -388,7 +400,7 @@ export class EditorService {
     const side = this.template()?.sides.find((item) => item.name === sideName);
     const { document } = this.committed();
     return (side?.overlaps ?? []).filter(
-      (name) => visibleImages(placeOf(document, name).layers).length > 0,
+      (name) => visibleArt(placeOf(document, name).layers).length > 0,
     );
   }
 
@@ -401,6 +413,8 @@ export class EditorService {
   }));
   readonly sizeOf = (designId: string): Size | undefined => this.designs()[designId];
 
+  readonly previewUrlOf = (designId: string) => this.designs()[designId]?.previewUrl;
+
   addDesign(design: Design) {
     if (design.status !== 'ready' || this.conflicts(this.sideName()).length > 0) return;
     this.added.update((all) => ({ ...all, [design.id]: design }));
@@ -411,11 +425,153 @@ export class EditorService {
     }
   }
 
+  // ---- Text, shapes and their colors.
+
+  // Of what was drawn last, for the next one.
+  lastColor = '';
+
+  // One that can be seen on the product, until somebody chooses another.
+  nextColor(): string {
+    if (this.lastColor) return this.lastColor;
+    const [red, green, blue] = [1, 3, 5].map((at) =>
+      parseInt((this.color()?.hex ?? '#ffffff').slice(at, at + 2), 16),
+    );
+    return red * 0.3 + green * 0.59 + blue * 0.11 > 128 ? '#1a1a1a' : '#ffffff';
+  }
+
+  // The text layer whose content somebody is about to type.
+  readonly textToType = signal('');
+
+  // The colors of the design, for using them again.
+  readonly usedColors = computed(() => {
+    const colors = Object.values(this.committed().document.places).flatMap((place) =>
+      allLayers(place.layers).flatMap((layer) => {
+        if (layer.type === 'text') {
+          return [...colorsOfFill(layer.text.fill), layer.text.outline?.color];
+        }
+        if (layer.type === 'shape') {
+          return [...colorsOfFill(layer.shape.fill), layer.shape.border?.color];
+        }
+        if (layer.type === 'paint') return layer.paint.strokes.map((stroke) => stroke.color);
+        return [];
+      }),
+    );
+    return [...new Set(colors.filter((color) => color !== undefined))].slice(0, 12);
+  });
+
+  addArt(layer: Art): boolean {
+    const [conflict] = this.conflicts(this.sideName());
+    if (conflict) {
+      this.failure.set(
+        `The ${words(this.sideName())} shares a part of the product with the ${words(conflict)}. Remove the design there first.`,
+      );
+      return false;
+    }
+    const place = commands.add(this.place(), [layer]);
+    const added = this.step(`Add ${layer.name}`, this.with(place));
+    if (added) this.select([layer.id]);
+    return added;
+  }
+
+  // In the middle of the area, or at a point.
+  async addText(at?: Point): Promise<boolean> {
+    if (this.readOnly()) return false;
+    const text = newText(this.nextColor());
+    const area = this.area();
+    const side = this.sideName();
+    const layout = await this.layoutOf(text);
+    if (!layout || side !== this.sideName()) return false;
+    const width = area.width * 0.6;
+    const layer = textLayer(text, text.content, {
+      x: at?.x ?? round(area.width / 2),
+      y: at?.y ?? round(area.height / 2),
+      width: round(width),
+      height: round((width * layout.height) / layout.width),
+      rotation: 0,
+    });
+    const added = this.addArt(layer);
+    if (added) this.textToType.set(layer.id);
+    return added;
+  }
+
+  private async layoutOf(text: Text): Promise<TextLayout | undefined> {
+    try {
+      await this.fonts.load(text);
+      return this.fonts.get(text)?.layout;
+    } catch (error) {
+      this.failure.set(message(error));
+      return undefined;
+    }
+  }
+
+  // The letters keep their size, so the box changes. Without waiting when the font is there, as
+  // typing is faster than that.
+  changeText(label: string, id: string, change: (text: Text) => Text, merge = false) {
+    const current = this.single();
+    if (current?.type !== 'text' || current.id !== id || this.locked()) return;
+    const text = change(current.text);
+    if (!text.content.trim()) return;
+    const before = this.fonts.get(current.text)?.layout;
+    const after = this.fonts.get(text)?.layout;
+    if (!before || !after) {
+      void Promise.all([this.layoutOf(current.text), this.layoutOf(text)]).then((loaded) => {
+        if (loaded.every(Boolean)) this.changeText(label, id, change, merge);
+      });
+      return;
+    }
+    if (text.fill.kind === 'solid') this.lastColor = text.fill.color;
+    const width = (current.width / before.width) * after.width;
+    const height = (current.height / before.height) * after.height;
+    // The side that the lines begin at stays.
+    const side = text.arc !== 0 || text.align === 'center' ? 0 : text.align === 'left' ? -1 : 1;
+    const anchor = pointOf(current, side, 0);
+    const middle = pointOf({ ...current, x: 0, y: 0, width, height }, side, 0);
+    const name = current.name === nameFor(current.text) ? nameFor(text) : current.name;
+    const box = { x: anchor.x - middle.x, y: anchor.y - middle.y, width, height };
+    const place = commands.setArt(
+      this.place(),
+      id,
+      (item) => ({ ...item, ...box, name, text }) as TextLayer,
+      this.area(),
+    );
+    this.commit(label, place, merge);
+  }
+
+  makeShape(kind: ShapeKind, box?: Box): ShapeLayer {
+    const area = this.area();
+    const size = Math.min(area.width, area.height) / 2;
+    return shapeLayer(
+      newShape(kind, this.nextColor()),
+      kind[0].toUpperCase() + kind.slice(1),
+      box ?? {
+        x: round(area.width / 2),
+        y: round(area.height / 2),
+        width: round(size),
+        height: kind === 'line' ? 2 : round(size),
+        rotation: 0,
+      },
+    );
+  }
+
+  addShape(kind: ShapeKind): boolean {
+    return this.addArt(this.makeShape(kind));
+  }
+
+  changeShape(label: string, layer: ShapeLayer, settings: Partial<Shape>, merge = false) {
+    if (this.locked()) return;
+    const shape = { ...layer.shape, ...settings };
+    if (shape.fill?.kind === 'solid') this.lastColor = shape.fill.color;
+    // Something has to be left to see.
+    if (!shape.fill && !shape.border) shape.fill = solid(this.nextColor());
+    const change = (item: Art) => ({ ...item, shape }) as ShapeLayer;
+    this.commit(label, commands.setArt(this.place(), layer.id, change, this.area()), merge);
+  }
+
   // ---- Problems of the print.
 
-  quality(layer: { designId: string; width: number; height: number }): number {
+  quality(layer: ImageLayer): number {
     const size = this.sizeOf(layer.designId);
-    return size ? Math.floor(dpiOf(layer, size)) : 0;
+    return size ? Math.floor(dpiOf(fullSize(layer), size)) : 0;
   }
 
   readonly cannotGenerate = computed(() => {
@@ -423,22 +579,22 @@ export class EditorService {
     if (!template) return 'Choose a product template first.';
     let used = false;
     for (const side of template.sides) {
-      const images = visibleImages(placeOf(this.work().document, side.name).layers);
-      if (images.length === 0) continue;
+      const art = visibleArt(placeOf(this.work().document, side.name).layers);
+      if (art.length === 0) continue;
       used = true;
-      if (images.every((layer) => coverage(layer, areaOf(side)) === 'outside')) {
+      if (art.every((layer) => coverOf(layer, areaOf(side)) === 'outside')) {
         return `The design on the ${words(side.name)} is outside the print area.`;
       }
       const [conflict] = this.conflicts(side.name);
       if (conflict) {
         return `The ${words(side.name)} and the ${words(conflict)} share a part of the product. Use one of them.`;
       }
-      const coarse = images.find((layer) => this.quality(layer) < this.minDpi());
+      const coarse = art.filter(isImage).find((layer) => this.quality(layer) < this.minDpi());
       if (coarse) {
         return `“${coarse.name}” on the ${words(side.name)} has ${this.quality(coarse)} DPI. A print needs at least ${this.minDpi()}: make it smaller or use a larger file.`;
       }
     }
-    return used ? '' : 'Add a picture first.';
+    return used ? '' : 'Add a picture, a text or a shape first.';
   });
 
   // ---- The photos to make.
@@ -452,10 +608,13 @@ export class EditorService {
     return !published || !samePrint(published, this.committed());
   });
 
+  markPublished(work: Work) {
+    this.published.set(work);
+  }
+
   private readonly madeViews = computed(() => {
-    const revision = this.revisions.revision();
-    const made = revision?.templateId === this.template()?.id ? revision?.renders : undefined;
-    return new Set(made?.map((render) => render.view).filter(Boolean));
+    const made = this.home.made();
+    return new Set(made?.templateId === this.template()?.id ? made?.views : undefined);
   });
   // What was switched on or off by hand, by the name of the view.
   private readonly viewChoices = linkedSignal<string | undefined, Record<string, boolean>>({
@@ -466,7 +625,7 @@ export class EditorService {
     () =>
       new Set(
         Object.entries(this.committed().document.places)
-          .filter(([, place]) => visibleImages(place.layers).length > 0)
+          .filter(([, place]) => visibleArt(place.layers).length > 0)
           .map(([side]) => side),
       ),
     { equal: (a, b) => a.size === b.size && [...a].every((side) => b.has(side)) },
@@ -496,7 +655,6 @@ export class EditorService {
   // ---- Saving. The draft is saved a moment after each step.
 
   private readonly savedWork = linkedSignal(() => this.opening());
-  private readonly number = linkedSignal(() => this.loaded()?.number ?? 0);
   private readonly saveProblem = signal<{ work: Work; text: string } | undefined>(undefined);
   private readonly changedElsewhere = signal(false);
   private saving: Promise<void> | undefined;
@@ -523,17 +681,10 @@ export class EditorService {
   }
 
   private async saveOnce(work: Work): Promise<void> {
-    const scope = this.products.scope();
-    if (!scope) return;
     this.saveProblem.set(undefined);
     this.isSaving.set(true);
     try {
-      const number = await this.api.saveDraft(scope, this.products.productId(), {
-        templateId: work.templateId,
-        document: JSON.stringify(work.document),
-        number: this.number(),
-      });
-      this.number.set(number);
+      await this.home.save(work);
       this.savedWork.set(work);
     } catch (error) {
       if (error instanceof DraftChangedError) this.changedElsewhere.set(true);
@@ -547,17 +698,14 @@ export class EditorService {
   loadOther() {
     this.changedElsewhere.set(false);
     this.saveProblem.set(undefined);
-    this.revisions.saved.reload();
+    this.home.reopen();
     this.opened.reload();
   }
 
   // This window wins.
   async keepMine(): Promise<void> {
-    const scope = this.products.scope();
-    if (!scope) return;
     try {
-      const other = await this.api.getDraft(scope, this.products.productId());
-      this.number.set(Number(other.number));
+      await this.home.ignoreOther();
       this.saveProblem.set(undefined);
       this.changedElsewhere.set(false);
       await this.save();
@@ -574,90 +722,21 @@ export class EditorService {
 
   // Returns whether the picture is on the product now.
   upload(file: File): Promise<boolean> {
-    return this.run('upload', async (scope) => {
+    return this.run('upload', async () => {
       if (file.type !== 'image/png') throw new Error('Choose a PNG file.');
-      if (file.size > MAX_DESIGN_BYTES) throw new Error('The file is larger than 50 MB.');
       this.progress.set('Uploading and checking the file…');
-      const design = await this.api.upload(scope, file);
+      const design = await this.home.upload(file);
       if (!this.destroyed) this.addDesign(design);
     });
   }
 
-  private readonly drawnFiles = new Map<string, { layers: string; designId: string; at: number }>();
-
-  // Draws the sides that the server cannot make from one file, and returns the ids of the files.
-  private async drawSides(scope: StoreScope): Promise<{ side: string; designId: string }[]> {
-    const drawn: { side: string; designId: string }[] = [];
-    for (const side of this.template()?.sides ?? []) {
-      const place = placeOf(this.committed().document, side.name);
-      const images = visibleImages(place.layers);
-      if (images.length === 0 || plainImage(place, this.sizeOf)) continue;
-      const layers = this.committed().templateId + JSON.stringify(place.layers);
-      const earlier = this.drawnFiles.get(side.name);
-      if (earlier?.layers === layers && Date.now() - earlier.at < REUSE_DRAWN_MS) {
-        drawn.push({ side: side.name, designId: earlier.designId });
-        continue;
-      }
-      this.progress.set(`Drawing the ${words(side.name)}…`);
-      const originals = new Map<string, HTMLImageElement>();
-      for (const id of new Set(images.map((layer) => layer.designId))) {
-        // A new address, because the one from before may have expired.
-        const { imageUrl } = await this.api.getDesign(scope, id);
-        const image = await loadImage(imageUrl);
-        await image.decode();
-        originals.set(id, image);
-      }
-      const blob = await printFile(place, areaOf(side), (id) => originals.get(id));
-      if (blob.size > MAX_DESIGN_BYTES) {
-        throw new Error(`The drawing of the ${words(side.name)} is larger than 50 MB.`);
-      }
-      this.progress.set(`Uploading the ${words(side.name)}…`);
-      const file = new File([blob], `${side.name}.png`, { type: 'image/png' });
-      const { id } = await this.api.upload(scope, file, true);
-      this.drawnFiles.set(side.name, { layers, designId: id, at: Date.now() });
-      drawn.push({ side: side.name, designId: id });
-    }
-    return drawn;
-  }
-
-  // Makes a revision if something changed, and starts every image that is missing.
-  generate(): Promise<boolean> {
-    return this.run('generate', async (scope) => {
-      const refusal = this.cannotGenerate();
-      if (refusal) throw new Error(refusal);
-      const views = this.views().filter((item) => item.chosen);
-      let revision = this.revisions.revision();
-      if (!revision || this.outdated()) {
-        const work = this.committed();
-        const productId = this.products.productId();
-        this.progress.set('Saving…');
-        if (!(await this.save())) throw new Error(this.saveError());
-        const drawn = await this.drawSides(scope);
-        this.progress.set('Starting the images…');
-        const id = await this.api.publishDraft(scope, productId, { number: this.number(), drawn });
-        revision = await this.mockups.getRevision(scope, id);
-        this.revisions.revision.set(revision);
-        this.published.set(work);
-      }
-      const { matched } = this.colors();
-      const colors = matched.length > 0 ? matched : [this.colorName()];
-      const names = views.map((item) => item.view.name);
-      this.revisions.revision.set(
-        await this.mockups.renderRevision(scope, revision.id, colors, names),
-      );
-    });
-  }
-
-  private async run(
-    name: 'upload' | 'generate',
-    action: (scope: StoreScope) => Promise<void>,
-  ): Promise<boolean> {
-    const scope = this.products.scope();
-    if (!scope || this.busy() || !this.canEdit()) return false;
+  // Does one thing at a time, and shows what went wrong.
+  async run(name: 'upload' | 'generate', action: () => Promise<void>): Promise<boolean> {
+    if (this.busy() || !this.canEdit()) return false;
     this.failure.set('');
     this.busy.set(name);
     try {
-      await action(scope);
+      await action();
       return true;
     } catch (error) {
       if (error instanceof DraftChangedError) this.changedElsewhere.set(true);
@@ -670,8 +749,7 @@ export class EditorService {
   }
 
   private async renew(designId: string): Promise<string> {
-    const scope = this.products.scope();
-    return scope ? (await this.api.getDesign(scope, designId)).previewUrl : '';
+    return (await this.home.getDesign(designId)).previewUrl;
   }
 
   private destroyed = false;
@@ -680,10 +758,16 @@ export class EditorService {
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
     effect(() => {
       const designs = this.designs();
-      const wanted = Object.values(this.work().document.places).flatMap((place) =>
-        allLayers(place.layers).filter(isImage),
+      const layers = Object.values(this.work().document.places).flatMap((place) =>
+        allLayers(place.layers),
       );
-      for (const { designId } of wanted) {
+      for (const layer of layers) {
+        if (layer.type === 'text') {
+          // What went wrong is in `fonts.failure`.
+          untracked(() => this.fonts.load(layer.text).catch(() => undefined));
+        }
+        if (layer.type !== 'image') continue;
+        const { designId } = layer;
         const url = designs[designId]?.previewUrl;
         if (url) untracked(() => this.pictures.load(designId, url, () => this.renew(designId)));
       }
@@ -695,25 +779,4 @@ export class EditorService {
       onCleanup(() => clearTimeout(timer));
     });
   }
-}
-
-type SavedPlacement = Revision['placements'][number];
-
-// The pictures of a revision. The Design service has the files themselves.
-function designOf({ designId, art }: SavedPlacement): Design {
-  return { ...art, id: designId, status: 'ready', error: '', imageUrl: '' };
-}
-
-function documentOf(revision: Revision): DesignDocument {
-  return revision.placements.reduce((document, placement) => {
-    const { side, designId, art, widthMm, centerXMm, centerYMm, rotationDegrees } = placement;
-    const layer = imageLayer(designId, art.name.replace(/\.png$/i, ''), {
-      x: centerXMm,
-      y: centerYMm,
-      width: widthMm,
-      height: Math.round(((widthMm * art.height) / art.width) * 100) / 100,
-      rotation: rotationDegrees,
-    });
-    return withPlace(document, side, { layers: [layer], guides: [] });
-  }, emptyDocument);
 }

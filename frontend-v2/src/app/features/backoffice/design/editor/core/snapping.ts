@@ -1,6 +1,6 @@
 import type { Place, Size } from './document';
 import { boundsOf, type Bounds, type Point } from './geometry';
-import { allLayers, isImage } from './document';
+import { allLayers, isArt } from './document';
 
 // Positions that attract the edges and the center of what is moved.
 export type Targets = { x: number[]; y: number[] };
@@ -14,7 +14,7 @@ export function targetsOf(place: Place, area: Size, moving: ReadonlySet<string>)
   };
   for (const guide of place.guides) targets[guide.axis].push(guide.at);
   for (const layer of allLayers(place.layers)) {
-    if (!isImage(layer) || layer.hidden || moving.has(layer.id)) continue;
+    if (!isArt(layer) || layer.hidden || moving.has(layer.id)) continue;
     const { left, right, top, bottom } = boundsOf([layer])!;
     targets.x.push(left, (left + right) / 2, right);
     targets.y.push(top, (top + bottom) / 2, bottom);

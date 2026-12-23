@@ -42,12 +42,14 @@ export class TenantHomeService {
     return requested || this.storeStorage.getStoreId(this.tenantId());
   });
 
+  readonly scope = computed(() => {
+    const tenantId = this.tenantId();
+    const storeId = this.storeId();
+    return tenantId && storeId ? { tenantId, storeId } : undefined;
+  });
+
   readonly counts = resource({
-    params: () => {
-      const tenantId = this.tenantId();
-      const storeId = this.storeId();
-      return tenantId && storeId ? { tenantId, storeId } : undefined;
-    },
+    params: () => this.scope(),
     loader: async ({ params }) => {
       const result = await this.graphql.query<ProductCounts>(
         COUNTS_QUERY,

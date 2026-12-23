@@ -2,11 +2,13 @@
   #frame
   class="stage"
   [class.stage--hand]="hand()"
+  [class.stage--draw]="!hand() && tool() !== 'move'"
   (wheel)="wheel($event)"
   (pointerdown)="down($event)"
   (pointermove)="move($event)"
   (pointerup)="up($event)"
   (pointercancel)="lost($event)"
+  (pointerleave)="leave()"
   (dblclick)="enter($event)"
 >
   <canvas
@@ -38,12 +40,27 @@
         [attr.y2]="guide.y2"
       />
     }
+    @if (cropped(); as whole) {
+      <g [attr.transform]="whole.transform">
+        @if (whole.url) {
+          <image
+            class="stage__whole"
+            width="1"
+            height="1"
+            preserveAspectRatio="none"
+            crossorigin="anonymous"
+            [attr.href]="whole.url"
+          />
+        }
+        <rect class="stage__whole-frame" width="1" height="1" />
+      </g>
+    }
     @if (selected(); as box) {
       @for (path of box.images; track $index) {
         <polygon class="stage__image" [attr.points]="path" />
       }
       <polygon class="stage__frame" [attr.points]="box.frame" />
-      @if (box.editable) {
+      @if (box.turns) {
         <line
           class="stage__stem"
           [attr.x1]="box.top.x"
@@ -58,6 +75,8 @@
           [attr.cx]="box.turn.x"
           [attr.cy]="box.turn.y"
         />
+      }
+      @if (box.editable) {
         @for (handle of box.handles; track handle.name) {
           <circle
             class="stage__handle"
@@ -76,6 +95,33 @@
         [attr.y1]="line.y1"
         [attr.x2]="line.x2"
         [attr.y2]="line.y2"
+      />
+    }
+    @if (line(); as drawn) {
+      @if (drawn.shape) {
+        <polygon class="stage__lasso" [attr.points]="drawn.shape" />
+      } @else {
+        <polyline
+          class="stage__line"
+          [attr.points]="drawn.path"
+          [attr.stroke-width]="drawn.width"
+          [style.stroke]="drawn.color"
+          [attr.stroke-opacity]="drawn.opacity"
+        />
+      }
+    }
+    @if (cursor(); as brush) {
+      <circle
+        class="stage__cursor stage__cursor--back"
+        [attr.r]="brush.radius"
+        [attr.cx]="brush.x"
+        [attr.cy]="brush.y"
+      />
+      <circle
+        class="stage__cursor"
+        [attr.r]="brush.radius"
+        [attr.cx]="brush.x"
+        [attr.cy]="brush.y"
       />
     }
     @if (marquee(); as frame) {

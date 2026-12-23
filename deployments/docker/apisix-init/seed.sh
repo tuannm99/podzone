@@ -208,6 +208,27 @@ put_admin "routes/1000" '{
   }
 }'
 
+# More specific than /api/*. A guest session is the only thing that the public can start.
+put_admin "routes/1005" '{
+  "name": "podzone-guest-sessions",
+  "uri": "/api/design/v1/guest-sessions",
+  "service_id": "100",
+  "plugin_config_id": "9000",
+  "plugins": {
+    "proxy-rewrite": {
+      "regex_uri": ["^/api/(.*)", "/$1"]
+    },
+    "limit-count": {
+      "count": 6,
+      "time_window": 3600,
+      "key_type": "var",
+      "key": "remote_addr",
+      "rejected_code": 429,
+      "rejected_msg": "You have started the trial several times. Try again in an hour."
+    }
+  }
+}'
+
 put_admin "routes/1010" '{
   "name": "podzone-graphql",
   "uri": "/query*",

@@ -5,8 +5,15 @@ import { humanize } from '../../order.types';
 import { words } from '../mockup.types';
 import { distribute, flip, moveBy, scaleBy, setBox, turnBy, type Edge } from './core/commands';
 import { BLENDS, findLayer, type Blend, type Guide, type Place } from './core/document';
-import { coverage, round } from './core/geometry';
-import { EditorService } from './editor.service';
+import { round } from './core/geometry';
+import { EditorService, coverOf } from './editor.service';
+import { AdjustSection } from './sections/adjust-section.component';
+import { CropSection } from './sections/crop-section.component';
+import { EffectsSection } from './sections/effects-section.component';
+import { MaskSection } from './sections/mask-section.component';
+import { PatternSection } from './sections/pattern-section.component';
+import { ShapeSection } from './sections/shape-section.component';
+import { TextSection } from './sections/text-section.component';
 
 type Field = 'x' | 'y' | 'width' | 'height' | 'rotation';
 
@@ -31,7 +38,16 @@ const EDGES: { edge: Edge; label: string; icon: string }[] = [
 // Numbers and settings of what is selected, or of the side when nothing is.
 @Component({
   selector: 'app-properties-panel',
-  imports: [MatIconModule],
+  imports: [
+    AdjustSection,
+    CropSection,
+    EffectsSection,
+    MaskSection,
+    MatIconModule,
+    PatternSection,
+    ShapeSection,
+    TextSection,
+  ],
   templateUrl: './properties-panel.component.html',
   styleUrls: ['../../page.scss', './properties-panel.component.scss'],
 })
@@ -44,6 +60,7 @@ export class PropertiesPanel {
   protected readonly words = words;
   protected readonly humanize = humanize;
   protected readonly round = round;
+  protected readonly Infinity = Infinity;
   protected readonly proportional = signal(true);
 
   protected readonly fixed = computed(() => this.editor.readOnly() || this.editor.locked());
@@ -55,7 +72,9 @@ export class PropertiesPanel {
   protected readonly quality = computed(() => {
     const layer = this.editor.single();
     const area = this.editor.area();
-    return layer && { dpi: this.editor.quality(layer), coverage: coverage(layer, area) };
+    // Text and shapes are sharp in every size.
+    const dpi = layer?.type === 'image' ? this.editor.quality(layer) : Infinity;
+    return layer && { dpi, coverage: coverOf(layer, area) };
   });
   protected readonly otherSides = computed(() =>
     (this.editor.template()?.sides ?? []).filter(

@@ -1,26 +1,4 @@
-@if (conflicts()) {
-  <p class="page__note" role="status">
-    This place shares a part of the product with: {{ conflicts() }}. Remove the design there to
-    print here.
-  </p>
-}
-<div>
-  <app-button
-    variant="stroked"
-    [loading]="editor.busy() === 'upload'"
-    [disabled]="blocked()"
-    (buttonClick)="file.click()"
-    >Upload PNG</app-button
-  >
-  <input
-    #file
-    type="file"
-    accept="image/png"
-    hidden
-    aria-label="Design file"
-    (change)="onFile($event)"
-  />
-</div>
+<app-upload-picture #upload (uploaded)="library.designs.reload()" />
 <app-collection-toolbar
   searchPlaceholder="Search pictures"
   [search]="library.query().search ?? ''"
@@ -50,7 +28,7 @@
         <button
           type="button"
           class="library__item"
-          [disabled]="blocked()"
+          [disabled]="upload.blocked()"
           [title]="item.name"
           (click)="editor.addDesign(item)"
         >

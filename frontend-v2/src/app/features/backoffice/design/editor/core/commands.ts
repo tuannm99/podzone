@@ -4,18 +4,21 @@ import {
   changeLayers,
   changeLists,
   findLayer,
-  isImage,
-  selectedImages,
+  fullSize,
+  contentMatrix,
+  isArt,
+  selectedArt,
   selectedRoots,
   subtree,
+  type Art,
   type Box,
   type GroupLayer,
-  type ImageLayer,
   type Layer,
   type Place,
   type Size,
 } from './document';
-import { boundsOf, rotate, tidy, type Bounds, type Point } from './geometry';
+import { apply, boundsOf, rotate, tidy, type Bounds, type Point } from './geometry';
+import { withPixels, type Crop } from './settings';
 
 type Ids = readonly string[];
 
@@ -23,31 +26,48 @@ const withLayers = (place: Place, layers: Layer[]): Place => ({ ...place, layers
 
 // ---- Transforms.
 
-function changeImages(
-  place: Place,
-  ids: Ids,
-  area: Size,
-  change: (layer: ImageLayer) => ImageLayer,
-): Place {
-  const wanted = new Set(selectedImages(place.layers, ids).map((layer) => layer.id));
+function changeArt(place: Place, ids: Ids, area: Size, change: (layer: Art) => Art): Place {
+  const wanted = new Set(selectedArt(place.layers, ids).map((layer) => layer.id));
   return withLayers(
     place,
     changeLayers(place.layers, (layer) =>
-      isImage(layer) && wanted.has(layer.id) ? tidy(change(layer), area) : layer,
+      isArt(layer) && wanted.has(layer.id) ? tidy(change(layer), area) : layer,
     ),
   );
 }
 
 export function moveBy(place: Place, ids: Ids, by: Point, area: Size): Place {
-  return changeImages(place, ids, area, (l) => ({ ...l, x: l.x + by.x, y: l.y + by.y }));
+  return changeArt(place, ids, area, (l) => ({ ...l, x: l.x + by.x, y: l.y + by.y }));
 }
 
 export function setBox(place: Place, id: string, box: Partial<Box>, area: Size): Place {
-  return changeImages(place, [id], area, (layer) => ({ ...layer, ...box }));
+  return changeArt(place, [id], area, (layer) => ({ ...layer, ...box }));
+}
+
+// Changes what one layer is, not where it is.
+export function setArt(place: Place, id: string, change: (layer: Art) => Art, area: Size): Place {
+  return changeArt(place, [id], area, change);
+}
+
+// Cuts a picture. What is left of it stays where it is.
+export function cropTo(place: Place, id: string, crop: Crop, area: Size): Place {
+  return setArt(
+    place,
+    id,
+    (layer) => {
+      const full = fullSize(layer);
+      const middle = { x: (crop.left + 1 - crop.right) / 2, y: (crop.top + 1 - crop.bottom) / 2 };
+      const width = full.width * (1 - crop.left - crop.right);
+      const height = full.height * (1 - crop.top - crop.bottom);
+      const at = apply(contentMatrix(layer), middle);
+      return withPixels({ ...layer, ...at, width, height }, { crop });
+    },
+    area,
+  );
 }
 
 export function scaleBy(place: Place, ids: Ids, origin: Point, factor: number, area: Size): Place {
-  return changeImages(place, ids, area, (layer) => ({
+  return changeArt(place, ids, area, (layer) => ({
     ...layer,
     x: origin.x + (layer.x - origin.x) * factor,
     y: origin.y + (layer.y - origin.y) * factor,
@@ -57,7 +77,7 @@ export function scaleBy(place: Place, ids: Ids, origin: Point, factor: number, a
 }
 
 export function turnBy(place: Place, ids: Ids, around: Point, degrees: number, area: Size): Place {
-  return changeImages(place, ids, area, (layer) => {
+  return changeArt(place, ids, area, (layer) => {
     const to = rotate({ x: layer.x - around.x, y: layer.y - around.y }, degrees);
     return {
       ...layer,
@@ -70,9 +90,9 @@ export function turnBy(place: Place, ids: Ids, around: Point, degrees: number, a
 
 // Mirrors the selection as a whole.
 export function flip(place: Place, ids: Ids, axis: 'x' | 'y', area: Size): Place {
-  const bounds = boundsOf(selectedImages(place.layers, ids));
+  const bounds = boundsOf(selectedArt(place.layers, ids));
   if (!bounds) return place;
-  return changeImages(place, ids, area, (layer) =>
+  return changeArt(place, ids, area, (layer) =>
     axis === 'x'
       ? {
           ...layer,
@@ -111,11 +131,11 @@ export function align(place: Place, ids: Ids, edge: Edge, area: Size): Place {
   const roots = selectedRoots(place.layers, ids);
   const target =
     roots.length > 1
-      ? boundsOf(selectedImages(place.layers, ids))
+      ? boundsOf(selectedArt(place.layers, ids))
       : { left: 0, top: 0, right: area.width, bottom: area.height };
   if (!target) return place;
   return roots.reduce((changed, root) => {
-    const bounds = boundsOf(selectedImages(place.layers, [root.id]));
+    const bounds = boundsOf(selectedArt(place.layers, [root.id]));
     return bounds ? moveBy(changed, [root.id], shiftTo(edge, bounds, target), area) : changed;
   }, place);
 }
@@ -124,7 +144,7 @@ export function align(place: Place, ids: Ids, edge: Edge, area: Size): Place {
 export function distribute(place: Place, ids: Ids, axis: 'x' | 'y', area: Size): Place {
   const [start, end] = axis === 'x' ? (['left', 'right'] as const) : (['top', 'bottom'] as const);
   const items = selectedRoots(place.layers, ids)
-    .map(({ id }) => ({ id, bounds: boundsOf(selectedImages(place.layers, [id])) }))
+    .map(({ id }) => ({ id, bounds: boundsOf(selectedArt(place.layers, [id])) }))
     .filter((item): item is { id: string; bounds: Bounds } => !!item.bounds)
     .sort((a, b) => a.bounds[start] + a.bounds[end] - b.bounds[start] - b.bounds[end]);
   if (items.length < 3) return place;
@@ -176,7 +196,7 @@ export function copies(place: Place, ids: Ids, from: Size, to: Size): Layer[] {
   const moved = { x: (to.width - from.width) / 2, y: (to.height - from.height) / 2 };
   const layers = selectedRoots(place.layers, ids).map(copyOf);
   return changeLayers(layers, (layer) =>
-    isImage(layer) ? tidy({ ...layer, x: layer.x + moved.x, y: layer.y + moved.y }, to) : layer,
+    isArt(layer) ? tidy({ ...layer, x: layer.x + moved.x, y: layer.y + moved.y }, to) : layer,
   );
 }
 
@@ -184,7 +204,7 @@ export function copies(place: Place, ids: Ids, from: Size, to: Size): Layer[] {
 export function refit(place: Place, from: Size, to: Size): Place {
   const factor = Math.min(1, to.width / from.width, to.height / from.height);
   const layers = changeLayers(place.layers, (layer) =>
-    isImage(layer)
+    isArt(layer)
       ? tidy(
           {
             ...layer,

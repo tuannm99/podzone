@@ -35,6 +35,8 @@ sequenceDiagram
 
 ## Notes
 
+- `podzone-guest-sessions` allows one address 6 calls in an hour
+  (`POST /api/design/v1/guest-sessions`, PZEP-0028).
 - `jwt-auth` in APISIX is seeded as an edge-level example route and consumer.
 - Application JWT validation still happens inside services today.
 - When APISIX becomes the main production edge, move route/plugin seed into:

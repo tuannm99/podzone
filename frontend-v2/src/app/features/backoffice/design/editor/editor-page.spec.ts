@@ -166,6 +166,33 @@ describe('design editor', () => {
     await saved(1);
   });
 
+  it('changes pixels with settings that can be undone', async () => {
+    await open();
+    await page.click('moon.png');
+    await page.click('Add an ellipse');
+    await page.enter('Hue', '90');
+    await page.enter('Left (%)', '50');
+    const front = (await saved(1)).document.places['front'];
+    expect(front.layers).toHaveLength(1);
+    const [layer] = front.layers;
+    // The cropped half is not printed, so the picture has as many pixels for each millimeter.
+    expect(layer).toMatchObject({ x: 225, width: 150, height: 300, crop: { left: 0.5, right: 0 } });
+    expect(layer).toMatchObject({
+      mask: [{ op: 'only', kind: 'ellipse', area: { x: 0.1, y: 0.1, width: 0.8, height: 0.8 } }],
+      adjust: { hue: 90, brightness: 0 },
+    });
+    expect(page.text()).toContain('254 DPI');
+
+    await page.click('Show the whole picture');
+    await page.click('Remove the mask');
+    await page.click('Original colors');
+    const [plain] = (await saved(2)).document.places['front'].layers;
+    expect(plain).not.toHaveProperty('crop');
+    expect(plain).not.toHaveProperty('mask');
+    expect(plain).not.toHaveProperty('adjust');
+    expect(plain).toMatchObject({ x: 150, width: 300 });
+  });
+
   it('never overwrites what somebody else saved', async () => {
     await open();
     await page.click('moon.png');

@@ -13,8 +13,10 @@ Keeps what people draw and upload, before it is put on a product.
 - Uploaded files: upload, check, preview, list.
 - One draft for each product: a [document](./document.md) with layers for each print place.
 - Publishing a draft: checking it and handing one picture for each side to the Mockup service.
+- Guest sessions: a signed token for visitors without an account. It opens the two template calls of
+  Mockup and nothing else. What a guest draws stays in the browser.
 
-Guest sessions, text, shapes and masks follow in later slices of PZEP-0028.
+Text, shapes and masks follow in later slices of PZEP-0028.
 
 ## Non-Responsibilities
 
@@ -110,11 +112,24 @@ Docker dev allows every origin.
 
 ## Config
 
-`design.*`: `max_waiting_checks`, `auth`, `iam`, `mockup`, and `storage` as for
+`design.guest_secret` signs guest sessions and must be the same in `mockup.guest_secret`. It needs 32
+characters and must not be the secret of user tokens. Without it nobody can try the editor.
+`design.guest_minutes` is the time of a session, 30 by default.
+
+Other settings in `design.*`: `max_waiting_checks`, `auth`, `iam`, `mockup`, and `storage` as for
 [Mockup](../mockup/README.md#config). `mockup_bucket` and `sql.mockup` are only for
 `move-designs`.
 
+## Guests
+
+- The gateway allows 6 new sessions in an hour for one address (route `podzone-guest-sessions` of
+  APISIX). The service has no limit of its own, so its other ways in must not be public.
+- APISIX counts by `remote_addr`. Behind another proxy it must be told the real address of the client,
+  or all visitors share one limit.
+
 ## Agent Rules
+
+- Only `ListTemplates` and `GetTemplate` of Mockup may accept a guest. A test there covers every call.
 
 - Do not import `internal/mockup`, and do not let Mockup call this service.
 - Never change a checked file. Mockup copies it at any time.

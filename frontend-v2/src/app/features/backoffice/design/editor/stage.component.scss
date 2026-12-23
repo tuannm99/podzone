@@ -25,6 +25,10 @@
   }
 }
 
+.stage--draw {
+  cursor: crosshair;
+}
+
 .stage__layer {
   position: absolute;
   inset: 0;
@@ -124,4 +128,38 @@ svg.stage__layer {
   padding: 0.5rem;
   background-color: var(--mat-sys-surface);
   text-align: center;
+}
+
+.stage__whole {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.stage__whole-frame {
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+
+.stage__line {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.stage__lasso {
+  fill: color-mix(in srgb, var(--mat-sys-primary) 15%, transparent);
+  stroke-dasharray: 5 3;
+  pointer-events: none;
+}
+
+// Dark on light and light on dark, so that it is seen on every design.
+.stage__cursor {
+  stroke: #000;
+  pointer-events: none;
+}
+
+.stage__cursor--back {
+  stroke: #fff;
+  stroke-width: 3;
 }

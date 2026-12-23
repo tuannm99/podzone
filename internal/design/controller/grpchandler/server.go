@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/tuannm99/podzone/pkg/collection/pbcollection"
 
@@ -12,6 +13,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/tuannm99/podzone/internal/design/application"
+	"github.com/tuannm99/podzone/internal/design/config"
 	"github.com/tuannm99/podzone/internal/design/domain"
 	pbdesignv1 "github.com/tuannm99/podzone/pkg/api/proto/design/v1"
 	"github.com/tuannm99/podzone/pkg/collection"
@@ -29,6 +31,8 @@ type Server struct {
 	usecase application.Usecase
 	authz   pdstoreauth.Authorizer
 	objects domain.ObjectStore
+	guests  *pdstoreauth.Guests
+	cfg     config.Config
 	logger  pdlog.Logger
 }
 
@@ -36,9 +40,28 @@ func NewServer(
 	usecase application.Usecase,
 	authz pdstoreauth.Authorizer,
 	objects domain.ObjectStore,
+	guests *pdstoreauth.Guests,
+	cfg config.Config,
 	logger pdlog.Logger,
 ) *Server {
-	return &Server{usecase: usecase, authz: authz, objects: objects, logger: logger}
+	return &Server{usecase: usecase, authz: authz, objects: objects, guests: guests, cfg: cfg, logger: logger}
+}
+
+// CreateGuestSession needs no permission. The gateway limits how often an address may ask.
+func (s *Server) CreateGuestSession(
+	context.Context,
+	*pbdesignv1.CreateGuestSessionRequest,
+) (*pbdesignv1.GuestSession, error) {
+	if s.guests == nil {
+		return nil, status.Error(codes.FailedPrecondition, "trying the editor without an account is switched off")
+	}
+	lifetime := time.Duration(s.cfg.GuestMinutes) * time.Minute
+	token, err := s.guests.Issue(time.Now(), lifetime)
+	if err != nil {
+		return nil, s.statusOf(err)
+	}
+	s.logger.Info("guest session started")
+	return &pbdesignv1.GuestSession{Token: token, LifetimeSeconds: int32(lifetime.Seconds())}, nil
 }
 
 type scoped interface {

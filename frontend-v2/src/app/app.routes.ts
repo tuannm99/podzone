@@ -40,6 +40,12 @@ export const routes: Routes = [
   { path: 'verify-email', component: VerifyEmailPage },
   // Google sign-in returns here with a one-time code or an error — see PZEP-0022.
   { path: 'auth/google/callback', component: GoogleCallbackPage },
+  // Visitors without an account try the design editor — see PZEP-0028.
+  {
+    path: 'design',
+    loadChildren: () =>
+      import('./features/backoffice/design/trial/trial.routes').then((file) => file.trialRoutes),
+  },
   { path: '', component: AdminHomePage, canActivate: [authGuard] },
   {
     path: 't/:tenantId/stores',

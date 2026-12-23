@@ -11,9 +11,11 @@ import (
 )
 
 type Config struct {
-	Auth    pdstoreauth.RPCConfig `mapstructure:"auth"`
-	IAM     pdstoreauth.RPCConfig `mapstructure:"iam"`
-	Storage pds3.Config           `mapstructure:"storage"`
+	Auth pdstoreauth.RPCConfig `mapstructure:"auth"`
+	IAM  pdstoreauth.RPCConfig `mapstructure:"iam"`
+	// GuestSecret is that of the Design service. Guests may read templates with it.
+	GuestSecret string      `mapstructure:"guest_secret"`
+	Storage     pds3.Config `mapstructure:"storage"`
 	// DesignBucket belongs to the Design service and is in the same storage. We only read it.
 	DesignBucket string `mapstructure:"design_bucket"`
 	// Below WarnDPI the editor warns, below MinDPI a revision cannot be approved.

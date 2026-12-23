@@ -90,6 +90,19 @@
     </button>
   </div>
 }
+@if (editor.single(); as art) {
+  @if (art.type === 'text') {
+    <app-text-section [layer]="art" [disabled]="fixed()" />
+  } @else if (art.type === 'shape') {
+    <app-shape-section [layer]="art" [disabled]="fixed()" />
+  } @else if (art.type === 'image') {
+    <app-crop-section [layer]="art" [disabled]="fixed()" />
+  }
+  <app-mask-section [layer]="art" [disabled]="fixed()" />
+  <app-adjust-section [layer]="art" [disabled]="fixed()" />
+  <app-effects-section [layer]="art" [disabled]="fixed()" />
+  <app-pattern-section [layer]="art" [disabled]="fixed()" />
+}
 @if (first(); as layer) {
   @let percent = round(layer.opacity * 100);
   <div class="properties__fields">
@@ -151,7 +164,7 @@
   }
   @if (quality(); as print) {
     @if (print.coverage === 'outside') {
-      <p class="page__error" role="status">This picture is outside the print area.</p>
+      <p class="page__error" role="status">This layer is outside the print area.</p>
     } @else if (print.coverage === 'cut') {
       <p class="page__note" role="status">What is outside the print area will not be printed.</p>
     }
@@ -164,7 +177,7 @@
       <p class="page__note" role="status">
         {{ print.dpi }} DPI. The print may look soft; {{ editor.warnDpi() }} DPI or more is better.
       </p>
-    } @else {
+    } @else if (print.dpi < Infinity) {
       <p class="page__note">{{ print.dpi }} DPI. Good for printing.</p>
     }
   }

@@ -15,6 +15,10 @@ type Config struct {
 	IAM     pdstoreauth.RPCConfig `mapstructure:"iam"`
 	Mockup  pdstoreauth.RPCConfig `mapstructure:"mockup"`
 	Storage pds3.Config           `mapstructure:"storage"`
+	// GuestSecret signs the sessions of guests. Without it there are none. The Mockup service has the
+	// same one.
+	GuestSecret  string `mapstructure:"guest_secret"`
+	GuestMinutes int    `mapstructure:"guest_minutes"`
 	// MaxWaitingChecks is for each workspace.
 	MaxWaitingChecks int `mapstructure:"max_waiting_checks"`
 	// MockupBucket held the designs before this service existed. Only `move-designs` uses it.
@@ -26,6 +30,7 @@ func NewConfigFromKoanf(k *koanf.Koanf) (Config, error) {
 		Auth:             pdstoreauth.RPCConfig{GRPCHost: "localhost", GRPCPort: "50051"},
 		IAM:              pdstoreauth.RPCConfig{GRPCHost: "localhost", GRPCPort: "50053"},
 		Mockup:           pdstoreauth.RPCConfig{GRPCHost: "localhost", GRPCPort: "50055"},
+		GuestMinutes:     30,
 		MaxWaitingChecks: 200,
 	}
 	if k == nil {
@@ -37,8 +42,8 @@ func NewConfigFromKoanf(k *koanf.Koanf) (Config, error) {
 	if err := cfg.Storage.Validate(); err != nil {
 		return cfg, fmt.Errorf("invalid config: design.%w", err)
 	}
-	if cfg.MaxWaitingChecks <= 0 {
-		return cfg, errors.New("invalid config: design needs max_waiting_checks > 0")
+	if cfg.MaxWaitingChecks <= 0 || cfg.GuestMinutes <= 0 {
+		return cfg, errors.New("invalid config: design needs max_waiting_checks > 0 and guest_minutes > 0")
 	}
 	return cfg, nil
 }

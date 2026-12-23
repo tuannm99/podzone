@@ -9,13 +9,15 @@ import {
 } from '../../../shared/services/collection-types';
 import type { StoreScope } from '../store-scope';
 import { answerOf, scopeParams } from './answer';
+import { DraftChangedError } from './editor/editor-home';
 import type { Design, DesignPage, Draft } from './mockup.types';
 
 const CHECK_MS = 700;
 
 const BASE = `${environment.apiBaseUrl}/design/v1`;
 
-const send = <T>(request: Observable<T>) => answerOf(request, 'The design service did not answer.');
+const send = <T>(request: Observable<T>) =>
+  answerOf(request, 'Designs cannot be reached right now. Try again in a moment.');
 
 // The Design service (ADR-0010). Every method throws an Error with a message to show.
 @Injectable({ providedIn: 'root' })
@@ -99,8 +101,6 @@ export class DesignApiService {
     return revisionId;
   }
 }
-
-export class DraftChangedError extends Error {}
 
 const draftUrl = (productId: string) => `${BASE}/drafts/${encodeURIComponent(productId)}`;
 

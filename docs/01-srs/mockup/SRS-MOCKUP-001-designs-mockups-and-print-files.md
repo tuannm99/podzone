@@ -8,14 +8,16 @@ and print files itself.
 - A design is a PNG with sRGB color, at most 50 MB and 100 million pixels. Any other
   file is refused with the reason.
 - A side of a product template is a place for a print, such as the front or a sleeve. It has
-  layers: designs that are placed in millimeters, with an order, an opacity and a blend mode,
-  alone or in groups. The print area cuts what extends past it. Two sides that share a part of
-  the product cannot both have a design.
+  layers: designs, texts, shapes and brush strokes that are placed in millimeters, with an order,
+  an opacity and a blend mode, alone or in groups. The print area cuts what extends past it. Two
+  sides that share a part of the product cannot both have a design.
+- A layer can be cropped, masked, erased, recolored, given effects and repeated as a pattern. The
+  uploaded file never changes, and each of these can be taken back later.
 - The layers of a product are its draft. It is saved while a person works. Every step can be
   undone until the editor is closed. Nobody overwrites the changes of another person without
   being asked.
 - Generating images makes a revision of the draft, which never changes.
-- The print file shows exactly what the editor shows for the side. Every design in it must have
+- The print file shows exactly what the editor shows for the side. Every picture in it must have
   the minimum resolution, also below others.
 - The mockup and the print file come from the same picture. A print file has the
   exact size of the print area at 300 DPI and a transparent background.
@@ -30,6 +32,9 @@ and print files itself.
 - An order line keeps the revision that was approved when the order was placed.
 - A product without an approved design can be ordered. Its lines have no print file.
 - A template cannot be imported without the source and license of its photos.
+- A visitor without an account can use the editor for a limited time (30 minutes), with small
+  previews that carry a mark and without print files. Their pictures and their design stay in
+  their browser, for a day after that time. A store of theirs can take the design over as a draft.
 - A workspace cannot reach designs, revisions or files of another one.
 
 Linked docs:

@@ -66,6 +66,19 @@
     >
       <mat-icon>pan_tool</mat-icon>
     </button>
+    @for (item of tools; track item.tool) {
+      <button
+        type="button"
+        class="icon-button"
+        [attr.aria-label]="item.label"
+        [title]="item.hint"
+        [attr.aria-pressed]="stage().tool() === item.tool"
+        [disabled]="editor.readOnly()"
+        (click)="stage().tool.set(item.tool)"
+      >
+        <mat-icon>{{ item.icon }}</mat-icon>
+      </button>
+    }
     <button
       type="button"
       class="icon-button"
@@ -116,3 +129,162 @@
     </button>
   </div>
 </div>
+<!-- Always there, so that the design does not jump when a tool is chosen. -->
+@switch (stage().tool()) {
+  @case ('move') {
+    <div class="toolbar toolbar__options">
+      <span>Click selects, Shift adds, a double click goes into a group or a text.</span>
+    </div>
+  }
+  @case ('hand') {
+    <div class="toolbar toolbar__options"><span>Drag to look around.</span></div>
+  }
+  @case ('text') {
+    <div class="toolbar toolbar__options">
+      <span>Click on the product where the text should be, or</span>
+      <button type="button" class="page__toggle" (click)="addText()">Add it in the middle</button>
+    </div>
+  }
+  @case ('shape') {
+    <div class="toolbar toolbar__options">
+      <label class="toolbar__select">
+        Shape
+        <select #kinds class="page__control" (change)="stage().shapeKind.set($any(kinds.value))">
+          @for (kind of shapes; track kind) {
+            <option [value]="kind" [selected]="kind === stage().shapeKind()">{{ kind }}</option>
+          }
+        </select>
+      </label>
+      <span>Drag on the product, or</span>
+      <button type="button" class="page__toggle" (click)="addShape()">Add it in the middle</button>
+    </div>
+  }
+  @case ('crop') {
+    <div class="toolbar toolbar__options">
+      <span>
+        @if (editor.single()?.type === 'image') {
+          Drag the edges of the picture. The rest is hidden and can come back.
+        } @else {
+          Click on a picture to crop it.
+        }
+      </span>
+    </div>
+  }
+  @case ('brush') {
+    <div class="toolbar toolbar__options">
+      <ng-container [ngTemplateOutlet]="lineOptions" />
+      <label class="toolbar__select">
+        Opacity (%)
+        <input
+          #opacity
+          class="page__control toolbar__number"
+          type="number"
+          min="1"
+          max="100"
+          [value]="Math.round(pixels.opacity() * 100)"
+          (change)="set(pixels.opacity, opacity, 100)"
+        />
+      </label>
+      <app-color-field
+        class="toolbar__color"
+        label="Color of the brush"
+        [color]="pixels.brushColor()"
+        (picked)="pixels.color.set($event.color)"
+      />
+    </div>
+  }
+  @case ('eraser') {
+    <div class="toolbar toolbar__options">
+      <ng-container [ngTemplateOutlet]="lineOptions" />
+      <label class="toolbar__select">
+        <input
+          #restore
+          type="checkbox"
+          [checked]="pixels.restore()"
+          (change)="pixels.restore.set(restore.checked)"
+        />
+        Bring back (Alt)
+      </label>
+    </div>
+  }
+  @case ('wand') {
+    <div class="toolbar toolbar__options">
+      <label class="toolbar__select">
+        Tolerance
+        <input
+          #tolerance
+          class="page__control toolbar__number"
+          type="number"
+          min="0"
+          max="100"
+          [value]="pixels.tolerance()"
+          (change)="set(pixels.tolerance, tolerance)"
+        />
+      </label>
+      <label class="toolbar__select">
+        <input
+          #everywhere
+          type="checkbox"
+          [checked]="pixels.everywhere()"
+          (change)="pixels.everywhere.set(everywhere.checked)"
+        />
+        Everywhere
+      </label>
+      <button type="button" class="page__toggle" (click)="pixels.removeBackground()">
+        Remove background
+      </button>
+      <span>Click on a color of a picture to take it away. Alt brings it back.</span>
+    </div>
+  }
+  @case ('mask') {
+    <div class="toolbar toolbar__options">
+      <label class="toolbar__select">
+        With
+        <select #kind class="page__control" (change)="pixels.maskKind.set($any(kind.value))">
+          @for (item of maskKinds; track item) {
+            <option [value]="item" [selected]="item === pixels.maskKind()">{{ item }}</option>
+          }
+        </select>
+      </label>
+      <label class="toolbar__select">
+        Do
+        <select #op class="page__control" (change)="pixels.maskOp.set($any(op.value))">
+          @for (item of maskOps; track item.op) {
+            <option [value]="item.op" [selected]="item.op === pixels.maskOp()">
+              {{ item.label }}
+            </option>
+          }
+        </select>
+      </label>
+      <span>Drag over the selected layer.</span>
+    </div>
+  }
+}
+<ng-template #lineOptions>
+  <label class="toolbar__select">
+    Size (mm)
+    <input
+      #size
+      class="page__control toolbar__number"
+      type="number"
+      min="0.5"
+      max="200"
+      step="0.5"
+      title="[ and ] make it smaller and larger"
+      [value]="pixels.size()"
+      (change)="set(pixels.size, size)"
+    />
+  </label>
+  <label class="toolbar__select">
+    Hardness (%)
+    <input
+      #hardness
+      class="page__control toolbar__number"
+      type="number"
+      min="0"
+      max="100"
+      [value]="Math.round(pixels.hardness() * 100)"
+      (change)="set(pixels.hardness, hardness, 100)"
+    />
+  </label>
+</ng-template>

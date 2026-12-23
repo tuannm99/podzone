@@ -19,6 +19,7 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
+	DesignService_CreateGuestSession_FullMethodName   = "/design.DesignService/CreateGuestSession"
 	DesignService_CreateDesignUpload_FullMethodName   = "/design.DesignService/CreateDesignUpload"
 	DesignService_CompleteDesignUpload_FullMethodName = "/design.DesignService/CompleteDesignUpload"
 	DesignService_ListDesigns_FullMethodName          = "/design.DesignService/ListDesigns"
@@ -35,6 +36,9 @@ const (
 // DesignService keeps what people draw and upload, before it is put on a product.
 // See docs/08-adr/ADR-0010-design-service-and-guest-sessions.md. URLs in its answers expire.
 type DesignServiceClient interface {
+	// Lets a visitor without an account use the editor for a while. The token only opens the
+	// templates of MockupService. The gateway limits how often one address may ask.
+	CreateGuestSession(ctx context.Context, in *CreateGuestSessionRequest, opts ...grpc.CallOption) (*GuestSession, error)
 	CreateDesignUpload(ctx context.Context, in *CreateDesignUploadRequest, opts ...grpc.CallOption) (*CreateDesignUploadResponse, error)
 	CompleteDesignUpload(ctx context.Context, in *CompleteDesignUploadRequest, opts ...grpc.CallOption) (*Design, error)
 	ListDesigns(ctx context.Context, in *ListDesignsRequest, opts ...grpc.CallOption) (*ListDesignsResponse, error)
@@ -54,6 +58,16 @@ type designServiceClient struct {
 
 func NewDesignServiceClient(cc grpc.ClientConnInterface) DesignServiceClient {
 	return &designServiceClient{cc}
+}
+
+func (c *designServiceClient) CreateGuestSession(ctx context.Context, in *CreateGuestSessionRequest, opts ...grpc.CallOption) (*GuestSession, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GuestSession)
+	err := c.cc.Invoke(ctx, DesignService_CreateGuestSession_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *designServiceClient) CreateDesignUpload(ctx context.Context, in *CreateDesignUploadRequest, opts ...grpc.CallOption) (*CreateDesignUploadResponse, error) {
@@ -133,6 +147,9 @@ func (c *designServiceClient) PublishDraft(ctx context.Context, in *PublishDraft
 // DesignService keeps what people draw and upload, before it is put on a product.
 // See docs/08-adr/ADR-0010-design-service-and-guest-sessions.md. URLs in its answers expire.
 type DesignServiceServer interface {
+	// Lets a visitor without an account use the editor for a while. The token only opens the
+	// templates of MockupService. The gateway limits how often one address may ask.
+	CreateGuestSession(context.Context, *CreateGuestSessionRequest) (*GuestSession, error)
 	CreateDesignUpload(context.Context, *CreateDesignUploadRequest) (*CreateDesignUploadResponse, error)
 	CompleteDesignUpload(context.Context, *CompleteDesignUploadRequest) (*Design, error)
 	ListDesigns(context.Context, *ListDesignsRequest) (*ListDesignsResponse, error)
@@ -154,6 +171,9 @@ type DesignServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedDesignServiceServer struct{}
 
+func (UnimplementedDesignServiceServer) CreateGuestSession(context.Context, *CreateGuestSessionRequest) (*GuestSession, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CreateGuestSession not implemented")
+}
 func (UnimplementedDesignServiceServer) CreateDesignUpload(context.Context, *CreateDesignUploadRequest) (*CreateDesignUploadResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method CreateDesignUpload not implemented")
 }
@@ -194,6 +214,24 @@ func RegisterDesignServiceServer(s grpc.ServiceRegistrar, srv DesignServiceServe
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&DesignService_ServiceDesc, srv)
+}
+
+func _DesignService_CreateGuestSession_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateGuestSessionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DesignServiceServer).CreateGuestSession(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DesignService_CreateGuestSession_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DesignServiceServer).CreateGuestSession(ctx, req.(*CreateGuestSessionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _DesignService_CreateDesignUpload_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -329,6 +367,10 @@ var DesignService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "design.DesignService",
 	HandlerType: (*DesignServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "CreateGuestSession",
+			Handler:    _DesignService_CreateGuestSession_Handler,
+		},
 		{
 			MethodName: "CreateDesignUpload",
 			Handler:    _DesignService_CreateDesignUpload_Handler,

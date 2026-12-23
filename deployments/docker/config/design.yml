@@ -16,6 +16,9 @@ sql:
 
 design:
   max_waiting_checks: 200
+  # Visitors can try the editor. Mockup needs the same secret.
+  guest_secret: 'dev-guest-secret-that-is-long-enough'
+  guest_minutes: 30
   auth:
     jwt_secret: 'dev-secret'
     jwt_key: ''

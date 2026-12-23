@@ -8,7 +8,7 @@ request names `tenant_id` and `store_id`.
 
 | RPC | REST | Permission |
 |---|---|---|
-| `ListTemplates`, `GetTemplate` | `GET /templates`, `/templates/{id}` | signed in |
+| `ListTemplates`, `GetTemplate` | `GET /templates`, `/templates/{id}` | signed in, or a guest of the [Design service](../design/README.md#guests) |
 | `CreateRevision` | none, gRPC only, for the [Design service](../design/api-design.md) | `store_config:update` |
 | `ListRevisions`, `GetRevision` | `GET /revisions`, `/revisions/{id}` | `store_config:read` |
 | `RenderRevision` | `POST /revisions/{id}:render` | `store_config:update` |

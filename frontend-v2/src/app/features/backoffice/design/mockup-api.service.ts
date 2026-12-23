@@ -9,7 +9,8 @@ import type { PrintFile, Revision, Template, TemplateCatalog } from './mockup.ty
 
 const BASE = `${environment.apiBaseUrl}/mockup/v1`;
 
-const send = <T>(request: Observable<T>) => answerOf(request, 'The mockup service did not answer.');
+const send = <T>(request: Observable<T>) =>
+  answerOf(request, 'Mockups cannot be reached right now. Try again in a moment.');
 
 // The Mockup service (PZEP-0026): products, and the images of what was put on them.
 // Every method throws an Error with a message to show.

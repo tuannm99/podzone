@@ -48,3 +48,20 @@
     color: var(--mat-sys-on-secondary-container);
   }
 }
+
+.toolbar__options {
+  box-sizing: border-box;
+  min-height: 3.25rem;
+  color: var(--mat-sys-on-surface-variant);
+  white-space: nowrap;
+}
+
+.toolbar__number {
+  width: 4.5rem;
+}
+
+.toolbar__color {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+}

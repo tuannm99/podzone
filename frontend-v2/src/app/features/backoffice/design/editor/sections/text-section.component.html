@@ -1,0 +1,126 @@
+@let text = layer().text;
+<fieldset class="section">
+  <legend class="section__title">Text</legend>
+  <textarea
+    #content
+    class="page__control section__text"
+    aria-label="Text"
+    [attr.maxlength]="maxText"
+    [value]="text.content"
+    [disabled]="disabled()"
+    (input)="typed(content)"
+    (blur)="left(content)"
+  ></textarea>
+  <div class="section__row">
+    <label class="page__field section__two">
+      Font
+      <select
+        #family
+        class="page__control"
+        [disabled]="disabled()"
+        (change)="setFont(family.value)"
+      >
+        @for (item of fonts; track item.id) {
+          <option [value]="item.id" [selected]="item.id === text.font">{{ item.name }}</option>
+        }
+      </select>
+    </label>
+    <app-number-field
+      label="Size (pt)"
+      [min]="1"
+      [max]="5000"
+      [value]="size()"
+      [disabled]="disabled()"
+      (changed)="setSize($event.value)"
+    />
+    @if (font().weights.length > 1) {
+      <label class="page__field section__two">
+        Weight
+        <select
+          #weight
+          class="page__control"
+          [disabled]="disabled()"
+          (change)="set('Weight', { weight: +weight.value })"
+        >
+          @for (item of font().weights; track item) {
+            <option [value]="item" [selected]="item === text.weight">{{ weights[item] }}</option>
+          }
+        </select>
+      </label>
+    }
+    @if (font().italic) {
+      <button
+        type="button"
+        class="icon-button"
+        aria-label="Italic"
+        title="Italic"
+        [attr.aria-pressed]="text.italic"
+        [disabled]="disabled()"
+        (click)="set('Italic', { italic: !text.italic })"
+      >
+        <mat-icon>format_italic</mat-icon>
+      </button>
+    }
+  </div>
+  <div class="section__tools" role="group" aria-label="Alignment of the lines">
+    @for (item of alignments; track item.align) {
+      <button
+        type="button"
+        class="icon-button"
+        [attr.aria-label]="item.label"
+        [title]="item.label"
+        [attr.aria-pressed]="text.align === item.align"
+        [disabled]="disabled()"
+        (click)="set('Align the lines', { align: item.align })"
+      >
+        <mat-icon>{{ item.icon }}</mat-icon>
+      </button>
+    }
+  </div>
+  <div class="section__row">
+    <app-number-field
+      label="Spacing (%)"
+      [min]="-20"
+      [max]="200"
+      [value]="text.letterSpacing * 100"
+      [disabled]="disabled()"
+      (changed)="set('Letter spacing', { letterSpacing: $event.value / 100 })"
+    />
+    <app-number-field
+      label="Line height"
+      [min]="0.5"
+      [max]="3"
+      [step]="0.05"
+      [value]="text.lineHeight"
+      [disabled]="disabled()"
+      (changed)="set('Line height', { lineHeight: $event.value })"
+    />
+  </div>
+  <app-number-field
+    label="Arc (°)"
+    [min]="-maxArc"
+    [max]="maxArc"
+    [slider]="true"
+    [value]="text.arc"
+    [disabled]="disabled()"
+    (changed)="set('Arc', { arc: $event.value }, $event.merge)"
+  />
+  <app-fill-field
+    label="Color of the text"
+    [fill]="text.fill"
+    [disabled]="disabled()"
+    (changed)="$event.fill && set('Color', { fill: $event.fill }, $event.merge)"
+  />
+  <app-line-field
+    label="Outline"
+    unit="% of the size"
+    [line]="text.outline"
+    [initial]="outline"
+    [factor]="100"
+    [smallest]="0.5"
+    [step]="0.5"
+    [max]="50"
+    [disabled]="disabled()"
+    (changed)="set('Outline', { outline: $event.line }, $event.merge)"
+  />
+</fieldset>

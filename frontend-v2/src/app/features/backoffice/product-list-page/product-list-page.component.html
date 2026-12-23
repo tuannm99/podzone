@@ -14,6 +14,7 @@
     </div>
 
     @if (products.scope(); as scope) {
+      <app-trial-offer [scope]="scope" />
       <div class="page__controls">
         <app-collection-toolbar
           [search]="products.query().search || ''"

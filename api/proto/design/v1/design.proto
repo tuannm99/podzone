@@ -11,6 +11,15 @@ import "common/v1/common.proto";
 // DesignService keeps what people draw and upload, before it is put on a product.
 // See docs/08-adr/ADR-0010-design-service-and-guest-sessions.md. URLs in its answers expire.
 service DesignService {
+  // Lets a visitor without an account use the editor for a while. The token only opens the
+  // templates of MockupService. The gateway limits how often one address may ask.
+  rpc CreateGuestSession(CreateGuestSessionRequest) returns (GuestSession) {
+    option (google.api.http) = {
+      post: "/design/v1/guest-sessions"
+      body: "*"
+    };
+  }
+
   rpc CreateDesignUpload(CreateDesignUploadRequest) returns (CreateDesignUploadResponse) {
     option (google.api.http) = {
       post: "/design/v1/designs"
@@ -60,6 +69,13 @@ service DesignService {
       body: "*"
     };
   }
+}
+
+message CreateGuestSessionRequest {}
+
+message GuestSession {
+  string token = 1;
+  int32 lifetime_seconds = 2;
 }
 
 message Design {
