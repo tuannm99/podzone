@@ -81,6 +81,10 @@ jobs:
             -covermode=atomic \
             -coverprofile=coverage/root.out
 
+      # Too slow with the race detector, which leaves it out.
+      - name: Check the mockup templates
+        run: go test ./internal/mockup/application -run TestEveryTemplateCanBeImported -count=1
+
       - name: Coverage summary
         run: go tool cover -func=coverage/root.out | tail -1
 

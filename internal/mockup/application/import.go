@@ -14,8 +14,11 @@ import (
 	"math"
 	"os"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	"github.com/tuannm99/podzone/internal/mockup/domain"
 	"github.com/tuannm99/podzone/internal/mockup/render"
@@ -155,12 +158,13 @@ func readTemplate(root *os.Root) (*domain.Template, []templateFile, error) {
 		Source:      strings.TrimSpace(manifest.Source),
 		License:     strings.TrimSpace(manifest.License),
 	}
+	layers, err := readLayers(root, manifest.Views)
+	if err != nil {
+		return nil, nil, err
+	}
 	var files []templateFile
 	add := func(name string, asMask bool) (string, error) {
-		file, err := readLayer(root, name, asMask)
-		if err != nil {
-			return "", fmt.Errorf("%s: %w", name, err)
-		}
+		file := layers[layerFile{name, asMask}]
 		sum := sha256.Sum256(file.data)
 		file.key = "templates/" + manifest.Key + "/" + hex.EncodeToString(sum[:])
 		files = append(files, *file)
@@ -251,6 +255,50 @@ func readFile(root *os.Root, name string, limit int64) ([]byte, error) {
 	return data, nil
 }
 
+type layerFile struct {
+	name string
+	mask bool
+}
+
+// readLayers reads the files of the views on several processors, since a template can have a
+// hundred photos. It stops at the first file that is wrong.
+func readLayers(root *os.Root, views []ManifestView) (map[layerFile]*templateFile, error) {
+	layers := map[layerFile]*templateFile{}
+	for _, view := range views {
+		// The first pass only asks for the names.
+		_, _ = view.read(func(name string, asMask bool) (string, error) {
+			layers[layerFile{name, asMask}] = &templateFile{}
+			return "", nil
+		})
+	}
+	var (
+		readers sync.WaitGroup
+		failure atomic.Pointer[error]
+		free    = make(chan struct{}, runtime.GOMAXPROCS(0))
+	)
+	for layer, target := range layers {
+		free <- struct{}{}
+		if failure.Load() != nil {
+			break
+		}
+		readers.Go(func() {
+			defer func() { <-free }()
+			file, err := readLayer(root, layer.name, layer.mask)
+			if err != nil {
+				err = fmt.Errorf("%s: %w", layer.name, err)
+				failure.CompareAndSwap(nil, &err)
+				return
+			}
+			*target = *file
+		})
+	}
+	readers.Wait()
+	if err := failure.Load(); err != nil {
+		return nil, *err
+	}
+	return layers, nil
+}
+
 func readLayer(root *os.Root, name string, asMask bool) (*templateFile, error) {
 	data, err := readFile(root, name, maxLayerBytes)
 	if err != nil {
@@ -283,6 +331,15 @@ func readLayer(root *os.Root, name string, asMask bool) (*templateFile, error) {
 func alphaFromGray(mask image.Image) *image.NRGBA {
 	bounds := mask.Bounds()
 	out := image.NewNRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
+	if gray, ok := mask.(*image.Gray); ok {
+		for y := range bounds.Dy() {
+			row := out.Pix[y*out.Stride:]
+			for x, value := range gray.Pix[y*gray.Stride : y*gray.Stride+bounds.Dx()] {
+				row[4*x], row[4*x+1], row[4*x+2], row[4*x+3] = 255, 255, 255, value
+			}
+		}
+		return out
+	}
 	for y := range bounds.Dy() {
 		for x := range bounds.Dx() {
 			gray, _ := color.GrayModel.Convert(mask.At(bounds.Min.X+x, bounds.Min.Y+y)).(color.Gray)

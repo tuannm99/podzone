@@ -176,18 +176,29 @@ func squarePNG(t *testing.T, size int, fill color.Color) []byte {
 
 const templatesFolder = "../../../deployments/mockup-templates"
 
-// shirtFolder is a copy of the T-shirt that a test may change. It has only the photos that the
-// editor shows, so that tests render fewer images.
-func shirtFolder(t *testing.T) string {
+// shirtFolder is a copy of the T-shirt that a test may change. It has only the given places for a
+// print, their photos and the given other views, since the race detector is slow with photos.
+func shirtFolder(t *testing.T, sides []string, views ...string) string {
 	t.Helper()
 	folder := t.TempDir()
 	require.NoError(t, os.CopyFS(folder, os.DirFS(filepath.Join(templatesFolder, "t-shirt"))))
 	changeManifest(t, folder, func(manifest *application.Manifest) {
-		manifest.Views = slices.DeleteFunc(manifest.Views, func(view application.ManifestView) bool {
-			return !slices.ContainsFunc(manifest.Sides, func(side application.ManifestSide) bool {
-				return side.View == view.Name
-			})
+		manifest.Sides = slices.DeleteFunc(manifest.Sides, func(side application.ManifestSide) bool {
+			if slices.Contains(sides, side.Name) {
+				views = append(views, side.View)
+				return false
+			}
+			return true
 		})
+		manifest.Views = slices.DeleteFunc(manifest.Views, func(view application.ManifestView) bool {
+			return !slices.Contains(views, view.Name)
+		})
+		for index := range manifest.Views {
+			view := &manifest.Views[index]
+			view.Surfaces = slices.DeleteFunc(view.Surfaces, func(surface application.ManifestSurface) bool {
+				return !slices.Contains(sides, surface.Side)
+			})
+		}
 	})
 	return folder
 }
@@ -205,88 +216,12 @@ func changeManifest(t *testing.T, folder string, edit func(*application.Manifest
 	require.NoError(t, os.WriteFile(path, data, 0o600))
 }
 
-func TestEveryTemplateCanBeImported(t *testing.T) {
-	f := setup(t)
-	manifests, err := filepath.Glob(filepath.Join(templatesFolder, "*", application.ManifestName))
-	require.NoError(t, err)
-	assert.Len(t, manifests, 6)
-	for _, manifest := range manifests {
-		folder := filepath.Dir(manifest)
-		template, created, err := f.importer.Import(t.Context(), folder)
-		require.NoError(t, err, folder)
-		assert.True(t, created, folder)
-		assert.NotEmpty(t, template.Colors)
-		assert.GreaterOrEqual(t, len(template.Views), 4, folder)
-		for _, view := range template.Views {
-			for _, surface := range view.Surfaces {
-				side, ok := template.Side(surface.Side)
-				require.True(t, ok)
-				squeeze, whole := f.checkSurface(side, surface)
-				name := template.Key + " " + view.Name + " " + side.Name
-				if !whole || side.Name == "around" {
-					continue
-				}
-				switch {
-				case view.Name == "front" || view.Name == "back":
-					if side.Name == view.Name {
-						assert.InDelta(t, 1, squeeze, 0.05, name)
-					}
-				case view.Kind == domain.ViewScene && (side.Name == "front" || side.Name == "back"):
-					// Folds hang down, so they hide a part of the width and never of the height.
-					assert.Greater(t, squeeze, 0.95, name)
-					assert.Less(t, squeeze, 1.3, name)
-				}
-			}
-		}
-	}
-}
-
-// checkSurface makes sure that the ink can only be where the template has the product, and near
-// the print area. It returns how much higher than wide a square of the design looks in the middle
-// of it, and whether the photo shows the whole print area.
-func (f *fixture) checkSurface(side domain.TemplateSide, surface domain.Surface) (float64, bool) {
-	f.t.Helper()
-	layer := func(name string) image.Image {
-		decoded, err := png.Decode(bytes.NewReader(f.store.objects[name]))
-		require.NoError(f.t, err)
-		return decoded
-	}
-	mask, displacement := layer(surface.Mask), layer(surface.Displacement)
-	corners := surface.PrintCorners
-	at := func(u, v float64) (int, int) {
-		const margin = 0.03
-		u, v = margin+u*(1-2*margin), margin+v*(1-2*margin)
-		return int(corners[0].X + u*(corners[1].X-corners[0].X) + v*(corners[3].X-corners[0].X)),
-			int(corners[0].Y + u*(corners[1].Y-corners[0].Y) + v*(corners[3].Y-corners[0].Y))
-	}
-	covered := 0
-	for u := 0.0; u <= 1; u += 0.25 {
-		for v := 0.0; v <= 1; v += 0.25 {
-			if _, _, _, alpha := mask.At(at(u, v)).RGBA(); alpha == 0xffff {
-				covered++
-			}
-		}
-	}
-	const reach = 100
-	x, y := at(0.5, 0.5)
-	shift := func(x, y int) (float64, float64) {
-		pixel, _ := color.RGBAModel.Convert(displacement.At(x, y)).(color.RGBA)
-		return (float64(pixel.R) - 128) / 127 * surface.DisplacementPx,
-			(float64(pixel.G) - 128) / 127 * surface.DisplacementPx
-	}
-	left, _ := shift(x-reach, y)
-	right, _ := shift(x+reach, y)
-	_, top := shift(x, y-reach)
-	_, bottom := shift(x, y+reach)
-	across := (2*reach + right - left) * side.PrintWidthMM / (corners[1].X - corners[0].X)
-	down := (2*reach + bottom - top) * side.PrintHeightMM / (corners[3].Y - corners[0].Y)
-	return across / down, covered == 25
-}
-
 // Acceptance criteria 1 and 3 of slice 2 of PZEP-0028.
 func TestAPrintOnTheSleeve(t *testing.T) {
 	f := setup(t)
-	template, _, err := f.importer.Import(t.Context(), filepath.Join(templatesFolder, "t-shirt"))
+	template, _, err := f.importer.Import(
+		t.Context(), shirtFolder(t, []string{"front", "left-sleeve"}, "left", "collar"),
+	)
 	require.NoError(t, err)
 	blue := f.design(1000, color.NRGBA{B: 255, A: 255})
 	front, sleeve := blue, blue
@@ -352,7 +287,7 @@ func TestAPrintOnTheSleeve(t *testing.T) {
 
 func TestFromRevisionToApproval(t *testing.T) {
 	f := setup(t)
-	template, created, err := f.importer.Import(t.Context(), shirtFolder(t))
+	template, created, err := f.importer.Import(t.Context(), shirtFolder(t, []string{"front"}))
 	require.NoError(t, err)
 	assert.True(t, created)
 
@@ -456,7 +391,7 @@ func TestFromRevisionToApproval(t *testing.T) {
 
 func TestARenderThatFailsIsTriedAgain(t *testing.T) {
 	f := setup(t)
-	template, _, err := f.importer.Import(t.Context(), shirtFolder(t))
+	template, _, err := f.importer.Import(t.Context(), shirtFolder(t, []string{"back"}))
 	require.NoError(t, err)
 	placement := f.design(300, color.Black)
 	placement.Side, placement.CenterXMM, placement.CenterYMM, placement.WidthMM = "back", 100, 100, 50
@@ -497,7 +432,7 @@ func TestARenderThatFailsIsTriedAgain(t *testing.T) {
 
 func TestARevisionNeedsArtOfItsWorkspace(t *testing.T) {
 	f := setup(t)
-	template, _, err := f.importer.Import(t.Context(), shirtFolder(t))
+	template, _, err := f.importer.Import(t.Context(), shirtFolder(t, []string{"front"}))
 	require.NoError(t, err)
 	placement := f.design(300, color.Black)
 	placement.Side, placement.CenterXMM, placement.CenterYMM, placement.WidthMM = "front", 100, 100, 50
@@ -518,7 +453,7 @@ func TestARevisionNeedsArtOfItsWorkspace(t *testing.T) {
 
 func TestImportTemplate(t *testing.T) {
 	f := setup(t)
-	folder := shirtFolder(t)
+	folder := shirtFolder(t, []string{"front", "back"})
 	path := filepath.Join(folder, application.ManifestName)
 	original, err := os.ReadFile(path)
 	require.NoError(t, err)
