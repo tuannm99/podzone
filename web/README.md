@@ -5,7 +5,7 @@ The web app for the service on metap, see [ADR-0011](../docs/08-adr/ADR-0011-web
 ## Run
 
 Until `@metap/ui` and `@metap/platform-ui` are on npm, check out `metap-org/design-system` and `metap-org/platform-ui`
-next to this repository, on the branches of their pull requests 12 and 43 until those are merged. Then:
+next to this repository, on the branches of their pull requests 12 and 44 until those are merged. Then:
 
 ```bash
 (cd ../../design-system && pnpm install && pnpm build)
