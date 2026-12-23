@@ -7,8 +7,21 @@ import {
   useRecords,
   type ApiRecord,
 } from "@metap/platform-ui";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@metap/ui";
-import type { ReactNode } from "react";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@metap/ui";
+import { useState, type ReactNode } from "react";
+import { DesignImages } from "../designs/images";
 import { useText } from "../useText";
 import { formatMoney, type Amount } from "./money";
 
@@ -89,6 +102,8 @@ type Line = {
   quantity: number;
   unitPrice: Amount;
   discount: Amount;
+  /** The design that was approved when the order came in. */
+  revisionId?: string | null;
 };
 
 /** The lines of an order, or those of one fulfillment. */
@@ -111,6 +126,7 @@ export function Lines({ by, id, currency }: { by: string; id: string; currency: 
             <TableHead className="text-right">{fieldLabel("unitPrice", "Price")}</TableHead>
             <TableHead className="text-right">{fieldLabel("discount", "Discount")}</TableHead>
             <TableHead className="text-right">{text("sum")}</TableHead>
+            <TableHead>{text("design")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -129,11 +145,43 @@ export function Lines({ by, id, currency }: { by: string; id: string; currency: 
               <TableCell className="text-right">
                 {money(data.quantity * Number(data.unitPrice) - Number(data.discount))}
               </TableCell>
+              <TableCell>
+                <LineDesign line={data} />
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
     </div>
+  );
+}
+
+/** Opens what to print for a line. */
+function LineDesign({ line }: { line: Line }) {
+  const text = useText();
+  const [open, setOpen] = useState(false);
+  if (!line.revisionId) return <>—</>;
+  return (
+    <>
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        {text("printThis")}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent
+          aria-describedby={undefined}
+          className="max-h-[90vh] max-w-3xl overflow-y-auto"
+        >
+          <DialogHeader>
+            <DialogTitle>
+              {[line.title, line.color, line.size].filter(Boolean).join(" / ")}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="pt-2">
+            <DesignImages revision={line.revisionId} color={line.color} />
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

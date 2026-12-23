@@ -28,6 +28,8 @@ Before a commit: `pnpm format:check && pnpm lint && pnpm test && pnpm build`.
 - Texts are in `src/texts.ts`, in English and Vietnamese. Names of entities, fields and values are in `src/labels.ts`.
 - Products, stores and partners have the screens that `platform-ui` makes from metadata. Orders and fulfillments change
   through actions only, so they have pages of their own in `src/orders`.
+- The design editor is a project of its own in [`editor/`](../editor/README.md). `pnpm dev` passes `/editor` on to its
+  server, `EDITOR_URL`, or port 5181.
 - `/admin/*` and `/signup/*` are pages and API at the same time. A browser that asks for HTML gets the page.
 
 `VITE_BASE_DOMAIN` is the domain the addresses are under, `localhost` when not set. It is `TENANT_BASE_DOMAIN` of

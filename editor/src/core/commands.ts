@@ -16,9 +16,10 @@ import {
   type Layer,
   type Place,
   type Size,
-} from './document';
-import { apply, boundsOf, rotate, tidy, type Bounds, type Point } from './geometry';
-import { withPixels, type Crop } from './settings';
+} from "./document";
+import { t } from "../texts";
+import { apply, boundsOf, rotate, tidy, type Bounds, type Point } from "./geometry";
+import { withPixels, type Crop } from "./settings";
 
 type Ids = readonly string[];
 
@@ -89,11 +90,11 @@ export function turnBy(place: Place, ids: Ids, around: Point, degrees: number, a
 }
 
 // Mirrors the selection as a whole.
-export function flip(place: Place, ids: Ids, axis: 'x' | 'y', area: Size): Place {
+export function flip(place: Place, ids: Ids, axis: "x" | "y", area: Size): Place {
   const bounds = boundsOf(selectedArt(place.layers, ids));
   if (!bounds) return place;
   return changeArt(place, ids, area, (layer) =>
-    axis === 'x'
+    axis === "x"
       ? {
           ...layer,
           x: bounds.left + bounds.right - layer.x,
@@ -109,19 +110,19 @@ export function flip(place: Place, ids: Ids, axis: 'x' | 'y', area: Size): Place
   );
 }
 
-export type Edge = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom';
+export type Edge = "left" | "center" | "right" | "top" | "middle" | "bottom";
 
 const shiftTo = (edge: Edge, from: Bounds, to: Bounds): Point => {
   switch (edge) {
-    case 'left':
-    case 'right':
+    case "left":
+    case "right":
       return { x: to[edge] - from[edge], y: 0 };
-    case 'top':
-    case 'bottom':
+    case "top":
+    case "bottom":
       return { x: 0, y: to[edge] - from[edge] };
-    case 'center':
+    case "center":
       return { x: (to.left + to.right - from.left - from.right) / 2, y: 0 };
-    case 'middle':
+    case "middle":
       return { x: 0, y: (to.top + to.bottom - from.top - from.bottom) / 2 };
   }
 };
@@ -141,8 +142,8 @@ export function align(place: Place, ids: Ids, edge: Edge, area: Size): Place {
 }
 
 // Equal gaps between the layers. The outer two stay.
-export function distribute(place: Place, ids: Ids, axis: 'x' | 'y', area: Size): Place {
-  const [start, end] = axis === 'x' ? (['left', 'right'] as const) : (['top', 'bottom'] as const);
+export function distribute(place: Place, ids: Ids, axis: "x" | "y", area: Size): Place {
+  const [start, end] = axis === "x" ? (["left", "right"] as const) : (["top", "bottom"] as const);
   const items = selectedRoots(place.layers, ids)
     .map(({ id }) => ({ id, bounds: boundsOf(selectedArt(place.layers, [id])) }))
     .filter((item): item is { id: string; bounds: Bounds } => !!item.bounds)
@@ -156,13 +157,13 @@ export function distribute(place: Place, ids: Ids, axis: 'x' | 'y', area: Size):
   return items.reduce((changed, { id, bounds }) => {
     const by = at - bounds[start];
     at += length(bounds) + gap;
-    return moveBy(changed, [id], axis === 'x' ? { x: by, y: 0 } : { x: 0, y: by }, area);
+    return moveBy(changed, [id], axis === "x" ? { x: by, y: 0 } : { x: 0, y: by }, area);
   }, place);
 }
 
 // ---- The list of layers.
 
-export type Settings = Partial<Pick<Layer, 'name' | 'hidden' | 'locked' | 'opacity' | 'blend'>>;
+export type Settings = Partial<Pick<Layer, "name" | "hidden" | "locked" | "opacity" | "blend">>;
 
 export function change(place: Place, ids: Ids, settings: Settings): Place {
   return withLayers(
@@ -186,7 +187,7 @@ export function remove(place: Place, ids: Ids): Place {
 
 function copyOf(layer: Layer): Layer {
   const id = crypto.randomUUID();
-  return layer.type === 'group'
+  return layer.type === "group"
     ? { ...layer, id, layers: layer.layers.map(copyOf) }
     : { ...layer, id };
 }
@@ -241,12 +242,12 @@ export function group(place: Place, ids: Ids): { place: Place; id: string } | un
   if (!top) return undefined;
   const made: GroupLayer = {
     id: crypto.randomUUID(),
-    type: 'group',
-    name: 'Group',
+    type: "group",
+    name: t("Group"),
     hidden: false,
     locked: false,
     opacity: 1,
-    blend: 'normal',
+    blend: "normal",
     layers: members,
   };
   const others = new Set(members.map((layer) => layer.id));
@@ -264,7 +265,7 @@ export function ungroup(place: Place, ids: Ids): { place: Place; ids: string[] }
   const layers = changeLists(place.layers, (list) =>
     list.flatMap((layer) => {
       if (!ids.includes(layer.id)) return [layer];
-      if (layer.type !== 'group') {
+      if (layer.type !== "group") {
         freed.push(layer.id);
         return [layer];
       }
@@ -276,15 +277,15 @@ export function ungroup(place: Place, ids: Ids): { place: Place; ids: string[] }
 }
 
 // One step up (1) or down (-1) among the layers of the same group, or to an end.
-export function reorder(place: Place, ids: Ids, by: 1 | -1 | 'front' | 'back'): Place {
+export function reorder(place: Place, ids: Ids, by: 1 | -1 | "front" | "back"): Place {
   return withLayers(
     place,
     changeLists(place.layers, (list) => {
       const chosen = (layer: Layer) => ids.includes(layer.id);
       if (!list.some(chosen)) return list;
       const rest = list.filter((layer) => !chosen(layer));
-      if (by === 'front') return [...rest, ...list.filter(chosen)];
-      if (by === 'back') return [...list.filter(chosen), ...rest];
+      if (by === "front") return [...rest, ...list.filter(chosen)];
+      if (by === "back") return [...list.filter(chosen), ...rest];
       const out = [...list];
       const order = by === 1 ? [...out.keys()].reverse() : [...out.keys()];
       for (const index of order) {
@@ -302,21 +303,21 @@ export function reorder(place: Place, ids: Ids, by: 1 | -1 | 'front' | 'back'): 
 export function drop(
   place: Place,
   id: string,
-  target: { below: string } | { into: string } | 'top',
+  target: { below: string } | { into: string } | "top",
 ): Place {
   const layer = findLayer(place.layers, id);
   if (!layer) return place;
   const inside = subtree(layer).map((item) => item.id);
-  if (target !== 'top' && inside.includes('below' in target ? target.below : target.into)) {
+  if (target !== "top" && inside.includes("below" in target ? target.below : target.into)) {
     return place;
   }
   const without = remove(place, [id]);
-  if (target === 'top') return add(without, [layer]);
-  if ('into' in target) {
+  if (target === "top") return add(without, [layer]);
+  if ("into" in target) {
     return withLayers(
       place,
       changeLayers(without.layers, (item) =>
-        item.id === target.into && item.type === 'group'
+        item.id === target.into && item.type === "group"
           ? { ...item, layers: [...item.layers, layer] }
           : item,
       ),

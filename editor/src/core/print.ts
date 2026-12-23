@@ -1,11 +1,11 @@
-import type { Place, Size } from './document';
-import { drawLayers, type Sources } from './draw';
-import { encodePng, type Strip } from './png';
+import type { Place, Size } from "./document";
+import { drawLayers, type Sources } from "./draw";
+import { encodePng, type Strip } from "./png";
 
 export const PRINT_DPI = 300;
 const STRIP_ROWS = 256;
 
-// The same as PrintSize in internal/mockup/render/render.go.
+// The same as PrintSize in internal/podzone/media/render/render.go.
 export const printSize = (area: Size): Size => ({
   width: Math.round((area.width / 25.4) * PRINT_DPI),
   height: Math.round((area.height / 25.4) * PRINT_DPI),
@@ -14,11 +14,11 @@ export const printSize = (area: Size): Size => ({
 // The print area with its layers, in the resolution of the print.
 export function printFile(place: Place, area: Size, sources: Sources): Promise<Blob> {
   const size = printSize(area);
-  const canvas = document.createElement('canvas');
+  const canvas = document.createElement("canvas");
   canvas.width = size.width;
   canvas.height = STRIP_ROWS;
-  const context = canvas.getContext('2d', { willReadFrequently: true })!;
-  context.imageSmoothingQuality = 'high';
+  const context = canvas.getContext("2d", { willReadFrequently: true })!;
+  context.imageSmoothingQuality = "high";
   function* strips(): Generator<Strip> {
     for (let top = 0; top < size.height; top += STRIP_ROWS) {
       const rows = Math.min(STRIP_ROWS, size.height - top);

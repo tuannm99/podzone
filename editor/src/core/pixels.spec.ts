@@ -1,4 +1,5 @@
-import { cropTo } from './commands';
+import { describe, expect, it } from "vitest";
+import { cropTo } from "./commands";
 import {
   contentMatrix,
   imageLayer,
@@ -8,8 +9,8 @@ import {
   withClips,
   type ImageLayer,
   type Place,
-} from './document';
-import { apply, applyInverse } from './geometry';
+} from "./document";
+import { apply, applyInverse } from "./geometry";
 import {
   adjustPixels,
   blurPixels,
@@ -20,8 +21,8 @@ import {
   simplify,
   wandRegion,
   type Pixels,
-} from './pixels';
-import { noAdjust, noEffects, withPixels, type Adjust } from './settings';
+} from "./pixels";
+import { noAdjust, noEffects, withPixels, type Adjust } from "./settings";
 
 type Color = [number, number, number, number];
 const WHITE: Color = [255, 255, 255, 255];
@@ -38,18 +39,18 @@ function picture(width: number, height: number, colorAt: (x: number, y: number) 
 const colorOf = (pixels: Pixels, x: number, y: number) =>
   Array.from(pixels.data.slice((y * pixels.width + x) * 4, (y * pixels.width + x) * 4 + 4));
 
-describe('colors', () => {
+describe("colors", () => {
   const adjusted = (color: Color, settings: Partial<Adjust>) => {
     const pixels = picture(1, 1, () => color);
     adjustPixels(pixels, { ...noAdjust, ...settings });
     return colorOf(pixels, 0, 0);
   };
 
-  it('stay the same without settings', () => {
+  it("stay the same without settings", () => {
     expect(adjusted([10, 120, 230, 128], {})).toEqual([10, 120, 230, 128]);
   });
 
-  it('change like in other programs', () => {
+  it("change like in other programs", () => {
     expect(adjusted([10, 120, 230, 255], { invert: true })).toEqual([245, 135, 25, 255]);
     expect(adjusted([10, 120, 230, 255], { brightness: 100 })).toEqual([255, 255, 255, 255]);
     expect(adjusted([10, 120, 230, 255], { contrast: -100 })).toEqual([128, 128, 128, 255]);
@@ -57,7 +58,7 @@ describe('colors', () => {
     const [r, g, b] = adjusted([200, 40, 90, 255], { saturation: -100 });
     expect(r).toBe(g);
     expect(g).toBe(b);
-    const overlay = { color: '#ff8000', amount: 1 };
+    const overlay = { color: "#ff8000", amount: 1 };
     expect(adjusted([10, 120, 230, 77], { overlay })).toEqual([255, 128, 0, 77]);
     // A third of the circle turns red to green.
     const [red, green] = adjusted([200, 0, 0, 255], { hue: 120 });
@@ -65,8 +66,8 @@ describe('colors', () => {
   });
 });
 
-describe('blur and outline', () => {
-  it('keeps how much there is, and does not mix in the color of empty pixels', () => {
+describe("blur and outline", () => {
+  it("keeps how much there is, and does not mix in the color of empty pixels", () => {
     const plane = new Float32Array(41 * 41);
     plane[20 * 41 + 20] = 255;
     blurPlane(plane, 41, 41, 3);
@@ -80,7 +81,7 @@ describe('blur and outline', () => {
     expect(alpha).toBeLessThan(200);
   });
 
-  it('grows round', () => {
+  it("grows round", () => {
     const alpha = new Float32Array(41 * 41);
     alpha[20 * 41 + 20] = 255;
     const grown = grow(alpha, 41, 41, 10);
@@ -95,7 +96,7 @@ describe('blur and outline', () => {
   });
 });
 
-describe('magic wand', () => {
+describe("magic wand", () => {
   // A red ring on white: the white in the middle does not touch that around it.
   const ring = (x: number, y: number, size: number): Color => {
     const distance = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / size;
@@ -103,7 +104,7 @@ describe('magic wand', () => {
   };
   const wand = { x: 0.01, y: 0.01, tolerance: 10, everywhere: false };
 
-  it('takes what touches the point, or everything', () => {
+  it("takes what touches the point, or everything", () => {
     const sample = picture(50, 50, (x, y) => ring(x, y, 50));
     const { region } = wandRegion(sample, wand);
     expect(region[0]).toBe(1);
@@ -114,7 +115,7 @@ describe('magic wand', () => {
     expect(all[25 * 50 + 12]).toBe(0);
   });
 
-  it('finds the same edge in a larger picture', () => {
+  it("finds the same edge in a larger picture", () => {
     const sample = picture(50, 50, (x, y) => ring(x, y, 50));
     const large = picture(400, 400, (x, y) => ring(x, y, 400));
     const { taken } = refineRegion(large, sample, wandRegion(sample, wand), wand.tolerance);
@@ -128,7 +129,7 @@ describe('magic wand', () => {
     expect(wrong).toBe(0);
   });
 
-  it('takes mixed pixels partly and cleans their color', () => {
+  it("takes mixed pixels partly and cleans their color", () => {
     // Red, a pixel that is half white, and white.
     const line = picture(12, 5, (x) => (x < 6 ? RED : x === 6 ? [228, 128, 128, 255] : WHITE));
     const found = wandRegion(line, { ...wand, x: 0.95, y: 0.5 });
@@ -142,8 +143,8 @@ describe('magic wand', () => {
   });
 });
 
-describe('lines', () => {
-  it('keep their shape with fewer points', () => {
+describe("lines", () => {
+  it("keep their shape with fewer points", () => {
     const points = Array.from({ length: 200 }, (_, at) => [at / 10, Math.sin(at / 30) * 5]).flat();
     const simple = simplify(points, 0.1);
     expect(simple.length).toBeLessThan(points.length / 4);
@@ -155,12 +156,12 @@ describe('lines', () => {
   });
 });
 
-describe('layers with changed pixels', () => {
+describe("layers with changed pixels", () => {
   const area = { width: 100, height: 100 };
   const box = { x: 40, y: 50, width: 40, height: 20, rotation: 30 };
-  const layer: ImageLayer = { ...imageLayer('d', 'cat', box), flipX: true };
+  const layer: ImageLayer = { ...imageLayer("d", "cat", box), flipX: true };
 
-  it('keep the rest of a picture where it is when they are cropped', () => {
+  it("keep the rest of a picture where it is when they are cropped", () => {
     const place: Place = { layers: [layer], guides: [] };
     const crop = { left: 0.25, top: 0, right: 0, bottom: 0.5 };
     const cropped = cropTo(place, layer.id, crop, area).layers[0] as ImageLayer;
@@ -180,17 +181,17 @@ describe('layers with changed pixels', () => {
       area,
     );
     expect(back.layers[0]).toMatchObject({ width: 40, height: 20 });
-    expect(back.layers[0]).not.toHaveProperty('crop');
+    expect(back.layers[0]).not.toHaveProperty("crop");
   });
 
-  it('turn points of the place into parts of the layer', () => {
+  it("turn points of the place into parts of the layer", () => {
     const corner = applyInverse(contentMatrix({ ...layer, rotation: 0 }), { x: 60, y: 40 });
     // It is mirrored, so its left side is on the right.
     expect(corner.x).toBeCloseTo(0);
     expect(corner.y).toBeCloseTo(0);
   });
 
-  it('are plain again without settings', () => {
+  it("are plain again without settings", () => {
     const plain = { ...layer, flipX: false, rotation: 0 };
     const sizeOf = () => ({ width: 400, height: 200 });
     const isPlain = (item: ImageLayer) => !!plainImage({ layers: [item], guides: [] }, sizeOf);
@@ -203,11 +204,11 @@ describe('layers with changed pixels', () => {
     expect(isPlain(again)).toBe(true);
   });
 
-  it('are hidden with the layer that they are clipped to', () => {
-    const paint = paintLayer({ width: 1, height: 1, strokes: [] }, 'paint', box);
+  it("are hidden with the layer that they are clipped to", () => {
+    const paint = paintLayer({ width: 1, height: 1, strokes: [] }, "paint", box);
     const clipped = { ...paint, clip: true };
-    const base = { ...layer, id: 'base' };
-    const next = { ...layer, id: 'next' };
+    const base = { ...layer, id: "base" };
+    const next = { ...layer, id: "next" };
     expect(withClips([base, clipped, next])).toEqual([
       { base, clips: [clipped] },
       { base: next, clips: [] },

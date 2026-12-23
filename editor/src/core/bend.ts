@@ -1,5 +1,5 @@
 // Moves the design along the folds of the fabric and puts it in their shadow, like Mockup in
-// internal/mockup/render/render.go.
+// internal/podzone/media/render/render.go.
 
 // ImageData, or anything like it.
 export type Pixels = { width: number; height: number; data: Uint8ClampedArray };

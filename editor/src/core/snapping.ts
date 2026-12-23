@@ -1,6 +1,6 @@
-import type { Place, Size } from './document';
-import { boundsOf, type Bounds, type Point } from './geometry';
-import { allLayers, isArt } from './document';
+import type { Place, Size } from "./document";
+import { boundsOf, type Bounds, type Point } from "./geometry";
+import { allLayers, isArt } from "./document";
 
 // Positions that attract the edges and the center of what is moved.
 export type Targets = { x: number[]; y: number[] };
@@ -41,7 +41,7 @@ function nearest(positions: number[], targets: number[], reach: number, grid: bo
 }
 
 // `lines` are where something was hit.
-export type Snap = { by: Point; lines: { axis: 'x' | 'y'; at: number }[] };
+export type Snap = { by: Point; lines: { axis: "x" | "y"; at: number }[] };
 
 // `reach` is in millimeters.
 export function snap(bounds: Bounds, targets: Targets, reach: number, grid: boolean): Snap {
@@ -51,8 +51,8 @@ export function snap(bounds: Bounds, targets: Targets, reach: number, grid: bool
   return {
     by: { x: x?.by ?? 0, y: y?.by ?? 0 },
     lines: [
-      ...(x ? [{ axis: 'x' as const, at: x.at }] : []),
-      ...(y ? [{ axis: 'y' as const, at: y.at }] : []),
+      ...(x ? [{ axis: "x" as const, at: x.at }] : []),
+      ...(y ? [{ axis: "y" as const, at: y.at }] : []),
     ],
   };
 }

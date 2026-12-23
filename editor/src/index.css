@@ -1,0 +1,77 @@
+@import "./ui/stage.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.editor-body {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+}
+
+/* On a narrow screen: sheets over the lower half of the stage. */
+.editor-panel {
+  display: none;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.75rem;
+  overflow: auto;
+  background-color: hsl(var(--background));
+}
+
+.editor-panel--open {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  max-height: 55%;
+  border-top: 1px solid hsl(var(--border));
+}
+
+@media (min-width: 1024px) {
+  .editor-body {
+    grid-template:
+      "pictures stage settings" minmax(0, 1.5fr)
+      "pictures stage layers" minmax(0, 1fr)
+      "pictures photos history" 9.5rem / 15rem minmax(0, 1fr) 19rem;
+  }
+
+  .stage-place {
+    grid-area: stage;
+  }
+
+  .editor-panel {
+    position: static;
+    display: flex;
+    max-height: none;
+    border: 0 solid hsl(var(--border));
+  }
+
+  .editor-panel[data-panel="pictures"] {
+    grid-area: pictures;
+    border-right-width: 1px;
+  }
+
+  .editor-panel[data-panel="settings"] {
+    grid-area: settings;
+    border-left-width: 1px;
+  }
+
+  .editor-panel[data-panel="layers"] {
+    grid-area: layers;
+    border-width: 1px 0 0 1px;
+  }
+
+  .editor-panel[data-panel="history"] {
+    grid-area: history;
+    border-width: 1px 0 0 1px;
+  }
+
+  .editor-panel[data-panel="photos"] {
+    grid-area: photos;
+    border-top-width: 1px;
+  }
+}

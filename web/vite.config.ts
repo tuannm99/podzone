@@ -41,6 +41,8 @@ export default defineConfig({
       "/public": api,
       "/tenant/resolve": api,
       "^/auth/(?!oidc/callback)": api,
+      // The editor is a project of its own, with its own dev server.
+      "/editor": { target: process.env.EDITOR_URL ?? "http://localhost:5181", ws: true },
       "/admin": apiOrPage,
       "/signup": apiOrPage,
     },

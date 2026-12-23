@@ -1,22 +1,22 @@
 // Settings of a layer that change its pixels, while the uploaded file stays as it is.
-// internal/design/domain/pixels.go reads the same format.
-import type { Line } from './art';
+// internal/podzone/domain/design/pixels.go reads the same format.
+import type { Line } from "./art";
 
 // Parts of the picture that are cut from each side. The box of the layer is what is left.
 export type Crop = { left: number; top: number; right: number; bottom: number };
 
 // `only` keeps what is in the shape, `add` brings it back and `cut` takes it away.
-export type MaskOp = 'only' | 'add' | 'cut';
+export type MaskOp = "only" | "add" | "cut";
 // Positions are parts of the size of the layer before it is cropped. Points are x, y, x, y.
 export type AreaStep = {
   op: MaskOp;
-  kind: 'rectangle' | 'ellipse';
+  kind: "rectangle" | "ellipse";
   area: { x: number; y: number; width: number; height: number };
 };
-export type LassoStep = { op: MaskOp; kind: 'lasso'; points: number[] };
+export type LassoStep = { op: MaskOp; kind: "lasso"; points: number[] };
 export type BrushStep = {
-  op: 'add' | 'cut';
-  kind: 'brush';
+  op: "add" | "cut";
+  kind: "brush";
   points: number[];
   brush: MaskBrush;
 };
@@ -24,18 +24,18 @@ export type BrushStep = {
 export type MaskBrush = { size: number; hardness: number };
 export type WandStep = {
   op: MaskOp;
-  kind: 'wand';
+  kind: "wand";
   // Takes what looks like this point: only what touches it, or everywhere.
   wand: { x: number; y: number; tolerance: number; everywhere: boolean };
 };
 // Finds what a photo shows in a box around it.
-export type SubjectStep = { op: MaskOp; kind: 'subject'; area: AreaStep['area'] };
+export type SubjectStep = { op: MaskOp; kind: "subject"; area: AreaStep["area"] };
 export type MaskStep = AreaStep | LassoStep | BrushStep | WandStep | SubjectStep;
 
 // Paints a part of a picture with another part of it. Healing keeps the light and color around it.
 // The shift goes from a point to the one that is copied.
 export type RetouchStep = {
-  kind: 'clone' | 'heal';
+  kind: "clone" | "heal";
   points: number[];
   brush: MaskBrush;
   shiftX: number;

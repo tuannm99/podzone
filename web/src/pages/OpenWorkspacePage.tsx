@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useLocation } from "react-router-dom";
 import { atHost, baseDomain, toAddress } from "../address";
 import { useText } from "../useText";
-import { PublicPage } from "./PublicPage";
+import { PublicPage, TryEditorLink } from "./PublicPage";
 
 /** Asks which workspace a person wants and opens the same page there. */
 export function OpenWorkspacePage() {
@@ -40,6 +40,7 @@ export function OpenWorkspacePage() {
       >
         {text("noWorkspace")}
       </a>
+      <TryEditorLink />
     </PublicPage>
   );
 }
