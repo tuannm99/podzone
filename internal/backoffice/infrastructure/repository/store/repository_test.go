@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"fmt"
-	"os"
 	"testing"
 	"time"
 
@@ -21,9 +20,6 @@ import (
 
 func skipIfDockerUnavailable(t *testing.T) {
 	t.Helper()
-	if _, ok := os.LookupEnv("XDG_RUNTIME_DIR"); !ok {
-		t.Skip("docker-backed integration test requires XDG_RUNTIME_DIR")
-	}
 }
 
 func newRepositoryTestManager(

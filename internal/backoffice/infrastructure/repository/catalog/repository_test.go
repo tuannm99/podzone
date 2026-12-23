@@ -3,7 +3,6 @@ package catalog
 import (
 	"context"
 	"fmt"
-	"os"
 	"sync"
 	"testing"
 	"time"
@@ -23,9 +22,6 @@ import (
 
 func newTestRepository(t *testing.T) (*Repository, context.Context) {
 	t.Helper()
-	if _, ok := os.LookupEnv("XDG_RUNTIME_DIR"); !ok {
-		t.Skip("docker-backed integration test requires XDG_RUNTIME_DIR")
-	}
 	info := testkit.PostgresInfo(t)
 	const tenantID = "tenant-catalog"
 	resolver := pdtenantdbmocks.NewMockPlacementResolver(t)

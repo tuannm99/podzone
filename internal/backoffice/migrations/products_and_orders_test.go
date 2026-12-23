@@ -3,7 +3,6 @@ package migrations
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -16,9 +15,6 @@ import (
 // PZEP-0025: 0019 turns product drafts, candidates and orders with one product into
 // products with variants and orders with lines.
 func TestProductsAndOrderLinesKeepExistingData(t *testing.T) {
-	if _, ok := os.LookupEnv("XDG_RUNTIME_DIR"); !ok {
-		t.Skip("docker-backed integration test requires XDG_RUNTIME_DIR")
-	}
 	ctx := context.Background()
 	tx, err := testkit.PostgresDB(t).BeginTxx(ctx, nil)
 	require.NoError(t, err)

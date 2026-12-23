@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -33,9 +32,6 @@ func TestInvalidateScope_EvictsMatchingEntry(t *testing.T) {
 }
 
 func TestApplyTxConcurrentForFreshTenant(t *testing.T) {
-	if _, ok := os.LookupEnv("XDG_RUNTIME_DIR"); !ok {
-		t.Skip("docker-backed integration test requires XDG_RUNTIME_DIR")
-	}
 	info := testkit.PostgresInfo(t)
 	tenantID := "tenant-migration-race"
 	schemaName := fmt.Sprintf("t_migration_race_%d", time.Now().UnixNano())
@@ -119,9 +115,6 @@ func TestApplyTxConcurrentForFreshTenant(t *testing.T) {
 // PZEP-0009 / MT1 Phase 1: migration 0016 must provision backoffice_app as
 // a genuinely least-privilege role - no createdb/createrole/superuser.
 func TestApplyTxCreatesLeastPrivilegeAppRole(t *testing.T) {
-	if _, ok := os.LookupEnv("XDG_RUNTIME_DIR"); !ok {
-		t.Skip("docker-backed integration test requires XDG_RUNTIME_DIR")
-	}
 	info := testkit.PostgresInfo(t)
 	tenantID := "tenant-app-role"
 	schemaName := fmt.Sprintf("t_app_role_%d", time.Now().UnixNano())
@@ -193,9 +186,6 @@ func TestApplyTxCreatesLeastPrivilegeAppRole(t *testing.T) {
 // must not be able to see each other's data. This is the concrete "mutual
 // invisibility" test MT16 flagged as missing.
 func TestApplyTxCreatesPerTenantRoleWithMutualIsolation(t *testing.T) {
-	if _, ok := os.LookupEnv("XDG_RUNTIME_DIR"); !ok {
-		t.Skip("docker-backed integration test requires XDG_RUNTIME_DIR")
-	}
 	info := testkit.PostgresInfo(t)
 	registry := pdtenantdbmocks.NewMockClusterRegistry(t)
 	registry.EXPECT().GetCluster(mock.Anything, "pg-01").Return(pdtenantdb.ClusterConfig{
