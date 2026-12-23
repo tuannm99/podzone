@@ -5,10 +5,9 @@ import (
 	"errors"
 	"time"
 
-	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/bson/primitive"
-	"go.mongodb.org/mongo-driver/mongo"
-	"go.mongodb.org/mongo-driver/mongo/options"
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 	"go.uber.org/fx"
 
 	storeentity "github.com/tuannm99/podzone/internal/onboarding/domain/store/entity"
@@ -97,12 +96,12 @@ func (r *MongoRepository) Create(
 		}
 		return nil, err
 	}
-	request.ID = result.InsertedID.(primitive.ObjectID)
+	request.ID = result.InsertedID.(bson.ObjectID)
 	return &request, nil
 }
 
 func (r *MongoRepository) FindByID(ctx context.Context, id string) (*storeentity.StoreRequest, error) {
-	objectID, err := primitive.ObjectIDFromHex(id)
+	objectID, err := bson.ObjectIDFromHex(id)
 	if err != nil {
 		return nil, err
 	}
@@ -326,7 +325,7 @@ func (r *MongoRepository) ReclaimStalePlanning(
 }
 
 func (r *MongoRepository) ReleaseLease(ctx context.Context, id string, leaseOwner string) error {
-	objectID, err := primitive.ObjectIDFromHex(id)
+	objectID, err := bson.ObjectIDFromHex(id)
 	if err != nil {
 		return err
 	}
@@ -339,7 +338,7 @@ func (r *MongoRepository) ReleaseLease(ctx context.Context, id string, leaseOwne
 }
 
 func (r *MongoRepository) UpdateStatus(ctx context.Context, id string, status storeentity.RequestStatus) error {
-	objectID, err := primitive.ObjectIDFromHex(id)
+	objectID, err := bson.ObjectIDFromHex(id)
 	if err != nil {
 		return err
 	}
@@ -367,11 +366,11 @@ func (r *MongoRepository) UpdateStatus(ctx context.Context, id string, status st
 }
 
 func (r *MongoRepository) MarkReady(ctx context.Context, id string, storeID string) error {
-	objectID, err := primitive.ObjectIDFromHex(id)
+	objectID, err := bson.ObjectIDFromHex(id)
 	if err != nil {
 		return err
 	}
-	storeObjectID, err := primitive.ObjectIDFromHex(storeID)
+	storeObjectID, err := bson.ObjectIDFromHex(storeID)
 	if err != nil {
 		return err
 	}
@@ -404,7 +403,7 @@ func (r *MongoRepository) MarkBlocked(
 	status storeentity.RequestStatus,
 	reason string,
 ) error {
-	objectID, err := primitive.ObjectIDFromHex(id)
+	objectID, err := bson.ObjectIDFromHex(id)
 	if err != nil {
 		return err
 	}

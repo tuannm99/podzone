@@ -11,10 +11,9 @@ import (
 	storeoutputport "github.com/tuannm99/podzone/internal/onboarding/domain/infrasmanager/outputport"
 	"github.com/tuannm99/podzone/pkg/collection"
 	"github.com/tuannm99/podzone/pkg/messaging"
-	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/bson/primitive"
-	"go.mongodb.org/mongo-driver/mongo"
-	"go.mongodb.org/mongo-driver/mongo/options"
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 	"go.uber.org/fx"
 )
 
@@ -193,7 +192,7 @@ func (s *MongoStore) ensurePlacementIndexes(ctx context.Context) error {
 }
 
 func (s *MongoStore) dropLegacyPlacementIndex(ctx context.Context) error {
-	_, err := s.placeCol.Indexes().DropOne(ctx, "uniq_placement_allocation_tenant_store")
+	err := s.placeCol.Indexes().DropOne(ctx, "uniq_placement_allocation_tenant_store")
 	if err == nil {
 		return nil
 	}
@@ -205,8 +204,8 @@ func (s *MongoStore) dropLegacyPlacementIndex(ctx context.Context) error {
 }
 
 type duplicateReadyPlacementGroup struct {
-	TenantID string               `bson:"_id"`
-	IDs      []primitive.ObjectID `bson:"ids"`
+	TenantID string          `bson:"_id"`
+	IDs      []bson.ObjectID `bson:"ids"`
 }
 
 func (s *MongoStore) supersedeDuplicateReadyPlacements(ctx context.Context) error {
@@ -293,7 +292,7 @@ func (s *MongoStore) Upsert(ctx context.Context, info entity.ConnectionInfo) err
 		"$inc": bson.M{"version": int64(1)},
 	}
 
-	_, err := s.connCol.UpdateOne(ctx, filter, update, options.Update().SetUpsert(true))
+	_, err := s.connCol.UpdateOne(ctx, filter, update, options.UpdateOne().SetUpsert(true))
 	return err
 }
 
@@ -589,7 +588,7 @@ func (s *MongoStore) EnqueueOutbox(ctx context.Context, msg entity.OutboxMessage
 				"updated_at":     msg.UpdatedAt,
 			},
 		},
-		options.Update().SetUpsert(true),
+		options.UpdateOne().SetUpsert(true),
 	)
 	return err
 }
@@ -760,7 +759,7 @@ func (s *MongoStore) SavePlacementAllocation(
 			// 	"created_at": allocation.CreatedAt,
 			// },
 		},
-		options.Update().SetUpsert(true),
+		options.UpdateOne().SetUpsert(true),
 	)
 	return err
 }

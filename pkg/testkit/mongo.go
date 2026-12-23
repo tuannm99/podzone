@@ -8,8 +8,8 @@ import (
 
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
-	"go.mongodb.org/mongo-driver/mongo"
-	"go.mongodb.org/mongo-driver/mongo/options"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 func MongoURI(t *testing.T) string {
@@ -30,7 +30,7 @@ func MongoClient(t *testing.T) *mongo.Client {
 	uri := MongoURI(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	client, err := mongo.Connect(ctx, options.Client().ApplyURI(uri))
+	client, err := mongo.Connect(options.Client().ApplyURI(uri))
 	if err != nil {
 		t.Fatalf("connect mongo: %v", err)
 	}
@@ -107,7 +107,7 @@ func waitForMongoReady(ctx context.Context, uri string) error {
 
 	for time.Now().Before(deadline) {
 		pingCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		client, err := mongo.Connect(pingCtx, options.Client().ApplyURI(uri))
+		client, err := mongo.Connect(options.Client().ApplyURI(uri))
 		if err == nil {
 			err = client.Ping(pingCtx, nil)
 		}

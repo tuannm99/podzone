@@ -5,9 +5,9 @@ import (
 	"time"
 
 	"github.com/tuannm99/podzone/internal/onboarding/domain/infrasmanager/entity"
-	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/mongo"
-	"go.mongodb.org/mongo-driver/mongo/options"
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 func (s *MongoStore) GetPlacementPlanByRequestID(
@@ -51,7 +51,7 @@ func (s *MongoStore) SavePlacementPlan(ctx context.Context, plan entity.Placemen
 		ctx,
 		bson.M{"request_id": plan.RequestID},
 		placementPlanUpdate(doc),
-		options.Update().SetUpsert(true),
+		options.UpdateOne().SetUpsert(true),
 	)
 	return err
 }

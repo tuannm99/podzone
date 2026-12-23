@@ -6,8 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/bson/primitive"
+	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/tuannm99/podzone/pkg/collection"
 )
@@ -71,14 +70,14 @@ func buildStoreRequestCollectionWithBase(
 	normalized := query.Normalize()
 	clauses := append(bson.A{}, baseClauses...)
 	if search := strings.TrimSpace(normalized.Search); search != "" {
-		pattern := primitive.Regex{Pattern: regexp.QuoteMeta(search), Options: "i"}
+		pattern := bson.Regex{Pattern: regexp.QuoteMeta(search), Options: "i"}
 		searchClauses := bson.A{
 			bson.M{"name": pattern},
 			bson.M{"subdomain": pattern},
 			bson.M{"requested_by": pattern},
 			bson.M{"status": pattern},
 		}
-		if id, err := primitive.ObjectIDFromHex(search); err == nil {
+		if id, err := bson.ObjectIDFromHex(search); err == nil {
 			searchClauses = append(searchClauses, bson.M{"_id": id})
 		}
 		clauses = append(clauses, bson.M{"$or": searchClauses})
@@ -127,7 +126,7 @@ func buildStoreTransitionCollection(
 	normalized := query.Normalize()
 	clauses := bson.A{bson.M{"request_id": requestID}}
 	if search := strings.TrimSpace(normalized.Search); search != "" {
-		pattern := primitive.Regex{Pattern: regexp.QuoteMeta(search), Options: "i"}
+		pattern := bson.Regex{Pattern: regexp.QuoteMeta(search), Options: "i"}
 		clauses = append(clauses, bson.M{"$or": bson.A{
 			bson.M{"from": pattern},
 			bson.M{"to": pattern},
@@ -201,7 +200,7 @@ func storeCollectionFilter(field requestField, filter collection.Filter) (bson.M
 		if filter.Operator == collection.FilterStartsWith {
 			pattern = "^" + pattern
 		}
-		return bson.M{field.path: primitive.Regex{Pattern: pattern, Options: "i"}}, nil
+		return bson.M{field.path: bson.Regex{Pattern: pattern, Options: "i"}}, nil
 	}
 	values, err := convertStoreRequestValues(field, filter.Values)
 	if err != nil {
@@ -232,7 +231,7 @@ func convertStoreRequestValues(field requestField, values []string) (bson.A, err
 	for _, value := range values {
 		switch field.kind {
 		case requestFieldObjectID:
-			id, err := primitive.ObjectIDFromHex(value)
+			id, err := bson.ObjectIDFromHex(value)
 			if err != nil {
 				return nil, err
 			}

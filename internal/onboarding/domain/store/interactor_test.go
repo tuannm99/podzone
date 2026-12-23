@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
-	"go.mongodb.org/mongo-driver/bson/primitive"
+	"go.mongodb.org/mongo-driver/v2/bson"
 
 	infrasinputport "github.com/tuannm99/podzone/internal/onboarding/domain/infrasmanager/inputport"
 	infrasmocks "github.com/tuannm99/podzone/internal/onboarding/domain/infrasmanager/inputport/mocks"
@@ -39,7 +39,7 @@ func TestCreateStoreRequest_ReturnsErrSubdomainTaken_WhenExistingRequestFound(t 
 	svc, repo := setupStoreInteractor(t)
 
 	existing := storeentity.StoreRequest{
-		ID:          primitive.NewObjectID(),
+		ID:          bson.NewObjectID(),
 		Name:        "Existing",
 		Subdomain:   "taken",
 		WorkspaceID: "workspace-1",
@@ -69,7 +69,7 @@ func TestCreateStoreRequest_Success(t *testing.T) {
 				request.Status == storeentity.RequestStatusRequested
 		})).
 		RunAndReturn(func(_ context.Context, request storeentity.StoreRequest) (*storeentity.StoreRequest, error) {
-			request.ID = primitive.NewObjectID()
+			request.ID = bson.NewObjectID()
 			return &request, nil
 		})
 
@@ -102,7 +102,7 @@ func TestCreateStoreRequest_AuthorizesOwnerOverride(t *testing.T) {
 			return request.RequestedBy == "platform-admin" && request.OwnerID == "tenant-root"
 		})).
 		RunAndReturn(func(_ context.Context, request storeentity.StoreRequest) (*storeentity.StoreRequest, error) {
-			request.ID = primitive.NewObjectID()
+			request.ID = bson.NewObjectID()
 			return &request, nil
 		})
 
@@ -167,7 +167,7 @@ func TestListStoreRequestsReturnsRepositoryPage(t *testing.T) {
 		SortDirection: collection.SortDescending,
 	}
 	request := storeentity.StoreRequest{
-		ID:          primitive.NewObjectID(),
+		ID:          bson.NewObjectID(),
 		WorkspaceID: "workspace-1",
 		Name:        "Urban Finds",
 		Status:      storeentity.RequestStatusQueued,
@@ -194,7 +194,7 @@ func TestApproveStoreRequest_TransitionsToQueued(t *testing.T) {
 
 	now := time.Now().UTC()
 	request := storeentity.StoreRequest{
-		ID:          primitive.NewObjectID(),
+		ID:          bson.NewObjectID(),
 		Name:        "Existing",
 		Subdomain:   "queued",
 		WorkspaceID: "workspace-1",
@@ -233,7 +233,7 @@ func TestRejectStoreRequest(t *testing.T) {
 	} {
 		t.Run(string(status), func(t *testing.T) {
 			svc, repo := setupStoreInteractor(t)
-			request := storeentity.StoreRequest{ID: primitive.NewObjectID(), Status: status}
+			request := storeentity.StoreRequest{ID: bson.NewObjectID(), Status: status}
 			repo.EXPECT().FindByID(mock.Anything, request.ID.Hex()).Return(&request, nil).Once()
 			if allowed {
 				repo.EXPECT().
@@ -265,7 +265,7 @@ func TestRetryStoreRequest_QueuesRetryableRequest(t *testing.T) {
 			svc := &StoreInteractor{repo: repo, authorizer: authorizer}
 			ctx := authenticatedContext("workspace-1", "7")
 			request := storeentity.StoreRequest{
-				ID:          primitive.NewObjectID(),
+				ID:          bson.NewObjectID(),
 				WorkspaceID: "workspace-1",
 				RequestedBy: "7",
 				Status:      status,
@@ -289,7 +289,7 @@ func TestRetryStoreRequest_HidesRequestOwnedByAnotherWorkspace(t *testing.T) {
 	allowTransitionLog(repo)
 	svc := &StoreInteractor{repo: repo}
 	request := storeentity.StoreRequest{
-		ID:          primitive.NewObjectID(),
+		ID:          bson.NewObjectID(),
 		WorkspaceID: "workspace-2",
 		Status:      storeentity.RequestStatusFailed,
 	}
@@ -318,7 +318,7 @@ func TestRetryStoreRequest_RejectsNonRetryableRequest(t *testing.T) {
 			svc := &StoreInteractor{repo: repo, authorizer: authorizer}
 			ctx := authenticatedContext("workspace-1", "7")
 			request := storeentity.StoreRequest{
-				ID:          primitive.NewObjectID(),
+				ID:          bson.NewObjectID(),
 				WorkspaceID: "workspace-1",
 				Status:      status,
 			}
@@ -350,7 +350,7 @@ func TestProcessNextStoreRequest_ProvisionsQueuedRequest(t *testing.T) {
 		},
 	}
 
-	id := primitive.NewObjectID()
+	id := bson.NewObjectID()
 	request := &storeentity.StoreRequest{
 		ID:          id,
 		Name:        "Urban Finds",
@@ -403,7 +403,7 @@ func TestProcessNextStoreRequest_MarksPlatformSetupWhenProviderUnavailable(t *te
 		},
 	}
 
-	id := primitive.NewObjectID()
+	id := bson.NewObjectID()
 	request := &storeentity.StoreRequest{
 		ID:          id,
 		Name:        "Urban Finds",
@@ -446,7 +446,7 @@ func TestReclaimNextStalePlanningRequest_RequeuesExpiredPlanningRequest(t *testi
 		provisioner: storeentity.ProvisioningConfig{Enabled: true},
 	}
 
-	id := primitive.NewObjectID()
+	id := bson.NewObjectID()
 	request := &storeentity.StoreRequest{
 		ID:          id,
 		Name:        "Stale Store",
@@ -498,7 +498,7 @@ func TestFinalizeNextStoreRequest_BootstrapsOperationalStoreBeforeReady(t *testi
 		finalizer: finalizer,
 	}
 
-	id := primitive.NewObjectID()
+	id := bson.NewObjectID()
 	request := &storeentity.StoreRequest{
 		ID:          id,
 		Name:        "Urban Finds",
@@ -538,7 +538,7 @@ func TestFinalizeNextStoreRequest_WaitsForPlacementRoute(t *testing.T) {
 	}
 
 	request := &storeentity.StoreRequest{
-		ID:          primitive.NewObjectID(),
+		ID:          bson.NewObjectID(),
 		Name:        "Urban Finds",
 		Subdomain:   "urban-finds",
 		WorkspaceID: "workspace-1",
@@ -558,7 +558,7 @@ func TestFinalizeNextStoreRequest_WaitsForPlacementRoute(t *testing.T) {
 
 func makeReadinessRequest(workspaceID string) *storeentity.StoreRequest {
 	return &storeentity.StoreRequest{
-		ID:          primitive.NewObjectID(),
+		ID:          bson.NewObjectID(),
 		Name:        "Urban Finds",
 		Subdomain:   "urban-finds",
 		WorkspaceID: workspaceID,
@@ -678,13 +678,13 @@ func TestListAllStoreRequests_ReturnsRepositoryPageAcrossTenants(t *testing.T) {
 		SortDirection: collection.SortDescending,
 	}
 	requestA := storeentity.StoreRequest{
-		ID:          primitive.NewObjectID(),
+		ID:          bson.NewObjectID(),
 		WorkspaceID: "workspace-1",
 		Name:        "Urban Finds",
 		Status:      storeentity.RequestStatusQueued,
 	}
 	requestB := storeentity.StoreRequest{
-		ID:          primitive.NewObjectID(),
+		ID:          bson.NewObjectID(),
 		WorkspaceID: "workspace-2",
 		Name:        "Other Tenant Store",
 		Status:      storeentity.RequestStatusReady,

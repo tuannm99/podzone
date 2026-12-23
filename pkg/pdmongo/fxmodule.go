@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/tuannm99/podzone/pkg/pdlog"
-	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.uber.org/fx"
 )
 

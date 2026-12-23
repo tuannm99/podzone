@@ -9,9 +9,9 @@ import (
 	"github.com/tuannm99/podzone/internal/onboarding/domain/infrasmanager/entity"
 	"github.com/tuannm99/podzone/pkg/collection"
 	"github.com/tuannm99/podzone/pkg/toolkit"
-	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/mongo"
-	"go.mongodb.org/mongo-driver/mongo/options"
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 func (s *MongoStore) LoadResourceInventory(
@@ -79,7 +79,7 @@ func (s *MongoStore) EnsureConfiguredResourceInventory(
 			CreatedAt:      now,
 			UpdatedAt:      now,
 		}},
-		options.Update().SetUpsert(true),
+		options.UpdateOne().SetUpsert(true),
 	); err != nil {
 		return err
 	}
@@ -104,7 +104,7 @@ func (s *MongoStore) EnsureConfiguredResourceInventory(
 			CreatedAt: now,
 			UpdatedAt: now,
 		}},
-		options.Update().SetUpsert(true),
+		options.UpdateOne().SetUpsert(true),
 	); err != nil {
 		return err
 	}
@@ -121,7 +121,7 @@ func (s *MongoStore) EnsureConfiguredResourceInventory(
 			CreatedAt:  now,
 			UpdatedAt:  now,
 		}},
-		options.Update().SetUpsert(true),
+		options.UpdateOne().SetUpsert(true),
 	)
 	return err
 }
@@ -200,7 +200,7 @@ func (s *MongoStore) UpsertDatabaseCluster(ctx context.Context, cluster entity.D
 			},
 			"$setOnInsert": bson.M{"name": cluster.Name, "created_at": now},
 		},
-		options.Update().SetUpsert(true),
+		options.UpdateOne().SetUpsert(true),
 	)
 	return err
 }
@@ -315,7 +315,7 @@ func (s *MongoStore) UpsertKubernetesCluster(ctx context.Context, cluster entity
 			},
 			"$setOnInsert": bson.M{"name": cluster.Name, "created_at": now},
 		},
-		options.Update().SetUpsert(true),
+		options.UpdateOne().SetUpsert(true),
 	)
 	return err
 }
@@ -376,7 +376,7 @@ func (s *MongoStore) UpsertRuntimePool(ctx context.Context, pool entity.RuntimeP
 			},
 			"$setOnInsert": bson.M{"name": pool.Name, "created_at": now},
 		},
-		options.Update().SetUpsert(true),
+		options.UpdateOne().SetUpsert(true),
 	)
 	return err
 }
