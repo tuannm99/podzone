@@ -27,6 +27,7 @@ export type OrderListItem = {
 export type OrderLine = {
   id: string;
   productId: string;
+  variantId: string;
   fulfillmentOrderId: string;
   quantity: number;
   // What the partner prints. Null when the product had no approved design.
@@ -42,6 +43,8 @@ export type OrderLine = {
 
 export type FulfillmentOrder = {
   id: string;
+  // Sent back with a change, so that it is refused if someone else was faster.
+  version: number;
   partner: string;
   status: string;
   routingBlockReason: string;
@@ -51,9 +54,18 @@ export type FulfillmentOrder = {
   shipmentCarrier: string;
   shipmentTrackingNumber: string;
   shipmentTrackingUrl: string;
+  shipmentNotes: string;
+  shipmentSlaDueAt: string | null;
+  issueSlaDueAt: string | null;
+  operatorAssignee: string;
   fulfillmentCost: string;
   shippingCost: string;
+  issueCost: string;
+  issueResolution: string;
+  issueNotes: string;
   realizedMargin: string;
+  settlementStatus: string;
+  settlementNotes: string;
   activityLog: { actor: string; message: string; createdAt: string }[];
 };
 
@@ -76,6 +88,37 @@ export type Order = Omit<OrderListItem, 'lines'> & {
   lines: OrderLine[];
   fulfillmentOrders: FulfillmentOrder[];
 };
+
+// The values that Backoffice accepts, see internal/backoffice/domain.
+export const SHIPMENT_STATUSES = [
+  'awaiting_label',
+  'label_ready',
+  'in_transit',
+  'delivered',
+  'delivery_issue',
+];
+export const ISSUE_TYPES = ['artwork_issue', 'partner_delay', 'address_hold', 'reprint_request'];
+export const ISSUE_RESOLUTIONS = ['monitor', 'reprint', 'refund', 'carrier_claim', 'address_retry'];
+export const SETTLEMENT_STATUSES = ['pending', 'reconciled', 'paid', 'disputed'];
+
+export const FULFILLMENT_TONES: Record<string, BadgeTone> = {
+  routing_blocked: 'danger',
+  in_production: 'warning',
+  shipped: 'success',
+};
+
+export function hasActiveIssue(part: { exceptionStatus: string }): boolean {
+  return part.exceptionStatus === 'open' || part.exceptionStatus === 'escalated';
+}
+
+// The shipment is late: due, and not on its way.
+export function isShipmentLate(part: { status: string; shipmentSlaDueAt?: string | null }) {
+  return (
+    !!part.shipmentSlaDueAt &&
+    part.status !== 'shipped' &&
+    new Date(part.shipmentSlaDueAt).getTime() < Date.now()
+  );
+}
 
 // The fields of internal/backoffice/infrastructure/repository/routing/customer_order.go.
 export const orderFieldSpec: CollectionFieldSpec<OrderListItem & { product: string }>[] = [

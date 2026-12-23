@@ -16,6 +16,7 @@ import { OrderListPage } from './order-list-page/order-list-page.component';
 import { OrderPage } from './order-page/order-page.component';
 import { ProductListPage } from './product-list-page/product-list-page.component';
 import { ProductPage } from './product-page/product-page.component';
+import { RoutedOrderListPage } from './routed-order-list-page/routed-order-list-page.component';
 
 const usd = (amount: string) => ({ amount, currency: 'USD' });
 
@@ -55,6 +56,7 @@ const PRODUCT = {
 
 const FULFILLMENT = {
   id: 'f1',
+  version: 4,
   partner: 'Fulfill Fast',
   status: 'shipped',
   routingBlockReason: '',
@@ -64,8 +66,17 @@ const FULFILLMENT = {
   shipmentCarrier: 'UPS',
   shipmentTrackingNumber: '1Z9',
   shipmentTrackingUrl: 'javascript:alert(1)',
+  shipmentNotes: '',
+  shipmentSlaDueAt: null as string | null,
+  issueSlaDueAt: null as string | null,
+  operatorAssignee: 'unassigned',
   fulfillmentCost: '$7.00',
   shippingCost: '$2.00',
+  issueCost: '$0.00',
+  issueResolution: '',
+  issueNotes: '',
+  settlementStatus: 'pending',
+  settlementNotes: '',
   realizedMargin: '$11.00',
   activityLog: [{ actor: 'system', message: 'Order created', createdAt: '2026-12-01T00:00:00Z' }],
 };
@@ -96,6 +107,7 @@ const ORDER = {
   lines: ['f1', 'f2'].map((fulfillmentOrderId, index) => ({
     id: `l${index}`,
     productId: 'p1',
+    variantId: `v${index}`,
     fulfillmentOrderId,
     designRevisionId: null,
     quantity: 1,
@@ -138,6 +150,7 @@ describe('product and order pages', () => {
               { path: 'orders', component: OrderListPage },
               { path: 'orders/new', component: NewOrderPage },
               { path: 'orders/:orderId', component: OrderPage },
+              { path: 'fulfillment', component: RoutedOrderListPage },
             ],
           },
         ]),
@@ -373,12 +386,14 @@ describe('product and order pages', () => {
       shippingCharged: '5',
       discount: null,
     });
+    await allow(true);
     await answer('query Order(', { order: ORDER });
     expect(TestBed.inject(Router).url).toBe('/t/t1/backoffice/orders/o1?storeId=s1');
   });
 
   it('shows an order with one card for each partner', async () => {
     await open('orders/o1');
+    await allow(false);
     await answer('query Order(', { order: ORDER });
     expect(text()).toContain('Needs attention');
     expect(text()).toContain('Hauptstr. 1');
@@ -392,11 +407,14 @@ describe('product and order pages', () => {
     expect(blocked.textContent).toContain('No partner supports the requested product type');
     expect(blocked.textContent).toContain('Mug');
     expect(blocked.textContent).toContain('Unknown');
+    // Without permission to edit there is nothing to press (PZEP-0027, criterion 8).
+    expect(root().querySelectorAll('section button').length).toBe(0);
   });
 
   it('tells a hidden address from one that was never recorded', async () => {
     const contact = { email: null, phone: null, shippingAddress: null };
     await open('orders/o1');
+    await allow(false);
     await answer('query Order(', { order: { ...ORDER, ...contact, contactVisible: false } });
     expect(text()).toContain('You need permission to edit this store');
     expect(text()).not.toContain('No address was recorded');
@@ -404,5 +422,216 @@ describe('product and order pages', () => {
     void TestBed.inject(Router).navigateByUrl('/t/t1/backoffice/orders/o2?storeId=s1');
     await answer('query Order(', { order: { ...ORDER, ...contact, id: 'o2', country: '' } });
     expect(text()).toContain('No address was recorded');
+  });
+
+  it('lists the work with its due date and marks late shipments', async () => {
+    const row = {
+      ...FULFILLMENT,
+      customerOrderId: 'o1',
+      productTitle: 'Vintage Tee',
+      customerName: 'Alex',
+      status: 'in_production',
+      exceptionType: 'address_hold',
+      exceptionStatus: 'open',
+      shipmentStatus: 'label_ready',
+      createdAt: '2026-12-01T00:00:00Z',
+      updatedAt: '2026-12-01T00:00:00Z',
+    };
+    await open('fulfillment');
+    await answer('query RoutedOrders', {
+      routedOrders: {
+        items: [
+          { ...row, shipmentSlaDueAt: '2026-01-05T12:00:00Z' },
+          { ...row, id: 'f2', status: 'shipped', shipmentSlaDueAt: '2026-01-05T12:00:00Z' },
+          { ...row, id: 'f3', exceptionStatus: '', exceptionType: '' },
+        ],
+        pageInfo: { hasNext: false },
+      },
+    });
+    const rows = [...root().querySelectorAll('tbody tr')].map((item) => item.textContent ?? '');
+    expect(rows[0]).toContain('Address hold (open)');
+    expect(rows[0]).toContain('Label ready');
+    expect(rows[0]).toContain('Jan 5, 2026');
+    expect(rows.map((item) => item.includes('Late'))).toEqual([true, false, false]);
+  });
+
+  describe('work on a fulfillment order', () => {
+    const openPart = async (part: Partial<typeof FULFILLMENT>) => {
+      await open('orders/o1');
+      const check = await allow(true);
+      expect(check.permission).toBe('store:update');
+      await answer('query Order(', orderWith(part));
+    };
+    const orderWith = (part: Partial<typeof FULFILLMENT>) => ({
+      order: { ...ORDER, fulfillmentOrders: [{ ...FULFILLMENT, ...part }] },
+    });
+    const queued = { status: 'queued', shipmentStatus: 'awaiting_label' };
+
+    it('chooses a partner for a blocked order', async () => {
+      await openPart({ status: 'routing_blocked', partner: '' });
+      expect(button('Start production')).toBeUndefined();
+      expect(button('Shipment')).toBeUndefined();
+      await click('Choose partner');
+      const costs = {
+        estimatedFulfillmentCost: '$7.00',
+        estimatedShippingCost: '$2.00',
+        estimatedMargin: '$11.00',
+      };
+      const { input: asked } = await answer('query PartnerOptions', {
+        routedOrderRecommendation: {
+          options: [
+            {
+              ...costs,
+              eligible: false,
+              reason: 'does not support mug',
+              partner: { id: 'x', name: 'X' },
+            },
+            { ...costs, eligible: true, reason: '', partner: { id: 'prt-2', name: 'Print Two' } },
+          ],
+        },
+      });
+      expect(asked).toEqual({ lines: [{ variantId: 'v0', quantity: 1 }], country: 'DE' });
+      const choices = root().querySelectorAll<HTMLInputElement>('input[type=radio]');
+      expect([...choices].map((item) => [item.disabled, item.checked])).toEqual([
+        [true, false],
+        [false, true],
+      ]);
+      await click('Use this partner');
+      const { input: sent } = await answer(
+        'mutation ForceRerouteBlockedOrder',
+        {
+          forceRerouteBlockedOrder: { id: 'f1' },
+        },
+        true,
+      );
+      expect(sent).toEqual({ orderId: 'f1', version: 4, preferredPartner: 'prt-2' });
+      await answer('query Order(', orderWith({ ...queued, version: 5 }));
+      expect(button('Choose partner')).toBeUndefined();
+      await click('Start production');
+      expect(
+        await answer('mutation AdvanceRoutedOrder', { advanceRoutedOrder: { id: 'f1' } }, true),
+      ).toEqual({ id: 'f1', version: 5 });
+      await answer('query Order(', orderWith({ ...queued, status: 'in_production' }));
+      expect(button('Start production')).toBeUndefined();
+    });
+
+    it('shows a missing carrier at its field and keeps the form', async () => {
+      await openPart({ ...queued, shipmentCarrier: '', shipmentTrackingNumber: '' });
+      await click('Shipment');
+      await fill('Shipment status', 'in_transit', 'change');
+      await fill('Tracking number', '1Z');
+      await click('Save shipment');
+      await refuse('mutation UpdateOrderShipment', 'a carrier is required', {
+        code: 'BAD_USER_INPUT',
+        field: 'carrier',
+      });
+      expect(input('Carrier').getAttribute('aria-invalid')).toBe('true');
+      expect(input('Tracking number').value).toBe('1Z');
+      await fill('Carrier', 'UPS');
+      await click('Save shipment');
+      const { input: sent } = await answer(
+        'mutation UpdateOrderShipment',
+        {
+          updateOrderShipment: { id: 'f1' },
+        },
+        true,
+      );
+      expect(sent).toMatchObject({
+        version: 4,
+        shipmentStatus: 'in_transit',
+        carrier: 'UPS',
+        trackingNumber: '1Z',
+      });
+      await answer('query Order(', orderWith({}));
+      expect(button('Save shipment')).toBeUndefined();
+    });
+
+    it('does not offer the label again after shipping', async () => {
+      await openPart({});
+      await click('Shipment');
+      const options = [...input('Shipment status').querySelectorAll('option')];
+      expect(options.map((option) => option.value)).toEqual([
+        'in_transit',
+        'delivered',
+        'delivery_issue',
+      ]);
+    });
+
+    it('keeps the form after a conflict and loads the current state on request', async () => {
+      await openPart(queued);
+      await click('Costs');
+      expect(input('Partner cost').value).toBe('7.00');
+      await fill('Partner cost', 'free');
+      expect(text()).toContain('"free" is not an amount in USD.');
+      expect(button('Save costs')!.disabled).toBe(true);
+      await fill('Partner cost', '8.5');
+      await click('Save costs');
+      await refuse('mutation UpdateOrderSettlement', 'it was changed by someone else', {
+        code: 'CONFLICT',
+      });
+      expect(input('Partner cost').value).toBe('8.5');
+      button('Discard and load the current state')!.click();
+      await answer('query Order(', orderWith({ ...queued, version: 9, fulfillmentCost: '$6.00' }));
+      await click('Costs');
+      expect(input('Partner cost').value).toBe('6.00');
+      await click('Save costs');
+      const { input: sent } = await answer(
+        'mutation UpdateOrderSettlement',
+        {
+          updateOrderSettlement: { id: 'f1' },
+        },
+        true,
+      );
+      expect(sent).toMatchObject({
+        version: 9,
+        fulfillmentCost: '6.00',
+        settlementStatus: 'pending',
+      });
+      await answer('query Order(', orderWith(queued));
+    });
+
+    it('stops production while an issue is active', async () => {
+      await openPart({ ...queued, exceptionType: 'address_hold', exceptionStatus: 'open' });
+      expect(button('Start production')).toBeUndefined();
+      await click('Issue');
+      expect(button('Report issue')).toBeUndefined();
+      await click('Resolve');
+      const { input: sent } = await answer(
+        'mutation UpdateOrderExceptionStatus',
+        {
+          updateOrderExceptionStatus: { id: 'f1' },
+        },
+        true,
+      );
+      expect(sent).toEqual({ orderId: 'f1', version: 4, status: 'resolved' });
+      await answer(
+        'query Order(',
+        orderWith({ ...queued, exceptionType: 'address_hold', exceptionStatus: 'resolved' }),
+      );
+      expect(button('Start production')).toBeDefined();
+    });
+
+    it('sets a due date for the end of the day and marks a late order', async () => {
+      const due = new Date(2026, 0, 5, 9, 30).toISOString();
+      await openPart({ ...queued, shipmentSlaDueAt: due, operatorAssignee: 'minh' });
+      expect(text()).toContain('Late');
+      await click('Responsible');
+      expect(input('Ship by').value).toBe('2026-01-05');
+      await fill('Solve issue by', '2026-01-07');
+      await click('Save');
+      const { input: sent } = await answer(
+        'mutation UpdateOrderQueueControl',
+        {
+          updateOrderQueueControl: { id: 'f1' },
+        },
+        true,
+      );
+      expect(sent).toMatchObject({
+        operatorAssignee: 'minh',
+        shipmentSlaDueAt: due,
+        issueSlaDueAt: new Date(2026, 0, 7, 23, 59, 59).toISOString(),
+      });
+      await answer('query Order(', orderWith(queued));
+    });
   });
 });

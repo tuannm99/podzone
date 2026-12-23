@@ -2,10 +2,10 @@ import { Injectable, computed, inject, resource, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 
-import { BackofficeGraphqlService } from '../backoffice-graphql.service';
+import { BackofficeGraphqlService, type GraphQLFailure } from '../backoffice-graphql.service';
 import { MockupApiService } from '../design/mockup-api.service';
 import type { Order } from '../order.types';
-import { injectStoreScope } from '../store-scope';
+import { injectStorePermission, injectStoreScope } from '../store-scope';
 
 const MONEY = '{ amount currency }';
 const ORDER_QUERY = `
@@ -16,20 +16,61 @@ const ORDER_QUERY = `
       subtotal ${MONEY} shippingCharged ${MONEY} discount ${MONEY} tax ${MONEY}
       total ${MONEY} margin ${MONEY}
       lines {
-        id productId fulfillmentOrderId designRevisionId quantity title sku color size
+        id productId variantId fulfillmentOrderId designRevisionId quantity title sku color size
         unitPrice ${MONEY} discount ${MONEY} total ${MONEY}
       }
       fulfillmentOrders {
-        id partner status routingBlockReason exceptionType exceptionStatus
+        id version partner status routingBlockReason exceptionType exceptionStatus
         shipmentStatus shipmentCarrier shipmentTrackingNumber shipmentTrackingUrl
-        fulfillmentCost shippingCost realizedMargin
+        shipmentNotes shipmentSlaDueAt issueSlaDueAt operatorAssignee
+        fulfillmentCost shippingCost issueCost issueResolution issueNotes realizedMargin
+        settlementStatus settlementNotes
         activityLog { actor message createdAt }
       }
     }
   }
 `;
 
-// Route-scoped: owns one order (PZEP-0025).
+// The changes of one fulfillment order (PZEP-0027).
+const CHANGES = {
+  route: ['forceRerouteBlockedOrder', 'ForceRerouteBlockedOrderInput'],
+  openIssue: ['openOrderException', 'OpenOrderExceptionInput'],
+  issueStatus: ['updateOrderExceptionStatus', 'UpdateOrderExceptionStatusInput'],
+  issueCost: ['updateOrderIssueHandling', 'UpdateOrderIssueHandlingInput'],
+  shipment: ['updateOrderShipment', 'UpdateOrderShipmentInput'],
+  settlement: ['updateOrderSettlement', 'UpdateOrderSettlementInput'],
+  assignment: ['updateOrderQueueControl', 'UpdateOrderQueueControlInput'],
+} as const;
+
+const ADVANCE = `
+  mutation AdvanceRoutedOrder($id: ID!, $version: Int) {
+    advanceRoutedOrder(id: $id, version: $version) { id }
+  }
+`;
+
+const PARTNER_OPTIONS_QUERY = `
+  query PartnerOptions($input: RoutedOrderRecommendationInput!) {
+    routedOrderRecommendation(input: $input) {
+      options {
+        eligible reason estimatedFulfillmentCost estimatedShippingCost estimatedMargin
+        partner { id name }
+      }
+    }
+  }
+`;
+
+export type FulfillmentChange = keyof typeof CHANGES;
+
+export type PartnerOption = {
+  eligible: boolean;
+  reason: string;
+  estimatedFulfillmentCost: string;
+  estimatedShippingCost: string;
+  estimatedMargin: string;
+  partner: { id: string; name: string };
+};
+
+// Route-scoped: owns one order (PZEP-0025) and the work on it (PZEP-0027).
 @Injectable()
 export class OrderService {
   private readonly graphql = inject(BackofficeGraphqlService);
@@ -38,6 +79,7 @@ export class OrderService {
   private readonly orderId = computed(() => this.paramMap().get('orderId') ?? '');
 
   readonly scope = injectStoreScope();
+  readonly canEdit = injectStorePermission(this.scope, 'store:update');
 
   readonly order = resource({
     params: () => {
@@ -55,6 +97,51 @@ export class OrderService {
       return result.data.order;
     },
   });
+
+  private readonly _saving = signal(false);
+  // Also until the saved order is read again: a form opened before would send the old version.
+  readonly saving = computed(() => this._saving() || this.order.isLoading());
+
+  // Returns what went wrong, or null after the order was saved and read again.
+  change(
+    change: FulfillmentChange,
+    input: { orderId: string; version: number } & Record<string, unknown>,
+  ): Promise<GraphQLFailure | null> {
+    const [field, type] = CHANGES[change];
+    const name = field.charAt(0).toUpperCase() + field.slice(1);
+    return this.save(`mutation ${name}($input: ${type}!) { ${field}(input: $input) { id } }`, {
+      input,
+    });
+  }
+
+  startProduction(id: string, version: number): Promise<GraphQLFailure | null> {
+    return this.save(ADVANCE, { id, version });
+  }
+
+  private async save(mutation: string, variables: Record<string, unknown>) {
+    const scope = this.scope();
+    if (!scope || this._saving()) return null;
+    this._saving.set(true);
+    try {
+      const result = await this.graphql.query(mutation, variables, scope);
+      if (!result.success) return result;
+      this.order.reload();
+      return null;
+    } finally {
+      this._saving.set(false);
+    }
+  }
+
+  async partnerOptions(
+    lines: { variantId: string; quantity: number }[],
+    country: string,
+  ): Promise<PartnerOption[]> {
+    const result = await this.graphql.query<{
+      routedOrderRecommendation: { options: PartnerOption[] };
+    }>(PARTNER_OPTIONS_QUERY, { input: { lines, country } }, this.scope()!);
+    if (!result.success) throw new Error(result.message);
+    return result.data.routedOrderRecommendation.options;
+  }
 
   private readonly designIds = computed(
     () => [

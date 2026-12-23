@@ -177,6 +177,10 @@
               @if (part.partner) {
                 <dt>Shipment</dt>
                 <dd>{{ humanize(part.shipmentStatus) }}</dd>
+                @if (part.shipmentNotes) {
+                  <dt>Shipment note</dt>
+                  <dd>{{ part.shipmentNotes }}</dd>
+                }
                 @if (part.shipmentTrackingNumber) {
                   <dt>Tracking</dt>
                   <dd>
@@ -199,9 +203,38 @@
                 <dt>Shipping cost</dt>
                 <dd>{{ costText(part.shippingCost) }}</dd>
               }
+              @if (part.exceptionType || part.shipmentStatus === 'delivery_issue') {
+                <dt>Issue cost</dt>
+                <dd>{{ costText(part.issueCost) }} ({{ humanize(part.issueResolution) }})</dd>
+              }
               <dt>Margin</dt>
               <dd>{{ costText(part.realizedMargin) }}</dd>
+              <dt>Settlement</dt>
+              <dd>{{ humanize(part.settlementStatus) }}</dd>
+              <dt>Responsible</dt>
+              <dd>{{ humanize(part.operatorAssignee || 'unassigned') }}</dd>
+              @if (part.shipmentSlaDueAt) {
+                <dt>Ship by</dt>
+                <dd>
+                  {{ part.shipmentSlaDueAt | date: 'mediumDate' }}
+                  @if (part.late) {
+                    <app-badge tone="danger">Late</app-badge>
+                  }
+                </dd>
+              }
+              @if (part.issueSlaDueAt) {
+                <dt>Solve issue by</dt>
+                <dd>{{ part.issueSlaDueAt | date: 'mediumDate' }}</dd>
+              }
             </dl>
+            @if (orders.canEdit()) {
+              <app-fulfillment-work
+                [part]="part"
+                [lines]="part.lines"
+                [country]="current.country"
+                [currency]="current.total?.currency ?? ''"
+              />
+            }
             <details>
               <summary>Activity ({{ part.activityLog.length }})</summary>
               <ul class="order-page__activity">

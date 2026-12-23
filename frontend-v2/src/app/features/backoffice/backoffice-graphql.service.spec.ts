@@ -60,7 +60,11 @@ describe('BackofficeGraphqlService tenant mismatch', () => {
     (await vi.waitFor(() => backend.expectOne(isSwitch))).flush({ jwtToken: tokenFor('A') });
     (await vi.waitFor(() => backend.expectOne(environment.graphqlApiUrl))).flush(MISMATCH);
 
-    expect(await result).toEqual({ success: false, message: 'mismatch' });
+    expect(await result).toEqual({
+      success: false,
+      message: 'mismatch',
+      code: 'TENANT_MISMATCH',
+    });
   });
 
   it('reports the reason when the workspace is no longer allowed', async () => {
@@ -95,7 +99,11 @@ describe('BackofficeGraphqlService tenant mismatch', () => {
       const resent = await vi.waitFor(() => backend.expectOne(environment.graphqlApiUrl));
       expect(resent.request.headers.get('Authorization')).toBe(`Bearer ${tokenFor('A')}`);
       resent.flush(EXPIRED);
-      expect(await result).toEqual({ success: false, message: 'invalid token' });
+      expect(await result).toEqual({
+        success: false,
+        message: 'invalid token',
+        code: 'UNAUTHENTICATED',
+      });
     });
 
     it('goes to sign-in when the session is over', async () => {

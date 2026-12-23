@@ -252,7 +252,8 @@ describe('design tab', () => {
     expect(approval.body.variables).toEqual({ id: 'p1', revisionId: 'r1' });
     expect(text()).toContain('Approved');
     expect(button('Approve')).toBeUndefined();
-  });
+    // It waits for two rounds of asking for the state, 2 seconds each.
+  }, 15_000);
 
   it('asks for new images after a change and warns about the print', async () => {
     await open({ product: { ...PRODUCT, approvedDesignRevisionId: 'r1' }, saved: READY });
@@ -382,6 +383,7 @@ describe('design tab', () => {
       lines: [line('Tee', 'r1'), line('Same tee', 'r1'), line('Mug', null)],
       fulfillmentOrders: [],
     };
+    (await next('POST', '/permissions:check')).flush({ allowed: false });
     await answer('POST', '/graphql', { data: { order } });
     const files = (url: string) => ({ files: [{ side: 'front', url }] });
     // One request for both lines.

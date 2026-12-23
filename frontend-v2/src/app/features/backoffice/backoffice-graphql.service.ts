@@ -33,6 +33,7 @@ export type GraphQLFailure = {
   message: string;
   // The input field that the server refused, such as `variants.0.sku`.
   field?: string;
+  code?: string;
 };
 
 export type GraphQLResult<T> = { success: true; data: T } | GraphQLFailure;
@@ -114,11 +115,12 @@ export class BackofficeGraphqlService {
       }
 
       if (payload.errors && payload.errors.length > 0) {
-        const field = payload.errors[0].extensions?.field;
+        const { field, code } = payload.errors[0].extensions ?? {};
         return {
           success: false,
           message: graphQLErrorMessage(payload.errors[0]),
           ...(field ? { field } : {}),
+          ...(code ? { code } : {}),
         };
       }
       if (!payload.data) {

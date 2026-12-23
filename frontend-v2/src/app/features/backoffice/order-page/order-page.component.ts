@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { Badge, type BadgeTone } from '../../../shared/ui/badge/badge.component';
+import { Badge } from '../../../shared/ui/badge/badge.component';
 import { Button } from '../../../shared/ui/button/button.component';
 import { Card } from '../../../shared/ui/card/card.component';
 import { EmptyBlock } from '../../../shared/ui/empty-block/empty-block.component';
@@ -11,19 +11,24 @@ import { LoadingBlock } from '../../../shared/ui/loading-block/loading-block.com
 import { isExternalUrl } from '../../../shared/utils';
 import { countryName } from '../countries';
 import { formatMoney } from '../money';
-import { ORDER_STATUS, humanize } from '../order.types';
+import { FULFILLMENT_TONES, ORDER_STATUS, humanize, isShipmentLate } from '../order.types';
 import { variantOptions } from '../product.types';
+import { FulfillmentWork } from './fulfillment-work.component';
 import { OrderService } from './order.service';
-
-const FULFILLMENT_TONES: Record<string, BadgeTone> = {
-  routing_blocked: 'danger',
-  in_production: 'warning',
-  shipped: 'success',
-};
 
 @Component({
   selector: 'app-order-page',
-  imports: [Badge, Button, Card, DatePipe, EmptyBlock, ErrorAlert, LoadingBlock, RouterLink],
+  imports: [
+    Badge,
+    Button,
+    Card,
+    DatePipe,
+    EmptyBlock,
+    ErrorAlert,
+    FulfillmentWork,
+    LoadingBlock,
+    RouterLink,
+  ],
   providers: [OrderService],
   templateUrl: './order-page.component.html',
   styleUrls: ['../page.scss', './order-page.component.scss'],
@@ -58,7 +63,8 @@ export class OrderPage {
     const order = this.order();
     return (order?.fulfillmentOrders ?? []).map((part) => ({
       ...part,
-      tone: FULFILLMENT_TONES[part.status] ?? ('neutral' as BadgeTone),
+      tone: FULFILLMENT_TONES[part.status] ?? 'neutral',
+      late: isShipmentLate(part),
       lines: order!.lines.filter((line) => line.fulfillmentOrderId === part.id),
     }));
   });

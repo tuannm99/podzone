@@ -33,6 +33,17 @@
     >
   </ng-template>
 
+  <ng-template #statusCell let-row>
+    <app-badge [tone]="toneOf(row)">{{ humanize(row.status) }}</app-badge>
+  </ng-template>
+  <ng-template #dueCell let-row>
+    {{ (row.shipmentSlaDueAt | date: 'mediumDate') || '—' }}
+    @if (isLate(row)) {
+      <app-badge tone="danger">Late</app-badge>
+    }
+  </ng-template>
+  <ng-template #updatedCell let-row>{{ row.updatedAt | date: 'medium' }}</ng-template>
+
   <app-data-table
     [columns]="columns()"
     [rows]="orders.rows()"

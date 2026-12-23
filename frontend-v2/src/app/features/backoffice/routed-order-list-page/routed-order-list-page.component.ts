@@ -1,6 +1,8 @@
+import { DatePipe } from '@angular/common';
 import { Component, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { Badge } from '../../../shared/ui/badge/badge.component';
 import { Card } from '../../../shared/ui/card/card.component';
 import { CollectionFilters } from '../../../shared/ui/collection-filters/collection-filters.component';
 import { CollectionToolbar } from '../../../shared/ui/collection-toolbar/collection-toolbar.component';
@@ -11,15 +13,13 @@ import {
   type DataTableSort,
 } from '../../../shared/ui/data-table/data-table.component';
 import type { CollectionFilter } from '../../../shared/services/collection-types';
+import { FULFILLMENT_TONES, humanize, isShipmentLate } from '../order.types';
 import { RoutedOrderListService } from './routed-order-list.service';
 import { routedOrderFieldSpec, type RoutedOrder } from './routed-order-list.types';
 
 const COLUMNS: DataTableColumn<RoutedOrder>[] = [
   { key: 'partner', header: 'Partner', cell: (row) => row.partner },
   { key: 'customerName', header: 'Customer', cell: (row) => row.customerName },
-  { key: 'status', header: 'Status', cell: (row) => row.status, sortable: true },
-  { key: 'exceptionStatus', header: 'Exception', cell: (row) => row.exceptionStatus || '—' },
-  { key: 'updatedAt', header: 'Updated', cell: (row) => row.updatedAt, sortable: true },
 ];
 
 // Second declarative-collection screen — see PZEP-0014, builds on
@@ -27,7 +27,16 @@ const COLUMNS: DataTableColumn<RoutedOrder>[] = [
 // is driven by app-data-table's clickable column headers.
 @Component({
   selector: 'app-routed-order-list-page',
-  imports: [Card, CollectionToolbar, CollectionFilters, ColumnPicker, DataTable, RouterLink],
+  imports: [
+    Badge,
+    DatePipe,
+    Card,
+    CollectionToolbar,
+    CollectionFilters,
+    ColumnPicker,
+    DataTable,
+    RouterLink,
+  ],
   providers: [RoutedOrderListService],
   templateUrl: './routed-order-list-page.component.html',
   styleUrl: './routed-order-list-page.component.scss',
@@ -36,8 +45,14 @@ export class RoutedOrderListPage {
   protected readonly orders = inject(RoutedOrderListService);
 
   protected readonly fieldSpec = routedOrderFieldSpec;
+  protected readonly humanize = humanize;
+  protected readonly isLate = isShipmentLate;
+  protected readonly toneOf = (row: RoutedOrder) => FULFILLMENT_TONES[row.status] ?? 'neutral';
   // The work of one partner. The product links to the whole order.
   private readonly productCell = viewChild<TemplateRef<{ $implicit: RoutedOrder }>>('productCell');
+  private readonly statusCell = viewChild<TemplateRef<{ $implicit: RoutedOrder }>>('statusCell');
+  private readonly dueCell = viewChild<TemplateRef<{ $implicit: RoutedOrder }>>('dueCell');
+  private readonly updatedCell = viewChild<TemplateRef<{ $implicit: RoutedOrder }>>('updatedCell');
   protected readonly columns = computed<DataTableColumn<RoutedOrder>[]>(() => [
     {
       key: 'productTitle',
@@ -46,6 +61,21 @@ export class RoutedOrderListPage {
       sortable: true,
     },
     ...COLUMNS,
+    { key: 'status', header: 'Status', cellTemplate: this.statusCell(), sortable: true },
+    {
+      key: 'exceptionStatus',
+      header: 'Issue',
+      cell: (row) =>
+        row.exceptionStatus ? `${humanize(row.exceptionType)} (${row.exceptionStatus})` : '—',
+    },
+    { key: 'shipmentStatus', header: 'Shipment', cell: (row) => humanize(row.shipmentStatus) },
+    {
+      key: 'operatorAssignee',
+      header: 'Responsible',
+      cell: (row) => humanize(row.operatorAssignee || 'unassigned'),
+    },
+    { key: 'shipmentSlaDueAt', header: 'Ship by', cellTemplate: this.dueCell() },
+    { key: 'updatedAt', header: 'Updated', cellTemplate: this.updatedCell(), sortable: true },
   ]);
 
   protected readonly sortDirection = computed<'asc' | 'desc'>(() =>
