@@ -2,9 +2,11 @@ package render
 
 import (
 	"bytes"
+	"encoding/json"
 	"flag"
 	"image"
 	"image/color"
+	_ "image/jpeg"
 	"image/png"
 	"math"
 	"os"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/image/draw"
 
 	"github.com/tuannm99/podzone/internal/mockup/domain"
 )
@@ -222,21 +225,61 @@ func TestMockupLayers(t *testing.T) {
 	require.Error(t, err)
 }
 
-func TestMockupOfTheDrawnShirtLooksAsExpected(t *testing.T) {
-	t.Parallel()
-	drawn := SampleProducts()[0].Sides[0].Draw(testPhotoSize)
-	mask := image.NewNRGBA(drawn.Mask.Rect)
-	for index, value := range drawn.Mask.Pix {
-		mask.Pix[index*4+3] = value
+// The layers of the T-shirt, in the size that merchants get.
+func shirtInput(t *testing.T) domain.MockupInput {
+	t.Helper()
+	const folder = "../../../deployments/mockup-templates/t-shirt/"
+	layer := func(name string) image.Image {
+		data, err := os.ReadFile(folder + name)
+		require.NoError(t, err)
+		decoded, _, err := image.Decode(bytes.NewReader(data))
+		require.NoError(t, err)
+		return decoded
 	}
-	side := testSide(testArea)
-	side.DisplacementPx = 3
-	out, err := New().Mockup(domain.MockupInput{
-		Side: side, Base: drawn.Base, Tint: &[3]uint8{0xb3, 0x20, 0x2c}, Mask: mask, Shading: drawn.Shading,
-		Displacement: drawn.Displacement, Design: markedDesign(400, 400),
-		Placement: domain.Placement{CenterXMM: 150, CenterYMM: 170, WidthMM: 220, RotationDegrees: 12},
-	})
+	var manifest struct {
+		Sides []struct {
+			DisplacementPx float64 `json:"displacementPx"`
+			PrintArea      struct {
+				Corners  [4]domain.Point `json:"corners"`
+				WidthMM  float64         `json:"widthMm"`
+				HeightMM float64         `json:"heightMm"`
+			} `json:"printArea"`
+		} `json:"sides"`
+	}
+	data, err := os.ReadFile(folder + "manifest.json")
 	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(data, &manifest))
+	front := manifest.Sides[0]
+
+	gray := layer("front-mask.png")
+	mask := image.NewNRGBA(gray.Bounds())
+	for y := range mask.Rect.Dy() {
+		for x := range mask.Rect.Dx() {
+			value, _, _, _ := gray.At(x, y).RGBA()
+			mask.SetNRGBA(x, y, color.NRGBA{A: uint8(value >> 8)})
+		}
+	}
+	return domain.MockupInput{
+		Side: domain.TemplateSide{
+			Name: "front", ImageWidth: mask.Rect.Dx(), ImageHeight: mask.Rect.Dy(),
+			PrintCorners: front.PrintArea.Corners, DisplacementPx: front.DisplacementPx,
+			PrintWidthMM: front.PrintArea.WidthMM, PrintHeightMM: front.PrintArea.HeightMM,
+		},
+		Base: layer("front-base.jpg"), Mask: mask, Shading: layer("front-shading.jpg"),
+		Displacement: layer("front-displacement.png"),
+	}
+}
+
+func TestMockupOfTheShirtLooksAsExpected(t *testing.T) {
+	t.Parallel()
+	input := shirtInput(t)
+	input.Tint = &[3]uint8{0xb3, 0x20, 0x2c}
+	input.Design = markedDesign(1200, 1200)
+	input.Placement = domain.Placement{CenterXMM: 152, CenterYMM: 175, WidthMM: 220, RotationDegrees: 12}
+	full, err := New().Mockup(input)
+	require.NoError(t, err)
+	out := image.NewRGBA(image.Rect(0, 0, testPhotoSize, testPhotoSize))
+	draw.BiLinear.Scale(out, out.Rect, full, full.Rect, draw.Src, nil)
 
 	const path = "testdata/red-shirt.png"
 	if *update {
@@ -270,49 +313,4 @@ func TestPreview(t *testing.T) {
 	assert.True(t, PreviewIsEnough(image, domain.Placement{WidthMM: 300}, side))
 	side.PrintCorners = [4]domain.Point{{}, {X: 2000}, {X: 2000, Y: 2000}, {Y: 2000}}
 	assert.False(t, PreviewIsEnough(image, domain.Placement{WidthMM: 300}, side))
-}
-
-func TestSampleProducts(t *testing.T) {
-	t.Parallel()
-	keys := map[string]bool{}
-	for _, product := range SampleProducts() {
-		assert.False(t, keys[product.Key], product.Key)
-		keys[product.Key] = true
-		for _, side := range product.Sides {
-			name := product.Key + " " + side.Name
-			drawn := side.Draw(testPhotoSize)
-			left, top := side.Area[0].X, side.Area[0].Y
-			right, bottom := side.Area[2].X, side.Area[2].Y
-
-			// The print area is on the product.
-			for _, x := range []float64{left + 0.01, (left + right) / 2, right - 0.01} {
-				for _, y := range []float64{top + 0.01, (top + bottom) / 2, bottom - 0.01} {
-					at := drawn.Mask.GrayAt(int(x*testPhotoSize), int(y*testPhotoSize))
-					assert.Equal(t, uint8(255), at.Y, "%s at %.2f %.2f", name, x, y)
-				}
-			}
-			// A square of the design is a square on the product.
-			width := right - left
-			if product.ProductType == "Mug" {
-				width = mugPrint
-			}
-			assert.InDelta(t, side.WidthMM/side.HeightMM, width/(bottom-top), 0.005, name)
-		}
-	}
-	assert.Len(t, keys, 6)
-}
-
-// The middle of the mug shows a design as large as the print says, not wider or narrower.
-func TestDesignWrapsAroundTheDrawnMug(t *testing.T) {
-	t.Parallel()
-	const step = 0.001
-	shiftAt := func(x float64) float64 {
-		_, shift, _ := cylinder(x, 0.5)
-		return x + shift/127*mugShift/1000
-	}
-	assert.InDelta(t, 0.5, shiftAt(0.5), 1e-9)
-	assert.InDelta(t, mugLeft+mugMargin, shiftAt(mugLeft+mugMargin), 1e-9)
-	assert.InDelta(t, mugRight-mugMargin, shiftAt(mugRight-mugMargin), 1e-9)
-	middle := (shiftAt(0.5+step) - shiftAt(0.5-step)) / (2 * step)
-	assert.InDelta(t, 2*mugHalfArea/mugPrint, middle, 0.001)
 }

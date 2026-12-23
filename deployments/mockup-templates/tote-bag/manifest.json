@@ -1,0 +1,60 @@
+{
+  "key": "sample-tote-bag",
+  "name": "Tote bag",
+  "productType": "Tote bag",
+  "source": "Rendered by the Podzone project; see scripts/mockup-templates",
+  "license": "Part of the Podzone project",
+  "sides": [
+    {
+      "name": "front",
+      "base": "front-base.jpg",
+      "mask": "front-mask.png",
+      "shading": "front-shading.jpg",
+      "displacement": "front-displacement.png",
+      "displacementPx": 7.8,
+      "printArea": {
+        "corners": [
+          {
+            "x": 646,
+            "y": 889
+          },
+          {
+            "x": 1354,
+            "y": 889
+          },
+          {
+            "x": 1354,
+            "y": 1739
+          },
+          {
+            "x": 646,
+            "y": 1739
+          }
+        ],
+        "widthMm": 254.0,
+        "heightMm": 304.8
+      }
+    }
+  ],
+  "colors": [
+    {
+      "name": "Natural",
+      "hex": "#efe6d2"
+    },
+    {
+      "name": "White",
+      "hex": "#ffffff"
+    },
+    {
+      "name": "Black",
+      "hex": "#1e1e21",
+      "bases": {
+        "front": "front-dark.jpg"
+      }
+    },
+    {
+      "name": "Navy",
+      "hex": "#27324f"
+    }
+  ]
+}

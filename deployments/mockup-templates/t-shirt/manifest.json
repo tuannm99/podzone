@@ -1,0 +1,99 @@
+{
+  "key": "sample-t-shirt",
+  "name": "T-shirt",
+  "productType": "T-Shirt",
+  "source": "Rendered by the Podzone project; see scripts/mockup-templates",
+  "license": "Part of the Podzone project",
+  "sides": [
+    {
+      "name": "front",
+      "base": "front-base.jpg",
+      "mask": "front-mask.png",
+      "shading": "front-shading.jpg",
+      "displacement": "front-displacement.png",
+      "displacementPx": 10.98,
+      "printArea": {
+        "corners": [
+          {
+            "x": 692,
+            "y": 494
+          },
+          {
+            "x": 1309,
+            "y": 495
+          },
+          {
+            "x": 1307,
+            "y": 1320
+          },
+          {
+            "x": 691,
+            "y": 1319
+          }
+        ],
+        "widthMm": 304.8,
+        "heightMm": 406.4
+      }
+    },
+    {
+      "name": "back",
+      "base": "back-base.jpg",
+      "mask": "back-mask.png",
+      "shading": "back-shading.jpg",
+      "displacement": "back-displacement.png",
+      "displacementPx": 11.72,
+      "printArea": {
+        "corners": [
+          {
+            "x": 693,
+            "y": 495
+          },
+          {
+            "x": 1307,
+            "y": 494
+          },
+          {
+            "x": 1304,
+            "y": 1319
+          },
+          {
+            "x": 690,
+            "y": 1320
+          }
+        ],
+        "widthMm": 304.8,
+        "heightMm": 406.4
+      }
+    }
+  ],
+  "colors": [
+    {
+      "name": "White",
+      "hex": "#ffffff"
+    },
+    {
+      "name": "Black",
+      "hex": "#1e1e21",
+      "bases": {
+        "front": "front-dark.jpg",
+        "back": "back-dark.jpg"
+      }
+    },
+    {
+      "name": "Grey",
+      "hex": "#a7a9ac"
+    },
+    {
+      "name": "Navy",
+      "hex": "#27324f"
+    },
+    {
+      "name": "Red",
+      "hex": "#b3202c"
+    },
+    {
+      "name": "Green",
+      "hex": "#2f6b45"
+    }
+  ]
+}

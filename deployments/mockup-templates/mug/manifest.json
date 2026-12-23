@@ -1,0 +1,91 @@
+{
+  "key": "sample-mug",
+  "name": "Mug 11 oz",
+  "productType": "Mug",
+  "source": "Rendered by the Podzone project; see scripts/mockup-templates",
+  "license": "Part of the Podzone project",
+  "sides": [
+    {
+      "name": "left",
+      "base": "left-base.jpg",
+      "mask": "left-mask.png",
+      "shading": "left-shading.jpg",
+      "displacement": "left-displacement.png",
+      "displacementPx": 47.84,
+      "printArea": {
+        "corners": [
+          {
+            "x": 669,
+            "y": 590
+          },
+          {
+            "x": 1532,
+            "y": 593
+          },
+          {
+            "x": 1529,
+            "y": 1523
+          },
+          {
+            "x": 666,
+            "y": 1520
+          }
+        ],
+        "widthMm": 76.2,
+        "heightMm": 76.2
+      }
+    },
+    {
+      "name": "right",
+      "base": "right-base.jpg",
+      "mask": "right-mask.png",
+      "shading": "right-shading.jpg",
+      "displacement": "right-displacement.png",
+      "displacementPx": 47.98,
+      "printArea": {
+        "corners": [
+          {
+            "x": 468,
+            "y": 593
+          },
+          {
+            "x": 1331,
+            "y": 590
+          },
+          {
+            "x": 1334,
+            "y": 1520
+          },
+          {
+            "x": 471,
+            "y": 1523
+          }
+        ],
+        "widthMm": 76.2,
+        "heightMm": 76.2
+      }
+    }
+  ],
+  "colors": [
+    {
+      "name": "White",
+      "hex": "#ffffff"
+    },
+    {
+      "name": "Black",
+      "hex": "#1e1e21",
+      "bases": {
+        "left": "left-dark.jpg",
+        "right": "right-dark.jpg"
+      }
+    },
+    {
+      "name": "Navy",
+      "hex": "#27324f"
+    },
+    {
+      "name": "Red",
+      "hex": "#b3202c"
+    }
+  ]
+}

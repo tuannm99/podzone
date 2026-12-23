@@ -161,29 +161,74 @@ func squarePNG(t *testing.T, size int, fill color.Color) []byte {
 	return out.Bytes()
 }
 
-// sampleFolder has the T-shirt.
-func sampleFolder(t *testing.T) string {
+const templatesFolder = "../../../deployments/mockup-templates"
+
+// shirtFolder is a copy of the T-shirt that a test may change.
+func shirtFolder(t *testing.T) string {
 	t.Helper()
-	folders, err := application.WriteSamples(t.TempDir(), render.SampleProducts()[:1])
-	require.NoError(t, err)
-	return folders[0]
+	folder := t.TempDir()
+	require.NoError(t, os.CopyFS(folder, os.DirFS(filepath.Join(templatesFolder, "t-shirt"))))
+	return folder
 }
 
-func TestEverySampleCanBeImported(t *testing.T) {
+func TestEveryTemplateCanBeImported(t *testing.T) {
 	f := setup(t)
-	folders, err := application.WriteSamples(t.TempDir(), render.SampleProducts())
+	manifests, err := filepath.Glob(filepath.Join(templatesFolder, "*", application.ManifestName))
 	require.NoError(t, err)
-	for _, folder := range folders {
+	assert.Len(t, manifests, 6)
+	for _, manifest := range manifests {
+		folder := filepath.Dir(manifest)
 		template, created, err := f.importer.Import(t.Context(), folder)
 		require.NoError(t, err, folder)
 		assert.True(t, created, folder)
 		assert.NotEmpty(t, template.Colors)
+		for _, side := range template.Sides {
+			f.checkPrintArea(template.Key, side)
+		}
 	}
+}
+
+// checkPrintArea makes sure that the print area is on the product, and that a square of the
+// design is a square in the middle of it.
+func (f *fixture) checkPrintArea(key string, side domain.TemplateSide) {
+	f.t.Helper()
+	layer := func(name string) image.Image {
+		decoded, err := png.Decode(bytes.NewReader(f.store.objects[name]))
+		require.NoError(f.t, err)
+		return decoded
+	}
+	mask, displacement := layer(side.Layers.Mask), layer(side.Layers.Displacement)
+	corners := side.PrintCorners
+	at := func(u, v float64) (int, int) {
+		const margin = 0.02
+		u, v = margin+u*(1-2*margin), margin+v*(1-2*margin)
+		return int(corners[0].X + u*(corners[1].X-corners[0].X)), int(corners[0].Y + v*(corners[3].Y-corners[0].Y))
+	}
+	for u := 0.0; u <= 1; u += 0.25 {
+		for v := 0.0; v <= 1; v += 0.25 {
+			_, _, _, alpha := mask.At(at(u, v)).RGBA()
+			assert.Equal(f.t, uint32(0xffff), alpha, "%s %s at %.2f %.2f", key, side.Name, u, v)
+		}
+	}
+
+	const reach = 100
+	x, y := at(0.5, 0.5)
+	shift := func(x, y int) (float64, float64) {
+		pixel, _ := color.RGBAModel.Convert(displacement.At(x, y)).(color.RGBA)
+		return (float64(pixel.R) - 128) / 127 * side.DisplacementPx, (float64(pixel.G) - 128) / 127 * side.DisplacementPx
+	}
+	left, _ := shift(x-reach, y)
+	right, _ := shift(x+reach, y)
+	_, top := shift(x, y-reach)
+	_, bottom := shift(x, y+reach)
+	across := (2*reach + right - left) * side.PrintWidthMM / (corners[1].X - corners[0].X)
+	down := (2*reach + bottom - top) * side.PrintHeightMM / (corners[3].Y - corners[0].Y)
+	assert.InDelta(f.t, 1, across/down, 0.05, "%s %s", key, side.Name)
 }
 
 func TestFromUploadToApproval(t *testing.T) {
 	f := setup(t)
-	template, created, err := f.importer.Import(t.Context(), sampleFolder(t))
+	template, created, err := f.importer.Import(t.Context(), shirtFolder(t))
 	require.NoError(t, err)
 	assert.True(t, created)
 
@@ -325,7 +370,7 @@ func TestUnsuitableFilesAreRefusedAndTheWorkerGoesOn(t *testing.T) {
 
 func TestARenderThatFailsIsTriedAgain(t *testing.T) {
 	f := setup(t)
-	template, _, err := f.importer.Import(t.Context(), sampleFolder(t))
+	template, _, err := f.importer.Import(t.Context(), shirtFolder(t))
 	require.NoError(t, err)
 	design := f.upload(squarePNG(t, 300, color.Black))
 	revision, err := f.CreateRevision(t.Context(), application.CreateRevisionCmd{
@@ -366,7 +411,7 @@ func TestARenderThatFailsIsTriedAgain(t *testing.T) {
 
 func TestImportTemplate(t *testing.T) {
 	f := setup(t)
-	folder := sampleFolder(t)
+	folder := shirtFolder(t)
 	path := filepath.Join(folder, application.ManifestName)
 	original, err := os.ReadFile(path)
 	require.NoError(t, err)

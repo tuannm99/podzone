@@ -14,15 +14,13 @@ import (
 	"github.com/tuannm99/podzone/internal/mockup"
 	"github.com/tuannm99/podzone/internal/mockup/application"
 	"github.com/tuannm99/podzone/internal/mockup/infrastructure/objectstore"
-	"github.com/tuannm99/podzone/internal/mockup/render"
 	"github.com/tuannm99/podzone/pkg/pdconfig"
 	"github.com/tuannm99/podzone/pkg/pdlog"
 )
 
 const usage = `usage:
-  mockup-templates draw-samples <folder>  draw the products for development, each in a folder of its own
-  mockup-templates import <folder>...     store the template of each folder
-  mockup-templates create-bucket          create the storage bucket when it is missing
+  mockup-templates import <folder>...  store the template of each folder
+  mockup-templates create-bucket       create the storage bucket when it is missing
 `
 
 func main() {
@@ -34,9 +32,6 @@ func main() {
 
 func run(ctx context.Context, args []string) error {
 	switch {
-	case len(args) == 2 && args[0] == "draw-samples":
-		_, err := application.WriteSamples(args[1], render.SampleProducts())
-		return err
 	case len(args) >= 2 && args[0] == "import":
 		return withServices(ctx, func(importer *application.Importer, _ *objectstore.Store) error {
 			for _, folder := range args[1:] {

@@ -2,7 +2,7 @@
 
 ## Status
 Implemented — approved on 2026-12-22. Run on the Docker dev stack on
-2026-12-23. The six templates are drawings: merchants need real photos first.
+2026-12-23. The six templates are 3D renders of our own, not photos.
 
 Decided with the approval: SeaweedFS is the object storage of Docker dev.
 
@@ -321,7 +321,7 @@ Cons:
   and PZEP-0025.
 - TASK-0004: editor and downloads. Depends on TASK-0003.
 
-Work starts with a template drawn by ourselves, which is also the test template and
+Work starts with a template made by ourselves, which is also the test template and
 may be in the public repository. Photos with a license that forbids this stay in
 storage only.
 

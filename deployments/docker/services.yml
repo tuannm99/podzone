@@ -175,8 +175,7 @@ services:
       - |
         go build -o ./bin/mockup-templates ./cmd/mockup-templates
         ./bin/mockup-templates create-bucket
-        ./bin/mockup-templates draw-samples /tmp/samples
-        ./bin/mockup-templates import /tmp/samples/*
+        ./bin/mockup-templates import deployments/mockup-templates/*/
     environment:
       GOMODCACHE: /go/pkg/mod
       GOCACHE: /root/.cache/go-build

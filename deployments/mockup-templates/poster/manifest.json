@@ -1,0 +1,45 @@
+{
+  "key": "sample-poster",
+  "name": "Poster 12 x 18 in",
+  "productType": "Poster",
+  "source": "Rendered by the Podzone project; see scripts/mockup-templates",
+  "license": "Part of the Podzone project",
+  "sides": [
+    {
+      "name": "front",
+      "base": "front-base.jpg",
+      "mask": "front-mask.png",
+      "shading": "front-shading.jpg",
+      "displacement": "front-displacement.png",
+      "displacementPx": 1.0,
+      "printArea": {
+        "corners": [
+          {
+            "x": 500,
+            "y": 250
+          },
+          {
+            "x": 1500,
+            "y": 250
+          },
+          {
+            "x": 1500,
+            "y": 1750
+          },
+          {
+            "x": 500,
+            "y": 1750
+          }
+        ],
+        "widthMm": 304.8,
+        "heightMm": 457.2
+      }
+    }
+  ],
+  "colors": [
+    {
+      "name": "White",
+      "hex": "#ffffff"
+    }
+  ]
+}
