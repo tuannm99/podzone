@@ -1,7 +1,8 @@
-from studio import *
+from props import *
 
-# mug.py left|right size : a cylinder seen a little from above, the print covers 3 x 3 inches of its front
+# mug.py left|right size [desk]: a cylinder seen a little from above, the print covers 3 x 3 inches of its front
 side, size = sys.argv[1], int(sys.argv[2])
+desk = "desk" in sys.argv[3:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 right = side == "right"
@@ -90,68 +91,66 @@ def glaze(c):
 g = glaze((0.83,) * 3)
 ob.data.materials.append(g)
 cu.materials.append(g)
-# a table that turns into the wall
-P = [
-    (-14, y, z)
-    for y, z in [(-9, 0)]
-    + [(3.2 + 1.8 * math.sin(a), 1.8 - 1.8 * math.cos(a)) for a in np.linspace(0, math.pi / 2, 16)]
-    + [(5.0, 12)]
-]
-k = len(P)
-fm = bpy.data.meshes.new("floor")
-fm.from_pydata(P + [(14, y, z) for _, y, z in P], [], [(i, i + k, i + k + 1, i + 1) for i in range(k - 1)])
-fm.polygons.foreach_set("use_smooth", np.ones(k - 1, bool))
-fo = bpy.data.objects.new("floor", fm)
-sc.collection.objects.link(fo)
-setup(size, int(os.environ.get("SAMPLES", "32")))
-for o in list(sc.objects):
-    if o.type in ("LIGHT", "CAMERA"):
-        bpy.data.objects.remove(o)
-cam = bpy.data.cameras.new("c")
-cam.lens = 98
-co = bpy.data.objects.new("c", cam)
-sc.collection.objects.link(co)
-sc.camera = co
-co.location = (0, -9.2, 2.55)
-t = Vector((s * 0.17, 0, 0.93))
-co.rotation_euler = (t - co.location).to_track_quat("-Z", "Y").to_euler()
 
 
-def soft(loc, at, sx, sy, e):
-    l = bpy.data.lights.new("a", "AREA")
-    l.shape = "RECTANGLE"
-    l.size, l.size_y = sx, sy
-    l.energy = e
-    o = bpy.data.objects.new("a", l)
-    o.location = loc
-    o.rotation_euler = (Vector(at) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
-    sc.collection.objects.link(o)
+def table():
+    """a table that turns into the wall"""
+    P = [
+        (-14, y, z)
+        for y, z in [(-9, 0)]
+        + [(3.2 + 1.8 * math.sin(a), 1.8 - 1.8 * math.cos(a)) for a in np.linspace(0, math.pi / 2, 16)]
+        + [(5.0, 12)]
+    ]
+    k = len(P)
+    fm = bpy.data.meshes.new("floor")
+    fm.from_pydata(
+        P + [(14, y, z) for _, y, z in P], [], [(i, i + k, i + k + 1, i + 1) for i in range(k - 1)]
+    )
+    fm.polygons.foreach_set("use_smooth", np.ones(k - 1, bool))
+    sc.collection.objects.link(bpy.data.objects.new("floor", fm))
+    setup(size, int(os.environ.get("SAMPLES", "32")))
+    camera((0, -9.2, 2.55), (s * 0.17, 0, 0.93), 98)
+    light((-5.2, -2.6, 3.6), (0, 0, 0.9), (1.9, 4.2), 270)
+    light((5.0, -1.2, 2.8), (0, 0, 0.9), (1.0, 3.6), 60)
+    light((0, -1, 6.5), (0, 0, 0), (4, 3), 85)
+    sc.world.node_tree.nodes["Background"].inputs[1].default_value = 0.27
 
 
-soft((-5.2, -2.6, 3.6), (0, 0, 0.9), 1.9, 4.2, 270)
-soft((5.0, -1.2, 2.8), (0, 0, 0.9), 1.0, 3.6, 60)
-soft((0, -1, 6.5), (0, 0, 0), 4, 3, 85)
-sc.world.node_tree.nodes["Background"].inputs[1].default_value = 0.27
-from sys import argv
+def desk_by_a_window():
+    boards = wood((0.17, 0.085, 0.04), (0.40, 0.235, 0.125), (0.9, 9, 9), 0.38)
+    for i in range(7):
+        box((0.6 * (i % 2), -3.3 + i * 1.32, -0.06), (16, 1.312, 0.12), boards, bevel=0.012)
+    bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 7.5, 0), rotation=(math.radians(90), 0, 0))
+    bpy.context.object.data.materials.append(plaster((0.58, 0.54, 0.48)))
+    # what stands behind it is out of focus
+    z = 0
+    for size_, color, turn in (
+        ((1.9, 1.35, 0.24), (0.13, 0.20, 0.23), 8),
+        ((1.75, 1.25, 0.19), (0.66, 0.58, 0.46), -5),
+        ((1.5, 1.1, 0.25), (0.48, 0.21, 0.12), 12),
+    ):
+        book((s * 2.15, 3.0, z + size_[2] / 2), size_, material("cover", color, 0.7), turn)
+        z += size_[2]
+    pot = [(0, 0), (0.34, 0), (0.44, 0.12), (0.50, 0.75), (0.51, 0.86), (0.45, 0.86), (0.43, 0.70), (0, 0.70)]
+    turned(pot, (-s * 1.95, 3.1, 0), material("pot", (0.72, 0.68, 0.62), 0.6))
+    plant((-s * 1.95, 3.1, 0.7), 2.3, material("leaf", (0.11, 0.21, 0.09), 0.5), stems=13, seed=5, leaf=0.42)
+    setup(size, int(os.environ.get("SAMPLES", "32")))
+    at = Vector((0, -9.2, 2.75))
+    camera(at, (s * 0.12, 0, 1.12), 84, focus=(at - Vector((0, -R, 0.96))).length, fstop=0.55)
+    # the window is on the left, and its light is warm
+    light((-5.4, -1.6, 4.0), (0, 0.4, 0.7), (2.6, 3.4), 400, (1.0, 0.93, 0.84))
+    light((5.0, -3.0, 3.0), (0, 0, 0.9), (2, 3.6), 60, (0.90, 0.95, 1.0))
+    light((-3.0, 4.0, 6.0), (1.0, 7.5, 2.2), (2, 2), 170, (1.0, 0.92, 0.82))
+    sc.world.node_tree.nodes["Background"].inputs[1].default_value = 0.24
 
-out = "out/mug/" + side
+
+(desk_by_a_window if desk else table)()
+out = "out/mug/" + side + ("-desk" if desk else "")
 os.makedirs("out/mug", exist_ok=True)
-sc.render.image_settings.file_format = "PNG"
 w = 0.75
 A = (0.5 - w / ONE, 0.5 - w / ONE, 0.5 + w / ONE, 0.5 + w / ONE)
 bpy.context.view_layer.update()
-uvc = data_pass(sc, ob, out + ".exr", size)
-# the handle has no pattern: keep only the cylinder for the map, but both for the mask
-c, q, m = layers(np.dstack([uvc[..., 0], uvc[..., 1], uvc[..., 2]]), A, smooth=1 / 700)
-Image.fromarray(q).save(out + "-displacement.png")
-Image.fromarray(np.uint8(np.round(uvc[..., 2].clip(0, 1) * 255))).save(out + "-mask.png")
-json.dump({"corners": c.round(1).tolist(), "px": m}, open(out + ".json", "w"))
-print("shift", m, c.round().tolist())
-shot(sc, out + "-white.png")
-W_ = np.asarray(Image.open(out + "-white.png").convert("L")).astype(float)
-_, _, k = quad(uvc, A)
-ref = np.percentile(W_[k], 80)
-Image.fromarray(np.uint8((W_ / ref * 255).clip(0, 255))).save(out + "-shading.png")
+product_layers(sc, ob, out, size, A, smooth=1 / 700, bright=80)
 # A tint would also darken the reflections, so every glaze has its own photo.
 for name, glaze in (
     ("dark", (0.012, 0.012, 0.013)),

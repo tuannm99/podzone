@@ -32,20 +32,52 @@ PRODUCTS = {
     "mug": ("Mug 11 oz", "Mug", [WHITE, BLACK, NAVY, RED], {"left": (3, 3), "right": (3, 3)}),
     "poster": ("Poster 12 x 18 in", "Poster", [WHITE], {"front": (12, 18)}),
 }
+# One more photo of every side: its name, and how its files end.
+SCENES = {
+    "t-shirt": ("worn", "-worn"),
+    "sweatshirt": ("worn", "-worn"),
+    "hoodie": ("worn", "-worn"),
+    "tote-bag": ("hanging", "-hung"),
+    "mug": ("desk", "-desk"),
+    "poster": ("room", "-room"),
+}
 # Colors with their own photo, where one was rendered; the others are a tint.
 PHOTOS = {"Black": "dark", "Navy": "navy", "Red": "red"}
 source, target = sys.argv[1:3]
+
+
+def pack(product, shot, name, colors):
+    """writes one photo with its layers; returns them, its corners, and the photos of colors"""
+    folder = os.path.join(target, product)
+    start = os.path.join(source, product, shot)
+    save = lambda n, mode, to, **how: (
+        Image.open(f"{start}-{n}.png").convert(mode).save(os.path.join(folder, to), optimize=True, **how)
+    )
+    info = json.load(open(start + ".json"))
+    photo = {"quality": 90, "subsampling": 0}
+    save("white", "RGB", name + "-base.jpg", **photo)
+    save("shading", "L", name + "-shading.jpg", quality=88)
+    save("mask", "L", name + "-mask.png")
+    save("displacement", "RGB", name + "-displacement.png")
+    bases = {}
+    for color in colors:
+        n = PHOTOS.get(color["name"])
+        if n and os.path.exists(f"{start}-{n}.png"):
+            bases[color["name"]] = f"{name}-{n}.jpg"
+            save(n, "RGB", bases[color["name"]], **photo)
+    layers = {
+        "base": name + "-base.jpg",
+        "mask": name + "-mask.png",
+        "shading": name + "-shading.jpg",
+        "displacement": name + "-displacement.png",
+        "displacementPx": round(info["px"], 2),
+    }
+    return layers, [{"x": round(x), "y": round(y)} for x, y in info["corners"]], bases
+
+
 for product, (name, kind, colors, sides) in PRODUCTS.items():
     folder = os.path.join(target, product)
     os.makedirs(folder, exist_ok=True)
-    photos = {
-        c["name"]: PHOTOS[c["name"]]
-        for c in colors
-        if c["name"] in PHOTOS
-        and all(
-            os.path.exists(os.path.join(source, product, f"{s}-{PHOTOS[c['name']]}.png")) for s in sides
-        )
-    }
     manifest = {
         "key": "sample-" + product,
         "name": name,
@@ -55,41 +87,26 @@ for product, (name, kind, colors, sides) in PRODUCTS.items():
         "sides": [],
         "colors": [],
     }
+    photos = {}
     for side, (w, h) in sides.items():
-        layer = lambda n: Image.open(os.path.join(source, product, f"{side}-{n}.png"))
-        info = json.load(open(os.path.join(source, product, side + ".json")))
-        layer("white").convert("RGB").save(
-            os.path.join(folder, side + "-base.jpg"), quality=90, subsampling=0, optimize=True
-        )
-        for n in photos.values():
-            layer(n).convert("RGB").save(
-                os.path.join(folder, f"{side}-{n}.jpg"), quality=90, subsampling=0, optimize=True
-            )
-        layer("shading").convert("L").save(
-            os.path.join(folder, side + "-shading.jpg"), quality=88, optimize=True
-        )
-        for n in ("mask", "displacement"):
-            layer(n).convert("L" if n == "mask" else "RGB").save(
-                os.path.join(folder, f"{side}-{n}.png"), optimize=True
-            )
+        layers, corners, photos[side] = pack(product, side, side, colors)
+        scene, end = SCENES[product]
+        more, where, bases = pack(product, side + end, f"{side}-{scene}", colors)
         manifest["sides"].append(
             {
                 "name": side,
-                "base": side + "-base.jpg",
-                "mask": side + "-mask.png",
-                "shading": side + "-shading.jpg",
-                "displacement": side + "-displacement.png",
-                "displacementPx": round(info["px"], 2),
+                **layers,
                 "printArea": {
-                    "corners": [{"x": round(x), "y": round(y)} for x, y in info["corners"]],
+                    "corners": corners,
                     "widthMm": round(w * INCH, 1),
                     "heightMm": round(h * INCH, 1),
                 },
+                "scenes": [{"name": scene, **more, "corners": where, "bases": bases}],
             }
         )
     for c in colors:
-        photo = photos.get(c["name"])
-        manifest["colors"].append({**c, "bases": {s: f"{s}-{photo}.jpg" for s in sides}} if photo else c)
+        bases = {side: files[c["name"]] for side, files in photos.items() if c["name"] in files}
+        manifest["colors"].append({**c, "bases": bases} if bases else c)
     with open(os.path.join(folder, "manifest.json"), "w") as f:
         json.dump(manifest, f, indent=2)
         f.write("\n")

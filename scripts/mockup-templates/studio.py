@@ -90,6 +90,26 @@ def setup(size, samples, cy=0.0, key=3.1, fill=0.42, elev=24):
     return sc
 
 
+def backdrop(sc, color=(0.56, 0.50, 0.44), far=-3.2):
+    """a wall well behind a worn garment, with a pool of light"""
+    m = bpy.data.materials.new("wall")
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*color, 1)
+    b.inputs["Roughness"].default_value = 1
+    b.inputs["Specular IOR Level"].default_value = 0
+    bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 0, far))
+    bpy.context.object.data.materials.append(m)
+    l = bpy.data.lights.new("pool", "SPOT")
+    l.energy = 130
+    l.spot_size = math.radians(75)
+    l.spot_blend = 1
+    l.shadow_soft_size = 1
+    o = bpy.data.objects.new("pool", l)
+    o.location = (-0.4, 0.9, far + 2.4)
+    sc.collection.objects.link(o)
+
+
 def finish(ob, thick=0.01, levels=2):
     ob.data.polygons.foreach_set("use_smooth", np.ones(len(ob.data.polygons), bool))
     t = ob.modifiers.new("t", "SOLIDIFY")
@@ -221,6 +241,21 @@ def layers(uvc, area, pad=0.03, smooth=1 / 110):
         [np.clip(np.round(128 + q / m * 127), 1, 255) for q in (dx, dy)] + [np.full((n, n), 128)]
     ).astype(np.uint8)
     return c, d, float(m)
+
+
+def product_layers(sc, ob, out, size, area, smooth, bright):
+    """all layers of a product without folds, where the light on the product is the light on the ink"""
+    sc.render.image_settings.file_format = "PNG"
+    uvc = data_pass(sc, ob, out + ".exr", size)
+    corners, moves, px = layers(uvc, area, smooth=smooth)
+    Image.fromarray(moves).save(out + "-displacement.png")
+    Image.fromarray(np.uint8(np.round(uvc[..., 2].clip(0, 1) * 255))).save(out + "-mask.png")
+    json.dump({"corners": corners.round(1).tolist(), "px": px}, open(out + ".json", "w"))
+    print("shift", px, corners.round().tolist())
+    shot(sc, out + "-white.png")
+    white = np.asarray(Image.open(out + "-white.png").convert("L")).astype(float)
+    ref = np.percentile(white[quad(uvc, area)[2]], bright)
+    Image.fromarray(np.uint8((white / ref * 255).clip(0, 255))).save(out + "-shading.png")
 
 
 def ink_light(white, cover, area, fold=2.2, thread=1.3, middle=0.90):

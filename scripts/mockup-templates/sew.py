@@ -32,6 +32,35 @@ def build(front, back, isopen, step, h=0.03, fh=(), bh=()):
     return verts[used], new[faces], uv[used], side
 
 
+def smooth_seams(r, uv, loops):
+    for loop in loops:  # seams pucker at the size of the mesh: smooth along them
+        loop = loop[loop >= 0]
+        q = uv[loop]
+        a, b = q - np.roll(q, 3, 0), np.roll(q, -3, 0) - q
+        turn = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) / (np.hypot(*a.T) * np.hypot(*b.T) + 1e-9)
+        soft = np.where((turn < 0.35)[:, None], 0.5, [0, 0, 0.5])
+        for _ in range(30):
+            r[loop] = r[loop] * (1 - soft) + (np.roll(r[loop], 1, 0) + np.roll(r[loop], -1, 0)) * 0.5 * soft
+
+
+def smooth_panels(r, faces, loops):
+    """returns the edges, and how many of them each point has"""
+    e = np.vstack([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]])
+    n = np.zeros(len(r))
+    np.add.at(n, e[:, 0], 1)
+    np.add.at(n, e[:, 1], 1)
+    edge = np.zeros(len(r), bool)
+    for loop in loops:
+        edge[loop[loop >= 0]] = True
+    for _ in range(3):
+        a = np.zeros_like(r)
+        np.add.at(a, e[:, 0], r[e[:, 1]])
+        np.add.at(a, e[:, 1], r[e[:, 0]])
+        a /= np.maximum(n, 1)[:, None]
+        r[~edge] = r[~edge] * 0.6 + a[~edge] * 0.4
+    return e, n
+
+
 def simulate(
     verts,
     faces,
@@ -113,26 +142,8 @@ def simulate(
     res = np.empty(len(verts) * 3)
     ev.data.vertices.foreach_get("co", res)
     r = res.reshape(-1, 3)
-    for loop in LOOPS:  # seams pucker at the size of the mesh: smooth along them
-        loop = loop[loop >= 0]
-        q = uv[loop]
-        a, b = q - np.roll(q, 3, 0), np.roll(q, -3, 0) - q
-        turn = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) / (np.hypot(*a.T) * np.hypot(*b.T) + 1e-9)
-        soft = np.where((turn < 0.35)[:, None], 0.5, [0, 0, 0.5])
-        for _ in range(30):
-            r[loop] = r[loop] * (1 - soft) + (np.roll(r[loop], 1, 0) + np.roll(r[loop], -1, 0)) * 0.5 * soft
-    e = np.vstack([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]])
-    n = np.zeros(len(r))
-    np.add.at(n, e[:, 0], 1)
-    np.add.at(n, e[:, 1], 1)
-    edge = np.zeros(len(r), bool)
-    [edge.__setitem__(l[l >= 0], True) for l in LOOPS]
-    for _ in range(3):
-        a = np.zeros_like(r)
-        np.add.at(a, e[:, 0], r[e[:, 1]])
-        np.add.at(a, e[:, 1], r[e[:, 0]])
-        a /= np.maximum(n, 1)[:, None]
-        r[~edge] = r[~edge] * 0.6 + a[~edge] * 0.4
+    smooth_seams(r, uv, LOOPS)
+    e, n = smooth_panels(r, faces, LOOPS)
     # the upper panel stays above the lower one, or the lower one shows through at the hem
     up, low = np.unique(faces[side == 1]), np.unique(faces[side == 0])
     sewn = np.intersect1d(up, low)

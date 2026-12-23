@@ -16,11 +16,20 @@ PYTHON=/tmp/render-venv/bin/python scripts/mockup-templates/make.sh /tmp/render-
 | --- | --- |
 | `products.py` | Patterns, seams and print areas of the T-shirt, sweatshirt, hoodie and tote bag |
 | `garment.py`, `sew.py` | Sew the panels together, fill them with air and let them fall on a table |
+| `worn.py` | Sew the same panels around a body that the photo does not show |
 | `maps.py` | Height of knit, ribs, seams and stitches |
 | `studio.py` | Camera, light, and the layers of the mockup engine |
-| `clothes.py` | One side of a garment: `sim`, `map`, then `shoot` |
-| `mug.py`, `poster.py` | The two products without cloth |
+| `clothes.py` | One side of a garment: `sim`, `map`, then `shoot`; `worn` or `hung` makes the scene |
+| `mug.py`, `poster.py`, `room.py` | The two products without cloth |
+| `props.py` | Furniture, books and plants for the scenes |
 | `pack.py` | Compress the layers and write `manifest.json` |
+
+## Scenes
+
+Every side has a second photo: clothes as they are worn, the tote bag on a peg, the mug on a
+desk and the poster in a room. Clothes are sewn around a body of simple shapes, which is then
+left out. No person is shown: a rendered one looks false, and a real one needs a photo with
+a license.
 
 ## Why the print looks printed
 
