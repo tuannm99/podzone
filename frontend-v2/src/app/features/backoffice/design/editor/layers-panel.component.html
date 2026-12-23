@@ -88,6 +88,11 @@
       >
         <mat-icon>{{ layer.hidden ? 'visibility_off' : 'visibility' }}</mat-icon>
       </button>
+      @if (layer.type !== 'group' && layer.clip) {
+        <mat-icon class="layers__clip" title="Shown only on the layer below"
+          >subdirectory_arrow_right</mat-icon
+        >
+      }
       @if (layer.type === 'group') {
         <button
           type="button"
@@ -99,7 +104,7 @@
           <mat-icon>{{ isOpen(layer.id) ? 'expand_more' : 'chevron_right' }}</mat-icon>
         </button>
       } @else if (layer.type !== 'image') {
-        <mat-icon class="layers__kind">{{ layer.type === 'text' ? 'title' : 'category' }}</mat-icon>
+        <mat-icon class="layers__kind">{{ kinds[layer.type] }}</mat-icon>
       } @else {
         <img class="layers__picture" [src]="previewOf(layer)" crossorigin="anonymous" alt="" />
       }

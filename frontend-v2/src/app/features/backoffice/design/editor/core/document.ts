@@ -2,6 +2,7 @@
 // millimeters from the top left corner of the place, angles are degrees clockwise.
 // internal/design/domain/document.go reads the same format.
 import type { Shape, Text } from './art';
+import { hasPixels, noCrop, type Crop, type Paint, type PixelSettings } from './settings';
 
 export const BLENDS = [
   'normal',
@@ -31,12 +32,20 @@ type LayerSettings = {
   opacity: number;
   blend: Blend;
 };
-type ArtSettings = LayerSettings & Box & { flipX: boolean; flipY: boolean };
-export type ImageLayer = ArtSettings & { type: 'image'; designId: string };
+type ArtSettings = LayerSettings &
+  Box &
+  Omit<PixelSettings, 'crop'> & {
+    flipX: boolean;
+    flipY: boolean;
+    // Shows the layer only where the next lower layer without this is.
+    clip?: boolean;
+  };
+export type ImageLayer = ArtSettings & { type: 'image'; designId: string; crop?: Crop };
 export type TextLayer = ArtSettings & { type: 'text'; text: Text };
 export type ShapeLayer = ArtSettings & { type: 'shape'; shape: Shape };
+export type PaintLayer = ArtSettings & { type: 'paint'; paint: Paint };
 // What is seen and has a place of its own.
-export type Art = ImageLayer | TextLayer | ShapeLayer;
+export type Art = (ImageLayer | TextLayer | ShapeLayer | PaintLayer) & PixelSettings;
 export type GroupLayer = LayerSettings & { type: 'group'; layers: Layer[] };
 export type Layer = Art | GroupLayer;
 
@@ -52,6 +61,8 @@ export type Size = { width: number; height: number };
 export const MAX_LAYERS = 100;
 export const MAX_NAME = 200;
 const MAX_DEPTH = 5;
+// A little less than the 2 MB of the server, which counts bytes and not characters.
+const MAX_CHARACTERS = 1_900_000;
 
 export const emptyPlace: Place = { layers: [], guides: [] };
 export const emptyDocument: DesignDocument = { version: 1, places: {} };
@@ -92,6 +103,35 @@ export const shapeLayer = (shape: Shape, name: string, box: Box): ShapeLayer => 
   type: 'shape',
   shape,
 });
+
+export const paintLayer = (paint: Paint, name: string, box: Box): PaintLayer => ({
+  ...newArt(name, box),
+  type: 'paint',
+  paint,
+});
+
+// ---- What a layer shows, before it is cropped.
+
+export function fullSize(layer: Art): Size {
+  const { left, top, right, bottom } = layer.crop ?? noCrop;
+  return { width: layer.width / (1 - left - right), height: layer.height / (1 - top - bottom) };
+}
+
+// From parts of the full size, so that 0, 0 is the top left corner and 1, 1 the bottom right one,
+// to the millimeters of the place.
+export function contentMatrix(layer: Art) {
+  const { left, top } = layer.crop ?? noCrop;
+  const { width, height } = fullSize(layer);
+  const angle = (layer.rotation * Math.PI) / 180;
+  const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+  const [flipX, flipY] = [layer.flipX ? -1 : 1, layer.flipY ? -1 : 1];
+  const [a, b] = [cos * flipX * width, sin * flipX * width];
+  const [c, d] = [-sin * flipY * height, cos * flipY * height];
+  // The middle of the layer in parts of the full size.
+  const x = left + layer.width / width / 2;
+  const y = top + layer.height / height / 2;
+  return { a, b, c, d, e: layer.x - a * x - c * y, f: layer.y - b * x - d * y };
+}
 
 // ---- The tree of layers.
 
@@ -139,9 +179,33 @@ export function isLocked(layers: Layer[], id: string): boolean {
 
 // What is seen and printed, without groups.
 export function visibleArt(layers: Layer[]): Art[] {
-  return layers
-    .filter((layer) => !layer.hidden && layer.opacity > 0)
-    .flatMap((layer) => (layer.type === 'group' ? visibleArt(layer.layers) : [layer]));
+  return withClips(layers).flatMap(({ base, clips }) => [
+    ...(base.type === 'group' ? visibleArt(base.layers) : [base]),
+    ...clips,
+  ]);
+}
+
+const seen = (layer: Layer) => !layer.hidden && layer.opacity > 0;
+
+// The visible layers of a list with those that are clipped to them. A clipped layer is hidden with
+// its base, and one at the bottom has none.
+export function withClips(layers: Layer[]): { base: Layer; clips: Art[] }[] {
+  const out: { base: Layer; clips: Art[] }[] = [];
+  let base: { base: Layer; clips: Art[] } | 'none' | 'hidden' = 'none';
+  for (const layer of layers) {
+    if (layer.type !== 'group' && layer.clip && base !== 'none') {
+      if (base !== 'hidden' && seen(layer)) base.clips.push(layer);
+      continue;
+    }
+    if (!seen(layer)) {
+      if (layer.type === 'group' || !layer.clip) base = 'hidden';
+      continue;
+    }
+    const item: { base: Layer; clips: Art[] } = { base: layer, clips: [] };
+    out.push(item);
+    if (layer.type === 'group' || !layer.clip) base = item;
+  }
+  return out;
 }
 
 // Calls `change` for every list of layers, the inner ones first.
@@ -169,6 +233,9 @@ export function tooLarge(document: DesignDocument): string {
   if (places.some((place) => depth(place.layers) > MAX_DEPTH)) {
     return 'Groups cannot be nested any deeper.';
   }
+  if (JSON.stringify(document).length > MAX_CHARACTERS) {
+    return 'The design has too many strokes. Undo some of them.';
+  }
   return '';
 }
 
@@ -181,7 +248,15 @@ export function plainImage(
   const [layer, another] = place.layers.filter((item) => !item.hidden && item.opacity > 0);
   if (!layer || another || layer.type !== 'image') return undefined;
   const size = sizeOf(layer.designId);
-  if (!size || layer.opacity < 1 || layer.blend !== 'normal' || layer.flipX || layer.flipY) {
+  if (
+    !size ||
+    layer.opacity < 1 ||
+    layer.blend !== 'normal' ||
+    layer.flipX ||
+    layer.flipY ||
+    layer.clip ||
+    hasPixels(layer)
+  ) {
     return undefined;
   }
   const height = (layer.width * size.height) / size.width;

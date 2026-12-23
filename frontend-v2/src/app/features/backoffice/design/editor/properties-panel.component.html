@@ -95,7 +95,13 @@
     <app-text-section [layer]="art" [disabled]="fixed()" />
   } @else if (art.type === 'shape') {
     <app-shape-section [layer]="art" [disabled]="fixed()" />
+  } @else if (art.type === 'image') {
+    <app-crop-section [layer]="art" [disabled]="fixed()" />
   }
+  <app-mask-section [layer]="art" [disabled]="fixed()" />
+  <app-adjust-section [layer]="art" [disabled]="fixed()" />
+  <app-effects-section [layer]="art" [disabled]="fixed()" />
+  <app-pattern-section [layer]="art" [disabled]="fixed()" />
 }
 @if (first(); as layer) {
   @let percent = round(layer.opacity * 100);

@@ -4,6 +4,8 @@ import {
   changeLayers,
   changeLists,
   findLayer,
+  fullSize,
+  contentMatrix,
   isArt,
   selectedArt,
   selectedRoots,
@@ -15,7 +17,8 @@ import {
   type Place,
   type Size,
 } from './document';
-import { boundsOf, rotate, tidy, type Bounds, type Point } from './geometry';
+import { apply, boundsOf, rotate, tidy, type Bounds, type Point } from './geometry';
+import { withPixels, type Crop } from './settings';
 
 type Ids = readonly string[];
 
@@ -44,6 +47,23 @@ export function setBox(place: Place, id: string, box: Partial<Box>, area: Size):
 // Changes what one layer is, not where it is.
 export function setArt(place: Place, id: string, change: (layer: Art) => Art, area: Size): Place {
   return changeArt(place, [id], area, change);
+}
+
+// Cuts a picture. What is left of it stays where it is.
+export function cropTo(place: Place, id: string, crop: Crop, area: Size): Place {
+  return setArt(
+    place,
+    id,
+    (layer) => {
+      const full = fullSize(layer);
+      const middle = { x: (crop.left + 1 - crop.right) / 2, y: (crop.top + 1 - crop.bottom) / 2 };
+      const width = full.width * (1 - crop.left - crop.right);
+      const height = full.height * (1 - crop.top - crop.bottom);
+      const at = apply(contentMatrix(layer), middle);
+      return withPixels({ ...layer, ...at, width, height }, { crop });
+    },
+    area,
+  );
 }
 
 export function scaleBy(place: Place, ids: Ids, origin: Point, factor: number, area: Size): Place {

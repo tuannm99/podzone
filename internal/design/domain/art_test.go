@@ -16,7 +16,7 @@ const (
 	textLayer = layerStart + `"text":{"content":"Xin chào","font":"lora","weight":700,"italic":true,"align":"center",` +
 		`"letterSpacing":0.1,"lineHeight":1.2,"arc":-120,"fill":{"kind":"solid","color":"#ff0000"},` +
 		`"outline":{"width":0.05,"color":"#00ff00"}}}`
-	starFill = `{"kind":"linear","angle":45,"stops":[{"at":0,"color":"#000000"},{"at":1,"color":"#ffffff"}]}`
+	starFill = `{"kind":"linear","angle":0,"stops":[{"at":0,"color":"#000000"},{"at":1,"color":"#ffffff"}]}`
 )
 
 var shapeLayer = strings.Replace(layerStart, `"type":"text"`, `"type":"shape"`, 1) +
@@ -52,6 +52,7 @@ func TestTextAndShapesAreReadStrictly(t *testing.T) {
 		"two points":       {shapeLayer, `"points":5`, `"points":2`},
 		"one stop":         {shapeLayer, `,{"at":1,"color":"#ffffff"}`, ``},
 		"stop outside":     {shapeLayer, `"at":1`, `"at":1.5`},
+		"no angle":         {shapeLayer, `"angle":0,`, ``},
 		"fill of nothing":  {shapeLayer, `"linear"`, `"solid"`},
 		"flat border":      {shapeLayer, `"border":null`, `"border":{"width":0,"color":"#000000"}`},
 	} {

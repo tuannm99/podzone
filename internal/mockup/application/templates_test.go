@@ -20,6 +20,7 @@ import (
 )
 
 func TestEveryTemplateCanBeImported(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	manifests, err := filepath.Glob(filepath.Join(templatesFolder, "*", application.ManifestName))
 	require.NoError(t, err)

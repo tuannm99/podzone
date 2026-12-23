@@ -29,8 +29,11 @@ import {
   type Text,
 } from './core/art';
 import type { Sources } from './core/draw';
+import { RasterCache } from './core/raster';
+import { noCrop } from './core/settings';
 import {
   allLayers,
+  fullSize,
   emptyDocument,
   findLayer,
   imageLayer,
@@ -83,6 +86,10 @@ export const areaOf = (side: TemplateSide): Size => ({
   height: side.printHeightMm,
 });
 
+// A pattern covers everything.
+export const coverOf = (layer: Art, area: Size) =>
+  layer.pattern ? 'inside' : coverage(layer, area);
+
 // A text is called like its beginning until somebody gives it another name.
 const nameFor = (text: Text) => text.content.trim().replace(/\s+/g, ' ').slice(0, 40);
 
@@ -105,7 +112,12 @@ export class EditorService {
   readonly pictures = inject(Pictures);
   readonly fonts = inject(Fonts);
   // What the layers are drawn with.
-  readonly sources: Sources = { image: this.pictures.get, text: this.fonts.get };
+  readonly sources: Sources = {
+    image: this.pictures.get,
+    sample: this.pictures.get,
+    text: this.fonts.get,
+    cache: new RasterCache(60_000_000, false),
+  };
   readonly title = this.home.title;
   readonly canEdit = this.home.canEdit;
 
@@ -325,7 +337,16 @@ export class EditorService {
 
   // The shape of a picture or a text without stretching.
   private naturalSize(layer: Art): Size | undefined {
-    if (layer.type === 'image') return this.sizeOf(layer.designId);
+    if (layer.type === 'image') {
+      const size = this.sizeOf(layer.designId);
+      const { left, top, right, bottom } = layer.crop ?? noCrop;
+      return (
+        size && {
+          width: size.width * (1 - left - right),
+          height: size.height * (1 - top - bottom),
+        }
+      );
+    }
     return layer.type === 'text' ? this.fonts.get(layer.text)?.layout : undefined;
   }
 
@@ -392,6 +413,8 @@ export class EditorService {
   }));
   readonly sizeOf = (designId: string): Size | undefined => this.designs()[designId];
 
+  readonly previewUrlOf = (designId: string) => this.designs()[designId]?.previewUrl;
+
   addDesign(design: Design) {
     if (design.status !== 'ready' || this.conflicts(this.sideName()).length > 0) return;
     this.added.update((all) => ({ ...all, [design.id]: design }));
@@ -405,10 +428,10 @@ export class EditorService {
   // ---- Text, shapes and their colors.
 
   // Of what was drawn last, for the next one.
-  private lastColor = '';
+  lastColor = '';
 
   // One that can be seen on the product, until somebody chooses another.
-  private nextColor(): string {
+  nextColor(): string {
     if (this.lastColor) return this.lastColor;
     const [red, green, blue] = [1, 3, 5].map((at) =>
       parseInt((this.color()?.hex ?? '#ffffff').slice(at, at + 2), 16),
@@ -429,6 +452,7 @@ export class EditorService {
         if (layer.type === 'shape') {
           return [...colorsOfFill(layer.shape.fill), layer.shape.border?.color];
         }
+        if (layer.type === 'paint') return layer.paint.strokes.map((stroke) => stroke.color);
         return [];
       }),
     );
@@ -547,7 +571,7 @@ export class EditorService {
 
   quality(layer: ImageLayer): number {
     const size = this.sizeOf(layer.designId);
-    return size ? Math.floor(dpiOf(layer, size)) : 0;
+    return size ? Math.floor(dpiOf(fullSize(layer), size)) : 0;
   }
 
   readonly cannotGenerate = computed(() => {
@@ -558,7 +582,7 @@ export class EditorService {
       const art = visibleArt(placeOf(this.work().document, side.name).layers);
       if (art.length === 0) continue;
       used = true;
-      if (art.every((layer) => coverage(layer, areaOf(side)) === 'outside')) {
+      if (art.every((layer) => coverOf(layer, areaOf(side)) === 'outside')) {
         return `The design on the ${words(side.name)} is outside the print area.`;
       }
       const [conflict] = this.conflicts(side.name);

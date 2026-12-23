@@ -17,6 +17,7 @@ type Row = { layer: Layer; depth: number };
 })
 export class LayersPanel {
   protected readonly editor = inject(EditorService);
+  protected readonly kinds = { text: 'title', shape: 'category', paint: 'brush' };
   protected readonly maxName = MAX_NAME;
   private readonly closed = signal<ReadonlySet<string>>(new Set());
   protected readonly renaming = signal('');

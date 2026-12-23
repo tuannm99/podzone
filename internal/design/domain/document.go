@@ -30,6 +30,7 @@ const (
 	layerImage       = "image"
 	layerText        = "text"
 	layerShape       = "shape"
+	layerPaint       = "paint"
 	layerGroup       = "group"
 	normalBlend      = "normal"
 	maxProductID     = 100
@@ -73,6 +74,14 @@ type Layer struct {
 	DesignID string `json:"designId,omitzero"`
 	Text     *Text  `json:"text,omitzero"`
 	Shape    *Shape `json:"shape,omitzero"`
+	Paint    *Paint `json:"paint,omitzero"`
+	// Clip shows the layer only where the next lower layer without it is.
+	Clip    bool       `json:"clip,omitzero"`
+	Crop    *Crop      `json:"crop,omitzero"`
+	Mask    []MaskStep `json:"mask,omitzero"`
+	Adjust  *Adjust    `json:"adjust,omitzero"`
+	Effects *Effects   `json:"effects,omitzero"`
+	Pattern *Pattern   `json:"pattern,omitzero"`
 	// Layers are only in a group.
 	Layers []Layer `json:"layers,omitzero"`
 }
@@ -173,6 +182,7 @@ func (l Layer) check() error {
 		layerImage: l.DesignID != "",
 		layerText:  l.Text != nil,
 		layerShape: l.Shape != nil,
+		layerPaint: l.Paint != nil,
 	}
 	if _, known := contents[l.Type]; !known {
 		return invalidf("layer %q has the unknown type %q", l.Name, l.Type)
@@ -186,13 +196,21 @@ func (l Layer) check() error {
 		return invalidf("layer %q has no position, or is a group with one", l.Name)
 	}
 	if l.Type == layerGroup {
+		if l.changed() {
+			return invalidf("group %q has settings that only a layer can have", l.Name)
+		}
 		return nil
 	}
 	if math.Abs(l.X) > maxMillimeters || math.Abs(l.Y) > maxMillimeters || math.Abs(l.Rotation) > 360 ||
 		l.Width < minLayerMM || l.Height < minLayerMM || l.Width > maxMillimeters || l.Height > maxMillimeters {
 		return invalidf("the position or size of layer %q is not valid", l.Name)
 	}
+	if err := l.checkPixels(); err != nil {
+		return err
+	}
 	switch l.Type {
+	case layerPaint:
+		return l.Paint.check(l.Name)
 	case layerText:
 		return l.Text.check(l.Name)
 	case layerShape:
@@ -229,9 +247,14 @@ func (l Layer) visible() bool { return !l.Hidden && l.Opacity > 0 }
 // visibleArt is what is printed, without the groups.
 func visibleArt(layers []Layer) []Layer {
 	var out []Layer
+	// A clipped layer is hidden with the one that it is clipped to.
+	base := true
 	for _, layer := range layers {
+		if !layer.Clip {
+			base = layer.visible()
+		}
 		switch {
-		case !layer.visible():
+		case !layer.visible() || !base:
 		case layer.Type == layerGroup:
 			out = append(out, visibleArt(layer.Layers)...)
 		default:
@@ -255,15 +278,23 @@ func (p Place) plainImage(designs map[string]Design) (Layer, bool) {
 	}
 	layer := only[0]
 	image := designs[layer.DesignID].Image
-	if image.Width == 0 || layer.Opacity < 1 || layer.Blend != normalBlend || layer.FlipX || layer.FlipY {
+	if image.Width == 0 || layer.Opacity < 1 || layer.Blend != normalBlend || layer.FlipX || layer.FlipY ||
+		layer.changed() {
 		return Layer{}, false
 	}
 	height := layer.Width * float64(image.Height) / float64(image.Width)
 	return layer, math.Abs(height-layer.Height) <= plainToleranceMM
 }
 
-func (b Box) dpi(image DesignImage) float64 {
-	return min(float64(image.Width)/b.Width, float64(image.Height)/b.Height) * mmPerInch
+func (l Layer) dpi(image DesignImage) float64 {
+	var crop Crop
+	if l.Crop != nil {
+		crop = *l.Crop
+	}
+	return mmPerInch * min(
+		float64(image.Width)*(1-crop.Left-crop.Right)/l.Width,
+		float64(image.Height)*(1-crop.Top-crop.Bottom)/l.Height,
+	)
 }
 
 // PrintPlace is a print place of a product, from the Mockup service.

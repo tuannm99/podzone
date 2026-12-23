@@ -3,7 +3,7 @@
 ## Status
 Implementing. Approved by the project owner on 2026-12-23.
 
-Slices 1 to 5 are built. The other slices are not.
+Slices 1 to 6 are built. Slice 7 is not.
 
 ## Date
 2026-12-23
@@ -154,6 +154,21 @@ Every tool also works with the keyboard and number inputs, as the present editor
 - Colors offered again are those used in this design. A list of colors of the store is not built.
 - The eyedropper appears only in browsers that have one (Chrome, Edge).
 - Generate waits for the fonts and stops with a message if one does not load.
+
+### As Built In Slice 6
+- The magic wand and "Remove background" are steps of the mask, like the shapes, the lasso and the
+  eraser. Each step can be changed or removed later in the panel.
+- "Remove background" takes away what has the color of a corner and touches it. It is for plain
+  backgrounds, not for photos.
+- Pixels at the edge that are mixed with the background become partly transparent and get the color
+  of the object, so no light line is left on a dark shirt.
+- The eraser writes into the mask of a picture, text or shape, and into the strokes of a paint
+  layer. With Alt it brings back.
+- The brush makes a layer of its own, or goes on in the selected paint layer.
+- A shadow turns with its layer. There is no common light for all layers.
+- Changed layers are drawn once and kept until a setting changes. The print does the same, so an
+  effect does not make every strip slow.
+- The bar below the tools is always there, so that the design does not jump when a tool is chosen.
 
 ## Part 3: A Service For Designs
 | | Design (new) | Mockup |

@@ -6,6 +6,7 @@ import { MAX_DESIGN_BYTES, words } from '../mockup.types';
 import { RevisionService } from '../revision.service';
 import { isImage, placeOf, plainImage, visibleArt } from './core/document';
 import { printFile } from './core/print';
+import { RasterCache } from './core/raster';
 import { EditorService, areaOf } from './editor.service';
 import { loadImage } from './pictures';
 import { StoreHome } from './store-home';
@@ -72,13 +73,17 @@ export class GenerateService {
         // A new address, because the one from before may have expired.
         const { imageUrl } = await this.home.getDesign(id);
         const image = await loadImage(imageUrl);
+        await editor.pictures.ready(id);
         await image.decode();
         originals.set(id, image);
       }
       for (const layer of art) if (layer.type === 'text') await editor.fonts.load(layer.text);
       const blob = await printFile(place, areaOf(side), {
         image: (id) => originals.get(id),
+        // The wand looks at the same small copy as in the editor.
+        sample: editor.pictures.get,
         text: editor.fonts.get,
+        cache: new RasterCache(150_000_000, true),
       });
       if (blob.size > MAX_DESIGN_BYTES) {
         throw new Error(`The drawing of the ${words(side.name)} is larger than 50 MB.`);

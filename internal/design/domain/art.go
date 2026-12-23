@@ -62,10 +62,11 @@ var colorPattern = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 
 // Fill is one color, or a gradient across the layer.
 type Fill struct {
-	Kind  string  `json:"kind"`
-	Color string  `json:"color,omitzero"`
-	Angle float64 `json:"angle,omitzero"`
-	Stops []Stop  `json:"stops,omitzero"`
+	Kind  string `json:"kind"`
+	Color string `json:"color,omitzero"`
+	// Angle is there for every gradient, also when it is 0.
+	Angle *float64 `json:"angle,omitzero"`
+	Stops []Stop   `json:"stops,omitzero"`
 }
 
 type Stop struct {
@@ -111,9 +112,10 @@ func between(value float64, low float64, high float64) bool { return value >= lo
 
 func (f Fill) valid() bool {
 	if f.Kind == fillSolid {
-		return colorPattern.MatchString(f.Color) && f.Stops == nil && f.Angle == 0
+		return colorPattern.MatchString(f.Color) && f.Stops == nil && f.Angle == nil
 	}
-	if (f.Kind != fillLinear && f.Kind != fillRadial) || f.Color != "" || math.Abs(f.Angle) > 360 ||
+	if (f.Kind != fillLinear && f.Kind != fillRadial) || f.Color != "" ||
+		f.Angle == nil || math.Abs(*f.Angle) > 360 ||
 		len(f.Stops) < 2 || len(f.Stops) > maxStops {
 		return false
 	}

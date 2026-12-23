@@ -7,6 +7,7 @@ import { LoadingBlock } from '../../../../shared/ui/loading-block/loading-block.
 import { reorder } from './core/commands';
 import { EditorService, type SaveState } from './editor.service';
 import { LayersPanel } from './layers-panel.component';
+import { PixelTools } from './pixel-tools.service';
 import { PropertiesPanel } from './properties-panel.component';
 import { Stage } from './stage.component';
 import { StageToolbar } from './stage-toolbar.component';
@@ -44,6 +45,7 @@ const ARROWS: Record<string, [number, number]> = {
     StageToolbar,
     ViewsPanel,
   ],
+  providers: [PixelTools],
   templateUrl: './design-editor.component.html',
   styleUrls: ['../../page.scss', './design-editor.component.scss'],
   host: {
@@ -55,6 +57,7 @@ const ARROWS: Record<string, [number, number]> = {
 })
 export class DesignEditor {
   protected readonly editor = inject(EditorService);
+  private readonly pixels = inject(PixelTools);
   // What went wrong before the design could be opened.
   readonly problem = input<string>();
   // The name of what is in the drawer.
@@ -203,6 +206,25 @@ export class DesignEditor {
       case 'u':
       case 'U':
         return () => !editor.readOnly() && stage.tool.set('shape');
+      case 'c':
+      case 'C':
+        return () => !editor.readOnly() && stage.tool.set('crop');
+      case 'b':
+      case 'B':
+        return () => !editor.readOnly() && stage.tool.set('brush');
+      case 'e':
+      case 'E':
+        return () => !editor.readOnly() && stage.tool.set('eraser');
+      case 'w':
+      case 'W':
+        return () => !editor.readOnly() && stage.tool.set('wand');
+      case 'm':
+      case 'M':
+        return () => !editor.readOnly() && stage.tool.set('mask');
+      case '[':
+        return () => this.pixels.resize(1 / 1.2);
+      case ']':
+        return () => this.pixels.resize(1.2);
       case 'h':
       case 'H':
         return () => stage.tool.set('hand');
