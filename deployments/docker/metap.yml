@@ -19,7 +19,8 @@ x-env: &env
   NODE_ENV: development
   PORT: '4001'
   JWKS_KEYS_DIR: /keys
-  TENANT_DSN_TEMPLATE: postgres://postgres:postgres@postgres:5432/{database}?sslmode=disable
+  # A service keeps up to 4 connections for each workspace in use, and none after 10 quiet minutes.
+  TENANT_DSN_TEMPLATE: postgres://postgres:postgres@postgres:5432/{database}?sslmode=disable&pool_max_conns=4
   # The caller's address comes from Caddy.
   TRUSTED_PROXIES: 172.16.0.0/12,192.168.0.0/16,10.0.0.0/8
   COOKIE_SECURE: 'false'
@@ -34,7 +35,7 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_PASSWORD: postgres
-    # Each workspace has a database, and each service keeps a pool for it.
+    # Each workspace has a database, and each service keeps a pool for it while somebody works there.
     command: ['postgres', '-c', 'max_connections=300']
     volumes:
       - postgres_data:/var/lib/postgresql/data

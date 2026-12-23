@@ -136,11 +136,11 @@ not all. A job goes there through the outbox of the workspace, so a rolled back 
 
 | Repository | Change | Reason |
 |---|---|---|
-| metap | The audit loop wakes up after a write, and only sweeps now and then | Today each service asks every workspace database twice a second, one after the other |
+| metap | The audit loop only asks workspaces in use, and sweeps the others now and then | Done in step C, see [many workspaces](#many-workspaces) |
 | metap | Month partitions of the audit table in the workspace databases | They all go to one partition today |
 
 Connections are the limit of this design. Each program keeps a pool for each workspace in use. `pool_max_conns` in
-`TENANT_DSN_TEMPLATE` limits it without a change in metap. We measure with 100 workspaces in step C.
+`TENANT_DSN_TEMPLATE` limits it. See [what we measured](#many-workspaces).
 
 ## Steps
 
@@ -214,7 +214,30 @@ tests. Different from the old Backoffice:
 - Many orders at once, cancelling an order and the design of a product are not there. The old one could not cancel
   either, and designs come in step D.
 
-Left: remove the old services in one go, and measure with 100 workspaces.
+Left: remove the old services in one go.
+
+### Many workspaces
+
+Docker dev with 512 MB for PostgreSQL. A script makes workspaces and reads the stores of each.
+
+| | metap before | metap 196 |
+|---|---|---|
+| Reached | about 36 workspaces. Then PostgreSQL ran out of memory and restarted | 88 workspaces |
+| Connections while 52 are in use | not reached | 87 to 100 |
+| Connections after 10 quiet minutes | at least one for each workspace, and more with time | 0 |
+| A read, half of them within | 20 ms | 9 to 35 ms |
+
+So what counts is how many workspaces work at the same time, about 2 connections for each. The next limit is
+`max_connections`, and then a connection pooler such as PgBouncer.
+
+This brought four more pull requests:
+
+| Pull request | Change |
+|---|---|
+| [metap 196](https://github.com/metap-org/metap/pull/196) | A pool closes after 10 quiet minutes. The audit loop only asks workspaces in use |
+| [metap 197](https://github.com/metap-org/metap/pull/197) | A restart of PostgreSQL is an error 503. It signed everybody out before |
+| [tenant-manager 23](https://github.com/metap-org/tenant-manager/pull/23) | `migrate-tenants` brings the workspaces that exist to a new version. Docker dev runs it at each start |
+| [metap 198](https://github.com/metap-org/metap/pull/198), [199](https://github.com/metap-org/metap/pull/199) | The queue for long jobs and the signed links, for step D |
 
 ## Risks
 
