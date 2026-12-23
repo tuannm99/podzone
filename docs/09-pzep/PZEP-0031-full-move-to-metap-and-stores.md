@@ -2,8 +2,8 @@
 
 ## Status
 
-Draft, 2026-12-23. It waits for the project owner, with three [choices](#choices). It details steps 2 to 6 of
-[PZEP-0030](./PZEP-0030-move-to-metap.md), whose step 1 is done.
+Accepted by the project owner, 2026-12-23, with all three [choices](#choices) as proposed. It details steps 2 to 6 of
+[PZEP-0030](./PZEP-0030-move-to-metap.md), whose step 1 is done. Step A is [done here](#step-a) and waits for releases.
 
 ## Summary
 
@@ -148,7 +148,7 @@ Connections are the limit of this design. Each program keeps a pool for each wor
 |---|---|---|---|
 | A. Base | Round 1. The helper for records of a store, roles, addresses such as `acme.localhost` in Docker dev | the patch in this repository | Two people with roles in different stores see only their own, tested for each entity and role |
 | B. Web app | New ADR for React. `web/` with sign-in, members, stores, partners | Auth, IAM, Onboarding, Partner, Mongo, Kafka | The first flow in a browser, with pictures for the owner |
-| C. Orders | Round 2 without the queue. Products, variants, orders, routing, exceptions, shipments, settlement. Our domain code moves as it is, 2,100 lines of old database code do not | Backoffice, gRPC, GraphQL if choice 1 is yes | The old tests of our rules pass on the new service |
+| C. Orders | Round 2 without the queue. Products, variants, orders, routing, exceptions, shipments, settlement. Our domain code moves as it is, 2,100 lines of old database code do not | Backoffice, gRPC, GraphQL | The old tests of our rules pass on the new service |
 | D. Media | The queue. Mockup, designs, guests. `editor/`, a React project with its own build and image | Mockup, Design, their old workers | A design is drawn, rendered and approved. A guest can try it |
 | E. End | Round 3, staging manifests, docs | APISIX, etcd, `frontend-v2`, `frontend`, `pkg` | Docker dev has PostgreSQL, S3 and our programs |
 
@@ -167,11 +167,26 @@ code. If the owner needs a working demo in that time, the old services stay unti
 
 ## Choices
 
-1. **GraphQL.** We propose to remove it. Its only user is the old web app, and the new one gets lists and forms from REST. Its
-   23 operations become about 12 actions. PZEP-0030 allows to keep it.
+All accepted.
+
+1. **GraphQL** goes. Its only user is the old web app, and the new one gets lists and forms from REST. Its
+   23 operations become about 12 actions.
 2. **A new store works at once**, without a request and an approval. Onboarding has an approval today because a store
    needed a place for its data. If approval is a business rule, it becomes a status before `draft`.
 3. **The old web app stops working in step B**, and comes back as the new one, screen by screen.
+
+## Step A
+
+| Repository | Pull request |
+|---|---|
+| metap | [193](https://github.com/metap-org/metap/pull/193), then [194](https://github.com/metap-org/metap/pull/194) on top of it |
+| tenant-manager | [22](https://github.com/metap-org/tenant-manager/pull/22) |
+| design-system | [12](https://github.com/metap-org/design-system/pull/12) |
+| platform-ui | [43](https://github.com/metap-org/platform-ui/pull/43) |
+
+Podzone builds with commits of the first two. The patch, our own query for workspaces and the made-up address of
+RabbitMQ are gone. Left for the owner: merge, make the releases, publish the two packages to npm. Then `go.mod` moves to
+the releases. Step B needs the npm packages.
 
 ## Risks
 

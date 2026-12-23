@@ -155,7 +155,7 @@ REST, so simple lists such as partners and stores do not go through GraphQL.
 
 | Repository | Change | Used for |
 |---|---|---|
-| metap | Accounts, sessions, keys, members and the audit trail can live in the database of the tenant. The code is in [a patch](../../deployments/docker/metap/identity-in-tenant-database.patch) | **sign-in, needed for any release** |
+| metap | Accounts, sessions, keys, members and the audit trail can live in the database of the tenant. The code is in [PR 193](https://github.com/metap-org/metap/pull/193) | **sign-in, needed for any release** |
 | metap | `app.Options` takes the store of connection strings. Podzone sets environment variables until then | each workspace |
 | metap | Month partitions of the audit table are also made in the databases of tenants. Entries go to the default partition until then | long use |
 | metap | Signed links for upload and download in `ObjectStore` | design files |
@@ -205,8 +205,8 @@ an audit trail, a workflow for the status, members, roles and sign-in, which the
 
 **metap 1.2 is not enough.** `tenant-manager` makes the first account of a workspace in the database of that workspace.
 metap reads accounts from the database of the service, by design, so nobody can sign in. The patch adds a setting,
-`IDENTITY_IN_TENANT_DATABASE`. Without it metap behaves as before. Docker dev builds with the patch. **The code in
-this repository compiles with metap 1.2, but nobody can sign in until a release has the change.**
+`IDENTITY_IN_TENANT_DATABASE`. Without it metap behaves as before. Docker dev builds with the patch. Since step A of
+[PZEP-0031](./PZEP-0031-full-move-to-metap-and-stores.md) the change is a commit in `go.mod` and the patch is gone.
 
 ## Choices
 

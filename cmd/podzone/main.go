@@ -12,17 +12,23 @@ import (
 	"log/slog"
 	"os"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/metap-org/metap/pkg/action"
 	"github.com/metap-org/metap/pkg/app"
 	"github.com/metap-org/metap/pkg/config"
 	"github.com/metap-org/metap/pkg/kit/env"
+	"github.com/metap-org/metap/pkg/secrets"
+	"github.com/metap-org/metap/pkg/tenancy"
 	"github.com/metap-org/metap/pkg/web"
+	"github.com/metap-org/tenant-manager/dsn"
+	"github.com/metap-org/tenant-manager/lifecycle"
+	"github.com/metap-org/tenant-manager/registry"
 
 	_ "github.com/tuannm99/podzone/internal/podzone/entities"
 	"github.com/tuannm99/podzone/internal/podzone/guard"
 	"github.com/tuannm99/podzone/internal/podzone/migrations"
-	"github.com/tuannm99/podzone/internal/podzone/tenants"
+	_ "github.com/tuannm99/podzone/internal/podzone/roles"
 )
 
 func main() {
@@ -32,33 +38,52 @@ func main() {
 		Migrations:    migrations.FS,
 		MigrationsDir: "internal/podzone/migrations",
 		WrapBackend: func(state *web.State) (action.Backend, error) {
-			return guard.Partner{Backend: state.Crud}, nil
+			return guard.StoreRecord{Backend: guard.Partner{Backend: state.Crud}}, nil
 		},
 	}
 	// Writing and running migrations needs no workspace.
 	if len(os.Args) < 2 {
-		registry, err := workspaces(context.Background())
-		if err != nil {
+		if err := useWorkspaces(context.Background(), &options); err != nil {
 			slog.Error("podzone: connecting to tenant-manager", "error", err)
 			os.Exit(1)
 		}
-		options.Registry = registry
 	}
 	app.Main(options)
 }
 
-func workspaces(ctx context.Context) (*tenants.Registry, error) {
+// useWorkspaces serves the workspaces of tenant-manager, each from its own database.
+func useWorkspaces(ctx context.Context, options *app.Options) error {
 	url, err := env.Require("TENANT_MANAGER_DATABASE_URL")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	template, err := env.Require("TENANT_DSN_TEMPLATE")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	pool, err := pgxpool.New(ctx, url)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return tenants.New(pool, template)
+	options.Registry = registry.New(pool)
+	options.TenantSecrets = func(next secrets.Store) (secrets.Store, error) {
+		return dsn.NewStore(template, next)
+	}
+	options.Lifecycle = addresses{manager: &lifecycle.Service{Pool: pool}}
+	return nil
+}
+
+// addresses finds a workspace by its address and knows its name. It cannot delete one: that stays
+// with tenant-manager.
+type addresses struct {
+	tenancy.NoLifecycle
+	manager *lifecycle.Service
+}
+
+func (a addresses) Name(ctx context.Context, workspace uuid.UUID) string {
+	return a.manager.Name(ctx, workspace)
+}
+
+func (a addresses) TenantForHostname(ctx context.Context, host string) (uuid.UUID, bool, error) {
+	return a.manager.TenantForHostname(ctx, host)
 }
