@@ -17,8 +17,8 @@ The owner asked for work without questions until 9:00 (UTC+7), with each decisio
 | 8 | Step D, `editor/`: the design editor as a React project of its own, also for guests | done |
 | 9 | Step E, first part: a proxy with the web pages in place of APISIX, and manifests for staging | done, not applied to a cluster |
 | 10 | Read all new code again. Partitions of the audit table in each workspace, [metap 200](https://github.com/metap-org/metap/pull/200) | done |
-| 11 | A pull request that removes the old services | open, for the owner to decide |
-| 12 | Docs and a report | |
+| 11 | A pull request that removes the old services, [33](https://github.com/tuannm99/podzone/pull/33) | open, for the owner to decide |
+| 12 | Docs and a report | done |
 
 ## Decisions
 
@@ -73,3 +73,4 @@ The owner asked for work without questions until 9:00 (UTC+7), with each decisio
 | 47 | `pkg/testkit` keeps Postgres only and uses the driver of the service | Nothing uses Mongo, Redis, Elasticsearch or a second Postgres driver |
 | 48 | The least coverage stays at 90 %, now counted over all packages together | It is 90.6 %. Most rules are checked through the actions, from another package |
 | 49 | `nextgen-gateway`, `deployments/cluster-dev` and SonarQube stay | They are not part of the services that were replaced |
+| 50 | Work stopped when the plan was done, before 9:00 | New features would land in the open pull request 33, and need a proposal first |
