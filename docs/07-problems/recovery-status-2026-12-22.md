@@ -189,10 +189,30 @@ sẵn sàng sau khoảng 10 giây.
 | RS15 | Token hết hạn trong Backoffice báo lỗi thay vì tự làm mới, vì lỗi GraphQL trả HTTP 200 | P1 | Đã sửa |
 | RS16 | Chuyển sang workspace mình không thuộc về trả 500 | P3 | Đã sửa, trả 403 |
 | RS17 | Bảng nhiều cột tràn khỏi khung, che nút thao tác | P3 | Đã sửa, bảng cuộn ngang |
-| RS18 | Admin không từ chối được yêu cầu: chỉ `pending_approval` từ chối được, nhưng không có gì đưa store tới trạng thái đó | P2 | Đã sửa, từ chối được cả `requested`; chưa chạy lại trên trình duyệt |
+| RS18 | Admin không từ chối được yêu cầu: chỉ `pending_approval` từ chối được, nhưng không có gì đưa store tới trạng thái đó | P2 | Đã sửa, từ chối được cả `requested` |
 | RS19 | Thành viên mở được store nhưng danh sách Stores trong Backoffice rỗng, vì vẫn lọc theo `owner_id` | P2 | Đã sửa theo [PZEP-0024](../09-pzep/PZEP-0024-workspace-members-and-store-list.md) |
 | RS20 | Gateway bỏ qua bộ lọc của mọi danh sách REST mà không báo lỗi | P2 | Đã sửa |
 | RS21 | Partner trả thiếu loại sản phẩm, vùng, SLA, ưu tiên và chi phí qua gRPC, nên Backoffice chọn đối tác mà không biết các thông tin đó | P1 | Đã sửa cùng [PZEP-0025](../09-pzep/PZEP-0025-product-and-order-model.md) |
+
+## Chạy trên Docker dev (2026-12-23)
+
+Từ một bản clone mới, chạy đúng các file compose của `make docker-dev` với profile
+`full`, rồi chạy cả 6 kịch bản Sprint 2, màn hình thành viên, sản phẩm, đơn hàng, mockup
+và xử lý đơn trên Chromium. Tất cả đạt, có APISIX, CDC và `catalog`. Kịch bản 3 và 5
+chạy với `auto_approve: false`.
+
+Trước khi sửa, stack không lên được từ bản clone mới:
+
+| ID | Vấn đề | Mức | Trạng thái |
+|---|---|---|---|
+| RS22 | Lệnh build chỉ lấy `cmd/<service>/main.go`, nên gateway không build được từ khi gói đó có thêm file. `Dockerfile` production và `Makefile` cũng vậy | P1 | Đã sửa, build cả gói |
+| RS23 | Service Go thoát ngay vì `air` không tạo được `tmp/air-<service>` khi chưa có `tmp` | P1 | Đã sửa |
+| RS24 | Lần build đầu bị hết bộ nhớ: service Go ở 512 MB, `frontend-v2` ở 768 MB | P1 | Đã sửa, 1 GB và 2 GB |
+| RS25 | `dev-bootstrap` bỏ cuộc sau 90 giây, khi Backoffice còn đang build lần đầu | P2 | Đã sửa, chờ tối đa 10 phút |
+
+Khác với máy thật: image Go dựng trên Debian vì kho gói Alpine bị chặn, và etcd lấy từ
+`gcr.io`. Bản thân `Dockerfile.go-dev` và `Dockerfile` production vì thế chưa build thử.
+Elasticsearch và Kibana (profile `search`) chưa chạy.
 
 ## Thứ tự làm
 
@@ -223,4 +243,4 @@ order, settlement. Các việc này không giúp backbone chạy được.
 - RS1, RS2, RS6, RS7, RS8 kết luận từ đọc code, chưa chạy trên trình duyệt.
 - Sau khi sửa RS3: test cần Postgres và Redis pass với image dựng cục bộ
   (Postgres 16, không phải image `postgres:15` chính thức).
-- Chưa chạy: Docker dev stack, cluster K8s, test cần MongoDB và Elasticsearch.
+- Chưa chạy: cluster K8s, test cần Elasticsearch.

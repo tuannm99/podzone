@@ -68,8 +68,10 @@ Kịch bản 2 cần user có hai workspace, tạo bằng seed hoặc platform a
 
 **Kết quả 2026-12-22:** cả 6 kịch bản đạt với service thật nhưng không qua Docker;
 môi trường, các lỗi đã sửa và phần còn lại ở
-[Recovery status](../07-problems/recovery-status-2026-12-22.md). Còn chạy lại trên
-`make docker-dev` trước khi đánh dấu R5 xong.
+[Recovery status](../07-problems/recovery-status-2026-12-22.md).
+
+**Kết quả 2026-12-23:** cả 6 kịch bản đạt trên stack Docker dev, xem
+[phần Docker dev](../07-problems/recovery-status-2026-12-22.md#chạy-trên-docker-dev-2026-12-23).
 
 Lỗi tìm được: ghi vào `docs/07-problems`, sửa thành task riêng, rồi chạy lại
 kịch bản đó. Khi cả 6 pass, cập nhật `STATUS_CURRENT.md`,

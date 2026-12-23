@@ -16,3 +16,4 @@ Linked docs:
 - `../../00-project-vision/04-dropship-operating-model.md`
 - `../../00-project-vision/05-epics-and-user-stories.md`
 - [PZEP-0025](../../09-pzep/PZEP-0025-product-and-order-model.md)
+- [PZEP-0027](../../09-pzep/PZEP-0027-fulfillment-operations.md)

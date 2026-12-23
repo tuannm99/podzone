@@ -13,6 +13,9 @@ fulfillment.
 - Lines nobody can make are blocked with a reason and do not block the others.
 - The status of an order follows from its fulfillment orders.
 - A repeated request to create the same order creates one order.
+- Production starts only with a partner and without an active issue. Shipping needs a
+  carrier.
+- A change to a fulfillment order that someone else changed in between is refused.
 - Only people who can update the store see the buyer's address, email and phone.
 
 Linked docs:
@@ -20,3 +23,4 @@ Linked docs:
 - `../../00-project-vision/11-backoffice-event-storming.md`
 - `../../00-project-vision/12-backoffice-ddd-discovery.md`
 - [PZEP-0025](../../09-pzep/PZEP-0025-product-and-order-model.md)
+- [PZEP-0027](../../09-pzep/PZEP-0027-fulfillment-operations.md)

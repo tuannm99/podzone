@@ -1,7 +1,7 @@
 # PZEP-0024: Workspace members and the stores they can see
 
 ## Status
-Implemented — approved on 2026-12-22. Not run on `make docker-dev` yet.
+Implemented — approved on 2026-12-22. Run on the Docker dev stack on 2026-12-23.
 
 Decided with the approval: only `tenant_owner` manages members; `tenant_admin`
 does not.

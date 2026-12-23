@@ -45,6 +45,7 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0024](./PZEP-0024-workspace-members-and-store-list.md) | Workspace members screen, and a Backoffice store list that follows IAM (RS19) | Implemented | 2026-12-22 |
 | [PZEP-0025](./PZEP-0025-product-and-order-model.md) | Products with variants, orders with lines, one fulfillment order per partner | Implemented | 2026-12-22 |
 | [PZEP-0026](./PZEP-0026-mockup-platform.md) | Our own mockup platform — designs, templates, rendering, print files | Implemented | 2026-12-22 |
+| [PZEP-0027](./PZEP-0027-fulfillment-operations.md) | Work on a fulfillment order in the browser — partner, production, shipment, issue, costs | Implemented | 2026-12-23 |
 
 ## Links Back To Delivery
 

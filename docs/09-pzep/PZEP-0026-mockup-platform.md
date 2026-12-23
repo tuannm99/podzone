@@ -1,8 +1,8 @@
 # PZEP-0026: Our own mockup platform
 
 ## Status
-Implemented — approved on 2026-12-22. Not run on `make docker-dev` yet, and the only
-template is a drawing: merchants need real photos first.
+Implemented — approved on 2026-12-22. Run on the Docker dev stack on
+2026-12-23. The six templates are drawings: merchants need real photos first.
 
 Decided with the approval: SeaweedFS is the object storage of Docker dev.
 

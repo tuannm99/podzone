@@ -26,6 +26,11 @@ for the store-readiness slice (see below).
 
 ## Backbone Flow Status
 
+**2026-12-23:** the whole flow below works on `frontend-v2` in the Docker dev stack, from a
+new clone, without manual database or KV edits. See
+[Recovery status](./07-problems/recovery-status-2026-12-22.md). The points under it
+describe the state before that run.
+
 `sign in -> choose workspace -> request/select store -> onboarding resolves
 placement -> open store-scoped Backoffice -> call one protected API`
 

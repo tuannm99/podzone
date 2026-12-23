@@ -1,7 +1,7 @@
 # PZEP-0025: Products with variants, orders with lines
 
 ## Status
-Implemented — approved on 2026-12-22. Not run on `make docker-dev` yet.
+Implemented — approved on 2026-12-22. Run on the Docker dev stack on 2026-12-23.
 
 Decided with the approval: a new product starts in USD, and each product can use
 another currency.
@@ -159,7 +159,7 @@ In `frontend-v2`, inside the store:
   with its shipment and activity. The Orders list links here.
 
 Without permission to edit, all are read-only. Editing shipment, issues and
-settlement in the browser is a later slice; the API for it exists.
+settlement in the browser came with [PZEP-0027](./PZEP-0027-fulfillment-operations.md).
 
 ## Affected Components
 - Frontend: `frontend-v2/src/app/features/backoffice`, shell menu
