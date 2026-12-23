@@ -1,4 +1,4 @@
-# PZEP-0028: Views of a product, and a design editor with layers
+# PZEP-0028: Views of a product, and a design editor that guests can try
 
 ## Status
 Draft. Nothing of this is built.
@@ -10,33 +10,39 @@ Draft. Nothing of this is built.
 
 ## Requirement Sources
 - Business: request of the project owner on 2026-12-23: see a product from all the sides
-  and parts that it has, and edit designs mostly as in Photoshop
+  and parts that it has, edit designs mostly as in Photoshop, keep designing in a service of
+  its own, and let the public try it for about 30 minutes
 - Functional Requirements: [SRS-MOCKUP-001](../01-srs/mockup/SRS-MOCKUP-001-designs-mockups-and-print-files.md),
   which changes with the approval, see [Requirement changes](#requirement-changes)
+- Architecture: [ADR-0010](../08-adr/ADR-0010-design-service-and-guest-sessions.md), proposed
 - Builds on: [PZEP-0026](./PZEP-0026-mockup-platform.md)
 
 ## Summary
 A product shows its design from more angles and close up, and can be printed in more places,
 such as sleeves. The Design tab becomes an editor for the whole window with layers, text,
-shapes, masks, adjustments and undo.
+shapes, masks, adjustments and undo. Designing moves to a service of its own, and visitors
+without an account can try the editor for 30 minutes.
 
 ## Problem
 - A side has two photos, both from straight ahead. Sleeves, neck and the side of a mug
   cannot be seen from another angle, and sleeves cannot be printed.
 - A side takes one PNG that can only be moved, resized and turned. Any other change needs
   another program and a new upload.
+- Nobody can see the editor before they have an account, a workspace and a store.
 
 ## Goals
 - Views that fit each product: angles, close-ups of parts, scenes.
 - More places to print, each with its own print file.
 - An editor with the everyday tools of Photoshop, on the real product.
 - What the editor shows is what is printed.
+- Visitors try the editor without an account, and without a cost for the stores.
 
 ## Non-Goals
 - 3D that turns freely in the browser. Views are prepared photos.
 - CMYK, spot colors, embroidery files, PSD export.
 - Generated images, photos of people, video.
 - Several people in one design at the same time.
+- Orders, print files or stored files for guests.
 - Connections to print partners.
 
 ## Part 1: Views And Print Places
@@ -94,17 +100,17 @@ are sheets, with move, resize, text and layers only.
 
 | Group | Tools | Slice |
 |---|---|---|
-| Canvas | zoom, pan, rulers, guides, grid, snapping, flat or on the product | 2 |
-| Select, transform | click, box, several at once; move, scale with or without proportion, turn, flip, numbers in mm; align and distribute | 2 |
-| Layers | image, order, rename, hide, lock, duplicate, group, opacity, 12 blend modes, copy to another side | 2 |
-| History | undo and redo of every step, list of steps, drafts that save themselves | 2 |
-| Text | fonts with Vietnamese letters, size, weight, spacing, line height, alignment, on an arc, outline | 3 |
-| Shapes, color | rectangle, ellipse, line, polygon, star; fill, gradient, border; picker, eyedropper, colors of the store | 3 |
-| Crop, mask | crop; mask by rectangle, ellipse, lasso and brush; clip to the layer below | 4 |
-| Remove | magic wand with tolerance, remove a plain background, eraser | 4 |
-| Adjust | brightness, contrast, levels, hue, saturation, invert, black and white, color overlay | 4 |
-| Effects | shadow, outline, glow, blur; repeat as a pattern | 4 |
-| Paint | brush with size, hardness and opacity | 4 |
+| Canvas | zoom, pan, rulers, guides, grid, snapping, flat or on the product | 3 |
+| Select, transform | click, box, several at once; move, scale with or without proportion, turn, flip, numbers in mm; align and distribute | 3 |
+| Layers | image, order, rename, hide, lock, duplicate, group, opacity, 12 blend modes, copy to another side | 3 |
+| History | undo and redo of every step, list of steps, drafts that save themselves | 3 |
+| Text | fonts with Vietnamese letters, size, weight, spacing, line height, alignment, on an arc, outline | 5 |
+| Shapes, color | rectangle, ellipse, line, polygon, star; fill, gradient, border; picker, eyedropper, colors of the store | 5 |
+| Crop, mask | crop; mask by rectangle, ellipse, lasso and brush; clip to the layer below | 6 |
+| Remove | magic wand with tolerance, remove a plain background, eraser | 6 |
+| Adjust | brightness, contrast, levels, hue, saturation, invert, black and white, color overlay | 6 |
+| Effects | shadow, outline, glow, blur; repeat as a pattern | 6 |
+| Paint | brush with size, hardness and opacity | 6 |
 | Not now | pen, clone and heal, free warp, PSD import, background removal for photos | later |
 
 Tools change nothing in the uploaded file: a crop, mask or adjustment is a setting of the
@@ -112,6 +118,40 @@ layer and can be undone after a reload. Shortcuts are those of Photoshop where t
 allows it: V, T, U, C, B, E, W, Ctrl+Z, Ctrl+J, Ctrl+G, `[` and `]`.
 
 Every tool also works with the keyboard and number inputs, as the present editor does.
+
+## Part 3: A Service For Designs
+| | Design (new) | Mockup |
+|---|---|---|
+| Owns | uploaded files and their check, documents, drafts, guest sessions, fonts | templates, views, revisions, mockups, print files |
+| Load | many small requests, public | few heavy jobs, stores only |
+| Processes | `cmd/design`, `cmd/design-worker` | as today |
+
+Generate goes to Design. It checks the document, then hands the finished art to Mockup over
+gRPC with the token of the user. Mockup copies the files, makes the revision and renders.
+Approval stays between Backoffice and Mockup.
+
+## Part 4: Guests
+1. A visitor opens `/design`, chooses a product and starts. No form comes first.
+2. Design answers with a token for 30 minutes. The time runs from the start and is not
+   extended by activity; it is a setting. The editor shows the time that is left and warns
+   5 minutes before the end.
+3. All tools work. Pictures of the guest stay in the browser and are not uploaded.
+4. Previews in all views and colors are drawn in the browser, at most 1000 pixels, with a
+   Podzone mark. Files for print, approval and orders are for stores.
+5. At the end the editor becomes read-only and offers an account. The work stays in the
+   browser for 24 hours. After signing up and choosing a store, one step uploads it as a draft.
+
+| Limit for guests | Value (settings) |
+|---|---|
+| Time of a session | 30 minutes |
+| New sessions from one address | 6 in an hour, enforced at the gateway |
+| Size of a picture | 20 MB, 25 million pixels |
+
+A guest can start again after the end, or remove the mark with effort, since both happen in
+their browser. This costs us only template photos, whose URLs end with the session. The mark is
+an invitation and not a protection.
+
+## Part 5: Drawing And Data
 
 ### Document
 Each print place has a list of layers in one JSON document with a format version. A layer
@@ -141,11 +181,12 @@ The core (document, commands, drawing) is TypeScript of our own without Angular,
 its own. No editor library is added.
 
 ## Affected Components
-- Frontend: a full-window route for the editor in place of the present Design tab content
-- Gateway: generated routes only
-- Backend: `internal/mockup` (views, surfaces, drafts, documents)
-- Worker: several surfaces for one photo
-- Database: `mockup`
+- Frontend: the editor as a part that loads by itself, used by the store route and by the
+  public route `/design`; the Design tab of a product opens it
+- Gateway: generated routes, limit for new guest sessions
+- Backend: `internal/design` (new), `internal/mockup` (views, surfaces, art of revisions)
+- Worker: `design-worker` checks files; `mockup-worker` draws several surfaces on a photo
+- Database: `design` (new), `mockup`
 - Scripts: `scripts/mockup-templates` makes the new photos
 - External Integration: none
 
@@ -155,46 +196,67 @@ its own. No editor library is added.
 sequenceDiagram
   actor Merchant
   participant E as Editor
-  participant M as Mockup API
+  participant D as Design API
   participant S as Object storage
+  participant M as Mockup API
   participant W as Mockup worker
 
   Merchant->>E: edits layers
-  E->>M: SaveDraft(document, number)
+  E->>D: SaveDraft(document, number)
   Merchant->>E: Generate
   E->>E: draw each place at 300 DPI
-  E->>S: upload the PNG files
-  W->>S: check them
-  E->>M: CreateRevision(document, files)
-  M->>M: check layers, places and DPI
-  E->>M: RenderRevision(colors, views)
+  E->>S: upload the PNG files, which Design checks
+  E->>D: PublishDraft(files, colors, views)
+  D->>D: check layers, places and DPI
+  D->>M: CreateRevision(art), RenderRevision
+  M->>S: copy the art
   W->>S: mockups and print files
+  E->>M: GetRevision until all images are ready
 ```
 
 ## API Contract Changes
-All additions, under `/mockup/v1`:
+`DesignService`, new, under `/design/v1`:
 
-| Call | Change | Permission |
-|---|---|---|
-| `Template` | `views` with surfaces; places name what they overlap. `sides` stays | signed in |
-| `GetDraft`, `SaveDraft` | new, one for each product | `store_config:read`, `store_config:update` |
-| `CreateRevision` | optional `document` | `store_config:update` |
-| `RenderRevision` | optional `views`; without it, the first choice above | `store_config:update` |
-| `Render` | `view`; `scene` stays filled for scenes | |
-| `ListDesigns` | leaves out files that the editor drew | `store_config:read` |
+| Call | Permission |
+|---|---|
+| `CreateGuestSession` | none; limited at the gateway |
+| `CreateDesignUpload`, `CompleteDesignUpload`, `ListDesigns`, `GetDesign` | as today in Mockup, from where they move |
+| `GetDraft`, `SaveDraft` | `store_config:read`, `store_config:update` |
+| `PublishDraft` | `store_config:update` |
+
+`MockupService`:
+
+| Call | Change |
+|---|---|
+| `ListTemplates`, `GetTemplate` | `views` with surfaces; places name what they overlap. A guest token is enough |
+| the four design calls | removed after the editor uses `DesignService` |
+| `CreateRevision` | gRPC only; takes art in place of design ids |
+| `RenderRevision` | optional `views`; without it, the first choice above |
+| `Render` | `view` in place of `scene` |
+
+`CheckRevision` and the GraphQL of Backoffice stay as they are.
 
 ## DB Contract Changes
+Database `design`, new:
+
+| Table | Content |
+|---|---|
+| `designs` | moved from `mockup`, with `kind`: `uploaded` or `drawn` |
+| `design_drafts` | tenant, store, product, template, document, number, time. Unique `(tenant_id, store_id, product_id)` |
+| `design_versions` | the document of each revision, by revision id |
+| `design_jobs` | checks of uploads |
+
 Database `mockup`:
 
 | Table | Change |
 |---|---|
 | `mockup_template_views`, `mockup_view_surfaces` | new; existing sides and scenes are copied into them |
-| `design_drafts` | new: tenant, store, product, template, document, number, time. Unique `(tenant_id, store_id, product_id)` |
-| `design_revisions` | `document` |
-| `designs` | `kind`: `uploaded` or `drawn` |
+| `design_placements` | keys, size and SHA-256 of the copied art in place of the design id |
 | `render_jobs` | `view` |
+| `designs` | removed after the move |
 
-Designs that a draft or a kept revision uses are not deleted by the cleanup.
+Guest sessions need no table: the token is signed and carries its end. Files that a draft
+uses are not deleted by the cleanup.
 
 ## Event Contract Changes
 - None.
@@ -207,11 +269,18 @@ Designs that a draft or a kept revision uses are not deleted by the cleanup.
   a design of another store.
 - `FailedPrecondition`: DPI too low, a drawn file with another size than the print place.
 - `Aborted`: the draft was changed elsewhere.
+- `Unauthenticated`: the guest session has ended.
+- `ResourceExhausted`: too many guest sessions from one address.
 
 ## Data Ownership
-- Owner component: Mockup. Backoffice keeps only the approved revision id, as today.
+- Owner component: Design for files, documents and drafts; Mockup for templates, revisions and
+  images. Backoffice keeps only the approved revision id, as today.
 
 ## Security Considerations
+- A guest token has an issuer and audience of its own. Every other service refuses it, and
+  Mockup accepts it for the two template calls only. A test covers every other call.
+- Guests upload nothing, so we neither host nor check strange files for them.
+- A draft of a guest is checked like any other input when a store takes it over.
 - The document comes from a browser. The server reads it strictly, limits its size, and
   accepts only designs of the same tenant and store.
 - Text of a merchant is drawn on a canvas or shown as text, never as HTML.
@@ -220,6 +289,7 @@ Designs that a draft or a kept revision uses are not deleted by the cleanup.
 
 ## Observability
 - Logs: refused documents with the reason, without their text.
+- Metrics: guest sessions started, ended, and turned into accounts.
 
 ## Alternatives Considered
 
@@ -242,14 +312,16 @@ Each one can be used by itself and ends with tests, a browser run and pictures.
 
 | Slice | Content | Done when |
 |---|---|---|
-| 1 Views | model, renderer with surfaces, sleeves, tote back, mug all around, angles and close-ups for six products, choice of views | a sleeve print is seen from the side and has its own print file |
-| 2 Editor core | full-window screen, document, layers, transforms, history, drafts, export | three images with blend modes print exactly as shown |
-| 3 Text and shapes | text, arcs, fonts, shapes, colors | a Vietnamese text on an arc prints as shown |
-| 4 Pixels | crop, masks, wand, eraser, brush, adjustments, effects, patterns | a design with a white background is cleaned and printed without leaving the editor |
-| 5 Later | the "Not now" row, by demand | |
+| 1 Service | `internal/design`, its worker and database; files move out of Mockup; no change on the screen | today's browser scenarios pass, and old products keep their images |
+| 2 Views | surfaces, sleeves, tote back, mug all around, angles and close-ups for six products, choice of views | a sleeve print is seen from the side and has its own print file |
+| 3 Editor core | full-window screen, document, layers, transforms, history, drafts, export | three images with blend modes print exactly as shown |
+| 4 Guests | public route, session, limits, browser previews, take-over by a store | a visitor designs a mug, signs up, and finds it as a draft in the store |
+| 5 Text and shapes | text, arcs, fonts, shapes, colors | a Vietnamese text on an arc prints as shown |
+| 6 Pixels | crop, masks, wand, eraser, brush, adjustments, effects, patterns | a design with a white background is cleaned and printed without leaving the editor |
+| 7 Later | the "Not now" row, by demand | |
 
-Inside neck and hood come at the end of slice 1; they need new patterns in the scripts. Their
-photos are rendered while slice 2 is written: ten photos took about 45 minutes for the scenes.
+Inside neck and hood come at the end of slice 2; they need new patterns in the scripts. Its
+photos are rendered while slice 3 is written: ten photos took about 45 minutes for the scenes.
 
 ## Requirement Changes
 SRS-MOCKUP-001 would say:
@@ -259,6 +331,8 @@ SRS-MOCKUP-001 would say:
 - "All images are ready" becomes: the main photo of each printed place in every color and
   the print files are ready, and no chosen image is missing.
 - New: every image layer must have the minimum resolution.
+- New: a visitor without an account can use the editor for a limited time, with previews but
+  without print files, and can take the work into a store after signing up.
 
 ## Test Plan
 - Unit: commands and undo, transforms, hit tests, adjustments and blend modes against known
@@ -272,21 +346,27 @@ SRS-MOCKUP-001 would say:
 
 | AC | Slice | Test |
 |---|---|---|
-| AC-1: a view shows two print places at once | 1 | Integration, E2E |
-| AC-2: products made before render the same images | 1, 2 | Integration |
-| AC-3: a chosen view is made and the others are not | 1 | E2E |
-| AC-4: every step can be undone, and a draft survives a reload | 2 | Unit, E2E |
-| AC-5: the print file equals the flat view of the editor | 2, 3, 4 | E2E |
-| AC-6: a second tab does not overwrite a draft silently | 2 | Integration, E2E |
-| AC-7: a small image is refused, also inside a drawn file | 2 | Integration |
-| AC-8: a member of another workspace reaches no draft | 2 | Integration |
+| AC-1: a view shows two print places at once | 2 | Integration, E2E |
+| AC-2: products made before render the same images | 1, 2, 3 | Integration |
+| AC-3: a chosen view is made and the others are not | 2 | E2E |
+| AC-4: every step can be undone, and a draft survives a reload | 3 | Unit, E2E |
+| AC-5: the print file equals the flat view of the editor | 3, 5, 6 | E2E |
+| AC-6: a second tab does not overwrite a draft silently | 3 | Integration, E2E |
+| AC-7: a small image is refused, also inside a drawn file | 3 | Integration |
+| AC-8: a member of another workspace reaches no draft | 3 | Integration |
+| AC-9: a guest designs without an account and is stopped after 30 minutes | 4 | E2E |
+| AC-10: a guest token opens templates and nothing else | 4 | Integration |
+| AC-11: the work of a guest becomes a draft after signing up | 4 | E2E |
+| AC-12: Mockup away: drafts still save; Design away: approval still works | 1, 3 | E2E |
 
 ## Risks
-- A sleeve seen from the side bends more than today's 100 pixels. Slice 1 measures this first;
+- A sleeve seen from the side bends more than today's 100 pixels. Slice 2 measures this first;
   the limit may rise, or strongly curved places get more than one quad.
 - The new photos may add about 35 MB to the 26 MB in `deployments/mockup-templates`.
 - Large documents on weak computers. The editor works on previews and uses full files only
   for the export.
 
 ## Open Questions
+- Are browser previews enough for guests? Final mockups from the server would need stored guest
+  files, a queue of their own and protection against bots.
 - May the photos stay in the repository at about 60 MB, or move to storage?
