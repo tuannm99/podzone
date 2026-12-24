@@ -21,6 +21,7 @@ jobs:
     outputs:
       be:  ${{ steps.f.outputs.be }}
       web: ${{ steps.f.outputs.web }}
+      kernels: ${{ steps.f.outputs.kernels }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -38,6 +39,10 @@ jobs:
             web:
               - 'web/**'
               - 'editor/**'
+              - '.github/workflows/ci.yml'
+            kernels:
+              - 'editor/kernels/**'
+              - 'editor/src/core/kernels.wasm'
               - '.github/workflows/ci.yml'
 
   # Tests do not run here: they run locally before every push (`make test`, and
@@ -98,6 +103,20 @@ jobs:
       - name: editor
         run: pnpm install --frozen-lockfile && pnpm format:check && pnpm lint && pnpm build
         working-directory: podzone/editor
+
+  # The built file is in git. It must be what the source gives, or it could do anything.
+  kernels:
+    name: Editor — Rust
+    needs: changes
+    if: needs.changes.outputs.kernels == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: editor/kernels
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo fmt --check && cargo clippy --release --locked -- -D warnings
+      - run: cargo build --release --locked && cmp target/wasm32-unknown-unknown/release/kernels.wasm ../src/core/kernels.wasm
 
   # ── vuln scan: nightly only ───────────────────────────────────────────────────
   govulncheck:

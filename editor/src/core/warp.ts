@@ -2,7 +2,7 @@
 // the layer: 0, 0 is its top left corner and 1, 1 the bottom right one.
 import { contentMatrix, fullSize, type Art } from "./document";
 import { apply, applyInverse, type Point } from "./geometry";
-import type { Pixels } from "./pixels";
+import { sampleInto, type Pixels } from "./pixels";
 import { noCrop, type Warp } from "./settings";
 
 export const MIN_WARP = -1;
@@ -251,39 +251,7 @@ function triangle(
       const [dx, dy] = [x + 0.5 - ax, line - ay];
       const u = au + uAcross * dx + uDown * dy;
       const v = av + vAcross * dx + vDown * dy;
-      sample(from, u - 0.5, v - 0.5, into.data, (y * into.width + x) * 4);
+      sampleInto(from, u - 0.5, v - 0.5, 1, into.data, (y * into.width + x) * 4);
     }
   }
-}
-
-// Between four pixels. There is nothing around the picture.
-function sample(
-  { data, width, height }: Pixels,
-  u: number,
-  v: number,
-  out: Uint8ClampedArray,
-  to: number,
-) {
-  const [x, y] = [Math.floor(u), Math.floor(v)];
-  let [red, green, blue, alpha] = [0, 0, 0, 0];
-  for (let corner = 0; corner < 4; corner++) {
-    const column = x + (corner & 1);
-    const row = y + (corner >> 1);
-    if (column < 0 || row < 0 || column >= width || row >= height) continue;
-    const at = (row * width + column) * 4;
-    const share =
-      (corner & 1 ? u - x : 1 - u + x) * (corner >> 1 ? v - y : 1 - v + y) * data[at + 3];
-    red += data[at] * share;
-    green += data[at + 1] * share;
-    blue += data[at + 2] * share;
-    alpha += share;
-  }
-  if (alpha <= 0) {
-    out[to + 3] = 0;
-    return;
-  }
-  out[to] = red / alpha;
-  out[to + 1] = green / alpha;
-  out[to + 2] = blue / alpha;
-  out[to + 3] = alpha;
 }

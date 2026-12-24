@@ -1,5 +1,6 @@
 // Work on the pixels themselves, without a canvas. Colors are RGBA that is not multiplied with
 // alpha, as in ImageData.
+import { averageFast } from "./kernels";
 import type { Adjust, WandStep } from "./settings";
 
 export type Pixels = { data: Uint8ClampedArray<ArrayBuffer>; width: number; height: number };
@@ -64,39 +65,76 @@ export function adjustPixels({ data }: Pixels, adjust: Adjust) {
 
 // ---- Blur.
 
-// Three averages one after another look like a Gaussian blur.
-function averageLine(
+// Lines beside each other are averaged together, because memory is read faster along its rows.
+const LANES = 16;
+
+// `radius` can have a fraction: the outermost values count partly, so that small changes are seen.
+function averageLines(
   values: Float32Array,
   buffer: Float32Array,
-  start: number,
-  step: number,
-  length: number,
+  { start, step, length, lanes }: { start: number; step: number; length: number; lanes: number },
   radius: number,
+  open: boolean,
 ) {
-  // The outermost values count partly, so that small changes of the radius are seen.
   const whole = Math.floor(radius);
   const part = radius - whole;
   const size = 2 * radius + 1;
-  for (let at = 0; at < length; at++) buffer[at] = values[start + at * step];
-  const valueAt = (at: number) => (at >= 0 && at < length ? buffer[at] : 0);
-  let sum = 0;
-  for (let at = -whole; at <= whole; at++) sum += valueAt(at);
+  // What is around the line is 0.
+  const pad = (whole + 1) * lanes;
+  buffer.fill(0, 0, pad);
+  buffer.fill(0, pad + length * lanes, 2 * pad + length * lanes);
   for (let at = 0; at < length; at++) {
-    const ends = valueAt(at - whole - 1) + valueAt(at + whole + 1);
-    values[start + at * step] = Math.max(0, (sum + part * ends) / size);
-    sum += valueAt(at + whole + 1) - valueAt(at - whole);
+    const [from, to] = [start + at * step, pad + at * lanes];
+    for (let lane = 0; lane < lanes; lane++) buffer[to + lane] = values[from + lane];
+  }
+  const sums = new Float64Array(lanes);
+  for (let at = 1; at <= 2 * whole + 1; at++) {
+    for (let lane = 0; lane < lanes; lane++) sums[lane] += buffer[at * lanes + lane];
+  }
+  for (let at = 0; at < length; at++) {
+    const count = open
+      ? Math.min(at + whole, length - 1) - Math.max(at - whole, 0) + 1 + 2 * part
+      : size;
+    const [before, after, to] = [at * lanes, at * lanes + 2 * pad, start + at * step];
+    for (let lane = 0; lane < lanes; lane++) {
+      const next = buffer[after + lane];
+      const value = (sums[lane] + part * (buffer[before + lane] + next)) / count;
+      values[to + lane] = value;
+      sums[lane] += next - buffer[before + lanes + lane];
+    }
   }
 }
 
+// The average of the square around each value, again and again. Around the plane is 0, or nothing
+// when it is `open`.
+export function averagePlane(
+  values: Float32Array,
+  width: number,
+  height: number,
+  radius: number,
+  { rounds = 1, open = false } = {},
+) {
+  if (averageFast(values, width, height, radius, rounds, open)) return;
+  const pad = 2 * (Math.floor(radius) + 1);
+  const buffer = new Float32Array(Math.max(width + pad, (height + pad) * LANES));
+  for (let time = 0; time < rounds; time++) {
+    for (let y = 0; y < height; y++) {
+      const line = { start: y * width, step: 1, length: width, lanes: 1 };
+      averageLines(values, buffer, line, radius, open);
+    }
+    for (let x = 0; x < width; x += LANES) {
+      const lanes = Math.min(LANES, width - x);
+      averageLines(values, buffer, { start: x, step: width, length: height, lanes }, radius, open);
+    }
+  }
+}
+
+// Three averages one after another look like a Gaussian blur.
 export function blurPlane(values: Float32Array, width: number, height: number, sigma: number) {
   if (sigma <= 0.05) return;
   // The variance of three averages of size 2r + 1 is ((2r + 1)² - 1) / 4.
   const radius = (Math.sqrt(4 * sigma * sigma + 1) - 1) / 2;
-  const buffer = new Float32Array(Math.max(width, height));
-  for (let time = 0; time < 3; time++) {
-    for (let y = 0; y < height; y++) averageLine(values, buffer, y * width, 1, width, radius);
-    for (let x = 0; x < width; x++) averageLine(values, buffer, x, width, height, radius);
-  }
+  averagePlane(values, width, height, radius, { rounds: 3 });
 }
 
 export function alphaOf({ data, width, height }: Pixels): Float32Array {
@@ -118,11 +156,59 @@ export function blurPixels(pixels: Pixels, sigma: number) {
     return plane;
   });
   blurPlane(alpha, width, height, sigma);
+  const [red, green, blue] = colors;
   for (let at = 0; at < alpha.length; at++) {
     const share = alpha[at] > 0 ? 255 / alpha[at] : 0;
-    colors.forEach((plane, channel) => (data[at * 4 + channel] = plane[at] * share));
+    data[at * 4] = red[at] * share;
+    data[at * 4 + 1] = green[at] * share;
+    data[at * 4 + 2] = blue[at] * share;
     data[at * 4 + 3] = alpha[at];
   }
+}
+
+// The color between four pixels, times `light`. There is nothing around the picture.
+export function sampleInto(
+  { data, width, height }: Pixels,
+  x: number,
+  y: number,
+  light: number,
+  out: Uint8ClampedArray,
+  to: number,
+) {
+  const [column, row] = [Math.floor(x), Math.floor(y)];
+  const [right, below] = [x - column, y - row];
+  let first = (row * width + column) * 4;
+  let second = first + 4;
+  let third = first + width * 4;
+  let fourth = third + 4;
+  // Clear pixels have no color, so colors count as much as they cover.
+  let a = (1 - right) * (1 - below);
+  let b = right * (1 - below);
+  let c = (1 - right) * below;
+  let d = right * below;
+  if (column < 0 || row < 0 || column + 1 >= width || row + 1 >= height) {
+    const [isLeft, isRight] = [column >= 0 && column < width, column >= -1 && column + 1 < width];
+    const [isTop, isBelow] = [row >= 0 && row < height, row >= -1 && row + 1 < height];
+    if (!isLeft || !isTop) a = first = 0;
+    if (!isRight || !isTop) b = second = 0;
+    if (!isLeft || !isBelow) c = third = 0;
+    if (!isRight || !isBelow) d = fourth = 0;
+  }
+  a *= data[first + 3];
+  b *= data[second + 3];
+  c *= data[third + 3];
+  d *= data[fourth + 3];
+  const alpha = a + b + c + d;
+  out[to + 3] = alpha;
+  if (alpha <= 0) return;
+  const share = light / alpha;
+  out[to] = (data[first] * a + data[second] * b + data[third] * c + data[fourth] * d) * share;
+  out[to + 1] =
+    (data[first + 1] * a + data[second + 1] * b + data[third + 1] * c + data[fourth + 1] * d) *
+    share;
+  out[to + 2] =
+    (data[first + 2] * a + data[second + 2] * b + data[third + 2] * c + data[fourth + 2] * d) *
+    share;
 }
 
 // Fills everything with one color that has the given alpha.

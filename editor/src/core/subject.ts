@@ -1,7 +1,8 @@
 // Finds the subject of a photo in a box around it (GrabCut, Rother and others, 2004). Then the
 // colors of the photo decide about soft edges such as fur (guided filter, He and others, 2010).
+import { findSubjectFast } from "./kernels";
 import { NEIGHBORS, minCut } from "./min-cut";
-import { blurPlane, type Pixels } from "./pixels";
+import { averagePlane, blurPlane, type Pixels } from "./pixels";
 import type { AreaStep } from "./settings";
 
 const SIDE = 240;
@@ -84,10 +85,10 @@ function unlikely({ share, mean, inverse, determinant }: Cloud, colors: Float32A
 
 function nearest(clouds: Cloud[], colors: Float32Array, at: number): [number, number] {
   let [best, least] = [0, Infinity];
-  clouds.forEach((cloud, index) => {
-    const value = unlikely(cloud, colors, at);
+  for (let index = 0; index < clouds.length; index++) {
+    const value = unlikely(clouds[index], colors, at);
     if (value < least) [best, least] = [index, value];
-  });
+  }
   return [best, least];
 }
 
@@ -235,25 +236,6 @@ function cut(photo: ReturnType<typeof reduce>, area: Area): Uint8Array {
 
 // ---- Soft edges.
 
-// The average of the square around each pixel.
-function average(plane: Float32Array, width: number, height: number, radius: number) {
-  const out = new Float32Array(plane.length);
-  const line = (start: number, step: number, length: number, from: Float32Array) => {
-    let sum = 0;
-    for (let at = 0; at < Math.min(radius, length); at++) sum += from[start + at * step];
-    for (let at = 0; at < length; at++) {
-      if (at + radius < length) sum += from[start + (at + radius) * step];
-      if (at - radius - 1 >= 0) sum -= from[start + (at - radius - 1) * step];
-      const count = Math.min(at + radius, length - 1) - Math.max(at - radius, 0) + 1;
-      out[start + at * step] = sum / count;
-    }
-  };
-  for (let y = 0; y < height; y++) line(y * width, 1, width, plane);
-  const across = out.slice();
-  for (let x = 0; x < width; x++) line(x, width, height, across);
-  return out;
-}
-
 // Between the pixels of a plane, `x` and `y` are in its pixels.
 function between(plane: Float32Array, width: number, height: number, x: number, y: number) {
   const u = Math.min(Math.max(x, 0), width - 1);
@@ -281,6 +263,10 @@ export type Subject = {
 };
 
 export function findSubject(sample: Pixels, area: Area): Subject {
+  return findSubjectFast(sample, area) ?? findSubjectSlow(sample, area);
+}
+
+function findSubjectSlow(sample: Pixels, area: Area): Subject {
   const { data, width, height } = sample;
   const total = width * height;
   const photo = reduce(sample, SIDE);
@@ -300,56 +286,65 @@ export function findSubject(sample: Pixels, area: Area): Subject {
   }
   const step = Math.max(1, width / photo.width);
   const radius = Math.max(2, Math.round(step * 2));
-  const wide = average(rough, width, height, radius);
+  const average = (plane: Float32Array) => {
+    averagePlane(plane, width, height, radius, { open: true });
+    return plane;
+  };
+  const product = (one: Float32Array, other: Float32Array) => {
+    const out = new Float32Array(total);
+    for (let at = 0; at < total; at++) out[at] = one[at] * other[at];
+    return out;
+  };
+  const wide = average(rough.slice());
   const region = wide.map((value) => (value > 0.995 ? 1 : value < 0.005 ? 0 : 0.5));
 
-  const planeOf = (value: (at: number) => number) =>
-    average(
-      Float32Array.from({ length: total }, (_, at) => value(at)),
-      width,
-      height,
-      radius,
-    );
-  const light = [0, 1, 2].map((channel) =>
-    Float32Array.from({ length: total }, (_, at) => data[at * 4 + channel] / 255),
-  );
-  const means = light.map((plane) => average(plane, width, height, radius));
-  const both = light.map((plane) => planeOf((at) => plane[at] * rough[at]));
-  const pairs = [
-    [0, 0],
-    [0, 1],
-    [0, 2],
-    [1, 1],
-    [1, 2],
-    [2, 2],
-  ].map(([a, b]) => ({ a, b, mean: planeOf((at) => light[a][at] * light[b][at]) }));
+  const light = [0, 1, 2].map((channel) => {
+    const out = new Float32Array(total);
+    for (let at = 0; at < total; at++) out[at] = data[at * 4 + channel] / 255;
+    return out;
+  });
+  const [red, green, blue] = light;
+  const [meanR, meanG, meanB] = light.map((plane) => average(plane.slice()));
+  const [bothR, bothG, bothB] = light.map((plane) => average(product(plane, rough)));
+  const [rr, rg, rb, gg, gb, bb] = [
+    [red, red],
+    [red, green],
+    [red, blue],
+    [green, green],
+    [green, blue],
+    [blue, blue],
+  ].map(([one, other]) => average(product(one, other)));
   const factors = Array.from({ length: 4 }, () => new Float32Array(total));
+  const [factorR, factorG, factorB, rest] = factors;
   for (let at = 0; at < total; at++) {
-    if (region[at] !== 0.5 && wide[at] !== 0 && wide[at] !== 1) continue;
-    const spread = pairs.map(
-      ({ a, b, mean }) => mean[at] - means[a][at] * means[b][at] + (a === b ? 2e-4 : 0),
-    );
-    const [rr, rg, rb, gg, gb, bb] = invert(spread).inverse;
-    const [r, g, b] = both.map((plane, channel) => plane[at] - means[channel][at] * wide[at]);
-    const own = [rr * r + rg * g + rb * b, rg * r + gg * g + gb * b, rb * r + gb * g + bb * b];
-    let rest = wide[at];
-    for (let channel = 0; channel < 3; channel++) {
-      factors[channel][at] = own[channel];
-      rest -= own[channel] * means[channel][at];
-    }
-    factors[3][at] = rest;
+    const share = wide[at];
+    // Written out, as lists for each pixel are slow. `a` to `f` are the upper half of the spread of
+    // the colors, and `x` to `w` that of its inverse.
+    const [r, g, b] = [meanR[at], meanG[at], meanB[at]];
+    const [a, d, f] = [rr[at] - r * r + 2e-4, gg[at] - g * g + 2e-4, bb[at] - b * b + 2e-4];
+    const [h, c, e] = [rg[at] - r * g, rb[at] - r * b, gb[at] - g * b];
+    const [x, y, z] = [d * f - e * e, c * e - h * f, h * e - c * d];
+    const [u, v, w] = [a * f - c * c, h * c - a * e, a * d - h * h];
+    const determinant = a * x + h * y + c * z;
+    const ownR = bothR[at] - r * share;
+    const ownG = bothG[at] - g * share;
+    const ownB = bothB[at] - b * share;
+    factorR[at] = (x * ownR + y * ownG + z * ownB) / determinant;
+    factorG[at] = (y * ownR + u * ownG + v * ownB) / determinant;
+    factorB[at] = (z * ownR + v * ownG + w * ownB) / determinant;
+    rest[at] = share - factorR[at] * r - factorG[at] * g - factorB[at] * b;
   }
-  const smooth = factors.map((plane) => average(plane, width, height, radius));
+  factors.forEach(average);
 
   const sure = region.map((value) => (value === 1 ? 1 : 0));
   const weight = sure.slice();
   blurPlane(weight, width, height, radius);
   const colors = light.map((plane) => {
-    const out = plane.map((value, at) => value * sure[at]);
+    const out = product(plane, sure);
     blurPlane(out, width, height, radius);
     return out.map((value, at) => (weight[at] > 1e-4 ? (value / weight[at]) * 255 : -1));
   });
-  return { width, height, factors: smooth, region, colors };
+  return { width, height, factors, region, colors };
 }
 
 // What is seen of a picture, which may be larger than the sample. The patch has the color of the
