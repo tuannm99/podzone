@@ -46,7 +46,7 @@ The roles `store_manager` and `operator` get `update` on notes for this. A plain
 
 - The history from before this change has the names. It is a chain that cannot be changed.
 - Outbox rows go after up to 7 days, and [copies of the databases](../03-architecture-detail-design/10-deployment.md#copies-of-the-databases)
-  after 14. After a restore of an older copy, remove the buyer again.
+  after 14, or 44 where they also go outside of the cluster. After a restore of an older copy, remove the buyer again.
 - Texts about an issue, a shipment or a settlement, and pictures with a name on them.
 - Files that a person gave to a partner.
 
