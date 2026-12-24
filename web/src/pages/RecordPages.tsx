@@ -8,7 +8,7 @@ import {
   useRecords,
 } from "@metap/platform-ui";
 import { buttonVariants, EmptyState } from "@metap/ui";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { Loading } from "../Loading";
 import { ProductDesign } from "../designs/ProductDesign";
@@ -30,6 +30,12 @@ const BY_ACTIONS: Record<string, ComponentType<{ id: string }> | null> = {
   "pod.order_notes": null,
 };
 
+/** What a list offers besides a new record. */
+const LINKS: Record<string, ReactNode> = {
+  "pod.orders": <OrderLinks />,
+  "pod.products": <ProductLinks />,
+};
+
 function useRecordParams() {
   const { entity = "", id = "" } = useParams();
   return { entity, id };
@@ -44,8 +50,19 @@ export function RecordListPage() {
       key={entity}
       entityName={entity}
       readOnly={entity in BY_ACTIONS}
-      actions={entity === "pod.orders" ? <OrderLinks /> : undefined}
+      actions={LINKS[entity]}
     />
+  );
+}
+
+function ProductLinks() {
+  const text = useText();
+  const nav = useNavigationAdapter();
+  if (!useCanAccessEntity("pod.products", "create")) return null;
+  return (
+    <nav.Link to="/import-products" className={buttonVariants({ variant: "outline" })}>
+      {text("importProducts")}
+    </nav.Link>
   );
 }
 

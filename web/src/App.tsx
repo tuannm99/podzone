@@ -27,6 +27,7 @@ import { OpenWorkspacePage } from "./pages/OpenWorkspacePage";
 import { EditRecordPage, NewRecordPage, RecordListPage, RecordPage } from "./pages/RecordPages";
 import { SignUpPage } from "./pages/SignUpPage";
 import { VerifySignUpPage } from "./pages/VerifySignUpPage";
+import { ImportProductsPage } from "./products/ImportProductsPage";
 import { ReportsPage } from "./reports/ReportsPage";
 import { Shell } from "./Shell";
 import { useText } from "./useText";
@@ -99,6 +100,7 @@ function WorkspacePages() {
       <Route element={<Shell />}>
         <Route index element={<OverviewPage />} />
         <Route path="/import-orders" element={<ImportOrdersPage />} />
+        <Route path="/import-products" element={<ImportProductsPage />} />
         <Route path="/settle" element={<SettlePage />} />
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/hand-over" element={<HandOverPage />} />
