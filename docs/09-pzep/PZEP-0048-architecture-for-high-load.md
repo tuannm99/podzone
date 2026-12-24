@@ -2,10 +2,11 @@
 
 ## Status
 
-Approved on 2026-12-24, with all four proposals under [Choices](#choices-for-the-owner). Steps 1 and 2 are
+Approved on 2026-12-24, with all four proposals under [Choices](#choices-for-the-owner). Steps 1 to 3 are
 done: see [Connections to Postgres](../03-architecture-detail-design/10-deployment.md#connections-to-postgres),
 [Load](../03-architecture-detail-design/10-deployment.md#load) and
-[Metrics](../03-architecture-detail-design/10-deployment.md#metrics). Steps 3 to 8 are open.
+[Metrics](../03-architecture-detail-design/10-deployment.md#metrics) and
+[When a part is away](../03-architecture-detail-design/10-deployment.md#when-a-part-is-away). Steps 4 to 8 are open.
 
 ## Summary
 
@@ -72,6 +73,21 @@ Three copies of podzone with 96 callers gave 1,547, 682, 192 and 582, so Postgre
 **Looking for work reads all unused events.** Every pod asks the outbox of each open workspace for jobs and audit entries, twice a
 second each. No index has the topic, so this reads every event that waits there too. podzone publishes none and keeps them
 for 7 days: 1,731 rows after 284 orders. For a big shop this gets slower every day, also at night.
+
+**What step 3 added.** The same dev:
+
+| | Before | After |
+|---|---|---|
+| Requests that failed while the list of workspaces was away | all, after 30 seconds | none of 6,840 in 15 minutes. Then errors, as set. It worked again at once when the list was back |
+| Statements a second for an open workspace that nobody uses | about 5 for each pod | 0.2, and most of these are for the metrics |
+| SQL to read one order | 9 | 7. Three checks of the session are one |
+| Changes that go into the history in a second, in one workspace | 740 to 980 | 7,200. They go in batches |
+
+Orders in a second did not change: 135 to 187 in four runs, 155 and 162 before, with about 75 statements each. Step 8 has
+to look at that.
+
+The test found one more thing. The web app asked `tenant-manager` at each start whether its address is one of a workspace. So
+a browser showed an error while the API worked. podzone answers this itself now, `GET /public/workspace`.
 
 Other facts:
 
@@ -224,10 +240,7 @@ Missing today, in [the manifests](../03-architecture-detail-design/10-deployment
 
 - Postgres is one pod, and its copies are from the last night. A crash loses up to
   a day. It needs a replica and continuous archiving of its log.
-- `/health` always says ok. Kubernetes needs a second answer, "ready", that fails while a pod starts or stops.
 - No autoscaling, no spreading over nodes, no network policies, no TLS.
-- Every pod looks for audit entries and jobs in every open workspace twice a second. A pod should look after its own write,
-  and one process should look at the rest from time to time.
 - Nothing collects the metrics, and there are no alarms.
 
 ### On own servers and in a cloud
@@ -246,8 +259,8 @@ One base with Kustomize and two overlays. Our programs know protocols and not pr
 | CDN | any outside, or a cache at the ingress | the one of the cloud |
 | Certificates | cert-manager with a DNS challenge | the same, or the one of the cloud |
 
-One gap: metap opens S3 only with a fixed key. A pod in a cloud should use its own identity. When no key is set, metap
-should ask the SDK of AWS for one.
+A pod in a cloud uses its own identity for S3: leave `S3_ACCESS_KEY`, `S3_SECRET_KEY` and `S3_ENDPOINT` empty. Not tried in a
+cloud yet.
 
 ## metap and waap
 
@@ -293,7 +306,7 @@ Each ends with a load test that is compared with the one before.
 |---|---|---|
 | 1 | PgBouncer in Docker and staging. Limits and disk of Postgres | **Done.** The test that killed Postgres passes with three pods |
 | 2 | The load test in the repository, `make load`, and metrics of pools, queue and outbox | **Done.** One command gives the table above |
-| 3 | The additions to metap without Kafka, and an index of the outbox by topic | the list of workspaces can be away for 10 minutes. An idle workspace costs nearly nothing |
+| 3 | The additions to metap without Kafka, and an index of the outbox by topic | **Done.** The list of workspaces can be away for 10 minutes. An idle workspace costs nearly nothing |
 | 4 | Storefront: published shops in Valkey, public photos, CDN headers | 20 times the reads of today on the same machine, and none reaches Postgres |
 | 5 | Kafka: events of all workspaces, the publisher of shops, views | a reader that was off for an hour catches up, and nothing is lost or counted twice |
 | 6 | Cells in `tenant-manager`, and moving a workspace | a workspace moves while others work. A stopped cell stops only its own |

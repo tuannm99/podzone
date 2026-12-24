@@ -45,6 +45,7 @@ All routes come from metap. A signed-in client sends a bearer token, or the sess
 | `GET /api/<entity>/{id}/audit-events` | History |
 | `POST /api/<entity>/actions/{action}`, `POST /api/<entity>/{id}/actions/{action}` | The [actions](#actions) |
 | `GET /public/product-templates`, `GET /public/product-templates/{id}` | The [blank products](#product-templates), without a login |
+| `GET /public/workspace` | Whether the address of the request is one of a workspace: its `id`, 404 if not, 503 if nobody can tell now. The web app asks this first |
 | `GET /public/shops/{shopAddress}`, `GET /public/shops/{shopAddress}/products/{id}` | The [public page](../../../09-pzep/PZEP-0041-public-page-of-a-store.md) of an active store, without a login. It has no costs and no SKUs |
 | `GET /public/orders/{shareKey}` | The [page of an order](../../../09-pzep/PZEP-0042-page-for-the-buyer-of-an-order.md) for its buyer, without a login. It says nothing about the buyer |
 | `GET`, `POST /admin/users` | Members, for an admin |

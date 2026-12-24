@@ -171,6 +171,9 @@ for path in (STORES, PARTNERS):
         header = " with the header of A" if tenant else ""
         status, got = call("GET", path, token=token_b, tenant=tenant)
         check(f"B{header} lists 0 in {path}", status == 200 and got["data"] == [], (status, got))
+check("a page knows that it is at the address of a workspace",
+      call("GET", "/public/workspace", host=host_a)[0] == 200)
+check("and that another address is none", call("GET", "/public/workspace", host="nobody.localhost")[0] == 404)
 check("B at the address of A cannot open the store", call("GET", store_path, token=token_b, host=host_a)[0] == 404)
 for tenant in (None, a):
     header = " with the header of A" if tenant else ""

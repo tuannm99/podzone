@@ -5,8 +5,9 @@
 //
 //	TENANT_MANAGER_DATABASE_URL  the database of tenant-manager
 //	TENANT_DSN_TEMPLATE          connection string of a workspace, with {database}
-//	S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY
-//	                             the storage of pictures and images
+//	S3_BUCKET, S3_ENDPOINT, S3_ACCESS_KEY, S3_SECRET_KEY
+//	                             the storage of pictures and images. Only the bucket is needed on AWS, where a pod
+//	                             has an identity
 //	S3_PUBLIC_ENDPOINT           the same storage as browsers reach it, if that is another address
 //	S3_REGION                    us-east-1 if it is not set
 //
@@ -100,19 +101,16 @@ func main() {
 
 func openStorage(ctx context.Context) (*s3store.S3ObjectStore, error) {
 	settings := s3store.S3ObjectStoreConfig{
+		EndpointURL:       os.Getenv("S3_ENDPOINT"),
 		PublicEndpointURL: os.Getenv("S3_PUBLIC_ENDPOINT"),
 		Region:            cmp.Or(os.Getenv("S3_REGION"), "us-east-1"),
+		AccessKey:         os.Getenv("S3_ACCESS_KEY"),
+		SecretKey:         os.Getenv("S3_SECRET_KEY"),
 		ForcePathStyle:    true,
 	}
-	for name, target := range map[string]*string{
-		"S3_ENDPOINT": &settings.EndpointURL, "S3_BUCKET": &settings.Bucket,
-		"S3_ACCESS_KEY": &settings.AccessKey, "S3_SECRET_KEY": &settings.SecretKey,
-	} {
-		value, err := env.Require(name)
-		if err != nil {
-			return nil, err
-		}
-		*target = value
+	var err error
+	if settings.Bucket, err = env.Require("S3_BUCKET"); err != nil {
+		return nil, err
 	}
 	files, err := s3store.NewS3ObjectStore(ctx, settings)
 	if err != nil {

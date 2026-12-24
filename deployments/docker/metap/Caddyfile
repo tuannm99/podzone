@@ -5,8 +5,7 @@
 }
 
 :8080 {
-	@tenants path /signup/* /tenant/resolve
-	handle @tenants {
+	handle /signup/* {
 		reverse_proxy tenant-manager:4001
 	}
 	handle {

@@ -27,7 +27,8 @@ docker compose -f deployments/docker/metap.yml up -d --scale podzone=3 podzone  
 | `wait ms each` | how long a request waited in podzone for a connection |
 | `connections` | the most that Postgres had for databases of workspaces |
 
-It ends with an error when a request failed. All of it runs on one computer, also the callers. So compare runs with each
+After that it says how long the history of records needed to be complete, and what podzone asks the databases while nobody
+works. It ends with an error when a request failed. All of it runs on one computer, also the callers. So compare runs with each
 other, on the same computer, with nothing else running. The difference between two runs of the same code was up to 10 %.
 
 ## Metrics
@@ -126,6 +127,17 @@ make k8s ENV=staging
 ```
 
 Then remove `tmp/keys`. For a new version run only the last line.
+
+### When a part is away
+
+| Away | What happens |
+|---|---|
+| The database of `tenant-manager`, so the list of workspaces | Workspaces that a pod knew go on for 15 minutes (`TENANT_REGISTRY_STALE_SECONDS`). One that was suspended in this time stays open as long. A pod that just started knows none, and a workspace that nobody used in the last 15 minutes is forgotten: both answer with errors. Nobody can sign up |
+| `tenant-manager` itself | Nobody can sign up. All else goes on |
+| A pod that stops | `/ready` says no at once, and it still answers for 5 seconds (`SHUTDOWN_DELAY_SECONDS`), so that nobody sends it requests any more when it goes. `/health` stays ok, or Kubernetes would restart it |
+| A pod that crashes | Its last changes may miss in the history, and their images wait. Another pod that uses the workspace finds them within a minute (`OUTBOX_IDLE_POLL_SECONDS`), and else the worker within 5 minutes |
+
+`/ready` asks no database. If it did, one database that is down would take away all pods at once.
 
 ### Copies of the databases
 

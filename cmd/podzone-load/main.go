@@ -84,7 +84,11 @@ func main() {
 		now.Results = append(now.Results, got)
 	}
 	fmt.Fprintln(os.Stderr, "nobody asks ...")
-	idle, settled, err := watch.idle(ctx)
+	late, left, err := watch.history(ctx, shops)
+	fatal(err)
+	// podzone looks more often for some seconds after a change.
+	time.Sleep(6 * time.Second)
+	idle, err := watch.idle(ctx, 20*time.Second)
 	fatal(err)
 
 	last := filepath.Join(state, "last.json")
@@ -94,8 +98,12 @@ func main() {
 		before = run{}
 	}
 	report(now, before)
-	fmt.Printf("\nWhile nobody asks: %.0f SQL statements a second for %d workspaces, %.0f s after the last request.\n",
-		idle, s.Workspaces, settled.Seconds())
+	if left > 0 {
+		fmt.Printf("\nThe history still misses %d changes %.0f s after the last request.\n", left, late.Seconds())
+	} else {
+		fmt.Printf("\nThe history was complete %.0f s after the last request.\n", late.Seconds())
+	}
+	fmt.Printf("While nobody asks: %.1f SQL statements a second for %d workspaces.\n", idle, s.Workspaces)
 	fatal(save(last, now))
 	for _, r := range now.Results {
 		if r.Failed > 0 {

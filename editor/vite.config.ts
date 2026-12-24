@@ -32,7 +32,6 @@ export default defineConfig({
       "/me/": api,
       "/preferences": api,
       "/public": api,
-      "/tenant/resolve": api,
       "^/auth/(?!oidc/callback)": api,
     },
   },

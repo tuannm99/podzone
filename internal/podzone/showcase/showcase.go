@@ -49,6 +49,7 @@ type Service struct {
 // Mount adds the routes. The address of the request names the workspace.
 func (s *Service) Mount(r *web.Router, state *web.State) {
 	public := web.Public(r, state)
+	public.Get("/public/workspace", workspaceAt(state.Lifecycle))
 	public.Get("/public/shops/{shop}", s.ServeShop)
 	public.Get("/public/shops/{shop}/products/{id}", s.ServeProduct)
 	public.Get("/public/orders/{key}", s.ServeOrder)

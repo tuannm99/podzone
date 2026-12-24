@@ -44,6 +44,10 @@ x-podzone-env: &podzone-env
   IDENTITY_IN_TENANT_DATABASE: 'true'
   # Reads the job queue and the outboxes for /metrics, every 15 seconds.
   METRICS_DATABASE_SECONDS: '15'
+  # Workspaces that were used go on for 15 minutes when the list of workspaces is away.
+  TENANT_REGISTRY_STALE_SECONDS: '900'
+  # Looks for audit entries and jobs right after its own writes, and else once a minute.
+  OUTBOX_IDLE_POLL_SECONDS: '60'
   S3_ENDPOINT: http://seaweedfs:8333
   # Browsers upload and download with links to this address.
   S3_PUBLIC_ENDPOINT: http://localhost:8334
@@ -163,6 +167,8 @@ services:
       <<: *podzone-env
       # The worker below makes the images, so that a request never waits for one.
       JOBS_SLOTS: '0'
+      # The worker looks into the databases that nobody uses, every 5 minutes.
+      AUDIT_DRAIN_SWEEP_SECONDS: '0'
     volumes:
       - podzone_keys:/keys
     healthcheck: *healthy

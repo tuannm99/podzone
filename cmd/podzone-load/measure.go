@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -208,26 +207,48 @@ func (w *watch) statements(ctx context.Context) (float64, error) {
 	return total, rows.Err()
 }
 
-// idle counts the statements in a second in which nobody asks. The orders leave work behind, such as the audit
-// trail, so it looks until the number stops falling. settled is how long that took.
-func (w *watch) idle(ctx context.Context) (perSecond float64, settled time.Duration, err error) {
-	const window, most = 5 * time.Second, 90 * time.Second
-	started := time.Now()
+// idle counts the statements in a second in which nobody asks.
+func (w *watch) idle(ctx context.Context, over time.Duration) (float64, error) {
 	before, err := w.statements(ctx)
 	if err != nil {
-		return 0, 0, err
+		return 0, err
 	}
-	for last := math.Inf(1); ; last = perSecond {
-		time.Sleep(window)
-		now, err := w.statements(ctx)
-		if err != nil {
-			return 0, 0, err
+	time.Sleep(over)
+	after, err := w.statements(ctx)
+	return (after - before) / over.Seconds(), err
+}
+
+// history is how long after the last request the history of all records was complete. Each change waits in an
+// outbox until podzone takes it into the history. It gives up after a minute.
+func (w *watch) history(ctx context.Context, shops []*shop) (took time.Duration, left int, err error) {
+	started := time.Now()
+	for {
+		left = 0
+		for _, shop := range shops {
+			count, err := w.waiting(ctx, shop)
+			if err != nil {
+				return 0, 0, err
+			}
+			left += count
 		}
-		perSecond, before = (now-before)/window.Seconds(), now
-		if settled = time.Since(started) - 2*window; perSecond > last*0.9 || settled > most {
-			return perSecond, max(settled, 0), ctx.Err()
+		if left == 0 || time.Since(started) > time.Minute {
+			return time.Since(started), left, ctx.Err()
 		}
+		time.Sleep(500 * time.Millisecond)
 	}
+}
+
+func (w *watch) waiting(ctx context.Context, shop *shop) (count int, err error) {
+	config := w.postgres.Config()
+	config.Database = "tenant_" + strings.ReplaceAll(shop.Tenant, "-", "")
+	conn, err := pgx.ConnectConfig(ctx, config)
+	if err != nil {
+		return 0, err
+	}
+	defer conn.Close(context.WithoutCancel(ctx)) //nolint:errcheck // Only read from it.
+	err = conn.QueryRow(ctx,
+		`SELECT count(*) FROM meta_outbox_events WHERE published_at IS NULL AND topic = 'audit.entry'`).Scan(&count)
+	return count, err
 }
 
 // metric finds a value on a page of /metrics.

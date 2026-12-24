@@ -43,7 +43,7 @@ function useIsWorkspace() {
     staleTime: Infinity,
     queryFn: async () => {
       try {
-        await apiFetch("/tenant/resolve");
+        await apiFetch("/public/workspace");
         return true;
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) return false;
