@@ -480,8 +480,8 @@ github.com/mattn/go-runewidth v0.0.31 h1:1oCV4ReTlosDBc6rYRw5cL8S/4y8iv5oRl4SJ5I
 github.com/mattn/go-runewidth v0.0.31/go.mod h1:3qAiGCV4Koz/yuveO58qUefmUTRm8r0IGEXZ9jeHp/8=
 github.com/metap-org/metap v1.2.1-0.20261224175643-789d14c61f05 h1:YiYsX7ws0g7TbylyLV1PepJvQmyYReYnv1RGDOUaKA4=
 github.com/metap-org/metap v1.2.1-0.20261224175643-789d14c61f05/go.mod h1:WLkxH+WylfSiO/7Xe4g3ZbB+sDNLYXnd6Rt83h1Gzwc=
-github.com/metap-org/tenant-manager v0.0.0-20261224175647-cca9257508c5 h1:iOMFzC2BrNai6dJZytqTdvjBUC73EPsNHQ+AmdVsuHU=
-github.com/metap-org/tenant-manager v0.0.0-20261224175647-cca9257508c5/go.mod h1:aQoq4U8EKdE0TQtWvFkwj3YH/YTOKyKx/WeXhmLXCNA=
+github.com/metap-org/tenant-manager v0.0.0-20261224183214-3284efe687e0 h1:Rs23tNthjmdEUOcSzsQ1AD1X6rNJR1ygOblce6RXoRQ=
+github.com/metap-org/tenant-manager v0.0.0-20261224183214-3284efe687e0/go.mod h1:aQoq4U8EKdE0TQtWvFkwj3YH/YTOKyKx/WeXhmLXCNA=
 github.com/mgechev/revive v1.15.0 h1:vJ0HzSBzfNyPbHKolgiFjHxLek9KUijhqh42yGoqZ8Q=
 github.com/mgechev/revive v1.15.0/go.mod h1:LlAKO3QQe9OJ0pVZzI2GPa8CbXGZ/9lNpCGvK4T/a8A=
 github.com/mgutz/ansi v0.0.0-20200706080929-d51e80ef957d h1:5PJl274Y63IEHC+7izoQE9x6ikvDFZS2mDVS3drnohI=

@@ -78,7 +78,7 @@ podzone sets `X-Podzone-Workspace` and `X-Podzone-Store` on its answers for shop
 | `KAFKA_REPLICAS` | podzone | 1. Three brokers need 3 |
 
 Migration `0014` adds `product_views` and `view_offsets` to the database of a workspace. They are no records of metap: such a
-number needs no history, no form and no list.
+number needs no history, no form and no list. When a view of a product is counted, its days older than 30 are removed.
 
 ## Measured
 
