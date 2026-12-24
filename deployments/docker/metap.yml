@@ -19,8 +19,9 @@ x-env: &env
   NODE_ENV: development
   PORT: '4001'
   JWKS_KEYS_DIR: /keys
-  # A service keeps up to 4 connections for each workspace in use, and none after 10 quiet minutes.
-  TENANT_DSN_TEMPLATE: postgres://postgres:postgres@postgres:5432/{database}?sslmode=disable&pool_max_conns=4
+  # A service has up to 4 connections for each workspace at work, one after 20 quiet seconds, and none after 10
+  # quiet minutes. Each takes 6 to 8 MB of Postgres.
+  TENANT_DSN_TEMPLATE: postgres://postgres:postgres@postgres:5432/{database}?sslmode=disable&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
   # Per address: 20 requests a second, and 600 at once. A page needs about 10, and an office shares an address.
   RATE_LIMIT_PER_MS: '50'
   RATE_LIMIT_BURST: '600'
@@ -53,7 +54,7 @@ services:
     environment:
       POSTGRES_PASSWORD: postgres
     # Each workspace has a database, and each service keeps a pool for it while somebody works there.
-    command: ['postgres', '-c', 'max_connections=300']
+    command: ['postgres', '-c', 'max_connections=300', '-c', 'jit=off']
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./metap/databases.sql:/docker-entrypoint-initdb.d/databases.sql:ro
