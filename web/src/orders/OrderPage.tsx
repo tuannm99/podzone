@@ -11,7 +11,6 @@ import {
 import {
   PageHeader,
   SectionCard,
-  Spinner,
   StatTile,
   Table,
   TableBody,
@@ -20,6 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@metap/ui";
+import { Loading } from "../Loading";
 import { useText } from "../useText";
 import { countryName } from "./draft";
 import { REQUEST_PREFIX } from "./importing";
@@ -39,7 +39,7 @@ export function OrderPage({ id }: { id: string }) {
   const { data: order, error } = useRecord(ORDERS, id);
   const { data: parts = [] } = useRecords(WORK, { orderId: id }, 100);
   if (error) return <ApiErrorMessage error={error} />;
-  if (!order) return <Spinner />;
+  if (!order) return <Loading />;
 
   const currency = String(order.data.currency);
   const mayCancel =

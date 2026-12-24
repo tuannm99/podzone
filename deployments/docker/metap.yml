@@ -21,6 +21,9 @@ x-env: &env
   JWKS_KEYS_DIR: /keys
   # A service keeps up to 4 connections for each workspace in use, and none after 10 quiet minutes.
   TENANT_DSN_TEMPLATE: postgres://postgres:postgres@postgres:5432/{database}?sslmode=disable&pool_max_conns=4
+  # Per address: 20 requests a second, and 600 at once. A page needs about 10, and an office shares an address.
+  RATE_LIMIT_PER_MS: '50'
+  RATE_LIMIT_BURST: '600'
   # The caller's address comes from Caddy.
   TRUSTED_PROXIES: 172.16.0.0/12,192.168.0.0/16,10.0.0.0/8
   COOKIE_SECURE: 'false'

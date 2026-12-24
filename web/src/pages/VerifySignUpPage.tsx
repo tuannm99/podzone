@@ -1,7 +1,8 @@
 import { ApiError, apiFetch } from "@metap/platform-ui";
-import { Alert, Spinner } from "@metap/ui";
+import { Alert } from "@metap/ui";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { Loading } from "../Loading";
 import { atHost } from "../address";
 import { useText } from "../useText";
 import { PublicPage } from "./PublicPage";
@@ -39,7 +40,7 @@ export function VerifySignUpPage() {
   return (
     <PublicPage title={text("signUpTitle")}>
       <p className="text-sm text-muted-foreground">{text("verifying")}</p>
-      <Spinner />
+      <Loading />
     </PublicPage>
   );
 }

@@ -1,5 +1,6 @@
-import { useCanAccessEntity, useRecords } from "@metap/platform-ui";
-import { Badge, buttonVariants, EmptyState, SectionCard, Spinner } from "@metap/ui";
+import { ApiErrorMessage, useCanAccessEntity, useRecords } from "@metap/platform-ui";
+import { Badge, buttonVariants, EmptyState, SectionCard } from "@metap/ui";
+import { Loading } from "../Loading";
 import { useText } from "../useText";
 import { DesignImages } from "./images";
 
@@ -12,7 +13,9 @@ export function ProductDesign({ product }: { product: string }) {
   const newest = { sort: "-createdAt" };
   const last = useRecords(REVISIONS, { productId: product }, 1, true, newest);
   const approved = useRecords(REVISIONS, { productId: product, status: "approved" }, 1);
-  if (!last.data || !approved.data) return <Spinner />;
+  const error = last.error ?? approved.error;
+  if (error) return <ApiErrorMessage error={error} />;
+  if (!last.data || !approved.data) return <Loading />;
 
   const inUse = approved.data[0];
   const shown = inUse ?? last.data[0];

@@ -14,9 +14,10 @@ import {
   WorkspaceAdminPage,
   type RoleScope,
 } from "@metap/platform-ui";
-import { Alert, EmptyState, Spinner } from "@metap/ui";
+import { Alert, EmptyState } from "@metap/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Route, Routes } from "react-router-dom";
+import { Loading } from "./Loading";
 import { ImportOrdersPage } from "./orders/ImportOrdersPage";
 import { HandOverPage } from "./partners/HandOverPage";
 import { SettlePage } from "./partners/SettlePage";
@@ -60,7 +61,7 @@ function Pages() {
   const text = useText();
   const { data: isWorkspace, error } = useIsWorkspace();
   if (error) return <Alert variant="destructive">{text("failed")}</Alert>;
-  if (isWorkspace === undefined) return <Spinner />;
+  if (isWorkspace === undefined) return <Loading />;
   return isWorkspace ? <WorkspacePages /> : <PublicPages />;
 }
 
