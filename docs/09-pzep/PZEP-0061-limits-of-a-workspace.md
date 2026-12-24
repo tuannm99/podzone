@@ -22,6 +22,7 @@ could give one customer more than the others without a new release.
 |---|---|---|
 | `requestsPerSecond` | 50 for each process, and up to 250 at once after a pause | Requests with a login or an API key |
 | `stores` | 50 | Stores, whatever their status |
+| `productsPerStore` | 5,000 | Products of one store, whatever their status. Each has at most 200 variants |
 | `pictureGB` | 20 | Uploads of all stores. Copies and images do not count |
 
 Over a limit the answer is 429 `too_many_requests` with `Retry-After`, or 409 `rule_refused` with a text that says how many.
@@ -44,9 +45,9 @@ All processes know it after 30 seconds, without a restart.
 |---|---|
 | `tenant-manager` | Has the numbers of a workspace in `tm.tenants.limits`, and the command. podzone can read them and not change them |
 | metap | Reads them with the list of tenants, so a request costs no query more. Counts requests. Off without `TENANT_REQUESTS_PER_SECOND` |
-| podzone | `limits` has the names and the numbers of everybody. `guard` counts stores, and `media` pictures |
+| podzone | `limits` has the names and the numbers of everybody. `guard` counts stores and products, and `media` pictures |
 
-Stores and uploads are counted under a lock. Ten requests at once cannot all take the last place.
+Stores, products and uploads are counted under a lock. Ten requests at once cannot all take the last place.
 
 ## Measured
 
@@ -59,6 +60,8 @@ same list from time to time:
 | none | 189 a second | 43 ms | 55 ms |
 | 100 | 102 a second | 9 ms | 23 ms |
 | 50 | 50 a second | 9 ms | 15 ms |
+
+A new product takes 6 ms in a store that has 5,000, and 3 ms without a limit.
 
 **It does not stop an attack.** 64 callers that send again at once after each refusal, 3,000 times a second, still slow the
 others down to 50 ms: a refusal is cheap, but not free. That has to stop before podzone, at the ingress.
@@ -77,7 +80,7 @@ others down to 50 ms: a refusal is cheap, but not free. That has to stop before 
 - `tenant-manager` has to migrate first, as `setup.yml` does. Otherwise podzone writes a warning and uses the numbers of
   everybody.
 - **A wrong name is no error.** `tenant-manager` does not know the names of podzone.
-- Orders, products and the size of a database have no limit.
+- Orders and the size of a database have no limit. A shop must not stop selling because it sold a lot.
 
 ## Acceptance criteria
 
@@ -85,7 +88,7 @@ others down to 50 ms: a refusal is cheap, but not free. That has to stop before 
 |---|---|---|
 | 1 | A workspace over its requests is refused, and another one is not | `web` in metap |
 | 2 | Nobody uses up the requests of another workspace with a header | `web` in metap |
-| 3 | Ten new stores at once stop at the limit, and so do uploads | `guard`, `media` |
+| 3 | Ten new stores at once stop at the limit, and so do products and uploads | `guard`, `media` |
 | 4 | A number of its own counts before that of everybody, and 0 is no limit | `tenancy` in metap, `guard`, `media`, `tenant-manager` |
 | 5 | Without the column `limits` podzone still works | `tenancy` in metap |
 | 6 | Everything else works as before | 153 checks of `make dev-check` |

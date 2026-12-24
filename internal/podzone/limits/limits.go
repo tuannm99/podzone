@@ -10,13 +10,16 @@ import (
 
 // Names of the limits, as `tenant-manager limit-tenant` takes them. metap has one more, requestsPerSecond.
 const (
-	Stores    = "stores"
-	PictureGB = "pictureGB"
+	Stores           = "stores"
+	ProductsPerStore = "productsPerStore"
+	PictureGB        = "pictureGB"
 )
 
 // everybody has the limits of a workspace without a number of its own.
 var everybody = map[string]int64{
 	Stores: 50,
+	// ProductsPerStore counts every status. entities.MaxVariants is how many variants each has.
+	ProductsPerStore: 5000,
 	// PictureGB is for the uploads of all stores. Copies and images do not count.
 	PictureGB: 20,
 }
