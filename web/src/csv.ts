@@ -1,6 +1,8 @@
 /** Files of spreadsheets: comma-separated values, as RFC 4180 describes them. */
 
 const FORMULA = /^[=@\t\r]|^[+-](?![\d\s().-]*$)/;
+/** A cell that was written with a sign in front, so that a spreadsheet leaves it alone. */
+const ESCAPED = /^'[=@+\-\d]/;
 const BYTE_ORDER_MARK = "\uFEFF";
 
 /** One file. The mark at the start makes Excel read it as UTF-8. */
@@ -72,8 +74,7 @@ export function readTable(file: string): { headings: string[]; rows: Row[] } {
       get: (...names) => {
         for (const name of names) {
           const value = cells[headings.indexOf(plain(name))]?.trim() ?? "";
-          if (value)
-            return value.startsWith("'") && FORMULA.test(value.slice(1)) ? value.slice(1) : value;
+          if (value) return ESCAPED.test(value) ? value.slice(1) : value;
         }
         return "";
       },

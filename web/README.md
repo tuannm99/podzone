@@ -28,6 +28,8 @@ Before a commit: `pnpm format:check && pnpm lint && pnpm test && pnpm build`.
 - Texts are in `src/texts.ts`, in English and Vietnamese. Names of entities, fields and values are in `src/labels.ts`.
 - Products, stores and partners have the screens that `platform-ui` makes from metadata. Orders and fulfillments change
   through actions only, so they have pages of their own in `src/orders`.
+- Files of a spreadsheet are written and read in the browser, by `src/csv.ts`: the work for a partner in `src/partners`
+  and the orders of another shop in `src/orders/importing.ts`. The server gets one call for each order.
 - The first page, `src/overview`, counts nothing itself. It asks metap for grouped numbers, which respect the rights of
   the reader.
 - The design editor is a project of its own in [`editor/`](../editor/README.md). `pnpm dev` passes `/editor` on to its

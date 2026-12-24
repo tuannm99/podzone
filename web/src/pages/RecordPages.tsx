@@ -41,19 +41,27 @@ export function RecordListPage() {
       key={entity}
       entityName={entity}
       readOnly={entity in BY_ACTIONS}
-      actions={entity === "pod.orders" ? <NewOrderLink /> : undefined}
+      actions={entity === "pod.orders" ? <OrderLinks /> : undefined}
     />
   );
 }
 
-function NewOrderLink() {
+function OrderLinks() {
   const text = useText();
   const nav = useNavigationAdapter();
   if (!useCanAccessEntity("pod.orders", "create")) return null;
   return (
-    <nav.Link to={nav.toNewRecord("pod.orders")} className={buttonVariants({ variant: "default" })}>
-      {text("newOrder")}
-    </nav.Link>
+    <>
+      <nav.Link to="/import-orders" className={buttonVariants({ variant: "outline" })}>
+        {text("importOrders")}
+      </nav.Link>
+      <nav.Link
+        to={nav.toNewRecord("pod.orders")}
+        className={buttonVariants({ variant: "default" })}
+      >
+        {text("newOrder")}
+      </nav.Link>
+    </>
   );
 }
 
