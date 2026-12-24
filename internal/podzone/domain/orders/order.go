@@ -15,6 +15,8 @@ const (
 	maxLineQuantity   = 10_000
 	maxShortTextChars = 200
 	maxRequestIDChars = 100
+	// MaxReferenceChars is how long the number of an order in another shop can be.
+	MaxReferenceChars = 90
 	maxReasonChars    = 2_000
 )
 
@@ -84,10 +86,13 @@ type OrderedVariant struct {
 // Request asks for an order.
 type Request struct {
 	// ID is made by the client. The same id returns the first order.
-	ID      string
-	Buyer   Buyer
-	Address Address
-	Lines   []OrderedVariant
+	ID string
+	// Reference is the number of the order in another shop. It may be empty, and nothing checks that it
+	// is the only one.
+	Reference string
+	Buyer     Buyer
+	Address   Address
+	Lines     []OrderedVariant
 	// Amounts are decimal text in the currency of the products; empty means zero.
 	ShippingCharged string
 	Discount        string
@@ -99,6 +104,10 @@ func (c Request) Normalize() (Request, error) {
 	c.ID = strings.TrimSpace(c.ID)
 	if c.ID == "" || len(c.ID) > maxRequestIDChars {
 		return c, wrong("requestId", "request id is required and takes at most 100 characters")
+	}
+	c.Reference = strings.TrimSpace(c.Reference)
+	if len([]rune(c.Reference)) > MaxReferenceChars {
+		return c, wrong("reference", fmt.Sprintf("the reference takes at most %d characters", MaxReferenceChars))
 	}
 	var err error
 	if c.Buyer, c.Address, err = CheckBuyer(c.Buyer, c.Address); err != nil {

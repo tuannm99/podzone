@@ -47,9 +47,17 @@ import { BackLink, PartnerOptions, type PartnerOption } from "./parts";
 
 const ORDERS = "pod.orders";
 
-type Product = { title: string; currency: string };
+export type Product = { title: string; currency: string };
 
-export function PlaceOrderPage() {
+/** What the form begins with. */
+export type Start = {
+  products: { id: string; data: Product }[];
+  draft: Pick<OrderDraft, "storeId" | "pieces" | "buyer">;
+  /** What cannot be ordered any more. */
+  gone: string[];
+};
+
+export function PlaceOrderPage({ start }: { start?: Start }) {
   const text = useText();
   const { locale } = useLocale();
   const nav = useNavigationAdapter();
@@ -58,7 +66,7 @@ export function PlaceOrderPage() {
   const contact = useEntityLabels("pod.order_contacts");
   // The same id for each try, so a second one after a lost answer makes no second order.
   const [requestId] = useState(() => crypto.randomUUID());
-  const [products, setProducts] = useState<{ id: string; data: Product }[]>([]);
+  const [products, setProducts] = useState(start?.products ?? []);
   const [draft, setDraft] = useState<OrderDraft>({
     storeId: null,
     pieces: {},
@@ -66,6 +74,8 @@ export function PlaceOrderPage() {
     shippingCharged: null,
     discount: null,
     tax: null,
+    reference: "",
+    ...start?.draft,
   });
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -82,7 +92,7 @@ export function PlaceOrderPage() {
   const elsewhere = Object.entries(fieldErrors).filter(
     ([name]) =>
       !BUYER_FIELDS.includes(name as BuyerField) &&
-      !["shippingCharged", "discount", "tax"].includes(name),
+      !["reference", "shippingCharged", "discount", "tax"].includes(name),
   );
   const labelOf = (field: BuyerField) =>
     (field === "customerName" || field === "country" ? order : contact).fieldLabel(field, field) +
@@ -136,6 +146,9 @@ export function PlaceOrderPage() {
     >
       <BackLink to={nav.toRecordList(ORDERS)}>{text("orders")}</BackLink>
       <PageHeader className="mb-0" title={text("newOrder")} />
+      {start?.gone.length ? (
+        <Alert>{text("notOnSaleNow", { names: start.gone.join(", ") })}</Alert>
+      ) : null}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
         <div className="flex flex-col gap-4 lg:col-span-2">
           <SectionCard title={text("products")}>
@@ -177,6 +190,16 @@ export function PlaceOrderPage() {
           </SectionCard>
           <SectionCard title={text("buyer")}>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Input
+                label={order.fieldLabel("reference", "Reference")}
+                helperText={text("referenceHint")}
+                value={draft.reference}
+                onChange={(event) => {
+                  const reference = event.currentTarget.value;
+                  setDraft((before) => ({ ...before, reference }));
+                }}
+                error={fieldErrors.reference?.join(", ")}
+              />
               {BUYER_FIELDS.filter((field) => field !== "country").map((field) => (
                 <Input
                   key={field}

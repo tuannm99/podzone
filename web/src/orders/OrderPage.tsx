@@ -2,6 +2,7 @@ import {
   ApiErrorMessage,
   AuditTrail,
   formatDateTime,
+  useCanAccessEntity,
   useLocale,
   useNavigationAdapter,
   useRecord,
@@ -9,6 +10,7 @@ import {
   type ApiRecord,
 } from "@metap/platform-ui";
 import {
+  buttonVariants,
   PageHeader,
   SectionCard,
   StatTile,
@@ -22,7 +24,6 @@ import {
 import { Loading } from "../Loading";
 import { useText } from "../useText";
 import { countryName } from "./draft";
-import { REQUEST_PREFIX } from "./importing";
 import { formatMoney, type Amount } from "./money";
 import { CancelOrder } from "./CancelOrder";
 import { Contact } from "./Contact";
@@ -38,6 +39,7 @@ export function OrderPage({ id }: { id: string }) {
   const nav = useNavigationAdapter();
   const { data: order, error } = useRecord(ORDERS, id);
   const { data: parts = [] } = useRecords(WORK, { orderId: id }, 100);
+  const mayOrder = useCanAccessEntity(ORDERS, "create");
   if (error) return <ApiErrorMessage error={error} />;
   if (!order) return <Loading />;
 
@@ -57,13 +59,21 @@ export function OrderPage({ id }: { id: string }) {
           order.data.customerName,
           countryName(String(order.data.country), locale),
           formatDateTime(order.createdAt, locale),
-          referenceOf(order),
+          order.data.reference && `# ${String(order.data.reference).replace(/^#/, "")}`,
         ]
           .filter(Boolean)
           .join(" · ")}
         actions={
           <>
             <Value entity={ORDERS} record={order} field="status" />
+            {mayOrder ? (
+              <nav.Link
+                to={`${nav.toNewRecord(ORDERS)}?again=${id}`}
+                className={buttonVariants({ variant: "outline" })}
+              >
+                {text("orderAgain")}
+              </nav.Link>
+            ) : null}
             {mayCancel ? <CancelOrder id={id} /> : null}
           </>
         }
@@ -106,12 +116,6 @@ export function OrderPage({ id }: { id: string }) {
       </SectionCard>
     </div>
   );
-}
-
-/** The number that the order has in the shop that it was imported from. */
-function referenceOf(order: ApiRecord): string {
-  const request = String(order.data.requestId);
-  return request.startsWith(REQUEST_PREFIX) ? request.slice(REQUEST_PREFIX.length) : "";
 }
 
 /** What each partner does for the order. */

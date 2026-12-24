@@ -13,6 +13,7 @@ import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { Loading } from "../Loading";
 import { ProductDesign } from "../designs/ProductDesign";
 import { FulfillmentPage } from "../orders/FulfillmentPage";
+import { OrderAgain } from "../orders/OrderAgain";
 import { OrderPage } from "../orders/OrderPage";
 import { PlaceOrderPage } from "../orders/PlaceOrderPage";
 import { VariantTable } from "../products/VariantTable";
@@ -95,7 +96,9 @@ export function NewRecordPage() {
   const mayOrder = useCanAccessEntity("pod.orders", "create");
 
   if (entity === "pod.orders") {
-    return mayOrder ? <PlaceOrderPage /> : <EmptyState title={text("nothingForYou")} />;
+    if (!mayOrder) return <EmptyState title={text("nothingForYou")} />;
+    const again = params.get("again");
+    return again ? <OrderAgain key={again} id={again} /> : <PlaceOrderPage />;
   }
   if (entity in BY_ACTIONS) return <Navigate to={nav.toRecordList(entity)} replace />;
   if (product.isLoading || stores.isLoading) return <Loading />;

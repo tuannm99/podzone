@@ -3,6 +3,8 @@ import type { Amount } from "./money";
 /** An order that is not placed yet, as the form holds it. */
 export type OrderDraft = {
   storeId: string | null;
+  /** The number of the order in another shop. */
+  reference: string;
   /** How many pieces of each variant, by its id. */
   pieces: Record<string, number | null>;
   buyer: Buyer;
@@ -58,6 +60,7 @@ export function toPlace(draft: OrderDraft, requestId: string) {
   return {
     storeId: draft.storeId,
     requestId,
+    reference: draft.reference,
     ...draft.buyer,
     lines: linesOf(draft),
     shippingCharged: draft.shippingCharged ?? 0,

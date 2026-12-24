@@ -178,6 +178,7 @@ const vi: Record<string, EntityLabelOverrides> = {
       margin: "Lãi",
       refund: "Cần trả lại người mua",
       requestId: "Mã yêu cầu",
+      reference: "Mã đơn ở shop",
     },
   },
   "pod.order_contacts": {
