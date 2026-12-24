@@ -32,7 +32,8 @@ export function newVariants(
   return found;
 }
 
-function freeSku(parts: string[], taken: ReadonlySet<string>): string {
+/** A SKU of these names that is not taken. */
+export function freeSku(parts: string[], taken: ReadonlySet<string>): string {
   const wanted = parts.map(plainSku).filter(Boolean).join("-") || "SKU";
   let sku = wanted.slice(0, LONGEST_SKU);
   // Two names can look the same without their accents.

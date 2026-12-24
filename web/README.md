@@ -30,7 +30,8 @@ Before a commit: `pnpm format:check && pnpm lint && pnpm test && pnpm build`.
   through actions only, so they have pages of their own in `src/orders`.
 - Files of a spreadsheet are written and read in the browser, by `src/csv.ts`: the work and the invoices of a partner in
   `src/partners`, the orders of another shop in `src/orders/importing.ts`, and its products in
-  `src/products/importing.ts`. The server gets one call for each record or order.
+  `src/products/importing.ts`. Products like one that exists come from `src/products/similar.ts`. The server gets one
+  call for each record or order.
 - The first page, `src/overview`, counts nothing itself. It asks metap for grouped numbers, which respect the rights of
   the reader.
 - The design editor is a project of its own in [`editor/`](../editor/README.md). `pnpm dev` passes `/editor` on to its

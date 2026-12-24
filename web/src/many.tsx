@@ -23,15 +23,17 @@ export function useMany() {
   /** Changes one after the other, as two changes of an order wait for each other anyway. */
   const each = async <T extends { id: string }>(
     items: T[],
-    change: (item: T) => Promise<string | undefined>,
+    change: (item: T) => Promise<string | { id: string; message: string } | undefined>,
     label: (item: T) => string,
   ) => {
     const ended: Result[] = [];
     for (const item of items) {
       const result = { id: item.id, name: label(item) };
       try {
-        const message = await change(item);
-        ended.push({ ...result, message: message ?? text("done"), failed: false });
+        const answer = await change(item);
+        // A change that made a record names it, for the link in the list.
+        const made = typeof answer === "object" ? answer : { message: answer ?? text("done") };
+        ended.push({ ...result, ...made, failed: false });
       } catch (failure) {
         ended.push({ ...result, message: reasonOf(failure) ?? text("failed"), failed: true });
       }

@@ -58,6 +58,13 @@ const en = {
   problemOption: "Variants here differ by color and size only, and not by {{what}}",
   problemElsewhere: "Several products here match it by SKU or name",
   problemCurrency: "The product here has prices in {{what}}",
+  similarProducts: "Make similar",
+  similarProductsHint:
+    "Each title becomes a draft with the type, description, partner, cost, prices and {{number}} active variants of this product. The SKUs are new.",
+  newTitles: "Titles of the new products, one in each line",
+  copyDesign: "Copy the design too. Open and approve each one before it is printed.",
+  tooManyTitles: "At most {{number}} products at once.",
+  titlesLeft: "{{number}} left",
   importProducts: "Import products",
   importProductsHint:
     "Read products of another shop from a CSV file. Products that are here already get only the variants they miss. Nothing of them changes.",
@@ -405,6 +412,13 @@ const vi: typeof en = {
   problemOption: "Biến thể ở đây chỉ khác nhau về màu và size, không có {{what}}",
   problemElsewhere: "Có nhiều sản phẩm ở đây trùng SKU hoặc tên",
   problemCurrency: "Sản phẩm ở đây đang tính giá bằng {{what}}",
+  similarProducts: "Tạo tương tự",
+  similarProductsHint:
+    "Mỗi tên thành một sản phẩm nháp, giữ nguyên loại, mô tả, đối tác, giá vốn, giá bán và {{number}} biến thể đang bán của sản phẩm này. SKU được đặt mới.",
+  newTitles: "Tên các sản phẩm mới, mỗi dòng một tên",
+  copyDesign: "Chép cả thiết kế. Bạn cần mở và duyệt từng cái trước khi in.",
+  tooManyTitles: "Mỗi lần tối đa {{number}} sản phẩm.",
+  titlesLeft: "Còn {{number}}",
   importProducts: "Nhập sản phẩm từ file",
   importProductsHint:
     "Đọc sản phẩm của shop khác từ file CSV. Sản phẩm đã có ở đây chỉ được thêm biến thể còn thiếu, không có gì bị sửa.",
