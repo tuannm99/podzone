@@ -321,6 +321,15 @@ that the present state refuses with 409 `rule_refused`. An amount is a number or
   English.
 - Costs of a partner are in USD. For an order in another currency they are unknown, because nothing is converted.
 
+### On `pod.products`
+
+| Action | Input | Answer |
+|---|---|---|
+| `margins` on a product | `country` | `currency` and `variants`: for each active variant `variantId`, `partnerId`, `partner`, `fulfillmentCost`, `shippingCost`, `margin` and `blockCode`. Changes nothing. Needs the right to read products, variants and partners. See [PZEP-0045](../../../09-pzep/PZEP-0045-expected-margins-of-a-product.md) |
+
+It is the margin of one piece that is sent alone by the best partner, without what the buyer pays for shipping. It is there
+for a draft too, and also when it is a loss.
+
 ### On `pod.fulfillments`
 
 Each needs the right to update. The answer is `id`, `status` and `orderStatus`.

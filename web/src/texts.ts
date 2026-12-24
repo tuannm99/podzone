@@ -58,6 +58,11 @@ const en = {
   problemOption: "Variants here differ by color and size only, and not by {{what}}",
   problemElsewhere: "Several products here match it by SKU or name",
   problemCurrency: "The product here has prices in {{what}}",
+  expectedMargins: "What one piece earns",
+  expectedMarginsHint:
+    "The saved price, less what the best partner takes to make one piece and send it alone. What the buyer pays for shipping comes on top.",
+  buyerCountry: "Sent to",
+  problemNoPrice: "It has no price yet",
   similarProducts: "Make similar",
   similarProductsHint:
     "Each title becomes a draft with the type, description, partner, cost, prices and {{number}} active variants of this product. The SKUs are new.",
@@ -412,6 +417,11 @@ const vi: typeof en = {
   problemOption: "Biến thể ở đây chỉ khác nhau về màu và size, không có {{what}}",
   problemElsewhere: "Có nhiều sản phẩm ở đây trùng SKU hoặc tên",
   problemCurrency: "Sản phẩm ở đây đang tính giá bằng {{what}}",
+  expectedMargins: "Lãi trên một chiếc",
+  expectedMarginsHint:
+    "Giá bán đã lưu trừ đi chi phí của đối tác tốt nhất để làm và gửi riêng một chiếc. Phí giao hàng khách trả được cộng thêm ngoài số này.",
+  buyerCountry: "Gửi tới",
+  problemNoPrice: "Chưa có giá bán",
   similarProducts: "Tạo tương tự",
   similarProductsHint:
     "Mỗi tên thành một sản phẩm nháp, giữ nguyên loại, mô tả, đối tác, giá vốn, giá bán và {{number}} biến thể đang bán của sản phẩm này. SKU được đặt mới.",

@@ -435,7 +435,7 @@ function Variants({
   );
 }
 
-function CountryPicker({
+export function CountryPicker({
   label,
   value,
   onChange,
