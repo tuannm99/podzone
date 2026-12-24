@@ -124,17 +124,25 @@ func replaceContact(ctx context.Context, a *action.Ctx, buyer orders.Buyer, addr
 	return nil
 }
 
+type named struct {
+	CustomerName string `json:"customerName"`
+}
+
 // rename changes the name of the buyer on the order and on the copies in its fulfillments.
 func rename(
 	ctx context.Context, a *action.Ctx, before, after string, parts []records.Stored[fulfillmentData],
 ) error {
-	type named struct {
-		CustomerName string `json:"customerName"`
-	}
 	from, to := records.Object(named{before}), records.Object(named{after})
 	if err := update(ctx, a, entities.Orders, a.ID, a.Current.Version, from, to); err != nil {
 		return err
 	}
+	return renameParts(ctx, a, before, after, parts)
+}
+
+func renameParts(
+	ctx context.Context, a *action.Ctx, before, after string, parts []records.Stored[fulfillmentData],
+) error {
+	from, to := records.Object(named{before}), records.Object(named{after})
 	for _, part := range parts {
 		if err := update(ctx, a, entities.Fulfillments, part.ID, part.Version, from, to); err != nil {
 			return err

@@ -20,6 +20,8 @@ import {
 import { useState } from "react";
 import { useText } from "../useText";
 import { BUYER_FIELDS, REQUIRED_BUYER_FIELDS, type BuyerField } from "./draft";
+import { REMOVED } from "./again";
+import { ForgetBuyer } from "./ForgetBuyer";
 import { Facts } from "./parts";
 
 const ORDERS = "pod.orders";
@@ -31,30 +33,45 @@ const ADDRESS_FIELDS = BUYER_FIELDS.filter(
 const EDITABLE = BUYER_FIELDS.filter((field) => field !== "country");
 
 /** How to reach the buyer. Only those who work on orders may read it. */
-export function Contact({ order }: { order: ApiRecord }) {
+export function Contact({ order, parts }: { order: ApiRecord; parts: ApiRecord[] }) {
   const text = useText();
   const allowed = useCanAccessEntity(CONTACTS);
   const [open, setOpen] = useState(false);
   const { data } = useRecords(CONTACTS, { orderId: order.id }, 1, allowed);
   const contact = data?.[0];
   if (!contact) return null;
-  const mayCorrect = order.capabilities.canUpdate && order.data.status !== "cancelled";
+  const removed = order.data.customerName === REMOVED;
+  const mayCorrect = order.capabilities.canUpdate && order.data.status !== "cancelled" && !removed;
+  const done = parts.every(
+    ({ data }) =>
+      (data.status === "cancelled" || data.shipmentStatus === "delivered") &&
+      !["open", "escalated"].includes(String(data.issueStatus)),
+  );
   return (
     <SectionCard
       title={text("contact")}
       actions={
-        mayCorrect ? (
-          <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-            {text("editContact")}
-          </Button>
-        ) : null
+        <>
+          {mayCorrect ? (
+            <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+              {text("editContact")}
+            </Button>
+          ) : null}
+          {order.capabilities.canUpdate && parts.length > 0 && done && !removed ? (
+            <ForgetBuyer order={order.id} />
+          ) : null}
+        </>
       }
     >
-      <Facts
-        entity={CONTACTS}
-        record={contact}
-        fields={ADDRESS_FIELDS.filter((field) => contact.data[field])}
-      />
+      {removed ? (
+        <p className="text-sm text-muted-foreground">{text("buyerRemoved")}</p>
+      ) : (
+        <Facts
+          entity={CONTACTS}
+          record={contact}
+          fields={ADDRESS_FIELDS.filter((field) => contact.data[field])}
+        />
+      )}
       {open ? (
         <EditContact
           order={order.id}

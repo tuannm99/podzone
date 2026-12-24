@@ -4,6 +4,11 @@ import type { Product, Start } from "./PlaceOrderPage";
 export type OrderedLine = { variantId: string; sku: string; quantity: number };
 export type OrderedVariant = { productId: string; status: string };
 
+/** What stands where a buyer was removed. */
+export const REMOVED = "-";
+
+const withBuyer = (value: unknown) => (value === REMOVED ? "" : String(value ?? ""));
+
 /** What a new order takes from one that exists. What is not on sale now is left out and named. */
 export function startOf(
   order: Record<string, unknown>,
@@ -31,7 +36,7 @@ export function startOf(
     pieces[line.variantId] = line.quantity;
   }
   const buyer = Object.fromEntries(
-    BUYER_FIELDS.map((field) => [field, String(order[field] ?? contact?.[field] ?? "")]),
+    BUYER_FIELDS.map((field) => [field, withBuyer(order[field] ?? contact?.[field])]),
   ) as Buyer;
   return {
     products: [...products].map(([id, data]) => ({ id, data })),

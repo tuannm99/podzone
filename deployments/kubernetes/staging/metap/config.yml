@@ -20,6 +20,8 @@ data:
   # Per address: 20 requests a second, and 600 at once. A page needs about 10, and an office shares an address.
   RATE_LIMIT_PER_MS: '50'
   RATE_LIMIT_BURST: '600'
+  # Nothing here publishes events. Each has a copy of its record, so they go after a week.
+  OUTBOX_EVENTS_UNUSED: 'true'
   # Staging has no TLS. Remove this line with TLS: cookies are then for https only.
   COOKIE_SECURE: 'false'
   S3_ENDPOINT: http://seaweedfs.default.svc.cluster.local:8333

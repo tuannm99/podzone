@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/metap-org/metap/pkg/permission"
 	"github.com/stretchr/testify/require"
 
@@ -103,6 +104,79 @@ func TestChangeContact(t *testing.T) {
 	_, err := s.Run(operator, entities.Orders, entities.ActionCancel, order, object{"cancelReason": "x"})
 	require.NoError(t, err)
 	shoptest.RequireError(t, change(operator, fixed), 409, "")
+}
+
+func TestForgetBuyer(t *testing.T) {
+	s := shoptest.New(t, "ordering_forget")
+	s.Partner("Shirts", "9", "4")
+	order := s.Place(s.Order(product(s, "tee", "t-shirt", "8", "20", nil)))
+	operator, ctx := s.As(roles.Operator), context.Background()
+	run := func(who *permission.RequestContext, entity, name string, id uuid.UUID, in object) error {
+		_, err := s.Run(who, entity, name, id, in)
+		return err
+	}
+	forget := func(role string) error {
+		return run(s.As(role), entities.Orders, entities.ActionForgetBuyer, order, nil)
+	}
+	_, err := s.Records.Create(ctx, entities.OrderNotes, shoptest.Data(object{
+		"storeId": s.Store, "orderId": order, "text": "Alex lives behind 1 Main St",
+	}), operator, nil)
+	require.NoError(t, err)
+	require.NoError(t, run(operator, entities.Orders, entities.ActionShare, order, object{"open": true}))
+	shoptest.RequireError(t, forget(roles.Operator), 409, "", "somebody still has to send it")
+
+	part := s.List(entities.Fulfillments, entities.OrderField, order)[0].ID
+	for range 2 {
+		require.NoError(t, run(operator, entities.Fulfillments, entities.ActionAdvance, part, nil))
+	}
+	require.NoError(t, run(operator, entities.Fulfillments, entities.ActionShip, part, object{
+		"shipmentStatus": "delivered", "carrier": "DHL",
+	}))
+	require.NoError(t, run(operator, entities.Fulfillments, entities.ActionOpenIssue, part, object{
+		"issueType": "reprint_request",
+	}))
+	shoptest.RequireError(t, forget(roles.Operator), 409, "", "the buyer waits for an answer")
+	require.NoError(t, run(operator, entities.Fulfillments, entities.ActionSetIssueStatus, part, object{
+		"issueStatus": "resolved",
+	}))
+	for _, role := range []string{roles.Designer, roles.Viewer} {
+		shoptest.RequireError(t, forget(role), 403, "", role)
+	}
+	before := s.Get(entities.Orders, order)
+	require.NoError(t, forget(roles.Operator))
+	require.NoError(t, forget(roles.Operator), "again is fine")
+
+	after := s.Get(entities.Orders, order)
+	require.Equal(t, "-", after["customerName"])
+	require.Nil(t, after["shareKey"], "the page for the buyer is closed")
+	for _, kept := range []string{"title", "total", "country", "reference", "status"} {
+		require.Equal(t, before[kept], after[kept], kept)
+	}
+	require.Equal(t, "-", s.Get(entities.Fulfillments, part)["customerName"])
+	contact := shoptest.Plain(t, s.List(entities.OrderContacts, entities.OrderField, order)[0].Data)
+	for field, value := range map[string]any{
+		"email": nil, "phone": nil, "addressLine1": "-", "addressLine2": nil, "city": "-", "region": nil,
+		"postalCode": nil,
+	} {
+		if value == nil {
+			require.Empty(t, contact[field], field)
+			continue
+		}
+		require.Equal(t, value, contact[field], field)
+	}
+	require.Equal(t, "-", shoptest.Plain(t, s.List(entities.OrderNotes, entities.OrderField, order)[0].Data)["text"])
+
+	// The history of metap waits in the outbox. It never had the name or the key.
+	rows, err := s.Pool.Query(ctx, `SELECT payload::text FROM meta_outbox_events WHERE topic = 'audit.entry'
+		AND aggregate_type IN ('pod.orders', 'pod.fulfillments')`)
+	require.NoError(t, err)
+	entries, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	require.NotEmpty(t, entries)
+	for _, entry := range entries {
+		require.NotContains(t, entry, "Alex")
+		require.NotRegexp(t, `[0-9a-f]{40}`, entry)
+	}
 }
 
 func TestNotes(t *testing.T) {

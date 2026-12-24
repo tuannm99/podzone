@@ -112,7 +112,7 @@ export function OrderPage({ id }: { id: string }) {
             ]}
           />
         </SectionCard>
-        <Contact order={order} />
+        <Contact order={order} parts={parts} />
       </div>
       <Notes order={order} />
       <SectionCard title={text("history")}>

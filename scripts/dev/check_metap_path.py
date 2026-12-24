@@ -403,6 +403,10 @@ check("not in the other workspace", call("GET", page, token=token_b)[0] == 404)
 check("B cannot make a link", act(share, "share", {"open": True}, token_b)[0] in (403, 404))
 check("close it", act(share, "share", {"open": False})[0] == 200 and call("GET", page, **guest)[0] == 404)
 
+status, got = act(share, "forgetBuyer", {})
+check("no buyer is removed before the order is done", status == 409, (status, got))
+check("B cannot remove a buyer", act(share, "forgetBuyer", {}, token_b)[0] in (403, 404))
+
 check("sign out", call("POST", "/auth/logout", token=token_a)[0] == 204)
 check("the token no longer works", call("GET", STORES, token=token_a)[0] == 401)
 
