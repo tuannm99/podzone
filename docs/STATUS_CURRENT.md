@@ -23,3 +23,6 @@ These worked in the old services and are not in the new one:
 
 Orders and payments of buyers on the public page of a store, and connections to marketplaces, shipping companies and print
 partners. None has a PZEP yet.
+
+How the system gets ready for high load is in [PZEP-0048](./09-pzep/PZEP-0048-architecture-for-high-load.md), which waits
+for a review.
