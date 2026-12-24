@@ -284,6 +284,22 @@
             "Backfilled": true
           }
         },
+        "daysLate": {
+          "SQLType": "double precision",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "daysToShip": {
+          "SQLType": "double precision",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
         "deleted": {
           "SQLType": "boolean",
           "Nullable": false,

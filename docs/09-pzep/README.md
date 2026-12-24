@@ -55,6 +55,7 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0034](./PZEP-0034-import-orders-from-a-file.md) | Import orders from a file | Implemented | 2026-12-24 |
 | [PZEP-0035](./PZEP-0035-settle-with-partners.md) | Settle with partners | Implemented | 2026-12-24 |
 | [PZEP-0036](./PZEP-0036-many-variants-at-once.md) | Many variants at once | Implemented | 2026-12-24 |
+| [PZEP-0037](./PZEP-0037-reports.md) | Reports, and a date to ship by | Implemented | 2026-12-24 |
 
 ## Links Back To Delivery
 

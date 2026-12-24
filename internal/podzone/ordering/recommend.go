@@ -149,5 +149,12 @@ func reroute(ctx context.Context, a *action.Ctx, work *work, in struct {
 	if err != nil {
 		return err
 	}
-	return work.Reroute(*option)
+	if err := work.Reroute(*option); err != nil {
+		return err
+	}
+	// A date that a person set stays: it may be a promise to the buyer.
+	if work.data.ShipBy == nil {
+		work.data.ShipBy = orders.DueBy(now(), option.Partner.SLADays)
+	}
+	return nil
 }

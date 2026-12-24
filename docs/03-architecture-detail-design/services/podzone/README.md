@@ -185,7 +185,8 @@ make.
 | `status` | `queued`, `routing_blocked`, `in_production`, `shipped`, `cancelled` | |
 | `cancelReason`, `cancelledAt` | text, time | Set when it is cancelled |
 | `summary`, `blockCode`, `blockReason` | text | Why this partner, or why nobody |
-| `assignee`, `shipBy`, `resolveIssueBy` | text, time | The plan |
+| `assignee`, `shipBy`, `resolveIssueBy` | text, time | The plan. `shipBy` starts as the day the partner gets the work plus its `slaDays`, or empty when that is 0 or unknown |
+| `daysToShip`, `daysLate` | number | Set once, when the work becomes `shipped`: days since the order with one decimal, and days after `shipBy`. `daysLate` is empty for work in time |
 | `fulfillmentCost`, `shippingCost`, `issueCost`, `margin` | money | `margin` = `total` − the three costs. A cancelled one brings nothing in, so it is what it cost |
 | `issueType` | `artwork_issue`, `partner_delay`, `address_hold`, `reprint_request` | |
 | `issueStatus` | `open`, `escalated`, `resolved` | |
@@ -317,7 +318,7 @@ Each needs the right to update. The answer is `id`, `status` and `orderStatus`.
 |---|---|---|
 | `advance` | none | `queued` → `in_production` → `shipped`. Refused while blocked or with an issue that is not resolved |
 | `partnerOptions` | none | Answers `currency` and `options`. Changes nothing |
-| `reroute` | `partnerId` | Only while blocked. Takes a loss, but no partner that cannot make the lines |
+| `reroute` | `partnerId` | Only while blocked. Takes a loss, but no partner that cannot make the lines. Sets `shipBy` when it is empty |
 | `openIssue` | `issueType` | One issue at a time |
 | `setIssueStatus` | `issueStatus` | A resolved issue stays resolved |
 | `handleIssue` | `issueCost`, `issueResolution`, `issueNotes` | Needs an issue or a shipment with `delivery_issue` |

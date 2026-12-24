@@ -2,6 +2,7 @@ package ordering_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -31,8 +32,11 @@ func TestSheet(t *testing.T) {
 
 	out, err := sheet(roles.Operator, made)
 	require.NoError(t, err)
+	due, err := time.Parse(time.RFC3339, s.Get(entities.Fulfillments, made)["shipBy"].(string))
+	require.NoError(t, err)
 	require.Equal(t, []any{map[string]any{
-		"id": made.String(), "orderId": order.String(), "partnerId": partner.String(), "shipBy": nil,
+		"id": made.String(), "orderId": order.String(), "partnerId": partner.String(),
+		"shipBy":       due.UTC().Format(time.RFC3339),
 		"customerName": "Alex POD",
 		"address": map[string]any{
 			"line1": "1 Main St", "line2": "", "city": "Austin", "region": "", "postalCode": "", "country": "US",

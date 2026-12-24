@@ -18,6 +18,7 @@ export function Shell() {
     { to: "/records/pod.fulfillments", label: text("fulfillments"), entity: "pod.fulfillments" },
     { to: "/hand-over", label: text("handOver"), entity: "pod.order_contacts" },
     { to: "/settle", label: text("payPartners"), entity: "pod.order_contacts" },
+    { to: "/reports", label: text("reports"), entity: "pod.orders" },
     { to: "/records/pod.products", label: text("products"), entity: "pod.products" },
     { to: "/records/pod.stores", label: text("stores"), entity: "pod.stores" },
     { to: "/records/pod.partners", label: text("partners"), entity: "pod.partners" },

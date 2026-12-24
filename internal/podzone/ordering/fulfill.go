@@ -65,6 +65,10 @@ func apply[In any](
 	if err := fn(ctx, a, w, in); err != nil {
 		return changed{}, err
 	}
+	if w.Status == orders.StatusShipped && w.data.DaysToShip == nil && data.Status != w.Status {
+		took, late := orders.Timing(a.Current.CreatedAt, now(), w.data.ShipBy)
+		w.data.DaysToShip, w.data.DaysLate = &took, late
+	}
 	after := records.Object(w.data.with(w.Fulfillment))
 	if err := update(ctx, a, entities.Fulfillments, a.ID, a.Current.Version, before, after); err != nil {
 		return changed{}, err

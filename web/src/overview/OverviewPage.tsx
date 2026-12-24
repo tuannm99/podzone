@@ -13,13 +13,13 @@ import {
 import { buttonVariants, EmptyState, PageHeader, SectionCard, StatTile } from "@metap/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
+import { Columns } from "../Columns";
 import { formatMoney } from "../orders/money";
 import { Value } from "../orders/parts";
 import { StoreChoice, useStores } from "../stores";
 import { useText } from "../useText";
 import { countOf, daysOf, incomeOf, lateWork, startOf } from "./figures";
 import { FirstSteps } from "./FirstSteps";
-import { OrdersPerDay } from "./OrdersPerDay";
 
 const ORDERS = "pod.orders";
 const WORK = "pod.fulfillments";
@@ -137,10 +137,19 @@ export function OverviewPage() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <SectionCard title={text("ordersPerDay")}>
               {perDay.data ? (
-                <OrdersPerDay
-                  days={daysOf(perDay.data, DAYS, now)}
+                <Columns
+                  columns={daysOf(perDay.data, DAYS, now).map(({ day, orders }) => ({
+                    key: day,
+                    name: new Date(`${day}T00:00:00Z`).toLocaleDateString(locale, {
+                      day: "numeric",
+                      month: "short",
+                      timeZone: "UTC",
+                    }),
+                    value: orders,
+                    shown: String(orders),
+                  }))}
                   label={text("ordersPerDay")}
-                  locale={locale}
+                  format={String}
                 />
               ) : null}
             </SectionCard>
