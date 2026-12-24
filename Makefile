@@ -88,7 +88,15 @@ edge-image:
 	cd editor && pnpm install --frozen-lockfile && VITE_BASE_DOMAIN=$(BASE_DOMAIN) pnpm build
 	docker build -t tuannm99/podzone-edge:$(ENV) -f deployments/edge/Dockerfile .
 
-# Builds and pushes the images, migrates, then starts the services.
+# Brings all databases to the version of the images. It can run again.
+define k8s_setup
+	kubectl delete job -l step=setup -n $(NAMESPACE) --ignore-not-found
+	kubectl apply -k deployments/kubernetes/$(ENV) -l step=setup
+	kubectl wait -n $(NAMESPACE) --for=condition=complete --timeout=30m job -l step=setup
+endef
+
+# Builds and pushes the images, migrates, then starts the services. The old tenant-manager may have made a workspace with the
+# old tables after the first setup, so the second one comes after it is gone. No other program may be new before that.
 k8s: edge-image
 	docker build -t tuannm99/podzone-metap:$(ENV) -f deployments/docker/metap/Dockerfile .
 	docker build -t tuannm99/podzone-storefront:$(ENV) --target storefront -f deployments/docker/metap/Dockerfile .
@@ -102,12 +110,14 @@ k8s: edge-image
 	docker push tuannm99/podzone-cellproxy:$(ENV)
 	docker push tuannm99/podzone-edge:$(ENV)
 	kubectl apply -k deployments/kubernetes/$(ENV) -l step=config
-	kubectl delete job -l step=setup -n $(NAMESPACE) --ignore-not-found
-	kubectl apply -k deployments/kubernetes/$(ENV) -l step=setup
-	kubectl wait -n $(NAMESPACE) --for=condition=complete --timeout=30m job -l step=setup
+	$(k8s_setup)
+	kubectl apply -k deployments/kubernetes/$(ENV) -l app=tenant-manager
+	kubectl rollout restart -n $(NAMESPACE) deployment/tenant-manager
+	kubectl rollout status -n $(NAMESPACE) --timeout=10m deployment/tenant-manager
+	$(k8s_setup)
 	kubectl apply -k deployments/kubernetes/$(ENV) -l 'step notin (config, setup)'
 	kubectl rollout restart -n $(NAMESPACE) deployment \
-		-l 'app in (tenant-manager, podzone, podzone-worker, podzone-orders, storefront, checkout, podzone-edge, cellproxy)'
+		-l 'app in (podzone, podzone-worker, podzone-orders, storefront, checkout, podzone-edge, cellproxy)'
 
 portfw:
 	@trap 'kill 0' EXIT INT TERM; \

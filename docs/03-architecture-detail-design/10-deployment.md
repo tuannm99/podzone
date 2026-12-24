@@ -195,6 +195,15 @@ make k8s ENV=staging
 
 Then remove `tmp/keys`. For a new version run only the last line.
 
+`make k8s` migrates two times. Somebody can sign up while the first time runs, and the old `tenant-manager` makes that workspace
+with the old tables. So it is replaced next, then everything is migrated again, and only then the other programs are replaced.
+Nobody can sign up for some seconds. All else goes on. When you deploy without `make k8s`, keep this order. A workspace that was
+left behind answers with 500, and running the job `podzone-setup` again repairs it.
+
+Tried in Docker, from the version of #67 to that of #79, with the old and the new programs next to each other for 10 seconds: 883
+requests of buyers and of a signed-in person, and none failed. All 284 written records and all 24 paid orders were there after
+it, and people stayed signed in. Workspaces that were made in each step of it work. One of 13 sign-ups got a 502.
+
 ### Kafka
 
 podzone makes the topics when it starts. How far the reader of views is behind, in the column `LAG`:

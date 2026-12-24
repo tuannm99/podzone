@@ -7,6 +7,8 @@ metadata:
     app: tenant-manager
 spec:
   replicas: 1
+  # An old one next to a new one could make a workspace with the old tables, see `make k8s`. Only signing up waits.
+  strategy: { type: Recreate }
   selector:
     matchLabels:
       app: tenant-manager
