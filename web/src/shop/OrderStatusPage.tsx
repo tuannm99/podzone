@@ -85,15 +85,17 @@ export function OrderStatusPage() {
                 </li>
               ))}
             </ul>
-            {parcel.sentAt ? (
-              <p className="text-sm text-muted-foreground">
-                {parcel.deliveredAt
+            <p className="text-sm text-muted-foreground empty:hidden">
+              {[
+                parcel.deliveredAt
                   ? text("deliveredOn", { date: date(parcel.deliveredAt) })
-                  : text("sentOn", { date: date(parcel.sentAt) })}
-                {parcel.carrier ? ` · ${parcel.carrier}` : null}
-                {parcel.trackingNumber ? ` · ${parcel.trackingNumber}` : null}
-              </p>
-            ) : null}
+                  : parcel.sentAt && text("sentOn", { date: date(parcel.sentAt) }),
+                parcel.carrier,
+                parcel.trackingNumber,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
             {parcel.trackingUrl ? (
               <a
                 href={parcel.trackingUrl}

@@ -47,7 +47,7 @@ columns that start with `Shipping`. The names of these columns are from its docu
 | The `requestId` is `csv:` and the reference | `place` then returns the first order when the file comes twice. The order page shows the reference |
 | The price is the one of the variant here, not the one in the file | The margin and the discount are counted from it. The page warns when the total differs from the file |
 | An order with anything wrong is not placed, the others are | A half order is worse than none |
-| Orders that the other shop cancelled, paid back or sent already are not placed | |
+| Orders that the other shop cancelled, paid back or sent already are not placed, also when it did so for a part only | The file does not say which pieces are left |
 | A work sheet for a partner is refused | It has the same columns, and would order everything again |
 | At most 500 orders in a file | The page has to stay open while it works |
 
