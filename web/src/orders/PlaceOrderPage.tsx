@@ -29,10 +29,9 @@ import {
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useText } from "../useText";
+import { CountryPicker } from "./CountryPicker";
 import {
   BUYER_FIELDS,
-  COUNTRIES,
-  countryName,
   EMPTY_BUYER,
   linesOf,
   REQUIRED_BUYER_FIELDS,
@@ -432,38 +431,5 @@ function Variants({
         </TableBody>
       </Table>
     </div>
-  );
-}
-
-export function CountryPicker({
-  label,
-  value,
-  onChange,
-  error,
-}: {
-  label: string;
-  value: string;
-  onChange: (code: string) => void;
-  error?: string;
-}) {
-  const text = useText();
-  const { locale } = useLocale();
-  const options = useMemo(
-    () =>
-      COUNTRIES.map((code) => ({
-        value: code,
-        label: `${countryName(code, locale)} (${code})`,
-      })).sort((a, b) => a.label.localeCompare(b.label, locale)),
-    [locale],
-  );
-  return (
-    <Autocomplete
-      label={label}
-      placeholder={text("typeToSearch")}
-      options={options}
-      value={value || undefined}
-      onValueChange={(code) => onChange(code ?? "")}
-      error={error}
-    />
   );
 }

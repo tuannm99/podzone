@@ -128,3 +128,9 @@ func Object(v any) action.Object {
 	out, _ := action.ToObject(v, nil)
 	return out
 }
+
+// Raw is the value of a field as metap takes it.
+func Raw(v any) json.RawMessage {
+	raw, _ := json.Marshal(v)
+	return raw
+}

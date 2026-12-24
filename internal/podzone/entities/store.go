@@ -42,6 +42,7 @@ func StoreEntity() metadata.EntityDefinition {
 			name,
 			description,
 			short(StoreAddress, "Address of the public page", 60).Uniq(),
+			metadata.NewField(ShippingPrices, "Shipping prices for buyers", metadata.KindJSON),
 			metadata.EnumField("status", "Status", StoreDraft, StoreActive, StoreInactive).Index(),
 		},
 		ListViews: []metadata.EntityListView{{

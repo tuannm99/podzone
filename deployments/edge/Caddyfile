@@ -33,6 +33,9 @@
 	reverse_proxy /signup/* tenant-manager:4001
 	@shops path /public/shops/* /public/photos/*
 	reverse_proxy @shops storefront:4002
+	# An environment without this service answers 502 here. Its shops say that they do not sell, so nobody asks.
+	@checkout path /public/checkouts /public/checkouts/* /public/payments/*
+	reverse_proxy @checkout checkout:4004
 	reverse_proxy podzone:4001
 }
 
@@ -43,6 +46,8 @@
 	@api path /api/* /metadata /metadata/* /me/* /preferences /public/* /auth/* /tenant-users
 	# The answer of single sign-on is a page.
 	@sso path /auth/oidc/callback
+	# The page of the mock for payments. It is made by a service, and a browser opens it.
+	@payment path /public/payments/*
 	# Pages and API share some paths, such as /admin/users. A browser that opens a page asks for HTML.
 	@page {
 		method GET HEAD
@@ -69,6 +74,9 @@
 		respond 404
 	}
 	handle @api {
+		import services
+	}
+	handle @payment {
 		import services
 	}
 	handle @page {

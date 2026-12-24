@@ -5,9 +5,12 @@ namespace: default
 resources:
   - ../base
   - ingress.yml
+components:
+  - ../components/checkout
 patches:
   - path: config.yml
 images:
   - { name: tuannm99/podzone-metap, newTag: staging }
   - { name: tuannm99/podzone-storefront, newTag: staging }
+  - { name: tuannm99/podzone-checkout, newTag: staging }
   - { name: tuannm99/podzone-edge, newTag: staging }

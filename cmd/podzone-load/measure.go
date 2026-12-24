@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -18,29 +19,35 @@ const warmUp = time.Second
 
 type loadCase struct {
 	name string
-	// buyer cases go to the storefront, all others to podzone.
-	buyer bool
+	// to is who gets the requests, or podzone.
+	to func(*stack) []string
 	// ask makes one request as the shop, to the pod.
 	ask func(ctx context.Context, pod string, shop *shop) (status int, body []byte, err error)
 }
 
 var cases = []loadCase{
-	{"read", false, func(ctx context.Context, pod string, shop *shop) (int, []byte, error) {
+	{"read", nil, func(ctx context.Context, pod string, shop *shop) (int, []byte, error) {
 		return send(ctx, "GET", pod+"/api/pod.orders/"+shop.Order, shop, nil)
 	}},
-	{"list", false, func(ctx context.Context, pod string, shop *shop) (int, []byte, error) {
+	{"list", nil, func(ctx context.Context, pod string, shop *shop) (int, []byte, error) {
 		return send(ctx, "GET", pod+"/api/pod.orders?limit=20", shop, nil)
 	}},
-	{"place", false, func(ctx context.Context, pod string, shop *shop) (int, []byte, error) {
+	{"place", nil, func(ctx context.Context, pod string, shop *shop) (int, []byte, error) {
 		return send(ctx, "POST", pod+"/api/pod.orders/actions/place", shop, newOrder(shop))
 	}},
 	// What the storefront asks when it has no page.
-	{"page", false, func(ctx context.Context, pod string, as *shop) (int, []byte, error) {
+	{"page", nil, func(ctx context.Context, pod string, as *shop) (int, []byte, error) {
 		return send(ctx, "GET", pod+"/public/shops/"+as.Address, &shop{Tenant: as.Tenant}, nil)
 	}},
-	{"buyer", true, func(ctx context.Context, pod string, as *shop) (int, []byte, error) {
-		return send(ctx, "GET", pod+"/public/shops/"+as.Address, &shop{host: as.Address + ".localhost"}, nil)
-	}},
+	{
+		"buyer",
+		func(on *stack) []string { return on.storefronts },
+		func(ctx context.Context, pod string, as *shop) (int, []byte, error) {
+			return send(ctx, "GET", pod+"/public/shops/"+as.Address, &shop{host: as.Address + ".localhost"}, nil)
+		},
+	},
+	// One is an order with its payment. The worker places the orders later.
+	{"checkout", func(on *stack) []string { return on.checkouts }, buy},
 }
 
 type result struct {
@@ -61,8 +68,8 @@ func measure(
 	ctx context.Context, c loadCase, on *stack, watch *watch, shops []*shop, s settings,
 ) (result, error) {
 	pods := on.pods
-	if c.buyer {
-		pods = on.storefronts
+	if c.to != nil {
+		pods = c.to(on)
 	}
 	begin := time.Now().Add(warmUp)
 	end := begin.Add(time.Duration(s.Seconds) * time.Second)
@@ -248,17 +255,59 @@ func (w *watch) history(ctx context.Context, shops []*shop) (took time.Duration,
 	}
 }
 
+// orders waits until all paid checkouts are orders, and says how long it took and whether one is missing or twice.
+func (w *watch) orders(ctx context.Context, shops []*shop) error {
+	const count = `SELECT count(*) FILTER (WHERE status = 'paid'), count(*) FILTER (WHERE status = 'placed'),
+		count(*) FILTER (WHERE status = 'stuck'),
+		(SELECT count(*) FROM pod.pod_orders WHERE "paidWith" = 'mock' AND NOT deleted) FROM pod.pod_checkouts`
+	started, first := time.Now(), -1
+	for {
+		var paid, placed, stuck, orders int
+		for _, shop := range shops {
+			var a, b, c, d int
+			if err := w.ask(ctx, shop, count, &a, &b, &c, &d); err != nil {
+				return err
+			}
+			paid, placed, stuck, orders = paid+a, placed+b, stuck+c, orders+d
+		}
+		if first < 0 {
+			first = paid
+		}
+		if paid > 0 && time.Since(started) < 5*time.Minute {
+			time.Sleep(time.Second)
+			continue
+		}
+		fmt.Printf("\n%d paid checkouts waited for the worker, and %d still do after %.0f s.\n",
+			first, paid, time.Since(started).Seconds())
+		fmt.Printf(
+			"All runs: %d checkouts are placed, %d are stuck, and there are %d paid orders.\n",
+			placed,
+			stuck,
+			orders,
+		)
+		if placed != orders || stuck > 0 {
+			return errors.New("paid checkouts and orders differ")
+		}
+		return ctx.Err()
+	}
+}
+
 func (w *watch) waiting(ctx context.Context, shop *shop) (count int, err error) {
+	err = w.ask(ctx, shop,
+		`SELECT count(*) FROM meta_outbox_events WHERE published_at IS NULL AND topic = 'audit.entry'`, &count)
+	return count, err
+}
+
+// ask reads one row from the database of a workspace.
+func (w *watch) ask(ctx context.Context, shop *shop, question string, into ...any) error {
 	config := w.postgres.Config()
 	config.Database = "tenant_" + strings.ReplaceAll(shop.Tenant, "-", "")
 	conn, err := pgx.ConnectConfig(ctx, config)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	defer conn.Close(context.WithoutCancel(ctx)) //nolint:errcheck // Only read from it.
-	err = conn.QueryRow(ctx,
-		`SELECT count(*) FROM meta_outbox_events WHERE published_at IS NULL AND topic = 'audit.entry'`).Scan(&count)
-	return count, err
+	return conn.QueryRow(ctx, question).Scan(into...)
 }
 
 // metric finds a value on a page of /metrics.

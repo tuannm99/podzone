@@ -34,7 +34,7 @@ func TestShowcase(t *testing.T) {
 		return w.Code, w.Body.String(), out.Data
 	}
 
-	tee, _ := s.Product("tee", "t-shirt", "8", "20.5", object{"description": "Soft"}, "White", "Black")
+	tee, tees := s.Product("tee", "t-shirt", "8", "20.5", object{"description": "Soft"}, "White", "Black")
 	mug, _ := s.Product("mug", "mug", "3", "9", nil)
 	draft := s.Add(entities.Products, object{
 		"storeId": s.Store, "title": "secret", "productType": "mug", "currency": "USD",
@@ -76,10 +76,22 @@ func TestShowcase(t *testing.T) {
 	require.Equal(t, object{
 		"id": tee.String(), "title": "tee", "description": "Soft", "productType": "t-shirt", "currency": "USD",
 		"variants": []any{
-			object{"color": "Black", "size": "", "price": "20.50"}, object{"color": "White", "size": "", "price": "20.50"},
+			object{"id": tees[1].String(), "color": "Black", "size": "", "price": "20.50"},
+			object{"id": tees[0].String(), "color": "White", "size": "", "price": "20.50"},
 		},
-		"photos": []any{},
+		"photos": []any{}, "sells": false,
 	}, product, "no cost and no SKU")
+
+	service.Sells = true
+	_, _, shop = get(s.Tenant, "/public/shops/tee-shop")
+	require.Equal(t, false, shop["sells"], "no shipping prices")
+	require.NoError(t, s.Set(entities.Stores, s.Store, object{
+		"shippingPrices": []object{{"region": "us", "currency": "USD", "price": 5}},
+	}))
+	_, _, shop = get(s.Tenant, "/public/shops/tee-shop")
+	require.Equal(t, true, shop["sells"])
+	_, _, product = get(s.Tenant, "/public/shops/tee-shop/products/"+tee.String())
+	require.Equal(t, true, product["sells"])
 
 	for name, path := range map[string]string{
 		"a draft":                    "/public/shops/tee-shop/products/" + draft.String(),
@@ -104,7 +116,12 @@ func TestThePageOfAnOrder(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /public/orders/{key}", service.ServeOrder)
 	get := func(tenant uuid.UUID, key string) (int, string, object) {
-		r := httptest.NewRequestWithContext(tenantctx.With(t.Context(), tenant), http.MethodGet, "/public/orders/"+key, nil)
+		r := httptest.NewRequestWithContext(
+			tenantctx.With(t.Context(), tenant),
+			http.MethodGet,
+			"/public/orders/"+key,
+			nil,
+		)
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, r)
 		require.Equal(t, "no-store", w.Header().Get("Cache-Control"))
@@ -183,7 +200,13 @@ func TestThePageOfAnOrder(t *testing.T) {
 	run(entities.ActionShip, shipment)
 	require.Equal(t, "delivered", state()["status"])
 
-	_, err = s.Run(s.As(roles.Operator), entities.Orders, entities.ActionCancel, order, object{"cancelReason": "private"})
+	_, err = s.Run(
+		s.As(roles.Operator),
+		entities.Orders,
+		entities.ActionCancel,
+		order,
+		object{"cancelReason": "private"},
+	)
 	require.NoError(t, err)
 	_, body, page = get(s.Tenant, key)
 	require.Equal(t, "cancelled", page["parcels"].([]any)[0].(object)["status"])

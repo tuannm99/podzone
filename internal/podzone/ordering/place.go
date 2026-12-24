@@ -3,6 +3,7 @@ package ordering
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -60,14 +61,18 @@ func (in placeInput) request() orders.Request {
 func ordered(lines []lineInput) []orders.OrderedVariant {
 	out := make([]orders.OrderedVariant, 0, len(lines))
 	for _, line := range lines {
-		id := strings.TrimSpace(line.VariantID)
-		// One form of the id, so the same variant twice is seen.
-		if parsed, err := uuid.Parse(id); err == nil {
-			id = parsed.String()
-		}
-		out = append(out, orders.OrderedVariant{VariantID: id, Quantity: line.Quantity})
+		out = append(out, Ordered(line.VariantID, line.Quantity))
 	}
 	return out
+}
+
+// Ordered has one form of the id, so the same variant twice is seen.
+func Ordered(variant string, quantity int) orders.OrderedVariant {
+	variant = strings.TrimSpace(variant)
+	if parsed, err := uuid.Parse(variant); err == nil {
+		variant = parsed.String()
+	}
+	return orders.OrderedVariant{VariantID: variant, Quantity: quantity}
 }
 
 type placed struct {
@@ -146,6 +151,21 @@ func create(ctx context.Context, a *action.Ctx, store uuid.UUID, request orders.
 	if err != nil {
 		return placed{}, err
 	}
+	return createFrom(ctx, a, store, request, basket{currency, routed, productOf}, nil)
+}
+
+// basket is what variantLines copies of the ordered variants.
+type basket struct {
+	currency  string
+	routed    []orders.RoutingLine
+	productOf map[string]uuid.UUID
+}
+
+// createFrom makes the order of a basket, whose variants may have changed since. more goes into the order too.
+func createFrom(
+	ctx context.Context, a *action.Ctx, store uuid.UUID, request orders.Request, from basket, more action.Object,
+) (placed, error) {
+	currency, routed, productOf := from.currency, from.routed, from.productOf
 	designs, err := approvedDesigns(ctx, a, productOf)
 	if err != nil {
 		return placed{}, err
@@ -185,7 +205,9 @@ func create(ctx context.Context, a *action.Ctx, store uuid.UUID, request orders.
 		RequestID:       order.RequestID,
 		Reference:       optional(request.Reference),
 	}
-	record, err := a.Records.Create(ctx, entities.Orders, records.Object(data), a.RC, nil)
+	fields := records.Object(data)
+	maps.Copy(fields, more)
+	record, err := a.Records.Create(ctx, entities.Orders, fields, a.RC, nil)
 	if err != nil {
 		return placed{}, err
 	}

@@ -171,6 +171,8 @@ services:
       JOBS_SLOTS: '0'
       # The worker looks into the databases that nobody uses, every 5 minutes.
       AUDIT_DRAIN_SWEEP_SECONDS: '0'
+      # Lets the service checkout in, on port 4003.
+      CHECKOUT_TOKEN: checkout-dev-secret
     volumes:
       - podzone_keys:/keys
     healthcheck: *healthy
@@ -236,6 +238,32 @@ services:
     cpus: 1.0
     restart: unless-stopped
 
+  # Takes the orders of buyers and their payments, and gives them to podzone. The payments are not real.
+  checkout:
+    image: podzone-checkout-dev:latest
+    build:
+      context: ../..
+      dockerfile: deployments/docker/metap/Dockerfile
+      target: checkout
+    depends_on:
+      podzone:
+        condition: service_healthy
+    environment:
+      PODZONE_GRPC: dns:///podzone:4003
+      CHECKOUT_TOKEN: checkout-dev-secret
+      PAYMENTS: mock
+      VALKEY_URL: redis://valkey:6379
+      TRUSTED_PROXIES: 172.16.0.0/12,192.168.0.0/16,10.0.0.0/8
+      GOMEMLIMIT: 80MiB
+    healthcheck:
+      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:4004/health']
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    mem_limit: 96m
+    cpus: 1.0
+    restart: unless-stopped
+
   # The same program, only for long jobs. More copies share the work.
   podzone-worker:
     <<: *service
@@ -258,6 +286,8 @@ services:
       podzone:
         condition: service_healthy
       storefront:
+        condition: service_healthy
+      checkout:
         condition: service_healthy
     ports:
       # A browser takes each name under localhost to this machine.

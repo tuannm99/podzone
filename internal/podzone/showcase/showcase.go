@@ -46,6 +46,8 @@ type Service struct {
 	// Records asks no role: a guest has none. What the answers below leave out stays with the store.
 	Records action.Backend
 	Photos  Photos
+	// Sells is whether buyers can order at all. A store also needs shipping prices.
+	Sells bool
 }
 
 // Mount adds the routes. The address of the request names the workspace.
@@ -62,8 +64,10 @@ type shopOutput struct {
 	Name        string           `json:"name"`
 	Description string           `json:"description"`
 	Products    []productSummary `json:"products"`
-	Page        int64            `json:"page"`
-	Pages       int64            `json:"pages"`
+	// Sells is whether a buyer can order here.
+	Sells bool  `json:"sells"`
+	Page  int64 `json:"page"`
+	Pages int64 `json:"pages"`
 }
 
 type productSummary struct {
@@ -85,20 +89,23 @@ type productOutput struct {
 	Currency    string          `json:"currency"`
 	Variants    []variantOutput `json:"variants"`
 	Photos      []media.Mockup  `json:"photos"`
+	Sells       bool            `json:"sells"`
 
 	store uuid.UUID
 }
 
 // variantOutput leaves out the cost, and the SKU, which is a name for the store.
 type variantOutput struct {
-	Color string `json:"color"`
-	Size  string `json:"size"`
-	Price string `json:"price"`
+	ID    uuid.UUID `json:"id"`
+	Color string    `json:"color"`
+	Size  string    `json:"size"`
+	Price string    `json:"price"`
 }
 
 type storeData struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	Name           string            `json:"name"`
+	Description    string            `json:"description"`
+	ShippingPrices []json.RawMessage `json:"shippingPrices"`
 }
 
 type productData struct {
@@ -117,6 +124,8 @@ type variantData struct {
 	Size      string    `json:"size"`
 	// Price is always there: an active product has no variant on sale without one.
 	Price json.Number `json:"retailPrice"`
+
+	id uuid.UUID
 }
 
 // ServeShop answers with a page of the products.
@@ -145,6 +154,7 @@ func (s *Service) shopPage(ctx context.Context, address, search string, page int
 	}
 	out := shopOutput{
 		Name: store.Data.Name, Description: store.Data.Description, Products: []productSummary{}, Page: page,
+		Sells: s.sells(store.Data),
 	}
 	if list.Page.Total != nil {
 		out.Pages = (*list.Page.Total + perPage - 1) / perPage
@@ -218,7 +228,7 @@ func (s *Service) productPage(ctx context.Context, address string, id uuid.UUID)
 	out := productOutput{
 		ID: id, Title: product.Title, Description: product.Description, ProductType: product.ProductType,
 		Currency: product.Currency, Variants: []variantOutput{}, Photos: append([]media.Mockup{}, photos[id]...),
-		store: store.ID,
+		Sells: s.sells(store.Data), store: store.ID,
 	}
 	for _, variant := range variants[id] {
 		amount, err := money.Parse(variant.Price.String(), product.Currency)
@@ -226,7 +236,7 @@ func (s *Service) productPage(ctx context.Context, address string, id uuid.UUID)
 			return productOutput{}, err
 		}
 		out.Variants = append(out.Variants, variantOutput{
-			Color: variant.Color, Size: variant.Size, Price: amount.Amount(),
+			ID: variant.id, Color: variant.Color, Size: variant.Size, Price: amount.Amount(),
 		})
 	}
 	return out, nil
@@ -269,6 +279,7 @@ func (s *Service) variants(
 		return nil, err
 	}
 	for _, variant := range found {
+		variant.Data.id = variant.ID
 		out[variant.Data.ProductID] = append(out[variant.Data.ProductID], variant.Data)
 	}
 	for _, variants := range out {
@@ -276,6 +287,8 @@ func (s *Service) variants(
 	}
 	return out, nil
 }
+
+func (s *Service) sells(store storeData) bool { return s.Sells && len(store.ShippingPrices) > 0 }
 
 func lowest(variants []variantData, currency string) (string, error) {
 	var best money.Money

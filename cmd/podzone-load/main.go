@@ -21,6 +21,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -40,11 +41,15 @@ type run struct {
 	Results  []result
 }
 
+func (r run) has(name string) bool {
+	return slices.ContainsFunc(r.Results, func(one result) bool { return one.Case == name })
+}
+
 func main() {
 	var (
 		s                                         settings
 		podzone, tenants, mail, postgres, bouncer string
-		state, only, storefront                   string
+		state, only, storefront, checkout         string
 	)
 	flag.IntVar(&s.Callers, "callers", 32, "requests at the same time")
 	flag.IntVar(&s.Workspaces, "workspaces", 16, "workspaces that share them")
@@ -52,6 +57,7 @@ func main() {
 	flag.StringVar(&only, "only", "", "cases to run, such as list,place. All if empty")
 	flag.StringVar(&podzone, "podzone", "http://podzone:4001", "each address behind the name gets requests")
 	flag.StringVar(&storefront, "storefront", "http://storefront:4002", "the same for buyers")
+	flag.StringVar(&checkout, "checkout", "http://checkout:4004", "the same for buyers who order")
 	flag.StringVar(&tenants, "tenants", "http://tenant-manager:4001", "tenant-manager")
 	flag.StringVar(&mail, "mail", "http://mailpit:8025", "Mailpit")
 	flag.StringVar(&postgres, "postgres", "postgres://postgres:postgres@postgres:5432/postgres", "counts connections")
@@ -69,7 +75,9 @@ func main() {
 	s.Pods = len(pods)
 	storefronts, err := addresses(ctx, storefront)
 	fatal(err)
-	stack := &stack{pods: pods, storefronts: storefronts, tenants: tenants, mail: mail}
+	checkouts, err := addresses(ctx, checkout)
+	fatal(err)
+	stack := &stack{pods: pods, storefronts: storefronts, checkouts: checkouts, tenants: tenants, mail: mail}
 	shops, err := stack.shops(ctx, filepath.Join(state, "shops.json"), s.Workspaces)
 	fatal(err)
 	watch, err := newWatch(ctx, postgres, bouncer, pods)
@@ -94,6 +102,9 @@ func main() {
 	idle, err := watch.idle(ctx, 20*time.Second)
 	fatal(err)
 
+	if now.has("checkout") {
+		fatal(watch.orders(ctx, shops))
+	}
 	last := filepath.Join(state, "last.json")
 	var before run
 	// Another load says nothing about this one.

@@ -5,6 +5,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/podzone cmd/podzone
 COPY internal/podzone internal/podzone
+COPY internal/checkoutpb internal/checkoutpb
 COPY internal/stream internal/stream
 RUN CGO_ENABLED=0 go build -o /out/ ./cmd/podzone \
 	github.com/metap-org/tenant-manager/cmd/tenant-manager \
@@ -20,6 +21,17 @@ FROM alpine:3.22 AS storefront
 COPY --from=build-storefront /out-storefront/ /usr/local/bin/
 USER 65532
 ENTRYPOINT ["storefront"]
+
+FROM build AS build-checkout
+COPY cmd/checkout cmd/checkout
+COPY internal/checkout internal/checkout
+RUN CGO_ENABLED=0 go build -o /out-checkout/ ./cmd/checkout
+
+# Takes the orders of buyers. It has no database.
+FROM alpine:3.22 AS checkout
+COPY --from=build-checkout /out-checkout/ /usr/local/bin/
+USER 65532
+ENTRYPOINT ["checkout"]
 
 # Only for `make load`, so it is not in the image of the services.
 FROM build AS build-load

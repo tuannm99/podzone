@@ -65,6 +65,10 @@ func Declaration() bootstrap.Bootstrap {
 			bootstrap.Grant{
 				Role: role, Entities: []string{entities.OrderContacts}, Actions: []string{"read", "create", "update"},
 			},
+			// A checkout has the address of its buyer too. Buyers make them, and people only try again.
+			bootstrap.Grant{
+				Role: role, Entities: []string{entities.Checkouts}, Actions: []string{"read", "update"},
+			},
 			// People write the same into notes. Update is for the action that removes a buyer: guard.Note
 			// refuses every other change.
 			bootstrap.Grant{

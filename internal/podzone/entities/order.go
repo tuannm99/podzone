@@ -73,6 +73,8 @@ func OrderEntity() metadata.EntityDefinition {
 			// The number that the order has in the shop where the buyer ordered. People ask with it.
 			short("reference", "Reference", orders.MaxReferenceChars).Search(),
 			short(ShareKey, "Key of the page for the buyer", 64).Index(),
+			// The payment provider, for an order that the buyer made in our shop.
+			short(PaidWith, "Paid with", 40),
 		},
 		ListViews: []metadata.EntityListView{{
 			Name: "default", Label: "Orders",

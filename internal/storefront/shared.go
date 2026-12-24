@@ -13,7 +13,7 @@ import (
 
 const (
 	// keyPrefix has the version of the answers of podzone. Raise it when a page needs a field that old answers lack.
-	keyPrefix = "storefront:1:"
+	keyPrefix = "storefront:2:"
 	// sharedTimeout is short: asking podzone is the other way.
 	sharedTimeout = 300 * time.Millisecond
 	// sharedPause is how long nobody asks Valkey after it did not answer.

@@ -1,5 +1,5 @@
 /** What the server says about a product, without a login. */
-export type ShopVariant = { color: string; size: string; price: string };
+export type ShopVariant = { id: string; color: string; size: string; price: string };
 export type ShopPhoto = { color: string; view: string; url: string; smallUrl: string };
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -10,6 +10,16 @@ export const distinct = (values: string[]) => [...new Set(values.filter(Boolean)
 export function photosOf(photos: ShopPhoto[], color: string): ShopPhoto[] {
   const found = photos.filter((photo) => same(photo.color, color));
   return found.length > 0 ? found : photos;
+}
+
+/** The variant that a buyer means. It is unknown until they chose a size, if there is more than one. */
+export function variantOf(
+  variants: ShopVariant[],
+  color: string,
+  size: string | undefined,
+): ShopVariant | undefined {
+  const found = variants.filter((one) => same(one.color, color));
+  return found.length === 1 ? found[0] : found.find((one) => one.size === size);
 }
 
 /** The lowest and the highest price of the variants in a color. */

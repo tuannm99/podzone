@@ -18,6 +18,8 @@ import { LoginPage } from "./pages/LoginPage";
 import { OpenWorkspacePage } from "./pages/OpenWorkspacePage";
 import { SignUpPage } from "./pages/SignUpPage";
 import { VerifySignUpPage } from "./pages/VerifySignUpPage";
+import { CartPage } from "./shop/CartPage";
+import { CheckoutPage } from "./shop/CheckoutPage";
 import { OrderStatusPage } from "./shop/OrderStatusPage";
 import { ShopPage, ShopProductPage } from "./shop/ShopPages";
 import { useText } from "./useText";
@@ -78,7 +80,9 @@ function WorkspacePages() {
     <Suspense fallback={<Loading />}>
       <Routes>
         <Route path="/shop/:shop" element={<ShopPage />} />
+        <Route path="/shop/:shop/cart" element={<CartPage />} />
         <Route path="/shop/:shop/:product" element={<ShopProductPage />} />
+        <Route path="/checkout/:key" element={<CheckoutPage />} />
         <Route path="/order/:key" element={<OrderStatusPage />} />
         {/* The shell of the backoffice shows its own messages. Two would show each one twice. */}
         <Route element={<WithMessages />}>

@@ -10,6 +10,7 @@ address. Then a member with a role in one store tries to reach the other.
 """
 
 import base64
+import http.client
 import json
 import os
 import re
@@ -46,6 +47,17 @@ def call(method, path, body=None, token=None, tenant=None, base=BASE, host=None)
         return status, json.loads(raw)
     except ValueError:
         return status, raw.decode(errors="replace")
+
+
+def decide(path, decision, host):
+    """Presses a button on the page for the payment."""
+    connection = http.client.HTTPConnection(BASE.split("://")[1], timeout=30)
+    form = {"Host": host, "Content-Type": "application/x-www-form-urlencoded"}
+    connection.request("POST", path, "decision=" + decision, form)
+    answer = connection.getresponse()
+    answer.read()
+    connection.close()
+    return answer.status, answer.getheader("Location")
 
 
 def check(name, passed, got=""):
@@ -417,7 +429,7 @@ photo = next(one["photo"] for one in got["data"]["products"] if one["photo"])
 check("anybody can keep the photo for ever", public_photo(photo["url"], host_a) == (200, "image/jpeg", True), photo)
 check("another workspace has no such photo", public_photo(photo["url"], "nobody.localhost")[0] == 404)
 status, got = call("GET", shop + "/products/" + shirt["id"], **guest)
-check("a product has no cost and no SKU", status == 200 and set(got["data"]["variants"][0]) == {"color", "size", "price"}, got)
+check("a product has no cost and no SKU", status == 200 and set(got["data"]["variants"][0]) == {"id", "color", "size", "price"}, got)
 views = PRODUCTS + "/" + shirt["id"]
 check("nobody saw it yet", act(views, "views", {})[1]["data"] == {"today": 0, "week": 0, "month": 0})
 for _ in range(3):
@@ -427,6 +439,50 @@ status, got = soon(lambda: act(views, "views", {}), lambda answer: answer[1]["da
 check("three views count", got["data"]["month"] == 3, got)
 check("B cannot see them", act(views, "views", {}, token_b)[0] in (403, 404))
 check("the other workspace has no such shop", call("GET", shop, token=token_b)[0] == 404)
+
+status, got = call("GET", shop + "/products/" + shirt["id"], **guest)
+check("the shop sells nothing yet", got["data"]["sells"] is False, got)
+piece = {"variantId": got["data"]["variants"][0]["id"], "quantity": 2}
+basket = {"shop": "shirts", "country": "US", "lines": [piece]}
+CHECKOUTS = "/public/checkouts"
+status, refusal = call("POST", CHECKOUTS + "/quote", basket, **guest)
+check("so nobody orders there", (status, refusal["error"]["code"]) == (409, "not_selling"), (status, refusal))
+version = call("GET", store_path, token=token_a)[1]["data"]["version"]
+prices = [{"region": "US", "currency": "USD", "price": 5}]
+status, got = call("PATCH", store_path, {"version": version, "data": {"shippingPrices": prices}}, token_a)
+need("set the price of shipping", status == 200, (status, got))
+status, got = call("POST", CHECKOUTS + "/quote", basket, **guest)
+need("a buyer asks for the price", status == 200, (status, got))
+total = got["data"]["total"]
+check("not for another country", call("POST", CHECKOUTS + "/quote", {**basket, "country": "VN"}, **guest)[0] == 422)
+check("not at the other workspace", call("POST", CHECKOUTS + "/quote", basket, host=host_b)[0] == 404)
+bought = {
+    **basket, "requestId": uuid.uuid4().hex, "total": total, "customerName": "Alex Doe", "email": "alex@example.com",
+    "addressLine1": "1 Main St", "city": "Austin", "region": "TX", "postalCode": "78701",
+}
+status, got = call("POST", CHECKOUTS, {**bought, "total": "1.00"}, **guest)
+check("the price is that of the server", (status, got["error"]["code"]) == (409, "price_changed"), (status, got))
+status, got = call("POST", CHECKOUTS, bought, **guest)
+need("order", status == 200, (status, got))
+key, payment = got["data"]["key"], got["data"]["paymentUrl"]
+again = call("POST", CHECKOUTS, bought, **guest)[1]["data"]
+check("the same request makes no second one", again["key"] == key, again)
+check("the page for the payment is there", call("GET", payment, **guest)[0] == 200)
+back = f"/checkout/{key}"
+check("leave without paying", decide(payment, "decline", host_a) == (303, back))
+check("it waits for a payment", call("GET", CHECKOUTS + "/" + key, **guest)[1]["data"]["status"] == "open")
+check("pay, two times", [decide(payment, "pay", host_a) for _ in range(2)] == [(303, back)] * 2)
+status, got = soon(lambda: call("GET", CHECKOUTS + "/" + key, **guest),
+                   lambda answer: answer[1]["data"]["status"] == "placed", 15)
+need("it becomes an order", got["data"]["status"] == "placed", (status, got))
+check("the buyer follows it with the same key", call("GET", "/public/orders/" + key, **guest)[0] == 200)
+status, got = call("GET", ORDERS + "?limit=100", token=token_a)
+paid = [one["data"] for one in got["data"] if one["data"].get("shareKey") == key]
+check("one order, paid with the mock", [(one["paidWith"], float(one["total"])) for one in paid] == [("mock", float(total))], paid)
+status, got = call("GET", "/api/pod.checkouts?limit=10", token=token_a)
+check("the team sees one checkout, without the buyer", status == 200 and
+      [one["data"].get("buyer") for one in got["data"]] == [None], (status, got))
+check("B sees none", call("GET", "/api/pod.checkouts", token=token_b)[1]["data"] == [])
 
 share = ORDERS + "/" + printed_order
 status, got = act(share, "share", {"open": True})

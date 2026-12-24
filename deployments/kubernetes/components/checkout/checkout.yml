@@ -1,0 +1,95 @@
+# Takes the orders of buyers and their payments, and gives them to podzone. It has no database.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+  labels:
+    app: checkout
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: checkout
+  template:
+    metadata:
+      labels:
+        app: checkout
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 65532
+        runAsNonRoot: true
+      containers:
+        - name: checkout
+          image: tuannm99/podzone-checkout
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 4004
+              name: http
+          env:
+            # All copies of podzone, so that each gets a share.
+            - name: PODZONE_GRPC
+              value: dns:///podzone-grpc:4003
+            - name: CHECKOUT_TOKEN
+              valueFrom: { secretKeyRef: { name: global-secrets, key: CHECKOUT_TOKEN } }
+            - name: PAYMENTS
+              value: mock
+            - name: VALKEY_URL
+              value: redis://valkey:6379
+            - name: TRUSTED_PROXIES
+              valueFrom: { configMapKeyRef: { name: podzone-metap, key: TRUSTED_PROXIES } }
+            - name: GOMEMLIMIT
+              value: '110MiB'
+            - name: SHUTDOWN_DELAY_SECONDS
+              value: '5'
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '32Mi'
+            limits:
+              cpu: '1'
+              memory: '128Mi'
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: checkout
+spec:
+  selector:
+    app: checkout
+  ports:
+    - port: 4004
+      name: http
+      targetPort: http
+---
+# Without an address of its own: a gRPC connection stays open, so the callers share the copies themselves.
+apiVersion: v1
+kind: Service
+metadata:
+  name: podzone-grpc
+spec:
+  clusterIP: None
+  selector:
+    app: podzone
+  ports:
+    - port: 4003
+      name: grpc
+      targetPort: grpc
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: checkout
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: checkout

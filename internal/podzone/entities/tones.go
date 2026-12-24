@@ -19,8 +19,19 @@ var tones = map[string]map[string]map[string]string{
 	Pictures:  {Status: {PictureReady: good, PictureRejected: bad}},
 	Revisions: {Status: {RevisionApproved: good, RevisionReplaced: quiet}},
 	Images:    {Status: {"done": good, "failed": bad, "queued": quiet}},
+	Checkouts: {
+		Status: {
+			CheckoutPaid: caution, CheckoutPlaced: good, CheckoutStuck: bad, CheckoutEnded: quiet,
+		},
+	},
 	Orders: {
-		Status: {"needs_attention": bad, "queued": quiet, "partially_shipped": caution, "shipped": good, "cancelled": quiet},
+		Status: {
+			"needs_attention":   bad,
+			"queued":            quiet,
+			"partially_shipped": caution,
+			"shipped":           good,
+			"cancelled":         quiet,
+		},
 	},
 	Fulfillments: {
 		Status:             {"routing_blocked": bad, "queued": quiet, "shipped": good, "cancelled": quiet},

@@ -8,6 +8,7 @@ import (
 	"io"
 	"math/rand/v2"
 	"net/http"
+	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -22,14 +23,16 @@ const ordersOfShop = 24
 
 // client has no limit of connections, as each caller keeps one.
 var client = &http.Client{
-	Timeout:   30 * time.Second,
-	Transport: &http.Transport{MaxIdleConnsPerHost: 10_000, MaxIdleConns: 0},
+	Timeout: 30 * time.Second,
+	// The page of a payment sends the buyer back to the shop, which nobody asks here.
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	Transport:     &http.Transport{MaxIdleConnsPerHost: 10_000, MaxIdleConns: 0},
 }
 
 // stack is the Docker dev.
 type stack struct {
-	pods, storefronts []string
-	tenants, mail     string
+	pods, storefronts, checkouts []string
+	tenants, mail                string
 }
 
 // shop is a workspace with one store, one shirt and some orders.
@@ -62,7 +65,7 @@ func (s *stack) shops(ctx context.Context, path string, count int) ([]*shop, err
 		group.Go(func() error {
 			// A new database knows none of them.
 			if all[i] != nil && s.signIn(ctx, all[i]) == nil {
-				return nil
+				return s.sell(ctx, all[i])
 			}
 			var err error
 			all[i], err = s.newShop(ctx)
@@ -101,7 +104,44 @@ func (s *stack) newShop(ctx context.Context) (*shop, error) {
 	if err := s.signIn(ctx, made); err != nil {
 		return nil, err
 	}
-	return made, s.fill(ctx, made)
+	if err := s.fill(ctx, made); err != nil {
+		return nil, err
+	}
+	return made, s.sell(ctx, made)
+}
+
+// sell gives the store shipping prices, so that buyers can order.
+func (s *stack) sell(ctx context.Context, shop *shop) error {
+	path := s.pods[0] + "/api/pod.stores/" + shop.Store
+	status, body, err := send(ctx, "GET", path, shop, nil)
+	if err != nil {
+		return err
+	}
+	var store struct {
+		Data struct {
+			Version int
+			Data    struct{ ShippingPrices []any }
+		}
+	}
+	if err := json.Unmarshal(body, &store); err != nil || status != http.StatusOK {
+		return fmt.Errorf("GET %s: %d %s", path, status, short(body))
+	}
+	if len(store.Data.Data.ShippingPrices) > 0 {
+		return nil
+	}
+	status, body, err = send(
+		ctx,
+		"PATCH",
+		path,
+		shop,
+		map[string]any{"version": store.Data.Version, "data": map[string]any{
+			"shippingPrices": []map[string]any{{"region": "US", "currency": "USD", "price": 5}},
+		}},
+	)
+	if err == nil && status != http.StatusOK {
+		err = fmt.Errorf("PATCH %s: %d %s", path, status, short(body))
+	}
+	return err
 }
 
 func (s *stack) mailedToken(ctx context.Context, email string) (string, error) {
@@ -205,6 +245,28 @@ func newOrder(shop *shop) map[string]any {
 	}}
 }
 
+// buy orders and pays, which are two requests of a buyer.
+func buy(ctx context.Context, checkout string, from *shop) (int, []byte, error) {
+	buyer := &shop{host: from.Address + ".localhost"}
+	status, body, err := send(ctx, "POST", checkout+"/public/checkouts", buyer, map[string]any{
+		"shop": from.Address, "requestId": uuid.NewString(), "total": "27.00", "customerName": "Alex Doe",
+		"email": "buyer@example.com", "addressLine1": "1 Main St", "city": "Austin", "region": "TX", "postalCode": "78701",
+		"country": "US", "lines": []map[string]any{{"variantId": from.Variant, "quantity": 1}},
+	})
+	if err != nil || status != http.StatusOK {
+		return status, body, err
+	}
+	var made struct{ Data struct{ PaymentURL string } }
+	if err := json.Unmarshal(body, &made); err != nil {
+		return 0, nil, err
+	}
+	status, body, err = send(ctx, "POST", checkout+made.Data.PaymentURL, buyer, url.Values{"decision": {"pay"}})
+	if status == http.StatusSeeOther {
+		status = http.StatusOK
+	}
+	return status, body, err
+}
+
 func get(ctx context.Context, url string, into any) error {
 	status, body, err := send(ctx, "GET", url, nil, nil)
 	if err == nil && status != http.StatusOK {
@@ -231,20 +293,23 @@ func post(ctx context.Context, url string, as *shop, input, data any) error {
 	return json.Unmarshal(body, &struct{ Data any }{data})
 }
 
-func send(ctx context.Context, method, url string, as *shop, input any) (int, []byte, error) {
+func send(ctx context.Context, method, address string, as *shop, input any) (int, []byte, error) {
 	var body io.Reader
-	if input != nil {
+	content := "application/json"
+	if form, ok := input.(url.Values); ok {
+		body, content = strings.NewReader(form.Encode()), "application/x-www-form-urlencoded"
+	} else if input != nil {
 		raw, err := json.Marshal(input)
 		if err != nil {
 			return 0, nil, err
 		}
 		body = bytes.NewReader(raw)
 	}
-	request, err := http.NewRequestWithContext(ctx, method, url, body)
+	request, err := http.NewRequestWithContext(ctx, method, address, body)
 	if err != nil {
 		return 0, nil, err
 	}
-	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Content-Type", content)
 	// Every request comes from somebody else, or the rate limit would stop them.
 	request.Header.Set("X-Forwarded-For", fmt.Sprintf("9.%d.%d.%d", rand.IntN(256), rand.IntN(256), rand.IntN(256)))
 	if as != nil && as.host != "" {

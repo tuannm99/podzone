@@ -14,6 +14,10 @@
 	handle /public/photos/* {
 		reverse_proxy storefront:4002
 	}
+	@checkout path /public/checkouts /public/checkouts/* /public/payments/*
+	handle @checkout {
+		reverse_proxy checkout:4004
+	}
 	handle {
 		reverse_proxy podzone:4001
 	}

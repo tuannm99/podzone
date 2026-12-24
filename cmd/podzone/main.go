@@ -14,6 +14,7 @@
 //	KAFKA_BROKERS                gets changes of shops and has the views of products, such as kafka:9092. Without it
 //	                             everything else works. A process with JOBS_SLOTS=0 does not count the views
 //	KAFKA_REPLICAS               copies of a new topic, 1 if it is not set
+//	CHECKOUT_TOKEN               lets the program checkout in, on CHECKOUT_PORT (4003). Without it no shop sells
 //
 // Commands, besides `podzone migrate`:
 //
@@ -25,6 +26,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
+	"net"
 	"os"
 	"os/signal"
 	"strconv"
@@ -47,6 +50,7 @@ import (
 	"github.com/metap-org/tenant-manager/lifecycle"
 	"github.com/metap-org/tenant-manager/registry"
 
+	"github.com/tuannm99/podzone/internal/podzone/checkoutapi"
 	_ "github.com/tuannm99/podzone/internal/podzone/entities"
 	"github.com/tuannm99/podzone/internal/podzone/events"
 	"github.com/tuannm99/podzone/internal/podzone/guard"
@@ -71,8 +75,10 @@ func main() {
 	// The reader of views says goodbye to Kafka. If not, the next one would wait until Kafka gives up on this one.
 	told, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	var wait <-chan struct{}
+	var wait []<-chan struct{}
 	designs := &media.Service{}
+	checkouts := &ordering.Checkouts{}
+	token := os.Getenv("CHECKOUT_TOKEN")
 	options := app.Options{
 		Name:          "podzone",
 		Migrations:    migrations.FS,
@@ -91,10 +97,14 @@ func main() {
 			}
 			return designs.Register(registry, deps)
 		},
-		Jobs: func(*web.State) (map[string]queue.Handler, error) { return designs.Jobs(), nil },
+		Jobs: func(*web.State) (map[string]queue.Handler, error) {
+			jobs := designs.Jobs()
+			maps.Copy(jobs, checkouts.Jobs())
+			return jobs, nil
+		},
 		Routes: func(r *web.Router, state *web.State) {
 			designs.Mount(r, state)
-			(&showcase.Service{Records: state.Crud.Trusted(), Photos: designs}).Mount(r, state)
+			(&showcase.Service{Records: state.Crud.Trusted(), Photos: designs, Sells: token != ""}).Mount(r, state)
 		},
 		Configure: func(state *web.State) error {
 			if brokers := os.Getenv("KAFKA_BROKERS"); brokers != "" && os.Getenv("JOBS_SLOTS") != "0" {
@@ -104,7 +114,7 @@ func main() {
 					defer close(counted)
 					reader.Run(told)
 				}()
-				wait = counted
+				wait = append(wait, counted)
 			}
 			files, err := openStorage(context.Background())
 			if err != nil {
@@ -113,7 +123,13 @@ func main() {
 			state.ObjectStore = files
 			designs.Files, designs.Templates = files, &templates.Catalog{Pool: state.Pool}
 			designs.Locker, designs.Records = state.Router, state.Crud.Trusted()
-			return nil
+			checkouts.Records, checkouts.Sink = state.Crud.Trusted(), action.NewSink(state.Router)
+			if token == "" {
+				return nil
+			}
+			answered, err := openCheckout(told, checkouts, state, token)
+			wait = append(wait, answered)
+			return err
 		},
 	}
 	if brokers := os.Getenv("KAFKA_BROKERS"); brokers != "" {
@@ -127,12 +143,35 @@ func main() {
 		}
 	}
 	app.Main(options)
-	if wait != nil {
+	late := time.After(6 * time.Second)
+	for _, done := range wait {
 		select {
-		case <-wait:
-		case <-time.After(5 * time.Second): // Kafka sorts its readers just now, and nobody can leave.
+		case <-done:
+		case <-late: // Kafka sorts its readers just now, and nobody can leave.
 		}
 	}
+}
+
+// openCheckout answers the program checkout until ctx ends.
+func openCheckout(
+	ctx context.Context, checkouts *ordering.Checkouts, state *web.State, token string,
+) (<-chan struct{}, error) {
+	server, err := checkoutapi.New(checkouts, state.Lifecycle, token, state.TenantsWhileAway)
+	if err != nil {
+		return nil, err
+	}
+	listener, err := net.Listen("tcp", ":"+cmp.Or(os.Getenv("CHECKOUT_PORT"), "4003"))
+	if err != nil {
+		return nil, err
+	}
+	answered := make(chan struct{})
+	go func() {
+		defer close(answered)
+		if err := server.Serve(ctx, listener); err != nil {
+			slog.Error("podzone: the port for checkout", "error", err)
+		}
+	}()
+	return answered, nil
 }
 
 func openEvents(brokers string) (outbox.Sender, error) {
