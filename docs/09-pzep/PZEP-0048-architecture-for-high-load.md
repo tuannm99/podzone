@@ -154,7 +154,7 @@ somebody can forget. The price is connections, files and migrations, so:
 3. **Moving a workspace** uses the state `migrating`, which exists: answer 503, copy, switch the cell, go on.
 4. **Migrations** run cell by cell, a test cell first. New code must work with the old and the new schema.
 
-metap needs no change for cells: it asks the product for the connection of a workspace. `tenant-manager` needs a field
+metap needs no change for the addresses of cells (step 6 found that a server that hangs held up the others, and fixed it): it asks the product for the connection of a workspace. `tenant-manager` needs a field
 `cell` and one connection template for each cell. waap does not use `tenant-manager`.
 
 ### The list of workspaces must not stop everything
@@ -310,7 +310,7 @@ Each ends with a load test that is compared with the one before.
 | 3 | The additions to metap without Kafka, and an index of the outbox by topic | **Done.** The list of workspaces can be away for 10 minutes. An idle workspace costs nearly nothing |
 | 4 | Storefront: published shops in Valkey, public photos, CDN headers | **Done**, in [PZEP-0049](./PZEP-0049-storefront.md): 63 times. 20 times the reads of today on the same machine, and none reaches Postgres |
 | 5 | Kafka: events of all workspaces, changes of shops, views | **Done**, in [PZEP-0050](./PZEP-0050-events-through-kafka.md), where the key of a message is the workspace and not the store: a reader that was off for an hour catches up, and nothing is lost or counted twice |
-| 6 | Cells in `tenant-manager`, and moving a workspace | a workspace moves while others work. A stopped cell stops only its own |
+| 6 | Cells in `tenant-manager`, and moving a workspace | **Done**, in [PZEP-0051](./PZEP-0051-cells.md): a workspace moves while others work. A stopped cell stops only its own |
 | 7 | Kustomize base with both overlays, autoscaling, replicas, archive, network policies | a node goes away under load, and no order is lost |
 | 8 | Checkout, with gRPC to podzone. Needs a decision on payments | 500 orders/s for five minutes |
 

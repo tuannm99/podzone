@@ -70,6 +70,8 @@ func (r *Reader) read(ctx context.Context, topic string) error {
 		stream.Seeds(r.Brokers),
 		kgo.TransactionalID("podzone-views-"+uuid.NewString()),
 		kgo.ConsumerGroup("podzone-"+topic),
+		// So long does nobody read what a reader had that crashed.
+		kgo.SessionTimeout(15*time.Second),
 		kgo.ConsumeTopics(topic),
 		kgo.ConsumeResetOffset(kgo.NewOffset().AtStart()),
 		kgo.FetchIsolationLevel(kgo.ReadCommitted()),

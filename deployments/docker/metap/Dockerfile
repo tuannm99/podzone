@@ -30,6 +30,11 @@ FROM alpine:3.22 AS load
 COPY --from=build-load /out-load/ /usr/local/bin/
 ENTRYPOINT ["podzone-load"]
 
+# Moves a workspace to another server. It needs pg_dump, and no service does.
+FROM postgres:16-alpine AS move
+COPY --from=build /out/tenant-manager /usr/local/bin/
+ENTRYPOINT ["tenant-manager", "move-tenant"]
+
 FROM alpine:3.22
 COPY --from=build /out/ /usr/local/bin/
 COPY internal/podzone/migrations /product-migrations

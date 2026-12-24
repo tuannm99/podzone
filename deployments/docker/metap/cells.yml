@@ -1,0 +1,79 @@
+# A second server for workspaces, the cell "b", on top of metap.yml. See PZEP-0051.
+#
+#   docker compose -f deployments/docker/metap.yml -f deployments/docker/metap/cells.yml up -d --wait
+#
+#   docker compose -f … -f … run --rm --build move <id of the workspace> b
+#
+# Paths are those of metap.yml, the first file.
+x-direct: &direct postgres://postgres:postgres@postgres-b:5432/{database}?sslmode=disable&connect_timeout=5&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
+x-bouncer: &bouncer postgres://postgres:postgres@pgbouncer-b:6432/{database}?sslmode=disable&connect_timeout=5&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
+
+services:
+  postgres-b:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+    command: ['postgres', '-c', 'max_connections=300', '-c', 'jit=off']
+    volumes:
+      - postgres_b_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres']
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    mem_limit: 1g
+    cpus: 1.0
+    restart: unless-stopped
+
+  pgbouncer-b:
+    image: edoburu/pgbouncer:v1.25.1-p0
+    depends_on:
+      postgres-b:
+        condition: service_healthy
+    entrypoint: ['sh', '-c', 'sed "s/host=postgres/host=postgres-b/" /cell/pgbouncer.ini > /etc/pgbouncer/pgbouncer.ini && exec /entrypoint.sh "$$@"', '--']
+    command: ['/usr/bin/pgbouncer', '/etc/pgbouncer/pgbouncer.ini']
+    environment:
+      AUTH_TYPE: scram-sha-256
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+    volumes:
+      - ./metap/pgbouncer.ini:/cell/pgbouncer.ini:ro
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-q', '-h', '127.0.0.1', '-p', '6432']
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    mem_limit: 64m
+    cpus: 0.5
+    restart: unless-stopped
+
+  tenant-manager:
+    environment: &manager-cells
+      TENANT_CELLS: b
+      TENANT_NEW_CELLS: default,b
+      TENANT_DSN_TEMPLATE_B: *direct
+      TENANT_ADMIN_DATABASE_URL_B: postgres://postgres:postgres@postgres-b:5432/postgres?sslmode=disable&connect_timeout=5
+
+  move:
+    image: podzone-move-dev:latest
+    build:
+      context: ../..
+      dockerfile: deployments/docker/metap/Dockerfile
+      target: move
+    profiles: [move]
+    environment:
+      <<: *manager-cells
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/tenant_manager?sslmode=disable
+      TENANT_ADMIN_DATABASE_URL: postgres://postgres:postgres@postgres:5432/postgres?sslmode=disable
+      TENANT_DSN_TEMPLATE: postgres://postgres:postgres@postgres:5432/{database}?sslmode=disable
+
+  podzone:
+    environment: &podzone-cells
+      TENANT_CELLS: b
+      TENANT_DSN_TEMPLATE_B: *bouncer
+
+  podzone-worker:
+    environment: *podzone-cells
+
+volumes:
+  postgres_b_data:

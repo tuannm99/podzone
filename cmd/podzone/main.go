@@ -5,6 +5,7 @@
 //
 //	TENANT_MANAGER_DATABASE_URL  the database of tenant-manager
 //	TENANT_DSN_TEMPLATE          connection string of a workspace, with {database}
+//	TENANT_CELLS                 more servers with workspaces, such as b, each with its TENANT_DSN_TEMPLATE_B
 //	S3_BUCKET, S3_ENDPOINT, S3_ACCESS_KEY, S3_SECRET_KEY
 //	                             the storage of pictures and images. Only the bucket is needed on AWS, where a pod
 //	                             has an identity
@@ -25,7 +26,10 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"os/signal"
 	"strconv"
+	"syscall"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -64,6 +68,10 @@ func main() {
 		}
 		return
 	}
+	// The reader of views says goodbye to Kafka. If not, the next one would wait until Kafka gives up on this one.
+	told, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	var wait <-chan struct{}
 	designs := &media.Service{}
 	options := app.Options{
 		Name:          "podzone",
@@ -91,7 +99,12 @@ func main() {
 		Configure: func(state *web.State) error {
 			if brokers := os.Getenv("KAFKA_BROKERS"); brokers != "" && os.Getenv("JOBS_SLOTS") != "0" {
 				reader := &views.Reader{Brokers: brokers, Databases: state.Router}
-				go reader.Run(context.Background())
+				counted := make(chan struct{})
+				go func() {
+					defer close(counted)
+					reader.Run(told)
+				}()
+				wait = counted
 			}
 			files, err := openStorage(context.Background())
 			if err != nil {
@@ -114,6 +127,12 @@ func main() {
 		}
 	}
 	app.Main(options)
+	if wait != nil {
+		select {
+		case <-wait:
+		case <-time.After(5 * time.Second): // Kafka sorts its readers just now, and nobody can leave.
+		}
+	}
 }
 
 func openEvents(brokers string) (outbox.Sender, error) {
@@ -180,17 +199,13 @@ func useWorkspaces(ctx context.Context, options *app.Options) error {
 	if err != nil {
 		return err
 	}
-	template, err := env.Require("TENANT_DSN_TEMPLATE")
-	if err != nil {
-		return err
-	}
 	pool, err := pgxpool.New(ctx, url)
 	if err != nil {
 		return err
 	}
 	options.Registry = registry.New(pool)
 	options.TenantSecrets = func(next secrets.Store) (secrets.Store, error) {
-		return dsn.NewStore(template, next)
+		return dsn.FromEnv(next)
 	}
 	options.Lifecycle = addresses{manager: &lifecycle.Service{Pool: pool}}
 	return nil

@@ -44,8 +44,9 @@ flowchart LR
 | `storefront` | The public pages of shops, which it asks from podzone and keeps, see [PZEP-0049](../09-pzep/PZEP-0049-storefront.md) |
 | `podzone` | Everything else, see its [design](../03-architecture-detail-design/services/podzone/README.md). It runs twice from one image: for requests, and for jobs such as rendering |
 
-All data is in one PostgreSQL server with several databases, and files are in S3-compatible storage. Valkey only has copies
-of public pages. Kafka has events with ids and times for a week, see [PZEP-0050](../09-pzep/PZEP-0050-events-through-kafka.md).
+All data is in PostgreSQL, and files are in S3-compatible storage. Valkey only has copies
+of public pages. The databases of workspaces can be on several servers, see [PZEP-0051](../09-pzep/PZEP-0051-cells.md).
+Kafka has events with ids and times for a week, see [PZEP-0050](../09-pzep/PZEP-0050-events-through-kafka.md).
 Everything besides views works without it.
 
 ## Who owns which data

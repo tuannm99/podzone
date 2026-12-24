@@ -10,6 +10,20 @@ Parent index: [03 Architecture Detail Design](./README.md). The programs are des
 `web/` and `editor/` outside of Docker.
 Ports, databases and keys are for this computer only.
 
+### A second server for workspaces
+
+`deployments/docker/metap/cells.yml` adds the cell `b`, a second PostgreSQL with its PgBouncer. New workspaces then go to the
+server that has fewer. Give both files to every command, or the services forget the cell:
+
+```bash
+C="docker compose -f deployments/docker/metap.yml -f deployments/docker/metap/cells.yml"
+$C up -d --build --wait
+$C run --rm --build move <id of the workspace> b          # or: default, to take it back
+```
+
+[PZEP-0051](../09-pzep/PZEP-0051-cells.md) says what a cell is, and the README of `tenant-manager` what to do when a move breaks
+off.
+
 ### Load
 
 `make load` puts load on the running dev and prints how it did. `cmd/podzone-load` signs up 16 workspaces the first time and
@@ -154,6 +168,7 @@ its log. To run without Kafka, remove `KAFKA_BROKERS` from `config.yml` and set 
 |---|---|
 | The database of `tenant-manager`, so the list of workspaces | Workspaces that a pod knew go on for 15 minutes (`TENANT_REGISTRY_STALE_SECONDS`). One that was suspended in this time stays open as long. A pod that just started knows none, and a workspace that nobody used in the last 15 minutes is forgotten: both answer with errors. Nobody can sign up |
 | `tenant-manager` itself | Nobody can sign up. All else goes on |
+| A Postgres with workspaces, when there are several | Only its own workspaces, with 503. Their jobs and views come later. If it hangs and does not refuse, their requests wait for up to 15 seconds first |
 | podzone, or the database of a workspace | Buyers see shops as they were, for up to a day, if somebody opened that page in the last day. All else fails |
 | Valkey | Each copy of the storefront asks podzone itself |
 | Kafka | Nobody notices. Changes of shops show within a minute, and views count later. Each copy of the storefront keeps 20,000 of them. After more than a week, metap cleans no event that nobody took, so the outboxes grow |
@@ -173,6 +188,7 @@ kubectl create job --from=cronjob/postgres-backup postgres-backup-now
 kubectl logs -f job/postgres-backup-now
 ```
 
+A workspace is on the server that `cell` in its row of `tm.tm_tenants` names, and `moved_…` is what a move left behind.
 To restore one database, start a pod with `postgres:15` that has the claim `postgres-backup` at `/backup` and the
 variables of the job. This replaces the database with the copy, and everything after the copy is lost. The other
 workspaces go on, and the services connect again by themselves:
