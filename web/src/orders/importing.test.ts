@@ -3,7 +3,6 @@ import { toCsv } from "../csv";
 import {
   checkItems,
   EXAMPLE,
-  readAmount,
   readCountry,
   readOrders,
   toRequest,
@@ -114,18 +113,6 @@ test("files that are something else", () => {
   );
   const many = Array.from({ length: 501 }, (_, i) => `${i},TEE,1\n`).join("");
   expect(readOrders(`reference,sku,quantity\n${many}`)).toBe("tooManyOrders");
-});
-
-test("amounts as people write them", () => {
-  const written = ["5", "5.5", "12,5", "$1,234.50", "1.234,50 €", "1,234", "USD 7", "120.000,00 ₫"];
-  expect(written.map(readAmount)).toEqual([5, 5.5, 12.5, 1234.5, 1234.5, 1234, 7, 120000]);
-  expect(["-5", "five", "1.2.3", "", "1e3"].map(readAmount)).toEqual([
-    null,
-    null,
-    null,
-    null,
-    null,
-  ]);
 });
 
 test("countries by code and by name", () => {

@@ -180,8 +180,14 @@ func settle(_ context.Context, _ *action.Ctx, work *work, in struct {
 	ShippingCost     amount `json:"shippingCost"`
 	SettlementStatus string `json:"settlementStatus"`
 	SettlementNotes  string `json:"settlementNotes"`
+	// From is the status that the caller saw. Work that has another one now is left alone, so that an old
+	// page cannot pay twice. Empty means any.
+	From string `json:"from"`
 },
 ) error {
+	if in.From != "" && in.From != work.SettlementStatus {
+		return action.Conflict("settlement_changed", "The settlement is "+work.SettlementStatus+" now.")
+	}
 	return work.Settle(
 		string(in.FulfillmentCost), string(in.ShippingCost), in.SettlementStatus, in.SettlementNotes,
 	)
