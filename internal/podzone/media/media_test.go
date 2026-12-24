@@ -262,6 +262,22 @@ func TestFromADesignToAnOrder(t *testing.T) {
 		require.Equal(t, image.Pt(600, 600), small.Bounds().Size())
 		require.Contains(t, []string{"White", "Black"}, photo.Color)
 	}
+	viewer, bare := s.As(roles.Viewer), s.Add(entities.Products, object{
+		"storeId": s.Store, "title": "Bare", "productType": "mug", "currency": "USD",
+	})
+	list, err := s.Run(viewer, entities.Products, entities.ActionPhotos, uuid.Nil, object{
+		"ids": []uuid.UUID{bare, product},
+	})
+	require.NoError(t, err)
+	listed := list["products"].([]any)
+	require.Equal(t, bare.String(), listed[0].(object)["id"])
+	require.Empty(t, listed[0].(object)["photos"], "no design is approved")
+	require.Len(t, listed[1].(object)["photos"], 2)
+	require.Contains(t, urls(images), listed[1].(object)["photos"].([]any)[0].(object)["url"])
+	for name, ids := range map[string][]uuid.UUID{"none": {}, "unknown": {product, uuid.New()}} {
+		_, err = s.Run(viewer, entities.Products, entities.ActionPhotos, uuid.Nil, object{"ids": ids})
+		require.Error(t, err, name)
+	}
 	first := s.Place(s.Order(variants[1]))
 	require.Equal(t, revision.String(), s.lineOf(first)["revisionId"])
 	sheet, err := s.Run(s.As(roles.Operator), entities.Fulfillments, entities.ActionSheet, uuid.Nil, object{

@@ -45,14 +45,14 @@ const COLUMNS: Record<Column, string[]> = {
   cost: ["cost"],
 };
 
-/** An export of Shopify. Only the first row of a product has its title. */
+/** An export of Shopify, with its new and its old headings. Only the first row of a product has its title. */
 const SHOPIFY: Record<Column, string[]> = {
-  group: ["Handle"],
+  group: ["URL handle", "Handle"],
   title: ["Title"],
-  description: ["Body (HTML)"],
+  description: ["Description", "Body (HTML)"],
   productType: ["Type"],
-  sku: ["Variant SKU"],
-  price: ["Variant Price"],
+  sku: ["SKU", "Variant SKU"],
+  price: ["Price", "Variant Price"],
   cost: ["Cost per item"],
 };
 
@@ -64,7 +64,7 @@ export type Refusal = "notProducts" | "tooManyProducts";
 /** `kind` is the type of the products whose rows name none. */
 export function readProducts(file: string, kind: string): FileProduct[] | Refusal {
   const { headings, rows } = readTable(file);
-  const shopify = headings.includes(plain("Handle"));
+  const shopify = SHOPIFY.group.some((name) => headings.includes(plain(name)));
   const columns = shopify ? SHOPIFY : COLUMNS;
   const has = (column: Column) => columns[column].some((name) => headings.includes(plain(name)));
   if (rows.length === 0 || !has("group") || !(has("sku") || has("price"))) return "notProducts";

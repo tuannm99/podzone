@@ -43,6 +43,19 @@ test("an export of Shopify has the title once, rows of pictures, and names for i
   ]);
 });
 
+test("the new headings of Shopify", () => {
+  const [tee] = read(
+    "Title,URL handle,Description,Type,SKU,Option1 name,Option1 value,Price,Cost per item,Product image URL\n" +
+      "Tee,tee,<p>Soft</p>,Shirts,t-1,Color,Red,20,7,a.png\n" +
+      ",tee,,,t-2,,Blue,21,7,\n",
+  );
+  expect(tee).toMatchObject({ title: "Tee", description: "Soft", problems: [] });
+  expect(tee!.variants).toEqual([
+    { sku: "T-1", color: "Red", size: "", retailPrice: 20, baseCost: 7 },
+    { sku: "T-2", color: "Blue", size: "", retailPrice: 21, baseCost: 7 },
+  ]);
+});
+
 test("an option that is no color and no size is named", () => {
   const [tee] = read(SHOPIFY + "t,Tee,,x,Fabric,Wool,,,A,1,\nt,,,,,Silk,,,B,1,\n");
   expect(problems(tee!)).toEqual(["option Fabric"]);

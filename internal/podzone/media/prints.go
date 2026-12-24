@@ -29,7 +29,7 @@ func (s *Service) PrintFiles(ctx context.Context, a *action.Ctx, revision uuid.U
 		if d.Kind != design.KindPrint || d.Status != design.ImageDone {
 			continue
 		}
-		url, err := s.Files.DownloadURL(ctx, a.Tenant, d.key(), fileName(of.Data.Title, d), sheetLifetime)
+		url, err := s.Files.DownloadURL(ctx, a.Tenant, d.key(), fileName(of.Data.Title, d), shareLifetime)
 		if err != nil {
 			return nil, err
 		}

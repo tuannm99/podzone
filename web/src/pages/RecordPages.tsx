@@ -81,6 +81,9 @@ function ProductLinks() {
           {text("approveDesigns")}
         </nav.Link>
       ) : null}
+      <nav.Link to="/export-products" className={look}>
+        {text("exportProducts")}
+      </nav.Link>
       {mayImport ? (
         <nav.Link to="/import-products" className={look}>
           {text("importProducts")}

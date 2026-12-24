@@ -39,8 +39,12 @@ const (
 	Archived = "archived"
 )
 
-// ActionMargins says what each variant would earn.
-const ActionMargins = "margins"
+const (
+	// ActionMargins says what each variant would earn.
+	ActionMargins = "margins"
+	// ActionPhotos has links for another shop.
+	ActionPhotos = "photos"
+)
 
 // ActivateProduct is the change of status that needs variants with a price.
 const ActivateProduct = "activate"
@@ -86,6 +90,8 @@ func ProductEntity() metadata.EntityDefinition {
 			},
 		},
 		Actions: []metadata.EntityAction{
+			onEntity(ActionPhotos, "Photos for another shop", permission.PolicyActionRead,
+				"Photos of the approved designs of up to 50 products. The links work for 7 days without an account."),
 			onRecord(ActionMargins, "Expected margins", permission.PolicyActionRead,
 				"Says what one piece of each active variant would earn in a country. Changes nothing."),
 		},
