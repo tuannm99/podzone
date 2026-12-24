@@ -20,6 +20,7 @@ import { Route, Routes } from "react-router-dom";
 import { Loading } from "./Loading";
 import { ImportOrdersPage } from "./orders/ImportOrdersPage";
 import { HandOverPage } from "./partners/HandOverPage";
+import { ShippedPage } from "./partners/ShippedPage";
 import { SettlePage } from "./partners/SettlePage";
 import { OverviewPage } from "./overview/OverviewPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -103,6 +104,7 @@ function WorkspacePages() {
         <Route path="/import-products" element={<ImportProductsPage />} />
         <Route path="/settle" element={<SettlePage />} />
         <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/tracking" element={<ShippedPage />} />
         <Route path="/hand-over" element={<HandOverPage />} />
         <Route path="/records/:entity" element={<RecordListPage />} />
         <Route path="/records/:entity/new" element={<NewRecordPage />} />

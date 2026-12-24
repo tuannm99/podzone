@@ -34,6 +34,7 @@ const BY_ACTIONS: Record<string, ComponentType<{ id: string }> | null> = {
 const LINKS: Record<string, ReactNode> = {
   "pod.orders": <OrderLinks />,
   "pod.products": <ProductLinks />,
+  "pod.fulfillments": <WorkLinks />,
 };
 
 function useRecordParams() {
@@ -52,6 +53,16 @@ export function RecordListPage() {
       readOnly={entity in BY_ACTIONS}
       actions={LINKS[entity]}
     />
+  );
+}
+
+function WorkLinks() {
+  const text = useText();
+  const nav = useNavigationAdapter();
+  return (
+    <nav.Link to="/tracking" className={buttonVariants({ variant: "outline" })}>
+      {text("trackingFile")}
+    </nav.Link>
   );
 }
 
