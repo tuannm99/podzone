@@ -1,0 +1,88 @@
+# Takes the pictures, and the copies of the databases that postgres/backup.yml makes, to a storage outside of the
+# cluster each night. It needs the secret "offsite-backup": offsite.example.env.
+# How to restore: docs/03-architecture-detail-design/10-deployment.md.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: offsite-backup
+data:
+  offsite.sh: |
+    # What is gone here goes to removed/<day> there and stays 30 days, so a mistake here does not empty the copy.
+    set -eu
+    keep=${KEEP_DAYS:-30}
+    to="there:$OFFSITE_BUCKET"
+    now=$(date -u +%Y-%m-%d)
+    put() {
+      echo "$2"
+      rclone sync "$1" "$to/$2" --backup-dir "$to/removed/$now/$2" --exclude '*.part/**' \
+        --s3-no-check-bucket --stats 5m --stats-one-line --stats-log-level NOTICE
+    }
+    put /backup postgres
+    put "here:$S3_BUCKET" pictures
+    oldest=$(date -u -d "@$(($(date +%s) - keep * 86400))" +%Y-%m-%d)
+    rclone lsf --dirs-only "$to/removed" 2>/dev/null | tr -d / | while read -r day; do
+      if [ "$day" \< "$oldest" ]; then rclone purge "$to/removed/$day"; echo "removed $day"; fi
+    done
+    echo "done"
+
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: offsite-backup
+spec:
+  # An hour after the copies of the databases.
+  schedule: '17 20 * * *'
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 14400
+      template:
+        metadata:
+          labels:
+            app: offsite-backup
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: copy
+              image: rclone/rclone:1.71
+              command: ['sh', '/scripts/offsite.sh']
+              envFrom:
+                - secretRef:
+                    name: offsite-backup
+              env:
+                - name: S3_BUCKET
+                  valueFrom: { configMapKeyRef: { name: podzone-metap, key: S3_BUCKET } }
+                - name: RCLONE_CONFIG_HERE_TYPE
+                  value: s3
+                - name: RCLONE_CONFIG_HERE_PROVIDER
+                  value: SeaweedFS
+                - name: RCLONE_CONFIG_HERE_ENDPOINT
+                  valueFrom: { configMapKeyRef: { name: podzone-metap, key: S3_ENDPOINT } }
+                - name: RCLONE_CONFIG_HERE_ACCESS_KEY_ID
+                  valueFrom: { secretKeyRef: { name: global-secrets, key: S3_ACCESS_KEY } }
+                - name: RCLONE_CONFIG_HERE_SECRET_ACCESS_KEY
+                  valueFrom: { secretKeyRef: { name: global-secrets, key: S3_SECRET_KEY } }
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                  readOnly: true
+                - name: scripts
+                  mountPath: /scripts
+              resources:
+                requests:
+                  cpu: '50m'
+                  memory: '64Mi'
+                limits:
+                  cpu: '500m'
+                  memory: '256Mi'
+          volumes:
+            - name: backup
+              persistentVolumeClaim:
+                claimName: postgres-backup
+            - name: scripts
+              configMap:
+                name: offsite-backup

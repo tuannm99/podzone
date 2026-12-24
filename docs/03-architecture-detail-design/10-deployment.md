@@ -15,9 +15,10 @@ Ports, databases and keys are for this computer only.
 
 | Path | Content |
 |---|---|
-| `persistent/` | Postgres with a copy each night, and SeaweedFS |
+| `persistent/` | Postgres with a copy each night, SeaweedFS, and a copy of both outside of the cluster |
 | `metap/` | our services |
 | `secrets.example.env` | every key of the secret `global-secrets` |
+| `offsite.example.env` | the storage outside of the cluster, secret `offsite-backup` |
 | `cert.yml`, `devops/` | an issuer for certificates, and SonarQube |
 
 In `metap/`:
@@ -85,15 +86,40 @@ dropdb --force <database> && pg_restore --create --exit-on-error -d postgres /ba
 `podzone` and `tenant_manager` are the databases of the services, and each `tenant_...` is a workspace. On an empty server
 run `globals.sql` first.
 
-Not covered yet:
+### A copy outside of the cluster
 
-- The copies are on the disk of the cluster. Take them somewhere else for the day that this disk breaks.
-- SeaweedFS has no copy. Uploaded pictures cannot be made again. Mockups and print files can.
+Those copies are on the disk of the cluster, and pictures that people uploaded cannot be made again.
+`persistent/offsite.yml` takes both to another storage at 20:17 UTC: any that speaks S3, such as Cloudflare R2, AWS S3 or
+Wasabi. Without it, a broken disk loses everything.
+
+1. Make a private bucket at a provider, and a key that only opens this bucket.
+2. Fill in a copy of `offsite.example.env` outside of the repository. Then:
+
+```bash
+kubectl create secret generic offsite-backup --from-env-file=<your copy of offsite.example.env>
+kubectl apply -f deployments/kubernetes/staging/persistent/offsite.yml
+kubectl create job --from=cronjob/offsite-backup offsite-backup-now
+kubectl logs -f job/offsite-backup-now      # ends with "done"
+```
+
+The bucket has `postgres/` and `pictures/` as they are in the cluster. What is gone in the cluster moves to
+`removed/<day>/` and stays there for 30 days. A run that fails removes nothing.
+
+To restore, start a pod with `rclone/rclone:1.71`, the variables of the job and the volume `postgres-backup` at `/backup`,
+writable. Then restore a database as above:
+
+```bash
+rclone copy there:$OFFSITE_BUCKET/postgres /backup
+rclone copy there:$OFFSITE_BUCKET/pictures here:$S3_BUCKET
+```
+
+Keep copies of `global-secrets` and of the two secrets with keys (`podzone-keys`, `tenant-manager-keys`) in a password
+manager. They are in no copy, and `SECRETS_ENCRYPTION_KEYS` cannot be made again.
 
 **Status on 2026-12-24: not applied to a cluster.** The job and the services were run with Docker, with the commands,
 users and variables of these files, on an empty Postgres 15. Sign-up, the design editor, images, an order and a trial
 worked in a browser. The script of the copies ran against Postgres 15 and 16, and a workspace was restored from one
-while the services ran.
+while the services ran. The script of the copy outside ran between two SeaweedFS, and a deleted picture came back.
 
 - It needs DNS for every name under `podzone.tuannm.uk`. `/etc/hosts` cannot do that.
 - With TLS: a wildcard certificate, which needs a DNS challenge, `https` in `PUBLIC_APP_URL` and `S3_PUBLIC_ENDPOINT`, and
