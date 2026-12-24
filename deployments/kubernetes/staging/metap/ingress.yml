@@ -23,3 +23,25 @@ spec:
                   name: http
     - host: '*.podzone.tuannm.uk'
       http: *edge
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: s3-ingress
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: 'false'
+    # Files of designs go straight from the browser to the storage.
+    nginx.ingress.kubernetes.io/proxy-body-size: '100m'
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: s3.tuannm.uk
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: seaweedfs
+                port:
+                  number: 8333

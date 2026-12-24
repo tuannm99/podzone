@@ -1,5 +1,8 @@
 # SRS-IAM-004 Platform Admin Bootstrap And Recovery
 
+> Not needed on metap since 2026-12-24, see the [traceability matrix](../traceability-matrix.md). The text below is about the first
+> services.
+
 Parent: [Podzone SRS](../podzone-srs.md) · [Traceability Matrix](../traceability-matrix.md)
 
 The system shall provide an explicit, audited, operator-only procedure to
@@ -38,4 +41,4 @@ for the proposed solution.
 Linked docs:
 
 - `../../00-project-vision/02-actors-and-business-flows.md`
-- `../../03-architecture-detail-design/11-iam-platform.md`
+- [11-iam-platform.md](https://github.com/tuannm99/podzone/blob/0ef487f/docs/03-architecture-detail-design/11-iam-platform.md)

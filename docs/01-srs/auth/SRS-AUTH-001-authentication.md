@@ -12,4 +12,4 @@ verified shall not be used to give its account access to a workspace.
 Linked docs:
 
 - `../../00-project-vision/iam-mvp.md`
-- `../../02-architecture-overall/04-data-ownership.md`
+- [04-data-ownership.md](https://github.com/tuannm99/podzone/blob/0ef487f/docs/02-architecture-overall/04-data-ownership.md)

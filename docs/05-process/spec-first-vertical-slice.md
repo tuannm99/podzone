@@ -74,7 +74,7 @@ A task is ready for an agent only when it has:
 - actor and user flow;
 - allowed files or module boundaries;
 - explicit out-of-scope list;
-- API/proto/GraphQL contract if touched;
+- API contract if touched;
 - DB contract or migration decision if touched;
 - permission and tenant scope rules;
 - error, loading, empty, and success states for UI work;
@@ -146,18 +146,17 @@ Create tenant or workspace
   -> read/write tenant-scoped data
 ```
 
-For Podzone specifically, the current backbone is:
+For Podzone it is:
 
 ```text
-sign in
-  -> choose workspace
-  -> request or select store
-  -> onboarding placement resolves
-  -> open store-scoped Backoffice
-  -> call protected business API
+sign up or sign in at the address of a workspace
+  -> make a store and a partner
+  -> make a product, draw and approve its design
+  -> place an order
+  -> work on it until it is delivered
 ```
 
-Do not expand feature breadth until this backbone is reliable.
+A change must not break it.
 
 ## Strangler Refactor Strategy
 

@@ -9,7 +9,7 @@ Use this before backend and frontend agents implement against an API.
 
 - Service:
 - Bounded context:
-- Transport: REST | gRPC | GraphQL | event
+- Transport: REST route | action | job
 
 ## Operation
 

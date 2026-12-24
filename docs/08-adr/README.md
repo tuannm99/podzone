@@ -11,6 +11,8 @@ one.
 Per `docs/00-governance/traceability-rule.md`: **no ADR, no architecture
 boundary change.**
 
+ADR-0001 to ADR-0010 are about the first services and web apps, which were removed on 2026-12-24.
+
 ## Index
 
 | ID | Title | Status | Date |
@@ -31,4 +33,4 @@ boundary change.**
 
 - [SRS baseline](../01-srs/podzone-srs.md)
 - [Architecture detail design](../03-architecture-detail-design/README.md)
-- [Recovery plan](../06-recovery/recovery-plan.md)
+- [Status](../STATUS_CURRENT.md)

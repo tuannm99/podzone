@@ -533,7 +533,7 @@ also the full filename, so there is no primary-key collision and the order is
 stable (`..._add_store_scope...` before `..._create_customer_order...`). It
 still breaks the numbering invariant every other tool and reader assumes.
 Already noted in
-[services/backoffice/db-design.md](../03-architecture-detail-design/services/backoffice/db-design.md).
+[services/backoffice/db-design.md](https://github.com/tuannm99/podzone/blob/0ef487f/docs/03-architecture-detail-design/services/backoffice/db-design.md).
 
 **Fix:** renumber the later file to `0016_`. Note that renaming changes the
 recorded `version` string, so environments that already applied it need a

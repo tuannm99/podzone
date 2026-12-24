@@ -1,4 +1,4 @@
-# The ingress of the new stack: it only routes by path.
+# The ingress of the development stack: it only routes by path.
 {
 	auto_https off
 	admin off

@@ -55,8 +55,7 @@ type Shop struct {
 func New(t *testing.T, database string) *Shop {
 	t.Helper()
 	ctx := context.Background()
-	testkit.EnsurePostgresDB(t, database)
-	dsn := testkit.PostgresDSNWithDB(t, database)
+	dsn := testkit.NewDatabase(t, database)
 	require.NoError(t, provision.ProductMigrations(migrate.Product{Name: "podzone", FS: migrations.FS})(ctx, dsn))
 	pool, err := pgxpool.New(ctx, dsn)
 	require.NoError(t, err)

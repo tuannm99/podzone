@@ -1,5 +1,8 @@
 # SRS-ONB-004 Store Request Manual Approval
 
+> Dropped since 2026-12-24, see the [traceability matrix](../traceability-matrix.md). The text below is about the first
+> services.
+
 Parent: [Podzone SRS](../podzone-srs.md) · [Traceability Matrix](../traceability-matrix.md)
 
 The system shall let an authorized platform operator (System Admin / Platform

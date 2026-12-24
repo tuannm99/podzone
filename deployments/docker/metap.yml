@@ -1,6 +1,6 @@
-# The new stack on metap (PZEP-0030, step 1). It runs on its own, next to infras.yml and services.yml.
+# Everything for development: the database, the storage, mail and our services.
 #
-#   make docker-dev-metap     http://<workspace>.localhost:8090, mails on http://localhost:8026
+#   make dev     http://<workspace>.localhost:8090, mails on http://localhost:8026
 name: podzone-metap
 
 x-service: &service

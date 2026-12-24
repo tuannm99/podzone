@@ -30,10 +30,10 @@ Business need
 | Product / BA | `docs/00-project-vision` | Why the product or feature exists |
 | SRS | `docs/01-srs` | What the system must do and traceability |
 | Architecture overall | `docs/02-architecture-overall` | C4, system context, containers, ownership |
-| Detail design | `docs/03-architecture-detail-design` | Component details, contracts, DDD, IAM, frontend |
+| Detail design | `docs/03-architecture-detail-design` | Records, roles, actions, jobs, deployment |
 | Sprints | `docs/04-sprints` | Approved vertical slices |
 | Process | `docs/05-process` | SDLC templates and task format |
-| Recovery | `docs/06-recovery` | Current stabilization plan |
+| Recovery | `docs/06-recovery` | History of the first code base |
 | Problems | `docs/07-problems` | Evidence and dated issue notes |
 
 ## Implementation Gates
@@ -67,9 +67,9 @@ needed before fixes begin.
 PZEP means **Podzone Enhancement Proposal**. It is required for:
 
 - FE + BE + DB features;
-- public API or GraphQL/proto changes;
+- changes of routes or actions;
 - permission/security changes;
-- background jobs, Kafka, outbox, CDC, or worker changes;
+- background jobs;
 - service boundary or data ownership changes;
 - external integration changes.
 
@@ -90,67 +90,33 @@ Minimum PZEP sections:
 
 ## Contract Rule
 
-Contracts must exist before FE/BE/DB/event integration:
-
-- HTTP: OpenAPI or Markdown contract;
-- gRPC: proto;
-- GraphQL: schema and resolver contract;
-- Events: AsyncAPI or event schema Markdown;
-- Database: table/collection, indexes, ownership, migration notes;
-- Permission: permission matrix or IAM contract.
-
-Agents must not invent DTOs, response fields, error codes, database columns, or
-permissions outside the documented contract.
+A contract must exist before anything uses it. It is in the
+[design of the service](../03-architecture-detail-design/services/podzone/README.md): records with their fields and rules,
+actions with input and answer, roles, jobs and files. Agents must not invent fields, routes, error codes or permissions
+outside of it.
 
 ## Backend Rules
 
-Use this dependency direction:
-
-```text
-domain -> usecase/interactor -> port -> adapter -> handler
-```
-
-- Domain contains business behavior and must not import infrastructure.
-- Interactor/usecase orchestrates behavior and depends on ports.
-- Output ports are owned by the consuming context.
-- Adapter implements ports and owns infrastructure details.
-- Handler/controller maps transport only.
-- Repository persists and rehydrates; it does not decide business rules.
-- Tenant/workspace/store scoped queries must always filter the required scope.
-- Backend services enforce authorization at inbound boundaries and delegate IAM
-  evaluation through backend channels, not frontend probes.
-- Backend services follow `docs/00-governance/twelve-factor.md` — config
-  from environment, stateless processes, logs to stdout, graceful shutdown
-  via `fx.Lifecycle`.
+- Rules are in `internal/podzone/domain`, without storage, HTTP or metap.
+- `entities` declares records, `guard` refuses plain changes that break a rule, and actions write what belongs together in
+  one transaction.
+- Every record of a store goes through `entities.StoreRecord`, and `roles` says who may do what with it.
+- metap authorizes each request. A rule about a store needs a test that another store cannot break it.
+- The service follows [twelve-factor](./twelve-factor.md).
 
 ## Frontend Rules
 
-Use this dependency direction:
-
-```text
-Page -> ViewModel -> API Client -> Contract Types
-```
-
-- Page composes layout.
-- Components render state and invoke callbacks only.
-- ViewModel owns state, remote reads, mutations, loading, errors, and actions.
-- API client only calls documented contracts.
-- No direct fetch in UI components.
-- Collections need loading, empty, error, search, filter, sort, pagination, and
-  stable current page behavior.
-- Permission UX must display missing permission details when backend returns
-  them.
+- A page of `web/` puts parts of `platform-ui` together. A missing general part goes into `platform-ui` or `design-system`.
+- Calls go through `apiFetch` or the hooks of `platform-ui`, to documented routes only.
+- `editor/src/core` has no React, and `editor/src/state` neither.
+- A list shows loading, empty, error, search, filters and pages.
+- A check of permissions in the browser is a help for the person, never a protection.
 
 ## Database Rules
 
-- Schema changes must use migrations.
-- Do not edit applied migrations unless explicitly approved for local-only reset.
-- Every business table/collection must have an owner.
-- Tenant-scoped business data must include tenant/workspace/store scope.
-- Unique indexes must include scope unless globally unique by design.
-- Soft delete must be reflected in unique constraints.
-- IDs should be application-generated when domain identity is required; do not
-  depend on database identity for aggregate identity unless documented.
+- Migrations are written by `go run ./cmd/podzone migrate generate <name>` and reviewed. A merged one never changes.
+- Each workspace has a database of its own. A record of a store has its `storeId`, and unique fields are unique in the
+  store.
 
 ## Agent Task Rule
 

@@ -1,5 +1,8 @@
 # SRS-IAM-005 IAM Decision API Scoped To Dynamic-Policy Consumers
 
+> Not needed on metap since 2026-12-24, see the [traceability matrix](../traceability-matrix.md). The text below is about the first
+> services.
+
 Parent: [Podzone SRS](../podzone-srs.md) · [Traceability Matrix](../traceability-matrix.md)
 
 The system shall route a service's authorization check through IAM's
@@ -39,5 +42,5 @@ must ship with the test coverage in PZEP-0003's Test Plan before merging.
 
 Linked docs:
 
-- `../../03-architecture-detail-design/11-iam-platform.md`
+- [11-iam-platform.md](https://github.com/tuannm99/podzone/blob/0ef487f/docs/03-architecture-detail-design/11-iam-platform.md)
 - `../../08-adr/ADR-0004-backoffice-static-rbac-not-iam-decision-api.md`

@@ -250,6 +250,14 @@ This brought four more pull requests:
   services are gone, and so are their queues, their gRPC and their clean-up programs.
 - An order line names the approved revision, so the printer gets the file that somebody approved.
 
+## Step E
+
+- `deployments/edge` serves the pages in place of APISIX, and `deployments/kubernetes/staging/metap` has the manifests. They
+  were tried with Docker, not on a cluster.
+- The old services, both old web apps, the shared packages but `pkg/testkit`, their contracts, containers, manifests and
+  docs are removed. [STATUS_CURRENT](../STATUS_CURRENT.md#not-carried-over) lists what the new service does not have.
+- Docker dev has PostgreSQL, S3, a mail catcher and our programs.
+
 ## Risks
 
 - metap has no product yet with a database for each tenant. We find its gaps first, as in step 1.

@@ -16,7 +16,7 @@ fulfillment.
 - Production starts only with a partner and without an active issue. Shipping needs a
   carrier.
 - A change to a fulfillment order that someone else changed in between is refused.
-- Only people who can update the store see the buyer's address, email and phone.
+- Only store managers and operators see the buyer's address, email and phone.
 
 Linked docs:
 

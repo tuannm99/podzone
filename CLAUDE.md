@@ -1,198 +1,54 @@
 # CLAUDE.md
 
-## Repository Guidelines
-When working in this repository, Do not use any plugins, including superpower.
+When working in this repository, do not use any plugins, including superpower.
 
-## Source Of Truth
-
-Start from the numbered docs. Do not use old paths such as `docs/srs`,
-`docs/process`, `docs/architecture`, `docs/refactor`, or `docs/requirements`.
-
-Read in this order:
+## Read first
 
 1. `docs/00-governance/agent-working-rule.md`
-2. `agent/SKILL.md`
-3. `docs/README.md`
-4. `docs/00-project-vision/README.md`
-5. `docs/01-srs/podzone-srs.md`
-6. `docs/01-srs/traceability-matrix.md`
-7. `docs/02-architecture-overall/README.md`
-8. `docs/03-architecture-detail-design/README.md`
-9. `docs/04-sprints/sprint-00-foundation.md`
-10. `docs/05-process/sdlc-operating-model.md`
-11. `docs/06-recovery/recovery-plan.md`
+2. `docs/02-architecture-overall/README.md`
+3. `docs/03-architecture-detail-design/services/podzone/README.md`: records, roles, actions, jobs
+4. For `web/` and `editor/`: their `README.md`
+5. The CLAUDE.md of [metap](https://github.com/metap-org/metap) before a change there
 
-Area-specific docs:
+`docs/README.md` lists the rest. ADRs, PZEPs, sprints and problems are history: they describe the code of their time.
 
-- Web app (`web/`, React on metap's `platform-ui`, the only one for new work): `web/README.md`, decided in
-  `docs/08-adr/ADR-0011-web-app-react-on-platform-ui.md`. Where this file calls `frontend-v2/` the active app, ADR-0011
-  wins.
-- Design editor (`editor/`, React, a project of its own next to `web/`): `editor/README.md`.
-- Frontend (`frontend-v2/`, Angular, frozen): `agent/ANGULAR_STYLE_GUIDE.md`
-- Frontend (`frontend/`, SolidJS, frozen — reference only, no new work):
-  `agent/SOLID_STYLE_GUIDE.md`
-- Frontend framework decision: `docs/08-adr/ADR-0007-frontend-v2-sole-active-app-frontend-frozen.md`
-  (supersedes `docs/08-adr/ADR-0005-frontend-framework-angular-replaces-solidjs.md`)
-- Frontend-v2 collection pattern: `docs/08-adr/ADR-0008-frontend-v2-declarative-collection-field-spec.md`
-- Backend service rules: `docs/00-governance/twelve-factor.md`
-- Onboarding placement: `internal/onboarding/README.md`
-- IAM: `docs/03-architecture-detail-design/11-iam-platform.md`
-- DDD/Clean Architecture: `docs/03-architecture-detail-design/03-ddd-clean-architecture.md`
-- FE refactor audit: `docs/03-architecture-detail-design/13-frontend-solid-audit.md`
-- Design system: `docs/03-architecture-detail-design/15-design-system.md`
+## Agent rules
 
-## Current Recovery Target
+- Do not start coding from broad requirements. Use a PZEP, a sprint slice or an agent task that links to requirements,
+  contracts, acceptance criteria and verification. If something required is missing, stop and report it.
+- Keep changes scoped to the requested slice. Do not refactor unrelated code.
+- Do not add services, packages, tables or dependencies without a requirement or an architecture decision.
+- Do not invent fields, routes or error codes outside of the documented contract. Change the docs with the contract.
+- Do not bypass the separation of workspaces and stores or a permission check. A check in the browser is no security
+  boundary.
+- Something general that is missing belongs in metap, `tenant-manager`, `platform-ui` or `design-system`, not in a package
+  or component here.
 
-The first flow to stabilize is:
+## Code
 
-```text
-sign in
-  -> choose workspace
-  -> request or select store
-  -> onboarding placement resolves
-  -> open store-scoped Backoffice
-  -> call one protected business API
-```
+- `entities` declares the records. metap makes tables, REST routes, checks and history from them. Run
+  `go run ./cmd/podzone migrate generate <name>` after a change, read the SQL, and never edit a migration that was merged.
+- A record of a store goes through `entities.StoreRecord`, and `roles` needs a line for it. A test fails without one.
+- `domain/...` has the rules without storage, HTTP or metap. `guard` refuses plain changes that break a rule. An action in
+  `ordering` or `media` reads, applies the rules and writes in one transaction.
+- Work that takes long is a job in the queue of metap. It can run twice, so it must bear that.
+- The document of a design is read by `internal/podzone/domain/design` and by `editor/src/core`. Change both.
+- A page of `web/` puts parts of `platform-ui` together. `editor/src/core` has no React.
 
-Do not expand feature breadth until this backbone works in Docker dev without
-manual database or KV edits.
-
-## Agent Rules
-
-- Do not start coding from broad requirements. Use a sprint slice or agent task
-  that links to SRS, architecture, contracts, acceptance criteria, and
-  verification.
-- If a task is missing required docs, allowed scope, forbidden changes, or
-  validation commands, stop and report the gap instead of coding.
-- Keep changes scoped to the requested slice. Do not modify files outside
-  scope or refactor unrelated code.
-- Do not add services, packages, tables, or dependencies without an explicit
-  requirement or architecture decision.
-- Do not invent API DTOs, response fields, or error codes outside the
-  documented contract.
-- Do not change public contracts without updating the matching docs.
-- Do not change DB schema without a DB spec.
-- Do not move code into `pkg` unless it is genuinely shared and stable.
-- Do not put business logic in handlers/controllers or in frontend
-  components — see Architecture Summary and Frontend Summary below.
-- Do not bypass tenant isolation or permission checks. Do not use frontend
-  permission checks as security boundaries. Backend services must enforce
-  authorization at inbound boundaries.
-
-## Required Handoff
-
-After implementation, report:
-
-- summary of behavior changed;
-- changed files;
-- tests/validation run;
-- skipped checks with reason;
-- risks or follow-up.
-
-If required documentation is missing, stop and report what is missing
-instead of coding.
-
-## Backend Commands
-
-Prefer scoped checks first:
+## Commands
 
 ```bash
-go test ./internal/<service>/...
-go test ./pkg/...
-GOCACHE=/tmp/podzone-gocache GOLANGCI_LINT_CACHE=/tmp/podzone-golangci-cache go tool golangci-lint run --timeout=5m ./internal/<service>/...
+go test ./internal/podzone/...     # needs Docker
+make test lint fmt
+go run ./cmd/podzone migrate generate --check
+make dev                           # the whole stack; then `make dev-check` in another terminal
+cd web && pnpm format:check && pnpm lint && pnpm test && pnpm build      # the same in editor/
 ```
 
-Common full checks:
+CI does not run tests. Run them before a push. The user runs the Docker stack and dev servers: do not start another one
+unless asked.
 
-```bash
-make test
-make coverage
-make lint
-make fmt
-make mocks-gen
-make proto
-make gql-backoffice
-```
+## Handoff
 
-Use tools pinned in `go.mod` through `go tool`.
-
-## Frontend Commands
-
-For `frontend-v2/` (Angular, the sole active app), read
-`agent/ANGULAR_STYLE_GUIDE.md` first. New feature work needs its own
-accepted PZEP per the usual rule (no PZEP, no cross-component
-implementation) — see `docs/08-adr/ADR-0007-frontend-v2-sole-active-app-frontend-frozen.md`
-for why this is now the only frontend under active development.
-
-Run before finishing frontend work:
-
-```bash
-cd frontend-v2
-npm run format
-npm run format:check
-npm run build
-npm run test
-```
-
-Do not start another dev server (`ng serve`/`npm start`) unless explicitly
-asked. The user normally runs Docker hot reload.
-
-`frontend/` (SolidJS) is frozen: no new features, no routine maintenance.
-It stays in the repo only as a reference for porting existing behavior and
-visual language into `frontend-v2` — do not run its dev server or extend
-it. If you need to read it, `agent/SOLID_STYLE_GUIDE.md` still describes
-its conventions.
-
-## Architecture Summary
-
-- `controller/`: inbound adapters only. Parse request, call one usecase, map
-  response, translate errors.
-- `domain/<context>/`: aggregates, value objects, domain errors, events,
-  input/output ports, interactors.
-- `infrastructure/`: repository implementations, messaging runtime adapters,
-  external clients.
-- Cross-service calls go through gRPC adapters or Kafka events, never direct
-  domain/interactor imports.
-- Messaging runtime lives in `pkg/pdkafka` and `pkg/messaging`; service-specific
-  event handlers live under `internal/<service>/controller/eventhandler`.
-
-## Frontend Summary — `frontend-v2/` (Angular, the sole active app)
-
-- Route components are thin composition roots.
-- One feature `@Injectable()` service owns remote reads (`resource`/
-  `rxResource`), mutations, loading, error, and actions.
-- Components render `input()`s/`output()`s and invoke actions; they do not
-  inject `HttpClient` directly.
-- Collections require search/filter/sort/loading/error/empty/pagination
-  states, and declare their queryable fields as a typed
-  `CollectionFieldSpec<T>` rather than inline filter/sort arrays — see
-  `docs/08-adr/ADR-0008-frontend-v2-declarative-collection-field-spec.md`.
-- Internal navigation uses `routerLink`/`Router.navigate()`, not
-  `window.location.href`.
-
-## Frontend Summary — `frontend/` (SolidJS, frozen — reference only)
-
-Kept for reading existing behavior/visual language while porting into
-`frontend-v2`. Do not build new features here.
-
-- Route pages are thin composition roots.
-- `createXViewModel` owns remote reads, mutations, loading, error, and actions.
-- Panels render state and invoke actions; they do not call services directly.
-- Remote reads use `createResource` or the shared pagination resource.
-- Collections require search/filter/sort/loading/error/empty/pagination states.
-- Internal navigation uses router/Link primitives, not `window.location.href`.
-
-## Docs Updates
-
-When behavior, architecture, contracts, or recovery scope changes, update the
-matching numbered docs:
-
-- Governance/agent rules: `docs/00-governance`
-- Product/BA: `docs/00-project-vision`
-- Requirements/traceability: `docs/01-srs`
-- Overall architecture/C4: `docs/02-architecture-overall`
-- Detail design/contracts: `docs/03-architecture-detail-design`
-- Sprint slices: `docs/04-sprints`
-- Process/templates: `docs/05-process`
-- Recovery/inventory: `docs/06-recovery`
-- Problem evidence: `docs/07-problems`
+Report what changed in behavior, the changed files, the checks that ran, those that did not with the reason, and risks.
+When behavior, contracts or architecture change, update the numbered docs in the same pull request.

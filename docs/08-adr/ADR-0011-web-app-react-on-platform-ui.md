@@ -16,7 +16,7 @@ are React. The active app, `frontend-v2`, is Angular and talks to services that 
 ## Decision
 
 - New web work goes into `web/`: React, Vite, TypeScript, pnpm, on `@metap/platform-ui`.
-- `frontend-v2/` is frozen, like `frontend/`. Both stay as a reference and are deleted in step E.
+- `frontend-v2/` is frozen, like `frontend/`. Both stay as a reference until step E, which deleted them.
 - `web/` holds what is about Podzone: pages, texts, the menu, screens that metadata cannot describe. What any product on
   metap could use goes into `platform-ui` or `design-system`.
 - The design editor is another React project, `editor/`, with a build of its own (step D).

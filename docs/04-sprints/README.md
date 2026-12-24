@@ -35,7 +35,7 @@ Sprint 0 maps to:
 - [SRS baseline](../01-srs/podzone-srs.md)
 - [Recovery plan](../06-recovery/recovery-plan.md)
 - [Backbone flow refactor](../06-recovery/backbone-flow-refactor.md)
-- [C4 architecture](../02-architecture-overall/01-c4.md)
+- [C4 architecture](https://github.com/tuannm99/podzone/blob/0ef487f/docs/02-architecture-overall/01-c4.md)
 
 ## Night Work
 

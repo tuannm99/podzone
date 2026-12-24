@@ -40,7 +40,7 @@ spec:
       containers:
         - name: postgres
           image: postgres:15
-          # On the new stack each workspace has a database, and each service keeps a pool for it while somebody works.
+          # Each workspace has a database, and each service keeps a pool for it while somebody works.
           args: ['postgres', '-c', 'max_connections=300']
           ports:
             - containerPort: 5432
