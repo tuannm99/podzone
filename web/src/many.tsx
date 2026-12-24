@@ -1,12 +1,10 @@
 import { useAsyncAction, useInvalidateRecords, useNavigationAdapter } from "@metap/platform-ui";
 import { SectionCard } from "@metap/ui";
 import { useState } from "react";
-import { reasonOf } from "../reason";
-import { useText } from "../useText";
+import { reasonOf } from "./reason";
+import { useText } from "./useText";
 
 /** One change for each of many records, and a list of how they ended. */
-
-const WORK = "pod.fulfillments";
 
 export const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -46,7 +44,7 @@ export function useMany() {
 }
 
 /** What happened to each of many. Those that were refused come first. */
-export function Results({ results }: { results: Result[] }) {
+export function Results({ entity, results }: { entity: string; results: Result[] }) {
   const text = useText();
   const nav = useNavigationAdapter();
   if (results.length === 0) return null;
@@ -57,7 +55,7 @@ export function Results({ results }: { results: Result[] }) {
         {[...failed, ...results.filter((one) => !one.failed)].map((one) => (
           <li key={one.id} className="flex items-center justify-between gap-4 py-2">
             {ID.test(one.id) ? (
-              <nav.Link to={nav.toRecordDetail(WORK, one.id)} className="hover:underline">
+              <nav.Link to={nav.toRecordDetail(entity, one.id)} className="hover:underline">
                 {one.name}
               </nav.Link>
             ) : (

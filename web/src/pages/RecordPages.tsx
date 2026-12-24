@@ -14,6 +14,7 @@ import { ProductDesign } from "../designs/ProductDesign";
 import { FulfillmentPage } from "../orders/FulfillmentPage";
 import { OrderPage } from "../orders/OrderPage";
 import { PlaceOrderPage } from "../orders/PlaceOrderPage";
+import { VariantTable } from "../products/VariantTable";
 import { useText } from "../useText";
 
 /** The screens that platform-ui makes from the metadata of an entity, and those of our own. */
@@ -72,7 +73,10 @@ export function RecordPage() {
   if (Page) return <Page key={id} id={id} />;
   const extraTabs =
     entity === "pod.products"
-      ? [{ key: "design", label: text("design"), content: <ProductDesign product={id} /> }]
+      ? [
+          { key: "prices", label: text("prices"), content: <VariantTable product={id} /> },
+          { key: "design", label: text("design"), content: <ProductDesign product={id} /> },
+        ]
       : undefined;
   return <RecordWorkspace key={id} entityName={entity} id={id} extraTabs={extraTabs} />;
 }

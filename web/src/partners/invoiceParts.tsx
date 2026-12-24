@@ -3,7 +3,7 @@ import { SectionCard } from "@metap/ui";
 import { formatMoney } from "../orders/money";
 import { Value } from "../orders/parts";
 import { useText } from "../useText";
-import { nameOf } from "./many";
+import { nameOf } from "../many";
 import { WORK, type Work } from "./steps";
 import { costsOf, sumOf, type Asked, type Matched } from "./settling";
 
