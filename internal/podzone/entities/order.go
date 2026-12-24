@@ -173,6 +173,9 @@ func FulfillmentEntity() metadata.EntityDefinition {
 			short("assignee", "Assigned to", 200).Search(),
 			date("shipBy", "Ship by").Sort(),
 			date("resolveIssueBy", "Resolve the issue by"),
+			// Counted once, when the work leaves the partner. daysLate is empty for work that was in time.
+			metadata.NewField("daysToShip", "Days until shipped", metadata.KindNumber),
+			metadata.NewField("daysLate", "Days late", metadata.KindNumber),
 
 			metadata.EnumField("currency", "Currency", money.Currencies()...).Require(),
 			amount("total", "Paid by the buyer").Require(),

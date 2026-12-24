@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/metap-org/metap/pkg/action"
@@ -346,6 +347,9 @@ func TestTheWorkOnAnOrder(t *testing.T) {
 	}
 
 	require.Equal(t, "in_production in_production", act(tee, entities.ActionAdvance, nil))
+	due, err := time.Parse(time.RFC3339, s.Get(entities.Fulfillments, tee)["shipBy"].(string))
+	require.NoError(t, err)
+	require.WithinDuration(t, time.Now().Add(3*24*time.Hour), due, time.Minute, "the partner promises 3 days")
 	act(tee, entities.ActionPlan, object{"assignee": " Kim ", "shipBy": "2026-12-30T00:00:00Z"})
 	require.Equal(t, "Kim", s.Get(entities.Fulfillments, tee)["assignee"])
 	refuse(400, "", tee, entities.ActionPlan, object{"shipBy": "tomorrow"})
@@ -366,6 +370,8 @@ func TestTheWorkOnAnOrder(t *testing.T) {
 		"trackingUrl": "https://dhl.example/T1",
 	}))
 	require.NotNil(t, s.Get(entities.Fulfillments, tee)["shippedAt"])
+	require.EqualValues(t, 0, s.Get(entities.Fulfillments, tee)["daysToShip"])
+	require.Nil(t, s.Get(entities.Fulfillments, tee)["daysLate"])
 	require.Equal(t, "shipped partially_shipped", act(tee, entities.ActionShip, object{
 		"shipmentStatus": "delivered", "carrier": "DHL",
 	}))
@@ -383,8 +389,10 @@ func TestTheWorkOnAnOrder(t *testing.T) {
 	// Paid once, also when two old pages ask for it.
 	pay := object{"fulfillmentCost": "8", "shippingCost": "3", "settlementStatus": "paid", "from": "reconciled"}
 	act(tee, entities.ActionSettle, pay)
-	_, err := s.Run(operator, entities.Fulfillments, entities.ActionSettle, tee, pay)
+	_, err = s.Run(operator, entities.Fulfillments, entities.ActionSettle, tee, pay)
 	require.ErrorContains(t, err, "The settlement is paid now.")
+
+	act(poster, entities.ActionPlan, object{"shipBy": "2020-01-01T00:00:00Z"})
 
 	// Two people at once: the order has the status of both changes.
 	var wait sync.WaitGroup
@@ -396,4 +404,5 @@ func TestTheWorkOnAnOrder(t *testing.T) {
 	require.NoError(t, failures[0])
 	require.NoError(t, failures[1])
 	require.Equal(t, "shipped", s.Get(entities.Orders, id)["status"])
+	require.Greater(t, s.Get(entities.Fulfillments, poster)["daysLate"], 2000.0)
 }

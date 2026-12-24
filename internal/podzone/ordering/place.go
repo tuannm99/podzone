@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/metap-org/metap/pkg/action"
@@ -214,9 +215,14 @@ func createPart(
 	for _, index := range part.Lines {
 		lines = append(lines, placed.Lines[index])
 	}
+	var due *time.Time
+	if part.Partner != nil {
+		due = orders.DueBy(now(), part.Partner.SLADays)
+	}
 	fulfillment, err := a.Records.Create(ctx, entities.Fulfillments, records.Object(fulfillmentData{
 		StoreID: order.StoreID, OrderID: orderID, Title: orders.SummarizeTitle(lines),
 		CustomerName: order.CustomerName, Country: order.Country, Pieces: pieces(lines), Currency: order.Currency,
+		ShipBy: due,
 	}.with(work)), a.RC, nil)
 	if err != nil {
 		return err

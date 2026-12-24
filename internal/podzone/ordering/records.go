@@ -152,6 +152,8 @@ type fulfillmentData struct {
 	Assignee       optional   `json:"assignee"`
 	ShipBy         *time.Time `json:"shipBy"`
 	ResolveIssueBy *time.Time `json:"resolveIssueBy"`
+	DaysToShip     *float64   `json:"daysToShip"`
+	DaysLate       *float64   `json:"daysLate"`
 
 	Currency        string `json:"currency"`
 	Total           amount `json:"total"`
