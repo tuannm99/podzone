@@ -126,11 +126,8 @@ The first measurement was 146 to 162 a second, with 58 statements each. A worker
 - Taking a job from the queue costs by the workspaces that wait, and not by the jobs. Before, one claim read all waiting jobs,
   and with the statistics of Postgres from before a peak it took 0.3 s with 2,000 of them.
 
-What would help next:
-
-1. A peak waits for the workers. At 85 orders a second for each, 500 a second need 6 or more, or a peak that is worked off
-   later. Buyers see "we make your order" until then.
-2. Orders and images share the slots of the worker. A worker that only places orders would keep them apart.
+Next: [PZEP-0054](./PZEP-0054-worker-for-orders.md) gives orders a worker of their own, and shows that the CPU of Postgres is
+the limit now.
 
 ## Acceptance
 

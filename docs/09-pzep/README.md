@@ -72,6 +72,7 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0051](./PZEP-0051-cells.md) | Workspaces on several Postgres servers | Implemented | 2026-12-24 |
 | [PZEP-0053](./PZEP-0053-checkout.md) | Buyers order and pay, with a mock payment | Implemented. 500 orders/s not shown | 2026-12-24 |
 | [PZEP-0052](./PZEP-0052-kubernetes-for-several-nodes.md) | Kubernetes on several nodes, own or in a cloud | Written, not tried on a cluster | 2026-12-24 |
+| [PZEP-0054](./PZEP-0054-worker-for-orders.md) | A worker for orders | Implemented | 2026-12-24 |
 
 ## Links Back To Delivery
 
