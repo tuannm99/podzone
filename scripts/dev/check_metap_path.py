@@ -374,7 +374,8 @@ check("B cannot see them", act(revision, "images", who=token_b)[0] in (403, 404)
 check("approve it", act(revision, "approve")[0] == 200)
 status, got = act(ORDERS, "place", {**order, "requestId": uuid.uuid4().hex})
 need("order it again", status == 200, (status, got))
-status, got = call("GET", "/api/pod.order_lines?orderId=" + got["data"]["id"], token=token)
+printed_order = got["data"]["id"]
+status, got = call("GET", "/api/pod.order_lines?orderId=" + printed_order, token=token)
 printed = got["data"][0]["data"].get("revisionId") if status == 200 else got
 check("the order prints the design", printed == revision.rsplit("/", 1)[1], printed)
 
@@ -391,6 +392,16 @@ check("with the shirt and a photo", shirt["id"] in shown and any(one["photo"] fo
 status, got = call("GET", shop + "/products/" + shirt["id"], **guest)
 check("a product has no cost and no SKU", status == 200 and set(got["data"]["variants"][0]) == {"color", "size", "price"}, got)
 check("the other workspace has no such shop", call("GET", shop, token=token_b)[0] == 404)
+
+share = ORDERS + "/" + printed_order
+status, got = act(share, "share", {"open": True})
+need("make a link for the buyer", status == 200 and len(got["data"]["shareKey"] or "") == 40, (status, got))
+page = "/public/orders/" + got["data"]["shareKey"]
+status, got = call("GET", page, **guest)
+check("the buyer follows the order", status == 200 and got["data"]["parcels"][0]["lines"], (status, got))
+check("not in the other workspace", call("GET", page, token=token_b)[0] == 404)
+check("B cannot make a link", act(share, "share", {"open": True}, token_b)[0] in (403, 404))
+check("close it", act(share, "share", {"open": False})[0] == 200 and call("GET", page, **guest)[0] == 404)
 
 check("sign out", call("POST", "/auth/logout", token=token_a)[0] == 204)
 check("the token no longer works", call("GET", STORES, token=token_a)[0] == 401)

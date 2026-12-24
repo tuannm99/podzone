@@ -1,11 +1,11 @@
-import { ApiError, ApiErrorMessage, apiFetch, useLocale } from "@metap/platform-ui";
+import { useLocale } from "@metap/platform-ui";
 import { Button, EmptyState, Input } from "@metap/ui";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Loading } from "../Loading";
 import { formatMoney } from "../orders/money";
 import { useText } from "../useText";
+import { Closed, Frame, usePublic, useTitle } from "./public";
 import { distinct, inOrder, photosOf, pricesOf, type ShopPhoto, type ShopVariant } from "./choice";
 
 /** The pages that everybody can open, without an account: the products of a store. */
@@ -32,25 +32,6 @@ type Product = {
   photos: ShopPhoto[];
 };
 
-/** The links to the photos end after an hour. */
-const FRESH = 50 * 60_000;
-
-function usePublic<T>(path: string) {
-  return useQuery({
-    queryKey: ["public", path],
-    queryFn: async () => (await apiFetch<{ data: T }>(`/public/shops/${path}`)).data,
-    staleTime: FRESH,
-    refetchInterval: FRESH,
-    placeholderData: keepPreviousData,
-  });
-}
-
-function useTitle(title: string | undefined) {
-  useEffect(() => {
-    if (title) document.title = title;
-  }, [title]);
-}
-
 export function ShopPage() {
   const text = useText();
   const { locale } = useLocale();
@@ -60,10 +41,10 @@ export function ShopPage() {
   const page = params.get("page") ?? "1";
   const [typed, setTyped] = useState(search);
   const { data, error } = usePublic<Shop>(
-    `${encodeURIComponent(shop)}?${new URLSearchParams({ page, search })}`,
+    `/shops/${encodeURIComponent(shop)}?${new URLSearchParams({ page, search })}`,
   );
   useTitle(data?.name);
-  if (error) return <Closed error={error} />;
+  if (error) return <Closed error={error} unknown={text("noShop")} />;
   if (!data) return <Loading />;
 
   const go = (to: number) => {
@@ -139,10 +120,10 @@ export function ShopProductPage() {
   const [chosen, setChosen] = useState<string>();
   const [shown, setShown] = useState(0);
   const { data: product, error } = usePublic<Product>(
-    `${encodeURIComponent(shop)}/products/${encodeURIComponent(id)}`,
+    `/shops/${encodeURIComponent(shop)}/products/${encodeURIComponent(id)}`,
   );
   useTitle(product?.title);
-  if (error) return <Closed error={error} />;
+  if (error) return <Closed error={error} unknown={text("noShop")} />;
   if (!product) return <Loading />;
 
   const colors = distinct(product.variants.map((one) => one.color));
@@ -230,14 +211,6 @@ export function ShopProductPage() {
   );
 }
 
-function Frame({ children }: { children: ReactNode }) {
-  return (
-    <main className="mx-auto flex min-h-screen max-w-6xl flex-col gap-8 px-4 py-10">
-      {children}
-    </main>
-  );
-}
-
 function Photo(props: { photo: ShopPhoto | null | undefined; title: string; small?: boolean }) {
   const text = useText();
   return props.photo ? (
@@ -268,18 +241,5 @@ function Picture({ photo, alt, className, small }: PictureProps) {
       className={className}
       onError={() => small && setMissing(photo.smallUrl)}
     />
-  );
-}
-
-function Closed({ error }: { error: unknown }) {
-  const text = useText();
-  return (
-    <Frame>
-      {error instanceof ApiError && error.status === 404 ? (
-        <EmptyState title={text("noShop")} />
-      ) : (
-        <ApiErrorMessage error={error} />
-      )}
-    </Frame>
   );
 }

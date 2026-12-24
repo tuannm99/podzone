@@ -1,0 +1,150 @@
+package showcase
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"regexp"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/metap-org/metap/pkg/action"
+	"github.com/metap-org/metap/pkg/permission"
+	"github.com/metap-org/metap/pkg/tenancy/tenantctx"
+	"github.com/metap-org/metap/pkg/web"
+
+	"github.com/tuannm99/podzone/internal/podzone/domain/orders"
+	"github.com/tuannm99/podzone/internal/podzone/entities"
+	"github.com/tuannm99/podzone/internal/podzone/records"
+)
+
+// States of a parcel, in the words of a buyer. What went wrong with a partner is not for them.
+const (
+	parcelPreparing = "preparing"
+	parcelMaking    = "making"
+	parcelSent      = "sent"
+	parcelDelivered = "delivered"
+	parcelCancelled = "cancelled"
+)
+
+// orderOutput has no name, address or price: a link can end up with other people.
+type orderOutput struct {
+	Store     string         `json:"store"`
+	Reference string         `json:"reference"`
+	OrderedAt time.Time      `json:"orderedAt"`
+	Parcels   []parcelOutput `json:"parcels"`
+}
+
+type parcelOutput struct {
+	Status         string       `json:"status"`
+	Carrier        string       `json:"carrier"`
+	TrackingNumber string       `json:"trackingNumber"`
+	TrackingURL    string       `json:"trackingUrl"`
+	SentAt         *time.Time   `json:"sentAt"`
+	DeliveredAt    *time.Time   `json:"deliveredAt"`
+	Lines          []lineOutput `json:"lines"`
+}
+
+type lineOutput struct {
+	Title    string `json:"title"`
+	Color    string `json:"color"`
+	Size     string `json:"size"`
+	Quantity int    `json:"quantity"`
+}
+
+type orderData struct {
+	StoreID   uuid.UUID `json:"storeId"`
+	Reference string    `json:"reference"`
+}
+
+type partData struct {
+	Status         string     `json:"status"`
+	ShipmentStatus string     `json:"shipmentStatus"`
+	Carrier        string     `json:"carrier"`
+	TrackingNumber string     `json:"trackingNumber"`
+	TrackingURL    string     `json:"trackingUrl"`
+	ShippedAt      *time.Time `json:"shippedAt"`
+	DeliveredAt    *time.Time `json:"deliveredAt"`
+}
+
+type orderedLine struct {
+	FulfillmentID uuid.UUID `json:"fulfillmentId"`
+	lineOutput
+}
+
+var shareKey = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+// ServeOrder answers with what the buyer of an order may know.
+func (s *Service) ServeOrder(w http.ResponseWriter, r *http.Request) {
+	out, err := s.orderPage(r.Context(), r.PathValue("key"))
+	// The address of the page is a secret, and what it shows changes.
+	w.Header().Set("Cache-Control", "no-store")
+	web.Respond(w, http.StatusOK, out, err)
+}
+
+func (s *Service) orderPage(ctx context.Context, key string) (orderOutput, error) {
+	unknown := action.NotFound("There is no such order.")
+	tenant := tenantctx.From(ctx)
+	if tenant == uuid.Nil || !shareKey.MatchString(key) {
+		return orderOutput{}, unknown
+	}
+	rc := &permission.RequestContext{TenantID: tenant.String()}
+	found, err := records.Where[orderData](ctx, s.Records, rc, entities.Orders,
+		fmt.Sprintf("%s = %q", entities.ShareKey, key))
+	if err != nil {
+		return orderOutput{}, err
+	}
+	if len(found) == 0 {
+		return orderOutput{}, unknown
+	}
+	order := found[0]
+	store, err := records.One[storeData](ctx, s.Records, rc, entities.Stores, order.Data.StoreID)
+	if err != nil {
+		return orderOutput{}, err
+	}
+	ofOrder := [2]string{entities.OrderField, order.ID.String()}
+	parts, err := records.All[partData](ctx, s.Records, rc, entities.Fulfillments, "", ofOrder)
+	if err != nil {
+		return orderOutput{}, err
+	}
+	lines, err := records.All[orderedLine](ctx, s.Records, rc, entities.OrderLines, "position", ofOrder)
+	if err != nil {
+		return orderOutput{}, err
+	}
+	out := orderOutput{
+		Store: store.Data.Name, Reference: order.Data.Reference, OrderedAt: order.CreatedAt,
+		Parcels: make([]parcelOutput, 0, len(parts)),
+	}
+	for _, part := range parts {
+		parcel := parcel(part.Data)
+		for _, line := range lines {
+			if line.Data.FulfillmentID == part.ID {
+				parcel.Lines = append(parcel.Lines, line.Data.lineOutput)
+			}
+		}
+		out.Parcels = append(out.Parcels, parcel)
+	}
+	return out, nil
+}
+
+func parcel(part partData) parcelOutput {
+	out := parcelOutput{Status: parcelPreparing, Lines: []lineOutput{}}
+	switch {
+	case part.Status == orders.StatusCancelled:
+		out.Status = parcelCancelled
+		return out
+	case part.ShipmentStatus == orders.ShipmentDelivered:
+		out.Status = parcelDelivered
+	case part.ShippedAt != nil:
+		out.Status = parcelSent
+	case part.Status == orders.StatusInProduction:
+		out.Status = parcelMaking
+		return out
+	default:
+		return out
+	}
+	// A number that a partner made before the parcel left leads nowhere yet.
+	out.Carrier, out.TrackingNumber, out.TrackingURL = part.Carrier, part.TrackingNumber, part.TrackingURL
+	out.SentAt, out.DeliveredAt = part.ShippedAt, part.DeliveredAt
+	return out
+}

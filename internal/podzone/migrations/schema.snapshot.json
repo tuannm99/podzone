@@ -1611,6 +1611,14 @@
             "Backfilled": true
           }
         },
+        "shareKey": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
         "shippingCharged": {
           "SQLType": "numeric(18,4)",
           "Nullable": true,
@@ -1695,6 +1703,13 @@
       "Indexes": {
         "idx_pod_orders_customerName": {
           "Expression": "\"customerName\"",
+          "Unique": false,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": ""
+        },
+        "idx_pod_orders_shareKey": {
+          "Expression": "\"shareKey\"",
           "Unique": false,
           "Using": "",
           "Valid": true,

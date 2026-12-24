@@ -1,5 +1,5 @@
-// Package showcase shows the products of a store to everybody, without a login. It only reads. A store has
-// such a page while it is active and has an address.
+// Package showcase has the pages for people without an account. It only reads. A store shows its products
+// while it is active and has an address, and an order shows its way to the buyer who has the link.
 package showcase
 
 import (
@@ -51,6 +51,7 @@ func (s *Service) Mount(r *web.Router, state *web.State) {
 	public := web.Public(r, state)
 	public.Get("/public/shops/{shop}", s.ServeShop)
 	public.Get("/public/shops/{shop}/products/{id}", s.ServeProduct)
+	public.Get("/public/orders/{key}", s.ServeOrder)
 }
 
 type shopOutput struct {
