@@ -20,12 +20,13 @@ require (
 require (
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.11.0
-	github.com/metap-org/metap v1.2.1-0.20261224035245-8fdac2936fbe
+	github.com/metap-org/metap v1.2.1-0.20261224055208-174d07ebdce4
 	github.com/metap-org/tenant-manager v0.0.0-20261223190006-630e30c8205b
 	github.com/moby/moby/api v1.56.1
 	github.com/stretchr/testify v1.12.1
 	github.com/testcontainers/testcontainers-go v0.45.0
 	golang.org/x/image v0.49.0
+	golang.org/x/sync v0.25.0
 )
 
 require (
@@ -349,7 +350,6 @@ require (
 	golang.org/x/exp v0.0.0-20260212183809-81e46e3db34a // indirect
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/net v0.64.0 // indirect
-	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/tools v0.53.0 // indirect

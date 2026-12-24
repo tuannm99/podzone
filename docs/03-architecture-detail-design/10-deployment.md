@@ -9,6 +9,45 @@ Parent index: [03 Architecture Detail Design](./README.md). The programs are des
 `podzone` twice, and Caddy on port 8090, which sends requests to the two services by path. Vite serves `web/` and `editor/` outside of Docker.
 Ports, databases and keys are for this computer only.
 
+### Load
+
+`make load` puts load on the running dev and prints how it did. `cmd/podzone-load` signs up 16 workspaces the first time and
+uses them again later. It reads one order, lists orders, places orders and opens the public page of a store, 8 seconds each.
+
+```bash
+make load                              # 32 callers
+make load LOAD="-callers 96 -only place"
+docker compose -f deployments/docker/metap.yml up -d --scale podzone=3 podzone      # then it asks all three
+```
+
+| Column | Meaning |
+|---|---|
+| `before` | requests/s of the last run, if that had the same settings |
+| `SQL each` | statements through PgBouncer for a request, with what follows from it, such as the audit trail |
+| `wait ms each` | how long a request waited in podzone for a connection |
+| `connections` | the most that Postgres had for databases of workspaces |
+
+It ends with an error when a request failed. All of it runs on one computer, also the callers. So compare runs with each
+other, on the same computer, with nothing else running. The difference between two runs of the same code was up to 10 %.
+
+## Metrics
+
+Each copy of podzone and of its worker answers `GET /metrics` on port 4001 for Prometheus. The edge does not pass this on.
+Nothing collects them yet. No metric names a workspace.
+
+| Metric | Look at it when |
+|---|---|
+| `http_request_duration_seconds`, `http_requests_total` | first |
+| `metap_db_acquire_wait_seconds_total`, `metap_db_acquire_waits_total` | requests are slow. It grows when a pool in podzone is too small. A wait in PgBouncer is not in it: see `cl_waiting` [below](#connections-to-postgres) |
+| `metap_db_pools_open{pool="tenant"}` | you want to know how many workspaces are in use |
+| `metap_jobs_oldest_wait_seconds`, `metap_jobs_open` | images come late. More than a minute needs more workers |
+| `metap_jobs_total{outcome="failed"}` | images are missing |
+| `metap_outbox_oldest_seconds` | the history of records is behind, or no job starts. Normal is a few seconds |
+
+Each copy sees the same queue, and may see the same outboxes. So take `max` and not `sum` over the copies for
+`metap_jobs_open`, `metap_jobs_oldest_wait_seconds` and `metap_outbox_*`. podzone reads these every
+`METRICS_DATABASE_SECONDS`, 15, and only looks at outboxes of workspaces in use.
+
 ## Kubernetes staging
 
 `deployments/kubernetes/staging` has everything for one cluster:
