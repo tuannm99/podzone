@@ -1,0 +1,137 @@
+# Shares few connections to Postgres between all copies of podzone. Only for what uses the databases of workspaces:
+# migrations, copies of the databases and tenant-manager go straight to Postgres.
+# deployments/docker/metap/pgbouncer.ini has the same settings for development.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pgbouncer
+data:
+  pgbouncer.ini: |
+    [databases]
+    * = host=postgres.default.svc.cluster.local port=5432
+
+    [pgbouncer]
+    listen_addr = 0.0.0.0
+    listen_port = 6432
+    auth_type = scram-sha-256
+    auth_file = /etc/pgbouncer/userlist.txt
+    admin_users = postgres
+    ; A connection to Postgres is taken for one transaction only. So nothing that lasts longer works here, such as
+    ; the lock of a migration.
+    pool_mode = transaction
+    max_prepared_statements = 200
+    max_client_conn = 5000
+    ; For each workspace, in each of the two copies of PgBouncer. So a workspace has 4 at most.
+    default_pool_size = 2
+    ; For all workspaces together, in each copy, so 150. Postgres needs 150 MB and 7 MB for each connection, so raise
+    ; its memory first. At the limit, workspaces take connections from each other. That works, but at about half the
+    ; speed.
+    max_user_connections = 75
+    server_idle_timeout = 20
+    server_lifetime = 600
+    ; After a failed connection to Postgres, everybody gets that error for so long. The default is 15.
+    server_login_retry = 1
+    ; A request that gets no connection for so long fails, and a transaction in which nothing happens for so long ends.
+    query_wait_timeout = 15
+    idle_transaction_timeout = 120
+    log_connections = 0
+    log_disconnections = 0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pgbouncer
+  labels:
+    app: pgbouncer
+spec:
+  # Each copy has its own limits. Change them with the number of copies.
+  replicas: 2
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: pgbouncer
+  template:
+    metadata:
+      labels:
+        app: pgbouncer
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 70
+        runAsNonRoot: true
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: pgbouncer
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: pgbouncer
+          image: edoburu/pgbouncer:v1.25.1-p0
+          ports:
+            - containerPort: 6432
+              name: postgres
+          env:
+            # The image writes them to userlist.txt.
+            - name: AUTH_TYPE
+              value: scram-sha-256
+            - name: DB_USER
+              valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_USER } }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_PASSWORD } }
+          volumeMounts:
+            - name: config
+              mountPath: /etc/pgbouncer/pgbouncer.ini
+              subPath: pgbouncer.ini
+              readOnly: true
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '32Mi'
+            limits:
+              cpu: '1'
+              memory: '128Mi'
+          readinessProbe:
+            exec:
+              command: ['pg_isready', '-q', '-h', '127.0.0.1', '-p', '6432']
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: postgres }
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          lifecycle:
+            preStop:
+              exec:
+                # New connections go to the other copy first. SIGINT then ends the open transactions and closes the rest.
+                command: ['sh', '-c', 'sleep 5; kill -INT 1; sleep 30']
+      volumes:
+        - name: config
+          configMap:
+            name: pgbouncer
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pgbouncer
+spec:
+  selector:
+    app: pgbouncer
+  ports:
+    - port: 6432
+      name: postgres
+      targetPort: postgres
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: pgbouncer
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: pgbouncer

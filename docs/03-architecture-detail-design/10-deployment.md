@@ -5,8 +5,8 @@ Parent index: [03 Architecture Detail Design](./README.md). The programs are des
 
 ## Development
 
-`make dev` runs `deployments/docker/metap.yml`: PostgreSQL, SeaweedFS (S3), Mailpit, `tenant-manager`, `podzone` twice, and
-Caddy on port 8090, which sends requests to the two services by path. Vite serves `web/` and `editor/` outside of Docker.
+`make dev` runs `deployments/docker/metap.yml`: PostgreSQL with PgBouncer, SeaweedFS (S3), Mailpit, `tenant-manager`,
+`podzone` twice, and Caddy on port 8090, which sends requests to the two services by path. Vite serves `web/` and `editor/` outside of Docker.
 Ports, databases and keys are for this computer only.
 
 ## Kubernetes staging
@@ -15,7 +15,7 @@ Ports, databases and keys are for this computer only.
 
 | Path | Content |
 |---|---|
-| `persistent/` | Postgres with a copy each night, SeaweedFS, and a copy of both outside of the cluster |
+| `persistent/` | Postgres with PgBouncer and a copy each night, SeaweedFS, and a copy of both outside of the cluster |
 | `metap/` | our services |
 | `secrets.example.env` | every key of the secret `global-secrets` |
 | `offsite.example.env` | the storage outside of the cluster, secret `offsite-backup` |
@@ -35,9 +35,9 @@ flowchart LR
     B["Browser"] --> I["Ingress"] --> E["podzone-edge: Caddy with web/ and editor/"]
     E --> P["podzone"]
     E --> T["tenant-manager"]
-    P --> PG["Postgres: one database for each workspace"]
+    P --> PB["PgBouncer (2)"] --> PG["Postgres: one database for each workspace"]
     T --> PG
-    W["podzone-worker"] --> PG
+    W["podzone-worker"] --> PB
     P --> S3["SeaweedFS"]
     W --> S3
     B -->|"signed links"| S3
@@ -46,11 +46,34 @@ flowchart LR
 The edge, `deployments/edge/Caddyfile`, serves the pages and sends the rest to the two services by path. Limits, sign-in
 and permissions are in the services.
 
+### Connections to Postgres
+
+podzone and its worker reach the databases of workspaces through PgBouncer. It lends a connection for one transaction, so
+more copies of podzone do not need more connections. Straight to Postgres go `tenant-manager`, the job `podzone-setup` and
+the copies, as a migration holds a lock for longer than a transaction. The databases `podzone` and `tenant_manager` too,
+with a few connections for each copy of a service.
+
+| Setting in `persistent/postgres/pgbouncer.yml` | Value | Meaning |
+|---|---|---|
+| `default_pool_size` | 2, so 4 with two copies | the most connections of one workspace |
+| `max_user_connections` | 75, so 150 with two copies | the most of all workspaces together |
+
+- **Memory of Postgres:** 150 MB, and 7 MB for each connection, also for those that do not come from PgBouncer. The limit of
+  2 GB fits 150 from PgBouncer and about 50 others. Raise the memory before `max_user_connections`.
+- **About 37 workspaces can be busy in the same second.** With more, they take connections from each other. That works, but
+  a test had half the speed. How many workspaces there are does not matter for this.
+- **More copies of PgBouncer** need lower limits in each, as each copy counts alone.
+- After a change of the settings: `kubectl apply`, then `kubectl rollout restart deployment pgbouncer`. When a copy stops
+  under load, requests that run in that moment get 503. In a test these were 34 of 2,008.
+- What it does now: `kubectl exec deploy/pgbouncer -- sh -c 'PGPASSWORD=$DB_PASSWORD psql -h 127.0.0.1 -p 6432 -U $DB_USER pgbouncer -c "show pools"'`.
+  A number in `cl_waiting` that stays means that the limits are too low.
+
 First time: set `SMTP_*` in `config.yml`, as a sign-up needs a mail. Then:
 
 ```bash
 kubectl create secret generic global-secrets --from-env-file=<your copy of secrets.example.env>
 kubectl apply -f deployments/kubernetes/staging/persistent/postgres/single.yml
+kubectl apply -f deployments/kubernetes/staging/persistent/postgres/pgbouncer.yml
 kubectl apply -f deployments/kubernetes/staging/persistent/postgres/backup.yml
 kubectl apply -f deployments/kubernetes/staging/persistent/seaweedfs/single.yml
 # The keys that sign the sessions.
@@ -125,9 +148,8 @@ while the services ran. The script of the copy outside ran between two SeaweedFS
 - With TLS: a wildcard certificate, which needs a DNS challenge, `https` in `PUBLIC_APP_URL` and `S3_PUBLIC_ENDPOINT`, and
   no `COOKIE_SECURE`.
 - `tenant-manager` makes a database for each sign-up, so its user must be allowed to.
-- Postgres is what limits how many workspaces work at once, not how many there are. A connection takes 6 to 8 MB of it.
-  A copy of a service has up to 4 for a workspace at work, one after 20 quiet seconds, and none after 10 quiet minutes.
-  With three copies that is about 20 MB for each workspace that somebody used in the last 10 minutes, and more while
-  pages load. The limit of 1 GB is then enough for about 40, an estimate from 12 workspaces in Docker. Watch the memory
-  and `pg_stat_activity`. Raise the limit, or lower `pool_max_conns`, before you raise the number of copies.
-- Change the password of Postgres in `postgres-credentials` before anybody outside can reach the cluster.
+- PgBouncer ran with the settings, the user and the stop command of `pgbouncer.yml` in Docker, with two copies and three of
+  podzone. The spreading over nodes was not tried.
+- A workspace without data takes 19 MB of disk, so the 20 GB of Postgres are for some hundred workspaces.
+- Change the password of Postgres in `postgres-credentials` before anybody outside can reach the cluster. Use letters and
+  digits only, as it becomes a part of addresses. Then restart PgBouncer and the services.

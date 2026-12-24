@@ -7,7 +7,10 @@ data:
   NODE_ENV: production
   PORT: '4001'
   JWKS_KEYS_DIR: /keys
+  # For migrations, new databases and the services' own databases.
   POSTGRES_ADDRESS: postgres.default.svc.cluster.local:5432
+  # For podzone and its worker in the databases of workspaces.
+  PGBOUNCER_ADDRESS: pgbouncer.default.svc.cluster.local:6432
   # The accounts of a workspace are in its own database.
   IDENTITY_IN_TENANT_DATABASE: 'true'
   # A workspace "acme" is at acme.podzone.tuannm.uk. web/ is built with the same VITE_BASE_DOMAIN.
