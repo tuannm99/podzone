@@ -86,6 +86,14 @@ func count(ctx context.Context, pool *pgxpool.Pool, from place, views []seen) er
 			ON CONFLICT (product_id, day) DO UPDATE SET count = product_views.count + excluded.count`,
 			one.product, one.day, counts[one])
 	}
+	// Nobody reads more than 30 days. This needs no job for each workspace, and a product that nobody opens stops growing.
+	products := make([]uuid.UUID, 0, len(keys))
+	for _, one := range keys {
+		products = append(products, one.product)
+	}
+	batch.Queue(`
+		DELETE FROM pod.product_views
+		WHERE product_id = ANY($1) AND day < (now() AT TIME ZONE 'UTC')::date - 30`, slices.Compact(products))
 	batch.Queue(`UPDATE pod.view_offsets SET next = $3 WHERE topic_id = $1 AND partition = $2`,
 		from.topicID, from.partition, next)
 	if err := tx.SendBatch(ctx, batch).Close(); err != nil {

@@ -65,7 +65,7 @@ a new cell changes nothing for the others. A new workspace goes to the open cell
 |---|---|
 | `CELL=b` | Tells `podzone`, its workers and `storefront` their cell. `DATABASE_URL` and `TENANT_DSN_TEMPLATE` are then those of the cell. Without `CELL` a process has all cells, as before |
 | Another cell's workspace | `podzone` answers 421 with `X-Tenant-Elsewhere: <id>`. The storefront passes this on and does not keep it |
-| `cmd/cellproxy` | Stands between the edge and the cells. It finds the workspace by the session, `X-Tenant-ID` or the address, and remembers its cell for 30 seconds. After a 421 it asks again and sends the request once more, if the body has at most 1 MB. If the list is away, old answers are good for an hour |
+| `cmd/cellproxy` | Stands between the edge and the cells. It finds the workspace by the session, `X-Tenant-ID` or the address, and remembers its cell. After 30 seconds it asks again, but still uses the old answer meanwhile, for up to an hour. After a 421 it waits for the new answer and sends the request once more, if the body has at most 1 MB. Each copy sends at most 1,000 requests at a time to one service of a cell, and refuses more with 503 |
 | Queue | In the database `podzone` of each cell. `move-tenant` takes the waiting jobs along, with `TENANT_JOBS_DATABASE=podzone` |
 | Kafka | One for all. The topics of the cell `b` begin with `b.`, those of the first cell have the names they had |
 | Photos of blank products | Each cell has its own rows. A new version has the same id in every cell, and is also written to the storage, where a cell finds one that it does not have. So a design still opens after its workspace moved |
@@ -104,7 +104,20 @@ Two cells on one machine, with a write and a page of the shop 5 times a second f
 `cellproxy` adds 0.2 ms to a request, and at most 1 ms to 99 of 100. It uses 8 MB of memory. The programs of `b` have no
 connection to the workspaces of `default`, only one or two to the list of workspaces.
 
-Not measured: many cells, and `cellproxy` under heavy load.
+### `cellproxy` under load
+
+One copy, on a machine with 4 cores that it shared with the callers and two empty services, for 107 workspaces:
+
+| What | Result |
+|---|---|
+| As much as it can do | 15,000 to 17,000 requests a second, with about 130 µs of CPU each. So a core does about 7,500 |
+| 2,500 callers wait for a cell that hangs | 1,000 of them have a place and the others get 503. A caller of the other cell gets an answer in 82 ms or less in 99 of 100, while refusing 43,000 requests a second used all cores |
+| 8,000 requests a second for shops that do not exist | the others get an answer in 6 ms or less in 99 of 100 |
+| The list of workspaces hangs for 45 s | 99 of 100 in 3.4 ms or less, and the slowest in 7 ms. At first it was 1,488 ms and 3 s, as everybody waited for the list each time that an answer was older than 30 seconds |
+
+A copy in Kubernetes may use one core, and there are 3 to 10, so together they do 22,000 to 75,000 requests a second.
+
+Not measured: many cells, and big answers.
 
 ## What a database for each workspace costs
 

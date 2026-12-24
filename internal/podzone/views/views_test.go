@@ -104,6 +104,11 @@ func TestEachViewCountsOnce(t *testing.T) {
 	require.NoError(t, client.ProduceSync(t.Context(),
 		&kgo.Record{Topic: stream.Views, Key: []byte("x"), Value: []byte("no json")}, gone, old).FirstErr())
 
+	_, err = good.Pool.Exec(t.Context(), `
+		INSERT INTO pod.product_views SELECT $1, (now() AT TIME ZONE 'UTC')::date - ago, 0
+		FROM (VALUES (20), (40), (400)) days (ago)`, shirt)
+	require.NoError(t, err)
+
 	send(20_000) // Nobody reads yet.
 	stop := start()
 	counted(good, shirt, 1)
@@ -126,6 +131,11 @@ func TestEachViewCountsOnce(t *testing.T) {
 	stop()
 	require.Equal(t, 11_000, total(t, good, shirt), "none twice")
 	require.Equal(t, 11_000, total(t, bad, mug), "none twice")
+	var past int
+	require.NoError(t, good.Pool.QueryRow(t.Context(), `
+		SELECT count(*) FROM pod.product_views
+		WHERE product_id = $1 AND day < (now() AT TIME ZONE 'UTC')::date - 1`, shirt).Scan(&past))
+	require.Equal(t, 1, past, "days that nobody reads any more are gone")
 }
 
 func TestWhoReadsTheViews(t *testing.T) {
