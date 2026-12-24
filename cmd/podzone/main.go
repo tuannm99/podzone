@@ -13,6 +13,8 @@
 //	S3_REGION                    us-east-1 if it is not set
 //	KAFKA_BROKERS                gets changes of shops and has the views of products, such as kafka:9092. Without it
 //	                             everything else works
+//	TENANT_DROP_AFTER_SECONDS    how long after its deletion the files of a workspace go, as in tenant-manager. 0, the
+//	                             default, keeps them. A process with JOBS_SLOTS=0 never removes any
 //	COUNT_VIEWS                  false: this process does not count the views. One with JOBS_SLOTS=0 never does
 //	KAFKA_REPLICAS               copies of a new topic, 1 if it is not set
 //	CHECKOUT_TOKEN               lets the program checkout in, on CHECKOUT_PORT (4003). Without it no shop sells
@@ -35,7 +37,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/metap-org/metap/pkg/action"
 	"github.com/metap-org/metap/pkg/app"
@@ -124,6 +125,7 @@ func main() {
 				return err
 			}
 			state.ObjectStore = files
+			removeFiles(told, state.Lifecycle, files)
 			designs.Files, designs.Templates = files, &templates.Catalog{Pool: state.Pool}
 			designs.Locker, designs.Records = state.Router, state.Crud.Trusted()
 			checkouts.Records, checkouts.Sink = state.Crud.Trusted(), action.NewSink(state.Router)
@@ -157,6 +159,16 @@ func main() {
 
 func countsViews() bool {
 	return os.Getenv("JOBS_SLOTS") != "0" && os.Getenv("COUNT_VIEWS") != "false"
+}
+
+// removeFiles removes the files of deleted workspaces every hour, as long after the deletion as tenant-manager
+// drops their databases. It is off when TENANT_DROP_AFTER_SECONDS is 0, as it is there. See PZEP-0058.
+func removeFiles(ctx context.Context, workspaces tenancy.WorkspaceLifecycle, files lifecycle.Files) {
+	after := env.Seconds("TENANT_DROP_AFTER_SECONDS", 0)
+	manager, ok := workspaces.(*lifecycle.Service)
+	if ok && after > 0 && os.Getenv("JOBS_SLOTS") != "0" {
+		go manager.RunRemoveFiles(ctx, files, after, time.Hour)
+	}
 }
 
 // openCheckout answers the program checkout until ctx ends.
@@ -253,21 +265,6 @@ func useWorkspaces(ctx context.Context, options *app.Options) error {
 	options.TenantSecrets = func(next secrets.Store) (secrets.Store, error) {
 		return dsn.FromEnv(next)
 	}
-	options.Lifecycle = addresses{manager: &lifecycle.Service{Pool: pool}}
+	options.Lifecycle = &lifecycle.Service{Pool: pool}
 	return nil
-}
-
-// addresses finds a workspace by its address and knows its name. It cannot delete one: that stays
-// with tenant-manager.
-type addresses struct {
-	tenancy.NoLifecycle
-	manager *lifecycle.Service
-}
-
-func (a addresses) Name(ctx context.Context, workspace uuid.UUID) string {
-	return a.manager.Name(ctx, workspace)
-}
-
-func (a addresses) TenantForHostname(ctx context.Context, host string) (uuid.UUID, bool, error) {
-	return a.manager.TenantForHostname(ctx, host)
 }

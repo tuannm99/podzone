@@ -21,6 +21,8 @@ x-env: &env
   JWKS_KEYS_DIR: /keys
   # Straight to Postgres, as tenant-manager migrates the databases. podzone has its own below.
   TENANT_DSN_TEMPLATE: postgres://postgres:postgres@postgres:5432/{database}?sslmode=disable&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
+  # A workspace is deleted 30 days after its owner asked for it, and its database and files go 7 days later.
+  TENANT_DROP_AFTER_SECONDS: '604800'
   # Per address: 20 requests a second, and 600 at once. A page needs about 10, and an office shares an address.
   RATE_LIMIT_PER_MS: '50'
   RATE_LIMIT_BURST: '600'

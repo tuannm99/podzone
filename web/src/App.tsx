@@ -3,6 +3,7 @@ import {
   ApiError,
   apiFetch,
   AuthProvider,
+  CancelDeletionPage,
   ErrorBoundary,
   ForgotPasswordPage,
   LocaleProvider,
@@ -69,6 +70,8 @@ function PublicPages() {
     <Routes>
       <Route path="/signup" element={<SignUpPage />} />
       <Route path="/signup/verify" element={<VerifySignUpPage />} />
+      {/* The address of a workspace that waits to be deleted is none any more, and the link says which it is. */}
+      <Route path="/cancel-deletion" element={<CancelDeletionPage />} />
       {/* The mails of metap link here, as it knows one address only. The page passes the link on. */}
       <Route path="*" element={<OpenWorkspacePage />} />
     </Routes>
@@ -90,6 +93,7 @@ function WorkspacePages() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/accept-invite" element={<AcceptInvitePage />} />
+          <Route path="/cancel-deletion" element={<CancelDeletionPage />} />
           <Route path="/auth/oidc/callback" element={<OidcCallbackPage />} />
         </Route>
         <Route path="*" element={<Backoffice />} />

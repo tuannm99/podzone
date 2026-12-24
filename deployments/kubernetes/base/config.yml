@@ -21,5 +21,8 @@ data:
   TENANT_REGISTRY_STALE_SECONDS: '900'
   # Looks for audit entries and jobs right after its own writes, and else once a minute.
   OUTBOX_IDLE_POLL_SECONDS: '60'
+  # A workspace is deleted 30 days after its owner asked for it. Its database and files go 7 days later, and so do the
+  # databases that moving a workspace left behind.
+  TENANT_DROP_AFTER_SECONDS: '604800'
   # Still answers for this long after it was told to stop, until nobody sends it requests.
   SHUTDOWN_DELAY_SECONDS: '5'
