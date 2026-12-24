@@ -263,6 +263,21 @@ dropdb --force <database> && pg_restore --create --exit-on-error -d postgres /ba
 `podzone` and `tenant_manager` are the databases of the services, and each `tenant_...` is a workspace. On an empty server
 run `globals.sql` first.
 
+### A workspace that was deleted by mistake
+
+- **In the first 30 days** the link in the mail to its admins opens it. Without the mail, run the action `cancelDeletion` on
+  its row in `tenant-manager`, as a platform admin.
+- **In the 7 days after that** (`TENANT_DROP_AFTER_SECONDS`) its data is still there. In the database `tenant_manager`:
+
+```sql
+UPDATE tm.tm_tenants SET state = 'active', deleted = false, "deletionRequestedAt" = NULL,
+  "deletionEffectiveAt" = NULL, updated_at = now(), version = version + 1 WHERE id = '<id>';
+```
+
+  It fails when somebody took the name or the address meanwhile. Change them first.
+- **Later** only the copies have it. Set the row as above first, or the next sweep removes everything again. Then restore the
+  database (`dropdb --if-exists --force`) and its folder in `pictures/`. Not tried.
+
 ### A copy outside of the cluster
 
 Those copies are on the disk of the cluster, and pictures that people uploaded cannot be made again.

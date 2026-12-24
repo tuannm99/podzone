@@ -510,4 +510,29 @@ check("B cannot remove a buyer", act(share, "forgetBuyer", {}, token_b)[0] in (4
 check("sign out", call("POST", "/auth/logout", token=token_a)[0] == 204)
 check("the token no longer works", call("GET", STORES, token=token_a)[0] == 401)
 
+# The owner deletes the second workspace and comes back with the link of the mail. PZEP-0058.
+name = call("GET", "/admin/owner", token=token_b)[1]["workspaceName"]
+ask = {"confirmName": name, "password": "correct horse b"}
+status, got = call("POST", "/admin/workspace/deletion", {**ask, "password": "wrong"}, token=token_b)
+check("deleting a workspace needs the password", status in (400, 401), (status, got))
+status, got = call("POST", "/admin/workspace/deletion", ask, token=token_b)
+check("the owner asks to delete the workspace, and the link is only in the mail",
+      status == 200 and got.get("effectiveAt") and not got.get("cancelLink"), (status, got))
+link = token_from_mail(email, set())
+need("the link names its workspace", link and link.startswith(b + "."), link)
+# Each process remembers for 30 seconds that the workspace was open.
+status = soon(lambda: call("GET", STORES, token=token_b)[0], lambda code: code != 200, 40)
+check("the workspace is closed", status in (401, 403), status)
+check("the other one is not", sign_in(None, email, "correct horse a", host_a)[0] == 200)
+moved = a + link[len(b):]
+status, got = call("POST", "/auth/workspace-deletion/cancel", {"token": moved})
+check("the link does nothing for another workspace", status == 400, (status, got))
+status, got = call("POST", "/auth/workspace-deletion/cancel", {"token": link})
+check("the link opens the workspace again", status == 200, (status, got))
+status = soon(lambda: sign_in(None, email, "correct horse b", host_b)[0], lambda code: code == 200, 40)
+check("the owner signs in again", status == 200, status)
+again = lambda: call("POST", "/auth/workspace-deletion/cancel", {"token": link})
+status, got = soon(again, lambda answer: answer[0] != 429, 20)
+check("the link works once", status == 400, (status, got))
+
 sys.exit(f"{failed} failed" if failed else 0)

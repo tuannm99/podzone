@@ -148,4 +148,4 @@ AC-2 is met just so without a graphics card: the first drawing on a photo is the
 ## Left open
 
 - Phones were not measured. WebGL for the folds is the next step if they are too slow.
-- Deleting a workspace does not delete its files yet.
+- Deleting a workspace did not delete its files. It does since [PZEP-0058](./PZEP-0058-delete-a-workspace.md).

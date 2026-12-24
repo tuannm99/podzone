@@ -32,6 +32,11 @@ Until a person is signed in, the workspace is the one in the header `X-Tenant-ID
 that it is the one in the token, and neither has an effect. A workspace that is unknown, suspended or deleted is
 refused.
 
+The owner can delete the workspace (`POST /admin/workspace/deletion`). It closes at once, and a link in a mail opens it
+again for 30 days (`POST /auth/workspace-deletion/cancel`). 7 days after that, `TENANT_DROP_AFTER_SECONDS`,
+`tenant-manager` drops its database and the worker removes its files. See
+[PZEP-0058](../../../09-pzep/PZEP-0058-delete-a-workspace.md).
+
 ## API
 
 All routes come from metap. A signed-in client sends a bearer token, or the session cookie with the CSRF header.
