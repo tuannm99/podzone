@@ -87,7 +87,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: metap-org/platform-ui
-          ref: 693169eb657e0dd5770a18606cf59b15ca8a3805
+          ref: 793c70959bd3cec2564c323c3b9deb63ef48e070
           path: platform-ui
       - uses: actions/setup-node@v7
         with:
