@@ -10,6 +10,7 @@ import {
   type ApiRecord,
 } from "@metap/platform-ui";
 import {
+  Badge,
   buttonVariants,
   PageHeader,
   SectionCard,
@@ -67,6 +68,9 @@ export function OrderPage({ id }: { id: string }) {
         actions={
           <>
             <Value entity={ORDERS} record={order} field="status" />
+            {order.data.paidWith === "mock" ? (
+              <Badge variant="warning-soft">{text("mockPayment")}</Badge>
+            ) : null}
             {mayOrder ? (
               <nav.Link
                 to={`${nav.toNewRecord(ORDERS)}?again=${id}`}

@@ -1,0 +1,104 @@
+// What the program checkout asks podzone. `make proto` writes the Go files.
+syntax = "proto3";
+
+package podzone.checkout.v1;
+
+option go_package = "github.com/tuannm99/podzone/internal/checkoutpb";
+
+// Every call can be sent again: the second time changes nothing. A refusal has a Problem in its details.
+service Checkouts {
+  rpc Quote(QuoteRequest) returns (QuoteReply);
+  rpc Start(StartRequest) returns (Checkout);
+  rpc Get(GetRequest) returns (Checkout);
+  rpc Paid(PaidRequest) returns (Checkout);
+}
+
+// Amounts are decimal text, such as 12.50.
+
+message Line {
+  string variant_id = 1;
+  int32 quantity = 2;
+}
+
+message QuoteRequest {
+  // host is the address that the buyer asked. It names the workspace.
+  string host = 1;
+  string shop = 2;
+  // country may be empty. Then there is no shipping in the answer.
+  string country = 3;
+  repeated Line lines = 4;
+}
+
+message QuotedLine {
+  string variant_id = 1;
+  string product_id = 2;
+  string title = 3;
+  string color = 4;
+  string size = 5;
+  int32 quantity = 6;
+  string unit_price = 7;
+  string total = 8;
+}
+
+message QuoteReply {
+  repeated QuotedLine lines = 1;
+  string currency = 2;
+  string subtotal = 3;
+  string shipping = 4;
+  string total = 5;
+}
+
+message Buyer {
+  string name = 1;
+  string email = 2;
+  string phone = 3;
+  string address_line1 = 4;
+  string address_line2 = 5;
+  string city = 6;
+  string region = 7;
+  string postal_code = 8;
+}
+
+message StartRequest {
+  QuoteRequest basket = 1;
+  string request_id = 2;
+  Buyer buyer = 3;
+  // total is what the buyer saw.
+  string total = 4;
+}
+
+message Checkout {
+  string key = 1;
+  // status is open, paid, placed or ended.
+  string status = 2;
+  // shop is its address, empty when it is closed.
+  string shop = 3;
+  string currency = 4;
+  string total = 5;
+}
+
+message GetRequest {
+  string host = 1;
+  string key = 2;
+}
+
+message PaidRequest {
+  string host = 1;
+  string key = 2;
+  string provider = 3;
+  // payment is the id of the payment at the provider.
+  string payment = 4;
+  string currency = 5;
+  string amount = 6;
+}
+
+// Problem is why podzone refused, as its HTTP routes would say it.
+message Problem {
+  message Messages {
+    repeated string messages = 1;
+  }
+  uint32 status = 1;
+  string code = 2;
+  string message = 3;
+  map<string, Messages> fields = 4;
+}

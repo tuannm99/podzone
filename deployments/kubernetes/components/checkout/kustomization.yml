@@ -1,0 +1,12 @@
+# Lets buyers order. The payments are a mock, so everybody orders without money: only for an environment without real
+# customers. `global-secrets` needs CHECKOUT_TOKEN.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - checkout.yml
+patches:
+  # Opens port 4003 of podzone, for this service only: it answers nobody without the token.
+  - target: { kind: Deployment, name: podzone }
+    patch: |
+      - { op: add, path: /spec/template/spec/containers/0/ports/-, value: { containerPort: 4003, name: grpc } }
+      - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: CHECKOUT_TOKEN, valueFrom: { secretKeyRef: { name: global-secrets, key: CHECKOUT_TOKEN } } } }

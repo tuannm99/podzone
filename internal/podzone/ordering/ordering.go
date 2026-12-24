@@ -56,6 +56,7 @@ func (s service) actions() []action.Action {
 		action.OnRecord(entities.Orders, entities.ActionChangeContact, s.changeContact),
 		action.OnRecord(entities.Orders, entities.ActionShare, s.share),
 		action.OnRecord(entities.Orders, entities.ActionForgetBuyer, s.forgetBuyer),
+		action.OnRecord(entities.Checkouts, entities.ActionPlace, s.placeAgain),
 	}
 }
 

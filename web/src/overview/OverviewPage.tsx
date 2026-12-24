@@ -10,7 +10,7 @@ import {
   useRecords,
   type ApiRecord,
 } from "@metap/platform-ui";
-import { buttonVariants, EmptyState, PageHeader, SectionCard, StatTile } from "@metap/ui";
+import { Alert, buttonVariants, EmptyState, PageHeader, SectionCard, StatTile } from "@metap/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Columns } from "../Columns";
@@ -72,6 +72,14 @@ export function OverviewPage() {
     sort: "createdAt",
   });
 
+  const maySeeCheckouts = useCanAccessEntity("pod.checkouts");
+  const stuck = useAggregate(
+    "pod.checkouts",
+    { groupBy: "status", filters: { ...filters, status: "stuck" } },
+    stores !== undefined && maySeeCheckouts,
+  );
+  const stuckCount = countOf(stuck.data, "stuck");
+
   if (stores && !maySeeOrders && !isAdmin) return <EmptyState title={text("nothingForYou")} />;
   const error = orders.error ?? work.error ?? perDay.error ?? income.error ?? late.error;
   const anyOrder = (orders.data ?? []).length > 0;
@@ -97,6 +105,17 @@ export function OverviewPage() {
         }
       />
       {error ? <ApiErrorMessage error={error} /> : null}
+      {stuckCount > 0 ? (
+        <Alert variant="destructive">
+          {text("stuckCheckouts", { number: String(stuckCount) })}{" "}
+          <nav.Link
+            to={`${nav.toRecordList("pod.checkouts")}?status=stuck`}
+            className="font-medium underline"
+          >
+            {text("look")}
+          </nav.Link>
+        </Alert>
+      ) : null}
       {orders.data && !anyOrder ? <FirstSteps /> : null}
       {anyOrder ? (
         <>

@@ -6,7 +6,7 @@ Parent index: [03 Architecture Detail Design](./README.md). The programs are des
 ## Development
 
 `make dev` runs `deployments/docker/metap.yml`: PostgreSQL with PgBouncer, SeaweedFS (S3), Mailpit, `tenant-manager`,
-`podzone` twice, `storefront` with Valkey, Kafka, and Caddy on port 8090, which sends requests to the services by path. Vite serves
+`podzone` twice, `storefront` and `checkout` with Valkey, Kafka, and Caddy on port 8090, which sends requests to the services by path. Vite serves
 `web/` and `editor/` outside of Docker.
 Ports, databases and keys are for this computer only.
 
@@ -60,7 +60,7 @@ Nothing collects them yet. No metric names a workspace.
 | `metap_jobs_total{outcome="failed"}` | images are missing |
 | `metap_outbox_oldest_seconds` | the history of records is behind, or no job starts. Normal is a few seconds |
 
-The storefront has `storefront_answers_total` and `storefront_views_total` on port 4002.
+The storefront has `storefront_answers_total` and `storefront_views_total` on port 4002, and the checkout has `checkout_requests_total` on 4004.
 
 Each copy sees the same queue, and may see the same outboxes. So take `max` and not `sum` over the copies for
 `metap_jobs_open`, `metap_jobs_oldest_wait_seconds` and `metap_outbox_*`. podzone reads these every
@@ -85,7 +85,9 @@ Each copy sees the same queue, and may see the same outboxes. So take `max` and 
 | `../offsite.example.env` | the storage outside of the cluster, secret `offsite-backup` |
 
 `base/` has `setup.yml`, a job for databases, migrations, also of each workspace, and the blank products, and one file for
-each service: `tenant-manager`, `podzone` (2), `podzone-worker`, `storefront` (2), `valkey`, `podzone-edge` (2). See what comes
+each service: `tenant-manager`, `podzone` (2), `podzone-worker`, `storefront` (2), `valkey`, `podzone-edge` (2). Staging adds
+`checkout` (2) from `components/checkout`, with a [mock for payments](../09-pzep/PZEP-0053-checkout.md): everybody can order
+there without money. `onprem` and `cloud` have no payments yet, so their shops only show products. See what comes
 out with `kubectl kustomize deployments/kubernetes/staging`.
 
 ```mermaid
@@ -96,6 +98,8 @@ flowchart LR
     P --> K[("Kafka")]
     K <--> SF
     K --> W
+    E --> C["checkout, only staging"] -->|"gRPC, port 4003"| P
+    C --> V
     E --> P
     E --> T["tenant-manager"]
     P --> PB["PgBouncer (2)"] --> PG["Postgres: one database for each workspace"]
@@ -130,6 +134,13 @@ with a few connections for each copy of a service.
   under load, requests that run in that moment get 503. In a test these were 34 of 2,008.
 - What it does now: `kubectl exec deploy/pgbouncer -- sh -c 'PGPASSWORD=$DB_PASSWORD psql -h 127.0.0.1 -p 6432 -U $DB_USER pgbouncer -c "show pools"'`.
   A number in `cl_waiting` that stays means that the limits are too low.
+
+An environment that ran before the checkout needs `CHECKOUT_TOKEN` in `global-secrets` first, or the new pods of podzone do
+not start and the old ones go on:
+
+```bash
+kubectl patch secret global-secrets -p "{\"stringData\":{\"CHECKOUT_TOKEN\":\"$(openssl rand -hex 32)\"}}"
+```
 
 First time: set `SMTP_*` in `config.yml`, as a sign-up needs a mail. Then:
 
@@ -219,10 +230,11 @@ In `cloud`, a cell is another server of the cloud and another PgBouncer. There a
 | `tenant-manager` itself | Nobody can sign up. All else goes on |
 | A Postgres with workspaces, when there are several | Only its own workspaces, with 503. Their jobs and views come later. If it hangs and does not refuse, their requests wait for up to 15 seconds first |
 | podzone, or the database of a workspace | Buyers see shops as they were, for up to a day, if somebody opened that page in the last day. All else fails |
-| Valkey | Each copy of the storefront asks podzone itself |
+| Valkey | Each copy of the storefront asks podzone itself, and each copy of `checkout` counts its limits alone |
+| `checkout` | Nobody orders. All else goes on |
 | A node, with several of them | [PZEP-0052](../09-pzep/PZEP-0052-kubernetes-for-several-nodes.md) has a table |
 | Kafka | Nobody notices. Changes of shops show within a minute, and views count later. Each copy of the storefront keeps 20,000 of them. After more than a week, metap cleans no event that nobody took, so the outboxes grow |
-| The worker | No images, and views count later, for up to a week |
+| The worker | No images, paid orders of buyers wait, and views count later, for up to a week |
 | A pod that stops | `/ready` says no at once, and it still answers for 5 seconds (`SHUTDOWN_DELAY_SECONDS`), so that nobody sends it requests any more when it goes. `/health` stays ok, or Kubernetes would restart it |
 | A pod that crashes | Its last changes may miss in the history, and their images wait. Another pod that uses the workspace finds them within a minute (`OUTBOX_IDLE_POLL_SECONDS`), and else the worker within 5 minutes |
 

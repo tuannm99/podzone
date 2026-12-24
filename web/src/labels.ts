@@ -46,6 +46,15 @@ export const values: Record<string, Record<string, Values>> = {
       cancelled: ["Cancelled", "Đã huỷ"],
     },
   },
+  "pod.checkouts": {
+    status: {
+      open: ["Not paid", "Chưa trả tiền"],
+      paid: ["Paid", "Đã trả tiền"],
+      placed: ["Ordered", "Đã thành đơn"],
+      stuck: ["Needs attention", "Cần xử lý"],
+      ended: ["Not paid in time", "Quá hạn"],
+    },
+  },
   "pod.fulfillments": {
     status: workStatus,
     blockCode: {
@@ -117,6 +126,7 @@ const vi: Record<string, EntityLabelOverrides> = {
       name: "Tên",
       description: "Mô tả",
       shopAddress: "Địa chỉ trang công khai",
+      shippingPrices: "Phí giao hàng cho người mua",
       status: "Trạng thái",
     },
     transitions: { activate: "Kích hoạt", deactivate: "Ngừng", reactivate: "Kích hoạt lại" },
@@ -185,6 +195,24 @@ const vi: Record<string, EntityLabelOverrides> = {
       requestId: "Mã yêu cầu",
       reference: "Mã đơn ở shop",
       shareKey: "Link cho người mua",
+      paidWith: "Thanh toán qua",
+    },
+  },
+  "pod.checkouts": {
+    entity: "Lượt đặt ở shop",
+    fields: {
+      storeId: "Store",
+      title: "Sản phẩm",
+      status: "Trạng thái",
+      country: "Quốc gia",
+      currency: "Tiền tệ",
+      subtotal: "Tiền hàng",
+      shipping: "Phí giao hàng",
+      total: "Tổng tiền",
+      paidWith: "Thanh toán qua",
+      payment: "Mã thanh toán",
+      orderId: "Đơn hàng",
+      problem: "Vì sao chưa có đơn",
     },
   },
   "pod.order_contacts": {

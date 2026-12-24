@@ -12,6 +12,7 @@ import type { ComponentType, ReactNode } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { Loading } from "../Loading";
 import { ProductDesign } from "../designs/ProductDesign";
+import { CheckoutRecordPage } from "../orders/CheckoutRecordPage";
 import { FulfillmentPage } from "../orders/FulfillmentPage";
 import { OrderAgain } from "../orders/OrderAgain";
 import { OrderPage } from "../orders/OrderPage";
@@ -19,6 +20,7 @@ import { PlaceOrderPage } from "../orders/PlaceOrderPage";
 import { SimilarProducts } from "../products/SimilarProducts";
 import { VariantTable } from "../products/VariantTable";
 import { Views } from "../products/Views";
+import { ShippingPrices } from "../shop/ShippingPrices";
 import { ShopLink } from "../shop/ShopLink";
 import { useText } from "../useText";
 
@@ -28,10 +30,14 @@ import { useText } from "../useText";
 const BY_ACTIONS: Record<string, ComponentType<{ id: string }> | null> = {
   "pod.orders": OrderPage,
   "pod.fulfillments": FulfillmentPage,
+  "pod.checkouts": CheckoutRecordPage,
   "pod.order_lines": null,
   "pod.order_contacts": null,
   "pod.order_notes": null,
 };
+
+/** The page of a store has a form of its own for them. */
+const NOT_IN_FORMS: Record<string, string[]> = { "pod.stores": ["shippingPrices"] };
 
 /** What a list offers besides a new record. */
 const LINKS: Record<string, ReactNode> = {
@@ -97,9 +103,20 @@ function ProductLinks() {
 function OrderLinks() {
   const text = useText();
   const nav = useNavigationAdapter();
-  if (!useCanAccessEntity("pod.orders", "create")) return null;
+  const mayOrder = useCanAccessEntity("pod.orders", "create");
+  const maySeeCheckouts = useCanAccessEntity("pod.checkouts");
+  const checkouts = maySeeCheckouts ? (
+    <nav.Link
+      to={nav.toRecordList("pod.checkouts")}
+      className={buttonVariants({ variant: "outline" })}
+    >
+      {text("checkouts")}
+    </nav.Link>
+  ) : null;
+  if (!mayOrder) return checkouts;
   return (
     <>
+      {checkouts}
       <nav.Link to="/import-orders" className={buttonVariants({ variant: "outline" })}>
         {text("importOrders")}
       </nav.Link>
@@ -137,7 +154,12 @@ export function RecordPage() {
       : undefined;
   return (
     <>
-      {entity === "pod.stores" ? <ShopLink store={id} /> : null}
+      {entity === "pod.stores" ? (
+        <>
+          <ShopLink store={id} />
+          <ShippingPrices store={id} />
+        </>
+      ) : null}
       {entity === "pod.products" ? <Views product={id} /> : null}
       <RecordWorkspace key={id} entityName={entity} id={id} extraTabs={extraTabs} />
     </>
@@ -172,7 +194,7 @@ export function NewRecordPage() {
       key={entity}
       entityName={entity}
       defaults={defaults}
-      hiddenFields={product.data ? ["storeId"] : undefined}
+      hiddenFields={product.data ? ["storeId"] : NOT_IN_FORMS[entity]}
       onSaved={(record) =>
         nav.navigate(
           productId
@@ -193,6 +215,7 @@ export function EditRecordPage() {
       key={id}
       entityName={entity}
       recordId={id}
+      hiddenFields={NOT_IN_FORMS[entity]}
       onSaved={() => nav.navigate(nav.toRecordDetail(entity, id))}
     />
   );

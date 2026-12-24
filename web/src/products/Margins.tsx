@@ -19,7 +19,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Loading } from "../Loading";
 import { formatMoney, type Amount } from "../orders/money";
-import { CountryPicker } from "../orders/PlaceOrderPage";
+import { CountryPicker } from "../orders/CountryPicker";
 import { useText } from "../useText";
 import { nameOfPair } from "./variants";
 

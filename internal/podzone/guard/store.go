@@ -2,22 +2,24 @@ package guard
 
 import (
 	"context"
+	"maps"
 
 	"github.com/google/uuid"
 	"github.com/metap-org/metap/pkg/action"
 	"github.com/metap-org/metap/pkg/permission"
 
 	"github.com/tuannm99/podzone/internal/podzone/entities"
+	"github.com/tuannm99/podzone/internal/podzone/selling"
 )
 
-// Store keeps the address of the public page in one form.
+// Store keeps the address of the public page and the shipping prices in one form.
 type Store struct{ action.Backend }
 
 // Create implements action.Backend.
 func (g Store) Create(
 	ctx context.Context, entity string, data action.Object, rc *permission.RequestContext, reason *string,
 ) (action.Record, error) {
-	data, err := storeAddress(entity, data)
+	data, err := storeForm(entity, data)
 	if err != nil {
 		return action.Record{}, err
 	}
@@ -34,7 +36,7 @@ func (g Store) Update(
 	rc *permission.RequestContext,
 	reason *string,
 ) (action.Record, error) {
-	data, err := storeAddress(entity, data)
+	data, err := storeForm(entity, data)
 	if err != nil {
 		return action.Record{}, err
 	}
@@ -51,11 +53,29 @@ func (g Store) Transition(
 	rc *permission.RequestContext,
 	reason *string,
 ) (action.Record, error) {
-	data, err := storeAddress(entity, data)
+	data, err := storeForm(entity, data)
 	if err != nil {
 		return action.Record{}, err
 	}
 	return g.Backend.Transition(ctx, entity, id, move, data, rc, reason)
+}
+
+func storeForm(entity string, in action.Object) (action.Object, error) {
+	data, err := storeAddress(entity, in)
+	if err != nil || entity != entities.Stores {
+		return data, err
+	}
+	sent, has := data[entities.ShippingPrices]
+	if !has || string(sent) == "null" {
+		return data, nil
+	}
+	prices, err := selling.Read(sent)
+	if err != nil {
+		return nil, invalid(entities.ShippingPrices, err.Error())
+	}
+	data = maps.Clone(data)
+	data[entities.ShippingPrices] = selling.Write(prices)
+	return data, nil
 }
 
 // storeAddress makes "Tee Shop" tee-shop, and an empty text null: two stores without one are no conflict.

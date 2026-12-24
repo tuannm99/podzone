@@ -1,16 +1,27 @@
 import { useLocale } from "@metap/platform-ui";
-import { Button, EmptyState, Input } from "@metap/ui";
+import { Button, buttonVariants, EmptyState, Input, NumberInput } from "@metap/ui";
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Loading } from "../Loading";
 import { formatMoney } from "../orders/money";
 import { useText } from "../useText";
+import { MOST, piecesOf, put, useCart } from "./cart";
 import { Closed, Frame, usePublic, useTitle, useView } from "./public";
-import { distinct, inOrder, photosOf, pricesOf, type ShopPhoto, type ShopVariant } from "./choice";
+import {
+  distinct,
+  inOrder,
+  photosOf,
+  pricesOf,
+  type ShopPhoto,
+  type ShopVariant,
+  variantOf,
+} from "./choice";
 
 /** The pages that everybody can open, without an account: the products of a store. */
 
 type Shop = {
+  /** Whether buyers can order here. */
+  sells: boolean;
   name: string;
   description: string;
   products: {
@@ -25,6 +36,7 @@ type Shop = {
 };
 
 type Product = {
+  sells: boolean;
   title: string;
   description: string;
   currency: string;
@@ -54,7 +66,10 @@ export function ShopPage() {
   return (
     <Frame>
       <header className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">{data.name}</h1>
+        <div className="flex items-start justify-between gap-4">
+          <h1 className="text-3xl font-semibold tracking-tight">{data.name}</h1>
+          {data.sells ? <CartLink shop={shop} /> : null}
+        </div>
         {data.description ? (
           <p className="max-w-3xl whitespace-pre-line text-muted-foreground">{data.description}</p>
         ) : null}
@@ -118,6 +133,7 @@ export function ShopProductPage() {
   const { locale } = useLocale();
   const { shop = "", product: id = "" } = useParams();
   const [chosen, setChosen] = useState<string>();
+  const [size, setSize] = useState<string>();
   const [shown, setShown] = useState(0);
   const path = `/shops/${encodeURIComponent(shop)}/products/${encodeURIComponent(id)}`;
   const { data: product, error, isPlaceholderData } = usePublic<Product>(path);
@@ -133,13 +149,17 @@ export function ShopProductPage() {
   );
   const photos = photosOf(product.photos, color);
   const photo = photos[shown] ?? photos[0];
-  const prices = pricesOf(product.variants, color);
+  const variant = variantOf(product.variants, color, size);
+  const prices = variant ? [variant.price, variant.price] : pricesOf(product.variants, color);
   const money = (price: string) => formatMoney(price, product.currency, locale);
   return (
     <Frame>
-      <Link to={`/shop/${shop}`} className="text-sm text-muted-foreground hover:underline">
-        ← {text("allProducts")}
-      </Link>
+      <div className="flex items-center justify-between gap-4">
+        <Link to={`/shop/${shop}`} className="text-sm text-muted-foreground hover:underline">
+          ← {text("allProducts")}
+        </Link>
+        {product.sells ? <CartLink shop={shop} /> : null}
+      </div>
       <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
         <div className="flex flex-col gap-3">
           <Photo photo={photo} title={[product.title, color].filter(Boolean).join(", ")} />
@@ -171,8 +191,8 @@ export function ShopProductPage() {
           {prices ? (
             <p className="text-xl">
               {prices[0] === prices[1]
-                ? money(prices[0])
-                : `${money(prices[0])} – ${money(prices[1])}`}
+                ? money(prices[0]!)
+                : `${money(prices[0]!)} – ${money(prices[1]!)}`}
             </p>
           ) : null}
           {colors.length > 0 ? (
@@ -196,11 +216,31 @@ export function ShopProductPage() {
               </div>
             </fieldset>
           ) : null}
-          {sizes.length > 0 ? (
+          {product.sells && sizes.length > 0 ? (
+            <fieldset>
+              <legend className="mb-2 text-sm font-medium">{text("sizes")}</legend>
+              <div className="flex flex-wrap gap-2">
+                {sizes.map((one) => (
+                  <Button
+                    key={one}
+                    size="sm"
+                    variant={one === variant?.size ? "default" : "outline"}
+                    aria-pressed={one === variant?.size}
+                    onClick={() => setSize(one)}
+                  >
+                    {one}
+                  </Button>
+                ))}
+              </div>
+            </fieldset>
+          ) : sizes.length > 0 ? (
             <div className="text-sm">
               <p className="mb-1 font-medium">{text("sizes")}</p>
               <p className="text-muted-foreground">{sizes.join(" · ")}</p>
             </div>
+          ) : null}
+          {product.sells ? (
+            <AddToCart key={id} shop={shop} product={id} title={product.title} variant={variant} />
           ) : null}
           {product.description ? (
             <p className="whitespace-pre-line text-muted-foreground">{product.description}</p>
@@ -208,6 +248,66 @@ export function ShopProductPage() {
         </div>
       </div>
     </Frame>
+  );
+}
+
+function CartLink({ shop }: { shop: string }) {
+  const text = useText();
+  const { lines } = useCart(shop);
+  return (
+    <Link to={`/shop/${shop}/cart`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+      {text("cart")} ({piecesOf(lines)})
+    </Link>
+  );
+}
+
+function AddToCart(props: {
+  shop: string;
+  product: string;
+  title: string;
+  variant: ShopVariant | undefined;
+}) {
+  const text = useText();
+  const { change } = useCart(props.shop);
+  const [quantity, setQuantity] = useState(1);
+  const [added, setAdded] = useState("");
+  const { variant } = props;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-end gap-3">
+        <div className="w-28">
+          <NumberInput
+            aria-label={text("quantity")}
+            min={1}
+            max={MOST}
+            value={quantity}
+            onChange={(value) => setQuantity(Math.max(1, Math.trunc(value)))}
+          />
+        </div>
+        <Button
+          disabled={!variant}
+          onClick={() => {
+            if (!variant) return;
+            const { id: variantId, color, size } = variant;
+            const { product: productId, title } = props;
+            change((lines) => put(lines, { variantId, productId, title, color, size, quantity }));
+            setAdded(variantId);
+          }}
+        >
+          {text(variant ? "addToCart" : "chooseSize")}
+        </Button>
+      </div>
+      <p role="status" className="text-sm text-muted-foreground">
+        {added && added === variant?.id ? (
+          <>
+            {text("inCart")}{" "}
+            <Link to={`/shop/${props.shop}/cart`} className="font-medium underline">
+              {text("goToCart")}
+            </Link>
+          </>
+        ) : null}
+      </p>
+    </div>
   );
 }
 

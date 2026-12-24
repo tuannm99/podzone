@@ -34,11 +34,16 @@ func (s service) share(ctx context.Context, a *action.Ctx, _ orderData, in share
 		before := records.Object(out)
 		out.ShareKey = ""
 		if in.Open {
-			key := make([]byte, 20)
-			_, _ = rand.Read(key) // It never fails.
-			out.ShareKey = optional(hex.EncodeToString(key))
+			out.ShareKey = optional(newKey())
 		}
 		return update(ctx, a, entities.Orders, a.ID, a.Current.Version, before, records.Object(out))
 	})
 	return out, asError(err)
+}
+
+// newKey opens a page for whoever knows it.
+func newKey() string {
+	key := make([]byte, 20)
+	_, _ = rand.Read(key) // It never fails.
+	return hex.EncodeToString(key)
 }

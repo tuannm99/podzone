@@ -228,6 +228,7 @@ func TestARoleReachesItsOwnStoreOnly(t *testing.T) {
 		entities.Products: nil, entities.Variants: nil, entities.Orders: nil,
 		entities.OrderContacts: nil, entities.OrderNotes: nil, entities.OrderLines: nil, entities.Fulfillments: nil,
 		entities.Pictures: nil, entities.Designs: nil, entities.Revisions: nil, entities.Images: nil,
+		entities.Checkouts: nil,
 	}
 	for _, entity := range w.registry.Definitions() {
 		expected, known := tested[entity.Name]
@@ -337,6 +338,7 @@ func TestTheRolesOfProductsAndOrders(t *testing.T) {
 		entities.Revisions:     {"store_manager": "rcu", "designer": "rcu", "operator": "r", "viewer": "r"},
 		entities.Images:        {"store_manager": "rcu", "designer": "rcu", "operator": "r", "viewer": "r"},
 		entities.OrderContacts: {"store_manager": "rcu", "designer": "", "operator": "rcu", "viewer": ""},
+		entities.Checkouts:     {"store_manager": "ru", "designer": "", "operator": "ru", "viewer": ""},
 		entities.OrderNotes:    {"store_manager": "rcu", "designer": "", "operator": "rcu", "viewer": ""},
 	} {
 		people := map[string]*permission.RequestContext{roles.Member: w.person([]string{roles.Member}, uuid.Nil)}

@@ -13,6 +13,7 @@ designs and orders. Why it is built this way is in [PZEP-0030](../../../09-pzep/
 | `internal/podzone/guard` | Rules that a field cannot say |
 | `internal/podzone/domain/orders`, `domain/money` | The rules of orders, routing and partner work, without storage |
 | `internal/podzone/ordering` | The [actions](#actions) of orders: read, apply the rules, write in one transaction |
+| `internal/podzone/checkoutapi`, `internal/checkoutpb` | The gRPC port for the program `checkout`, and its contract |
 | `internal/podzone/domain/design` | The rules of designs, templates and images, without storage |
 | `internal/podzone/media` | The [actions](#actions) of pictures, designs and revisions, their jobs, the templates and the drawing |
 | `internal/podzone/roles` | What each role may do |
@@ -49,6 +50,7 @@ All routes come from metap. A signed-in client sends a bearer token, or the sess
 | `GET /public/shops/{shopAddress}`, `GET /public/shops/{shopAddress}/products/{id}` | The [public page](../../../09-pzep/PZEP-0041-public-page-of-a-store.md) of an active store, without a login. It has no costs and no SKUs. Buyers reach it through the [storefront](../../../09-pzep/PZEP-0049-storefront.md) |
 | `GET /public/photos/{store}/{name}` | A photo of an approved design for that page. Its name changes with its content |
 | `POST /public/shops/{shopAddress}/products/{id}/views` | Counts a look at a product. Only at the storefront, see [PZEP-0050](../../../09-pzep/PZEP-0050-events-through-kafka.md) |
+| `/public/checkouts…`, `/public/payments/…` | Buyers order and pay. Only at the program `checkout`, see [PZEP-0053](../../../09-pzep/PZEP-0053-checkout.md) |
 | `GET /public/orders/{shareKey}` | The [page of an order](../../../09-pzep/PZEP-0042-page-for-the-buyer-of-an-order.md) for its buyer, without a login. It says nothing about the buyer |
 | `GET`, `POST /admin/users` | Members, for an admin |
 | `POST /admin/users/{id}/roles` | Give a role: `role`, and for one store `scopeType` = `store` and `scopeId` |
@@ -92,6 +94,7 @@ All tables are in the schema `pod`. metap adds `id`, `version`, `deleted`, and w
 | `name` | text | Required, up to 200 characters, unique in the workspace |
 | `description` | text | Up to 2,000 characters |
 | `shopAddress` | text | Up to 60 characters, unique in the workspace. Kept as a to z, digits and dashes. With one, everybody sees the products on sale while the store is active |
+| `shippingPrices` | list of `region`, `currency`, `price` | What a buyer pays for the shipping of an order. A region is a country, `eu`, `uk` or `worldwide`, and the most exact one counts. Without any, buyers cannot order |
 | `status` | `draft`, `active`, `inactive` | Starts as `draft`. `activate`, `deactivate`, `reactivate` |
 
 A store is also a scope with the name `store`, for [roles](#roles) in one store only.
@@ -161,6 +164,22 @@ What one buyer ordered. Written by the [actions](#actions) only, like the three 
 | `partially_shipped` | One is shipped |
 | `in_production` | One is in production |
 | `queued` | None of these |
+
+`paidWith` says how a buyer paid in the shop. `mock` was no real payment. It is empty for orders of the team.
+
+### `pod.checkouts`
+
+What a buyer ordered in the shop, before there is an order: `status`, `title`, `key`, `requestId`, `country`, `currency`,
+`subtotal`, `shipping`, `total`, `lines`, `buyer`, `paidWith`, `payment`, `orderId`, `problem`. Store managers and operators
+read it. It has no history, and `buyer` is empty once there is an order, or after 7 days without a payment.
+
+| Status | When |
+|---|---|
+| `open` | Nobody paid yet |
+| `paid` | The job `checkout.place` makes the order |
+| `placed` | `orderId` is the order. Its `shareKey` is the `key` |
+| `stuck` | It is paid, and `problem` says why there is no order |
+| `ended` | Nobody paid within 7 days |
 
 ### `pod.order_contacts`
 
@@ -293,6 +312,8 @@ them at once. Docker dev runs the program twice: once for requests with 0, and o
 | `picture.check` | Checks the uploaded file, keeps it and makes the preview |
 | `image.render` | Makes one image, or uses an equal one of the store |
 | `store.clean` | Runs when images are asked for. After one day it removes uploads that were not finished or were rejected, and drawn pictures of no revision. After 30 days it removes the images of revisions that were never approved |
+| `checkout.place` | Places the order of a paid checkout. It is tried five times, and then the checkout is `stuck` |
+| `checkout.clean` | Ends checkouts that nobody paid for 7 days. A new checkout starts it, once a day |
 
 A job is tried three times. Then the record says `failed` or `rejected`.
 
@@ -323,6 +344,12 @@ that the present state refuses with 409 `rule_refused`. An amount is a number or
   partner that cannot do it, and `blockCode` for lines that nobody makes. `reason`, `blockReason` and `summary` say the same in
   English.
 - Costs of a partner are in USD. For an order in another currency they are unknown, because nothing is converted.
+
+### On `pod.checkouts`
+
+| Action | Input | Answer |
+|---|---|---|
+| `place` on a checkout | nothing | Tries again to place the order of a checkout that is `stuck` |
 
 ### On `pod.products`
 

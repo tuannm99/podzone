@@ -1,4 +1,4 @@
-.PHONY: help test coverage lint vulncheck fmt sonar dev dev-down dev-check load edge-image k8s portfw
+.PHONY: help proto test coverage lint vulncheck fmt sonar dev dev-down dev-check load edge-image k8s portfw
 .DEFAULT_GOAL := help
 
 GO := go
@@ -19,6 +19,7 @@ help:
 	@echo "make coverage    the same, and fails below $(COVERAGE_MIN)%"
 	@echo "make lint        golangci-lint"
 	@echo "make fmt         format the Go code"
+	@echo "make proto       write the Go files of internal/checkoutpb, needs protoc"
 	@echo "make vulncheck   known problems in dependencies that the code reaches"
 	@echo "make k8s         build, push, migrate and deploy (ENV=$(ENV) BASE_DOMAIN=$(BASE_DOMAIN))"
 	@echo "make portfw      Postgres and the storage of the cluster on localhost"
@@ -29,6 +30,8 @@ test:
 coverage:
 	@GOCACHE=$(GO_CACHE) $(GO) test ./internal/... -coverpkg=./internal/... \
 		-covermode=atomic -coverprofile=/tmp/podzone-coverage.out
+	@# Nobody writes the code of protoc by hand.
+	@sed -i.all '/internal\/checkoutpb\//d' /tmp/podzone-coverage.out
 	@coverage=$$(GOCACHE=$(GO_CACHE) $(GO) tool cover \
 		-func=/tmp/podzone-coverage.out | awk '/^total:/ {gsub("%", "", $$3); print $$3}'); \
 	echo "coverage: $${coverage}% (minimum: $(COVERAGE_MIN)%)"; \
@@ -44,6 +47,13 @@ vulncheck:
 fmt:
 	$(GO) tool golines -w --max-len=120 cmd internal pkg
 	$(GO) tool gofumpt -w cmd internal pkg
+
+PROTO_TOOLS := /tmp/podzone-proto
+proto:
+	GOBIN=$(PROTO_TOOLS) $(GO) install google.golang.org/protobuf/cmd/protoc-gen-go
+	GOBIN=$(PROTO_TOOLS) GOWORK=off $(GO) install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.0
+	PATH=$(PROTO_TOOLS):$$PATH protoc --go_out=. --go_opt=paths=source_relative \
+		--go-grpc_out=. --go-grpc_opt=paths=source_relative internal/checkoutpb/checkout.proto
 
 dev:
 	docker compose -f deployments/docker/metap.yml up --build
@@ -82,9 +92,11 @@ edge-image:
 k8s: edge-image
 	docker build -t tuannm99/podzone-metap:$(ENV) -f deployments/docker/metap/Dockerfile .
 	docker build -t tuannm99/podzone-storefront:$(ENV) --target storefront -f deployments/docker/metap/Dockerfile .
+	docker build -t tuannm99/podzone-checkout:$(ENV) --target checkout -f deployments/docker/metap/Dockerfile .
 	docker build -t tuannm99/podzone-move:$(ENV) --target move -f deployments/docker/metap/Dockerfile .
 	docker push tuannm99/podzone-metap:$(ENV)
 	docker push tuannm99/podzone-storefront:$(ENV)
+	docker push tuannm99/podzone-checkout:$(ENV)
 	docker push tuannm99/podzone-move:$(ENV)
 	docker push tuannm99/podzone-edge:$(ENV)
 	kubectl apply -k deployments/kubernetes/$(ENV) -l step=config
@@ -93,6 +105,7 @@ k8s: edge-image
 	kubectl wait -n $(NAMESPACE) --for=condition=complete --timeout=30m job/podzone-setup
 	kubectl apply -k deployments/kubernetes/$(ENV) -l 'step notin (config, setup)'
 	kubectl rollout restart -n $(NAMESPACE) deployment tenant-manager podzone podzone-worker storefront podzone-edge
+	kubectl get -n $(NAMESPACE) deployment checkout --ignore-not-found -o name | xargs -r kubectl rollout restart -n $(NAMESPACE)
 
 portfw:
 	@trap 'kill 0' EXIT INT TERM; \

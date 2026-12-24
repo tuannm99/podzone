@@ -4,6 +4,7 @@ package shoptest
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -50,7 +51,9 @@ type Shop struct {
 	Catalog *templates.Catalog
 	Pool    *pgxpool.Pool
 	Designs *media.Service
-	Router  *tenancy.Router
+	// Checkouts is how buyers order.
+	Checkouts *ordering.Checkouts
+	Router    *tenancy.Router
 
 	worker *queue.Worker
 }
@@ -84,7 +87,10 @@ func New(t *testing.T, database string) *Shop {
 	require.NoError(t, (&views.Service{Databases: router}).Register(s.Actions, deps))
 	s.Designs = designs
 	s.Router = router
-	s.worker = &queue.Worker{Pool: pool, Handlers: designs.Jobs(), RetryPause: time.Millisecond}
+	s.Checkouts = &ordering.Checkouts{Records: service.Trusted(), Sink: action.NewSink(router)}
+	jobs := designs.Jobs()
+	maps.Copy(jobs, s.Checkouts.Jobs())
+	s.worker = &queue.Worker{Pool: pool, Handlers: jobs, RetryPause: time.Millisecond}
 	for _, entity := range registry.Definitions() {
 		for _, declared := range entity.Actions {
 			require.True(
@@ -270,4 +276,19 @@ func RequireError(t *testing.T, err error, status int, field string, args ...any
 	if field != "" {
 		require.Contains(t, failure.FieldErrors, field, args...)
 	}
+}
+
+// OpenShop lets buyers order at an address. Shipping is 5 dollars to the US and 12 elsewhere.
+func (s *Shop) OpenShop(address string) {
+	s.T.Helper()
+	require.NoError(s.T, s.Set(entities.Stores, s.Store, Object{
+		"shopAddress": address, "shippingPrices": []Object{
+			{
+				"region":   "US",
+				"currency": "usd",
+				"price":    5,
+			}, {"region": "worldwide", "currency": "USD", "price": "12.00"},
+		},
+	}))
+	require.NoError(s.T, s.Move(entities.Stores, s.Store, "activate"))
 }

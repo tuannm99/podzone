@@ -49,6 +49,8 @@ says. There is no demo account: sign up at <http://localhost:5180/signup>.
 |---|---|
 | `cmd/podzone`, `internal/podzone` | [the service](docs/03-architecture-detail-design/services/podzone/README.md): records, rules, actions, jobs |
 | `cmd/storefront`, `internal/storefront` | [public pages of shops](docs/09-pzep/PZEP-0049-storefront.md) from a cache |
+| `cmd/checkout`, `internal/checkout` | [orders of buyers](docs/09-pzep/PZEP-0053-checkout.md) and their payments, which are a mock |
+| `internal/checkoutpb` | the gRPC contract between it and the service: `make proto` |
 | `internal/stream` | the [events](docs/09-pzep/PZEP-0050-events-through-kafka.md) that both exchange through Kafka |
 | `cmd/podzone-load` | puts load on the dev: `make load` |
 | `pkg/testkit` | a Postgres and a Kafka for tests |
