@@ -1,10 +1,11 @@
 // Puts prints on a photo of the product, like internal/podzone/media/render.
 import type { Point, TemplateColor, TemplateView } from "./template";
-import { bend, readShifts, type Pixels, type Shifts } from "./bend";
+import { bend, readShifts, type Shifts } from "./bend";
 import { newContext, readAll, type Canvas, type Context } from "./canvas";
 import type { Layer, Size } from "./document";
 import { drawLayers, type Sources } from "./draw";
 import { toPhoto } from "./geometry";
+import type { Pixels } from "./pixels";
 
 type Picture = CanvasImageSource;
 

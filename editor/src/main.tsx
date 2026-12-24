@@ -7,6 +7,10 @@ import { BrowserRouter } from "react-router-dom";
 import "@metap/ui/style.css";
 import "./index.css";
 import { App } from "./App";
+import { loadKernels } from "./worker/kernels";
+
+// Shadows are blurred in the page.
+void loadKernels();
 
 const queryClient = new QueryClient({
   defaultOptions: {

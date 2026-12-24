@@ -11,6 +11,7 @@ export default defineConfig({
   // On the same address as the workspace, so that the editor shares its login.
   base: "/editor/",
   plugins: [react()],
+  assetsInclude: ["**/*.wasm"],
   resolve: {
     // The linked packages have a node_modules of their own.
     dedupe: [

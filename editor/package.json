@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "kernels": "cd kernels && cargo build --release --locked && cp target/wasm32-unknown-unknown/release/kernels.wasm ../src/core/",
     "test": "vitest run",
     "lint": "oxlint",
     "format": "prettier . --write",

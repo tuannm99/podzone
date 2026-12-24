@@ -1,5 +1,7 @@
 // Writes a PNG strip by strip. A canvas for a whole print is larger than some phones allow.
 
+import { paethFast } from "./kernels";
+
 export type Strip = { width: number; height: number; data: Uint8ClampedArray };
 
 const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, index) => {
@@ -65,11 +67,14 @@ export async function encodePng(
     for (const strip of strips) {
       const length = strip.width * BYTES;
       const filtered = new Uint8Array((length + 1) * strip.height);
-      for (let y = 0; y < strip.height; y++) {
-        const row = strip.data.subarray(y * length, (y + 1) * length);
-        filterRow(filtered, y * (length + 1), row, above);
-        above = row;
+      if (!paethFast(filtered, strip.data, above, length)) {
+        for (let y = 0; y < strip.height; y++) {
+          const row = strip.data.subarray(y * length, (y + 1) * length);
+          filterRow(filtered, y * (length + 1), row, above);
+          above = row;
+        }
       }
+      above = strip.data.subarray((strip.height - 1) * length);
       await writer.write(filtered);
       // Lets the page answer in between.
       await new Promise((resolve) => setTimeout(resolve));

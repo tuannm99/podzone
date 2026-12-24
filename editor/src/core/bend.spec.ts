@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bend, readShifts, type Pixels } from "./bend";
+import { bend, readShifts } from "./bend";
+import type { Pixels } from "./pixels";
 
 const RED = [255, 0, 0, 255];
 const CLEAR = [0, 0, 0, 0];

@@ -75,6 +75,7 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0054](./PZEP-0054-worker-for-orders.md) | A worker for orders | Implemented | 2026-12-24 |
 | [PZEP-0055](./PZEP-0055-jobs-of-a-suspended-workspace.md) | Jobs of a suspended workspace wait | Implemented | 2026-12-24 |
 | [PZEP-0056](./PZEP-0056-heavy-pictures-and-a-smooth-editor.md) | Pictures up to 200 MB and a smooth editor | Implemented | 2026-12-24 |
+| [PZEP-0057](./PZEP-0057-pixel-loops-in-webassembly.md) | Pixel loops in WebAssembly | Implemented | 2026-12-24 |
 
 ## Links Back To Delivery
 
