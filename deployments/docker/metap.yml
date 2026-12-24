@@ -27,6 +27,8 @@ x-env: &env
   # The caller's address comes from Caddy.
   TRUSTED_PROXIES: 172.16.0.0/12,192.168.0.0/16,10.0.0.0/8
   COOKIE_SECURE: 'false'
+  # Nothing here publishes events. Each has a copy of its record, so they go after a week.
+  OUTBOX_EVENTS_UNUSED: 'true'
   SMTP_HOST: mailpit
   SMTP_PORT: '1025'
   SMTP_FROM: no-reply@podzone.dev

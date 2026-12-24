@@ -18,6 +18,7 @@ workspace a database of its own.
 - **Trial**: anyone can try the editor for 30 minutes without an account.
 - **Public page**: an active store with an address shows its products, photos and prices to everybody.
 - **Page for the buyer**: a secret link shows how far an order is, with its tracking numbers.
+- **Remove the buyer**: takes the name, the contact, the address and the notes out of an order that is done.
 
 Not built yet: orders and payments of buyers, and connections to marketplaces, shipping companies or print partners.
 

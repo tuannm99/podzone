@@ -293,6 +293,11 @@ const en = {
   startWork: "Start production",
   markShipped: "Mark as shipped",
   choose: "Choose",
+  forgetBuyer: "Remove the buyer",
+  forgetBuyerHint:
+    "Removes the name, email, phone, address and notes from this order, and closes the page for the buyer. This cannot be undone. Products and amounts stay. Files that you gave to partners are not changed.",
+  keepBuyer: "Keep",
+  buyerRemoved: "The buyer was removed from this order.",
   cancelOrder: "Cancel the order",
   cancelOrderHint:
     "All parts are cancelled. This cannot be undone. Work that a partner has started is cancelled on its own page.",
@@ -633,6 +638,11 @@ const vi: typeof en = {
   startWork: "Bắt đầu sản xuất",
   markShipped: "Đánh dấu đã gửi",
   choose: "Chọn",
+  forgetBuyer: "Xoá thông tin người mua",
+  forgetBuyerHint:
+    "Xoá tên, email, điện thoại, địa chỉ và ghi chú khỏi đơn này, và đóng trang cho người mua. Không hoàn tác được. Sản phẩm và số tiền vẫn giữ. Các file đã giao cho đối tác không thay đổi.",
+  keepBuyer: "Giữ lại",
+  buyerRemoved: "Đã xoá thông tin người mua khỏi đơn này.",
   cancelOrder: "Huỷ đơn",
   cancelOrderHint:
     "Huỷ mọi phần việc của đơn và không hoàn tác được. Phần đối tác đã bắt đầu làm thì huỷ ở trang riêng của phần đó.",

@@ -30,3 +30,13 @@ test("an order again has the buyer and what is still on sale", () => {
     country: "US",
   });
 });
+
+test("an order whose buyer was removed starts without one", () => {
+  const start = startOf(
+    { storeId: "s1", customerName: "-", country: "US" },
+    { addressLine1: "-", city: "-", email: null },
+    [],
+    [],
+  );
+  expect(Object.values(start.draft.buyer).filter(Boolean)).toEqual(["US"]);
+});

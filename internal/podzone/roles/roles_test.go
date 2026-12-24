@@ -337,7 +337,7 @@ func TestTheRolesOfProductsAndOrders(t *testing.T) {
 		entities.Revisions:     {"store_manager": "rcu", "designer": "rcu", "operator": "r", "viewer": "r"},
 		entities.Images:        {"store_manager": "rcu", "designer": "rcu", "operator": "r", "viewer": "r"},
 		entities.OrderContacts: {"store_manager": "rcu", "designer": "", "operator": "rcu", "viewer": ""},
-		entities.OrderNotes:    {"store_manager": "rc", "designer": "", "operator": "rc", "viewer": ""},
+		entities.OrderNotes:    {"store_manager": "rcu", "designer": "", "operator": "rcu", "viewer": ""},
 	} {
 		people := map[string]*permission.RequestContext{roles.Member: w.person([]string{roles.Member}, uuid.Nil)}
 		for _, role := range roles.InStore {

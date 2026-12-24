@@ -167,6 +167,20 @@ func MayCorrectBuyer(parts []*Fulfillment) error {
 	return refuse("everything was delivered or cancelled already")
 }
 
+// Removed stands where something about the buyer was, in fields that may not be empty.
+const Removed = "-"
+
+// MayForgetBuyer refuses while somebody may still have to reach the buyer.
+func (f *Fulfillment) MayForgetBuyer() error {
+	if !f.IsCancelled() && f.ShipmentStatus != ShipmentDelivered {
+		return refuse("the order is not delivered or cancelled yet")
+	}
+	if f.hasOpenIssue() {
+		return refuse("the order has an open issue")
+	}
+	return nil
+}
+
 // CheckLines trims the lines and checks what can be checked without the products.
 func CheckLines(asked []OrderedVariant) ([]OrderedVariant, error) {
 	if len(asked) == 0 {

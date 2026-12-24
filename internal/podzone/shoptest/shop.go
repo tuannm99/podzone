@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/metap-org/metap/pkg/action"
+	"github.com/metap-org/metap/pkg/audit"
 	"github.com/metap-org/metap/pkg/db/migrate"
 	"github.com/metap-org/metap/pkg/jobs/queue"
 	"github.com/metap-org/metap/pkg/metadata"
@@ -67,8 +68,8 @@ func New(t *testing.T, database string) *Shop {
 	var current atomic.Pointer[metadata.MetadataRegistry]
 	current.Store(registry)
 	router := tenancy.NewSingleDatabaseRouter(pool, secrets.EnvStore{})
-	service := action.NewService(router, &current,
-		permission.NewPermissionService(policypg.NewPostgresPolicyStore(router)))
+	service := action.WithAudit(router, &current,
+		permission.NewPermissionService(policypg.NewPostgresPolicyStore(router)), audit.NewPostgresStore(pool))
 
 	s := &Shop{
 		T: t, Tenant: uuid.New(), Records: guard.All(service), Actions: action.NewRegistry(),

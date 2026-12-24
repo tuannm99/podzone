@@ -56,9 +56,9 @@ All routes come from metap. A signed-in client sends a bearer token, or the sess
 |---|---|---|---|---|---|---|
 | `admin` | workspace | everything | everything | everything | everything | everything |
 | `member` | workspace | nothing | read | nothing | nothing | nothing |
-| `store_manager` | a store | read and change its own | nothing | everything | read and work | read, correct the contact, write notes |
+| `store_manager` | a store | read and change its own | nothing | everything | read and work | read, correct or remove the buyer, write notes |
 | `designer` | a store | read its own | nothing | everything | read | nothing |
-| `operator` | a store | read its own | nothing | read | read and work | read, correct the contact, write notes |
+| `operator` | a store | read its own | nothing | read | read and work | read, correct or remove the buyer, write notes |
 | `viewer` | a store | read its own | nothing | read | read | nothing |
 
 - A role held in the workspace works in all stores. Give a store role with a scope, never without one.
@@ -306,6 +306,7 @@ that the present state refuses with 409 `rule_refused`. An amount is a number or
 | `recommend` | `storeId`, `country`, `lines`, `discount` | `currency`, `subtotal`, `summary`, `options`, `parts`. Changes nothing |
 | `cancel` on an order | `cancelReason` | `id`, `status`. Cancels all fulfillments. Refused when one is in production or shipped |
 | `share` on an order | `open` | `shareKey`, or `null` when the page is closed. See [PZEP-0042](../../../09-pzep/PZEP-0042-page-for-the-buyer-of-an-order.md) |
+| `forgetBuyer` on an order | nothing | `id`, `status`. Only when everything was delivered or cancelled and no issue is open. See [PZEP-0043](../../../09-pzep/PZEP-0043-remove-the-buyer-of-an-order.md) |
 | `changeContact` on an order | `customerName`, `email`, `phone`, `addressLine1`, `addressLine2`, `city`, `region`, `postalCode` | `id`, `status`. Replaces all of them, until everything was delivered or cancelled. The country stays, as it decides who makes the order |
 
 - The same `requestId` returns the first order with `created` = `false`. With different content it is refused with 409

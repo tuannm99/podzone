@@ -35,6 +35,7 @@ const (
 	ActionCancel         = "cancel"
 	ActionChangeContact  = "changeContact"
 	ActionShare          = "share"
+	ActionForgetBuyer    = "forgetBuyer"
 	ActionRecommend      = "recommend"
 	ActionAdvance        = "advance"
 	ActionPartnerOptions = "partnerOptions"
@@ -79,7 +80,8 @@ func OrderEntity() metadata.EntityDefinition {
 			Filters:  []string{StoreField, Status, "requestId"},
 			MaxLimit: 100,
 		}},
-		Audit: &metadata.EntityAuditConfig{Enabled: true},
+		// The history can never be changed, so who ordered is not in it. The key opens a page.
+		Audit: &metadata.EntityAuditConfig{Enabled: true, RedactedFields: []string{"customerName", ShareKey}},
 		Actions: []metadata.EntityAction{
 			{
 				Name: ActionPlace, Label: "Place an order", Scope: metadata.ActionScopeEntity,
@@ -105,6 +107,11 @@ func OrderEntity() metadata.EntityDefinition {
 			{
 				Name: ActionShare, Label: "Page for the buyer", Scope: metadata.ActionScopeRecord,
 				Description: "Opens or closes the page where the buyer follows the order.",
+				Requires:    permission.PolicyActionUpdate,
+			},
+			{
+				Name: ActionForgetBuyer, Label: "Remove the buyer", Scope: metadata.ActionScopeRecord,
+				Description: "Removes the name, the contact, the address and the notes of an order that is done.",
 				Requires:    permission.PolicyActionUpdate,
 			},
 		},
@@ -220,7 +227,7 @@ func FulfillmentEntity() metadata.EntityDefinition {
 			},
 			MaxLimit: 100,
 		}},
-		Audit: &metadata.EntityAuditConfig{Enabled: true},
+		Audit: &metadata.EntityAuditConfig{Enabled: true, RedactedFields: []string{"customerName"}},
 		Actions: []metadata.EntityAction{
 			action(ActionAdvance, "Next step"),
 			action(ActionPartnerOptions, "Compare partners"),

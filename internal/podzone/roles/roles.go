@@ -65,9 +65,10 @@ func Declaration() bootstrap.Bootstrap {
 			bootstrap.Grant{
 				Role: role, Entities: []string{entities.OrderContacts}, Actions: []string{"read", "create", "update"},
 			},
-			// People write the same into notes.
+			// People write the same into notes. Update is for the action that removes a buyer: guard.Note
+			// refuses every other change.
 			bootstrap.Grant{
-				Role: role, Entities: []string{entities.OrderNotes}, Actions: []string{"read", "create"},
+				Role: role, Entities: []string{entities.OrderNotes}, Actions: []string{"read", "create", "update"},
 			},
 		)
 	}
