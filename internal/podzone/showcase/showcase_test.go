@@ -168,6 +168,10 @@ func TestThePageOfAnOrder(t *testing.T) {
 	run(entities.ActionShip, shipment)
 	require.Equal(t, "making", state()["status"])
 	require.Empty(t, state()["trackingNumber"], "it leads nowhere yet")
+	// Somebody can also mark it as sent before the carrier says anything.
+	run(entities.ActionAdvance, nil)
+	require.Equal(t, "sent", state()["status"])
+	require.Nil(t, state()["sentAt"])
 	shipment["shipmentStatus"] = "in_transit"
 	run(entities.ActionShip, shipment)
 	sent := state()

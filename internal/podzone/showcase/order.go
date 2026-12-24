@@ -135,7 +135,8 @@ func parcel(part partData) parcelOutput {
 		return out
 	case part.ShipmentStatus == orders.ShipmentDelivered:
 		out.Status = parcelDelivered
-	case part.ShippedAt != nil:
+	// Work that was marked as sent by hand has no time.
+	case part.ShippedAt != nil || part.Status == orders.StatusShipped:
 		out.Status = parcelSent
 	case part.Status == orders.StatusInProduction:
 		out.Status = parcelMaking

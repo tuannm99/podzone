@@ -105,6 +105,9 @@ export function readOrders(file: string): ImportedOrder[] | Refusal {
   return [...groups.values()].map((group) => readOrder(group, columns));
 }
 
+/** Of an order that is partly sent or paid back, the file does not say which pieces are left. */
+const CLOSED = ["cancelled", "refunded", "partially_refunded", "voided", "fulfilled", "partial"];
+
 function readOrder(rows: Row[], columns: Record<Column, string[]>): ImportedOrder {
   const problems: Problem[] = [];
   /** The first row that says it. Another row must not say something else. */
@@ -150,7 +153,7 @@ function readOrder(rows: Row[], columns: Record<Column, string[]>): ImportedOrde
     rows.some((row) => row.get("Cancelled at")) ? "cancelled" : "",
     ...rows.map((row) => row.get("Financial Status").toLowerCase()),
     ...rows.map((row) => row.get("Fulfillment Status").toLowerCase()),
-  ].find((status) => ["cancelled", "refunded", "voided", "fulfilled"].includes(status));
+  ].find((status) => CLOSED.includes(status));
   if (closed) problems.push({ kind: "closed", what: closed });
 
   return {

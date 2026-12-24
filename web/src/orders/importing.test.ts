@@ -66,6 +66,20 @@ test("an export of Shopify", () => {
   expect(third!.problems).toEqual([{ kind: "closed", what: "cancelled" }]);
 });
 
+test("an order that is partly sent or paid back is not placed again as a whole", () => {
+  const heading =
+    "Name,Financial Status,Fulfillment Status,Lineitem quantity,Lineitem sku,Shipping Name,Shipping Address1,Shipping City,Shipping Country\n";
+  const rest = "2,TEE-BLACK-M,Bill,2 Main St,Austin,US\n";
+  const orders = read(
+    `${heading}#1,paid,partial,${rest}#2,partially_refunded,unfulfilled,${rest}#3,paid,unfulfilled,${rest}`,
+  );
+  expect(orders.map((one) => one.problems)).toEqual([
+    [{ kind: "closed", what: "partial" }],
+    [{ kind: "closed", what: "partially_refunded" }],
+    [],
+  ]);
+});
+
 test("each problem is named", () => {
   const orders = read(
     "reference,name,address1,city,country,sku,quantity,shipping,currency\n" +
