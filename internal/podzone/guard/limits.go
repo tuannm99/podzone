@@ -70,8 +70,8 @@ func (g Limited) Create(
 	return made, err
 }
 
-// count counts those that the caller may see. Only who sees all stores may add one, and who may add a product to a store
-// sees all of its products.
+// count counts those that the caller may see. Only who sees all stores may add one, and who may add a product to a
+// store sees all of its products.
 func (g Limited) count(
 	ctx context.Context, entity string, where map[string]string, rc *permission.RequestContext,
 ) (int64, error) {
