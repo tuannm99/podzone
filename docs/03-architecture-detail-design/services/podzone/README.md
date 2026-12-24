@@ -326,6 +326,9 @@ them at once, and only the kinds in `JOBS_KINDS` if that is set. Docker dev runs
 requests, with 0 slots, `podzone-worker` for every kind of job, and `podzone-orders` only for `checkout.place`, so that paid
 orders do not wait behind images ([PZEP-0054](../../../09-pzep/PZEP-0054-worker-for-orders.md)).
 
+A job for every workspace at a time of the day is a line in `ordering.Schedules`. It must do all work up to now, as a time can be
+skipped. See [PZEP-0062](../../../09-pzep/PZEP-0062-jobs-at-a-time-for-all-workspaces.md).
+
 | Job | What it does |
 |---|---|
 | `picture.check` | Reads the uploaded file row by row, so its memory does not depend on the file, and makes the copies |
@@ -333,7 +336,7 @@ orders do not wait behind images ([PZEP-0054](../../../09-pzep/PZEP-0054-worker-
 | `image.render` | Makes one image, or uses an equal one of the store |
 | `store.clean` | 30 days after images were asked for: removes those of revisions that were never approved |
 | `checkout.place` | Places the order of a paid checkout. It is tried five times, and then the checkout is `stuck` |
-| `checkout.clean` | Ends checkouts that nobody paid for 7 days. A new checkout starts it, once a day |
+| `checkout.clean` | Ends checkouts that nobody paid for 7 days. Every open workspace gets it each night, by a [schedule](../../../09-pzep/PZEP-0062-jobs-at-a-time-for-all-workspaces.md) |
 
 A job is tried three times. Then the record says `failed` or `rejected`.
 

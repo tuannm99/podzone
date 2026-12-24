@@ -104,6 +104,7 @@ func main() {
 			maps.Copy(jobs, checkouts.Jobs())
 			return jobs, nil
 		},
+		Schedules: ordering.Schedules(),
 		// Somebody has paid for some of them.
 		KeepJobsOfClosedTenants: true,
 		Routes: func(r *web.Router, state *web.State) {

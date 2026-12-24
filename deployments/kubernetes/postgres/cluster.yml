@@ -39,7 +39,7 @@ spec:
       # No write without a second copy, also when two nodes are away.
       dataDurability: required
     parameters:
-      max_connections: '300'
+      max_connections: '360'
       jit: 'off'
       shared_buffers: 1GB
   # 150 MB, and 7 MB for each connection, and shared_buffers. See docs/03-architecture-detail-design/10-deployment.md.
