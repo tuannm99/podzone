@@ -19,6 +19,7 @@ import (
 
 	"github.com/tuannm99/podzone/internal/podzone/domain/design"
 	"github.com/tuannm99/podzone/internal/podzone/entities"
+	"github.com/tuannm99/podzone/internal/podzone/limits"
 	"github.com/tuannm99/podzone/internal/podzone/media/picture"
 	"github.com/tuannm99/podzone/internal/podzone/records"
 )
@@ -29,8 +30,6 @@ const (
 	partBytes     = 16 << 20
 	maxNameLength = 200
 	maxLinks      = 100
-	// maxWorkspaceBytes is for all uploads of a workspace. Copies and images do not count.
-	maxWorkspaceBytes = 20 << 30
 )
 
 type uploadInput struct {
@@ -60,23 +59,21 @@ func (s *Service) upload(ctx context.Context, a *action.Ctx, in uploadInput) (up
 	data := pictureData{
 		StoreID: in.StoreID, Name: name, Status: entities.PictureUploading, Bytes: in.Bytes, Drawn: in.Drawn,
 	}
-	used, err := s.usedBytes(ctx, a)
-	if err != nil {
-		return uploadOutput{}, err
-	}
-	if used+in.Bytes > maxWorkspaceBytes {
-		return uploadOutput{}, action.Conflict("rule_refused", fmt.Sprintf(
-			"The pictures of the workspace may have at most %d GB. Delete some that no design uses.",
-			maxWorkspaceBytes>>30,
-		))
-	}
 	var record action.Record
-	if err := a.Step(ctx, "make the picture", func(ctx context.Context) error {
+	add := func(ctx context.Context) (err error) {
+		if err = s.hasRoom(ctx, a, in.Bytes); err != nil {
+			return err
+		}
 		if record, err = a.Records.Create(ctx, entities.Pictures, records.Object(data), a.RC, nil); err != nil {
 			return err
 		}
 		return askLater(a, jobExpire, record.ID, unusedPictureLifetime)
-	}); err != nil {
+	}
+	err := a.Step(ctx, "make the picture", func(ctx context.Context) error {
+		// Many uploads at once must not all see the same room.
+		return s.Locker.WithKeyLock(ctx, a.Tenant, "podzone:picture-room", add)
+	})
+	if err != nil {
 		return uploadOutput{}, err
 	}
 	key := originalKey(record.ID)
@@ -104,12 +101,31 @@ func (s *Service) upload(ctx context.Context, a *action.Ctx, in uploadInput) (up
 
 type spaceOutput struct {
 	UsedBytes int64 `json:"usedBytes"`
-	MaxBytes  int64 `json:"maxBytes"`
+	// MaxBytes is 0 without a limit.
+	MaxBytes int64 `json:"maxBytes"`
 }
 
 func (s *Service) space(ctx context.Context, a *action.Ctx, _ empty) (spaceOutput, error) {
 	used, err := s.usedBytes(ctx, a)
-	return spaceOutput{UsedBytes: used, MaxBytes: maxWorkspaceBytes}, err
+	return spaceOutput{UsedBytes: used, MaxBytes: s.mostGB(ctx, a) << 30}, err
+}
+
+func (s *Service) mostGB(ctx context.Context, a *action.Ctx) int64 {
+	return limits.Of(ctx, s.Limits, a.Tenant, limits.PictureGB)
+}
+
+func (s *Service) hasRoom(ctx context.Context, a *action.Ctx, bytes int64) error {
+	most := s.mostGB(ctx, a)
+	if most <= 0 {
+		return nil
+	}
+	used, err := s.usedBytes(ctx, a)
+	if err == nil && used+bytes > most<<30 {
+		err = action.Conflict("rule_refused", fmt.Sprintf(
+			"The pictures of the workspace may have at most %d GB. Delete some that no design uses.", most,
+		))
+	}
+	return err
 }
 
 // usedBytes counts all stores, also those that the person does not see.

@@ -209,6 +209,7 @@ export const vi = {
   "Delete {name}": "Xoá {name}",
   "Your workspace uses {used} of {most} GB for pictures.":
     "Workspace đang dùng {used} trong {most} GB cho ảnh.",
+  "Your workspace uses {used} GB for pictures.": "Workspace đang dùng {used} GB cho ảnh.",
   "The font {name} could not be loaded. Try again.": "Không tải được phông {name}. Hãy thử lại.",
 
   // Photoshop files.

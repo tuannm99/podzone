@@ -15,6 +15,8 @@ data:
   # Per address: 20 requests a second, and 600 at once. A page needs about 10, and an office shares an address.
   RATE_LIMIT_PER_MS: '50'
   RATE_LIMIT_BURST: '600'
+  # Per workspace and process: 50 signed-in requests a second. `tenant-manager limit-tenant` gives one more or less.
+  TENANT_REQUESTS_PER_SECOND: '50'
   # Reads the job queue and the outboxes for /metrics, every 15 seconds.
   METRICS_DATABASE_SECONDS: '15'
   # Workspaces that were used go on for 15 minutes when the list of workspaces is away.

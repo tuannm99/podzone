@@ -54,8 +54,23 @@ type Shop struct {
 	// Checkouts is how buyers order.
 	Checkouts *ordering.Checkouts
 	Router    *tenancy.Router
+	// Limits are those of this workspace alone.
+	Limits map[string]int64
 
 	worker *queue.Worker
+}
+
+// own gives the workspace its Limits.
+type own struct {
+	*tenancy.Router
+	shop *Shop
+}
+
+func (o own) Limit(_ context.Context, _ uuid.UUID, name string, otherwise int64) int64 {
+	if limit, ok := o.shop.Limits[name]; ok {
+		return limit
+	}
+	return otherwise
 }
 
 // New makes a workspace in a new database.
@@ -77,11 +92,14 @@ func New(t *testing.T, database string) *Shop {
 		permission.NewPermissionService(policypg.NewPostgresPolicyStore(router)), audit.NewPostgresStore(pool))
 
 	s := &Shop{
-		T: t, Tenant: uuid.New(), Records: guard.All(service), Actions: action.NewRegistry(),
+		T: t, Tenant: uuid.New(), Actions: action.NewRegistry(),
 		Files: &mediatest.Files{}, Catalog: &templates.Catalog{Pool: pool}, Pool: pool,
 	}
+	s.Records = guard.All(service, own{router, s})
 	deps := action.Deps{Records: service, Sink: action.NewSink(router)}
-	designs := &media.Service{Files: s.Files, Templates: s.Catalog, Locker: router, Records: service.Trusted()}
+	designs := &media.Service{
+		Files: s.Files, Templates: s.Catalog, Locker: router, Limits: own{router, s}, Records: service.Trusted(),
+	}
 	require.NoError(t, designs.Register(s.Actions, deps))
 	require.NoError(t, ordering.Register(s.Actions, deps, router, designs))
 	require.NoError(t, (&views.Service{Databases: router}).Register(s.Actions, deps))

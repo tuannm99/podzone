@@ -11,6 +11,7 @@ designs and orders. Why it is built this way is in [PZEP-0030](../../../09-pzep/
 | `cmd/podzone` | Start of the service |
 | `internal/podzone/entities` | The records. metap makes tables, REST routes, checks and audit from them |
 | `internal/podzone/guard` | Rules that a field cannot say |
+| `internal/podzone/limits` | How much one workspace may have |
 | `internal/podzone/domain/orders`, `domain/money` | The rules of orders, routing and partner work, without storage |
 | `internal/podzone/ordering` | The [actions](#actions) of orders: read, apply the rules, write in one transaction |
 | `internal/podzone/checkoutapi`, `internal/checkoutpb` | The gRPC port for the program `checkout`, and its contract |
@@ -36,6 +37,12 @@ The owner can delete the workspace (`POST /admin/workspace/deletion`). It closes
 again for 30 days (`POST /auth/workspace-deletion/cancel`). 7 days after that, `TENANT_DROP_AFTER_SECONDS`,
 `tenant-manager` drops its database and the worker removes its files. See
 [PZEP-0058](../../../09-pzep/PZEP-0058-delete-a-workspace.md).
+
+### Limits
+
+A workspace has at most 50 stores, 20 GB of pictures and 50 signed-in requests a second for each process. Buyers are not
+counted. An operator can [give one other numbers](../../10-deployment.md#limits-of-a-workspace). See
+[PZEP-0061](../../../09-pzep/PZEP-0061-limits-of-a-workspace.md).
 
 ## API
 
@@ -243,7 +250,7 @@ An uploaded PNG. The file never changes, so a design or a revision only names th
 | `workWidth` | number | Of the work copy. Only a picture with a side of more than 6000 pixels has one |
 | `uploadId` | text | Of the storage, until all parts have arrived |
 
-All uploads of a workspace have at most 20 GB. Copies and images do not count.
+All uploads of a workspace have at most 20 GB, see [limits](#limits). Copies and images do not count.
 
 ### `pod.designs`
 
