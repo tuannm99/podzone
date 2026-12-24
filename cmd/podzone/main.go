@@ -44,6 +44,7 @@ import (
 	"github.com/tuannm99/podzone/internal/podzone/migrations"
 	"github.com/tuannm99/podzone/internal/podzone/ordering"
 	_ "github.com/tuannm99/podzone/internal/podzone/roles"
+	"github.com/tuannm99/podzone/internal/podzone/showcase"
 )
 
 func main() {
@@ -71,8 +72,11 @@ func main() {
 			}
 			return designs.Register(registry, deps)
 		},
-		Jobs:   func(*web.State) (map[string]queue.Handler, error) { return designs.Jobs(), nil },
-		Routes: func(r *web.Router, state *web.State) { designs.Mount(r, state) },
+		Jobs: func(*web.State) (map[string]queue.Handler, error) { return designs.Jobs(), nil },
+		Routes: func(r *web.Router, state *web.State) {
+			designs.Mount(r, state)
+			(&showcase.Service{Records: state.Crud.Trusted(), Photos: designs}).Mount(r, state)
+		},
 		Configure: func(state *web.State) error {
 			files, err := openStorage(context.Background())
 			if err != nil {

@@ -47,6 +47,7 @@ type Shop struct {
 	Files   *mediatest.Files
 	Catalog *templates.Catalog
 	Pool    *pgxpool.Pool
+	Designs *media.Service
 
 	worker *queue.Worker
 }
@@ -77,6 +78,7 @@ func New(t *testing.T, database string) *Shop {
 	designs := &media.Service{Files: s.Files, Templates: s.Catalog, Locker: router, Records: service.Trusted()}
 	require.NoError(t, designs.Register(s.Actions, deps))
 	require.NoError(t, ordering.Register(s.Actions, deps, router, designs))
+	s.Designs = designs
 	s.worker = &queue.Worker{Pool: pool, Handlers: designs.Jobs(), RetryPause: time.Millisecond}
 	for _, entity := range registry.Definitions() {
 		for _, declared := range entity.Actions {

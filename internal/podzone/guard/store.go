@@ -1,0 +1,78 @@
+package guard
+
+import (
+	"context"
+
+	"github.com/google/uuid"
+	"github.com/metap-org/metap/pkg/action"
+	"github.com/metap-org/metap/pkg/permission"
+
+	"github.com/tuannm99/podzone/internal/podzone/entities"
+)
+
+// Store keeps the address of the public page in one form.
+type Store struct{ action.Backend }
+
+// Create implements action.Backend.
+func (g Store) Create(
+	ctx context.Context, entity string, data action.Object, rc *permission.RequestContext, reason *string,
+) (action.Record, error) {
+	data, err := storeAddress(entity, data)
+	if err != nil {
+		return action.Record{}, err
+	}
+	return g.Backend.Create(ctx, entity, data, rc, reason)
+}
+
+// Update implements action.Backend.
+func (g Store) Update(
+	ctx context.Context,
+	entity string,
+	id uuid.UUID,
+	expectedVersion int32,
+	data action.Object,
+	rc *permission.RequestContext,
+	reason *string,
+) (action.Record, error) {
+	data, err := storeAddress(entity, data)
+	if err != nil {
+		return action.Record{}, err
+	}
+	return g.Backend.Update(ctx, entity, id, expectedVersion, data, rc, reason)
+}
+
+// Transition implements action.Backend.
+func (g Store) Transition(
+	ctx context.Context,
+	entity string,
+	id uuid.UUID,
+	move action.Move,
+	data action.Object,
+	rc *permission.RequestContext,
+	reason *string,
+) (action.Record, error) {
+	data, err := storeAddress(entity, data)
+	if err != nil {
+		return action.Record{}, err
+	}
+	return g.Backend.Transition(ctx, entity, id, move, data, rc, reason)
+}
+
+// storeAddress makes "Tee Shop" tee-shop, and an empty text null: two stores without one are no conflict.
+func storeAddress(entity string, in action.Object) (action.Object, error) {
+	if _, sent := in[entities.StoreAddress]; !sent || entity != entities.Stores {
+		return in, nil
+	}
+	data := trimmed(in, entities.StoreAddress)
+	written := data[entities.StoreAddress]
+	address := Code(text(written))
+	switch {
+	case address != "":
+		data[entities.StoreAddress] = raw(address)
+	case string(written) == `""`:
+		data[entities.StoreAddress] = raw(nil)
+	case text(written) != "":
+		return nil, invalid(entities.StoreAddress, "needs a letter from a to z or a digit")
+	}
+	return data, nil
+}

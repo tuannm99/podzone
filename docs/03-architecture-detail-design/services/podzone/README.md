@@ -45,6 +45,7 @@ All routes come from metap. A signed-in client sends a bearer token, or the sess
 | `GET /api/<entity>/{id}/audit-events` | History |
 | `POST /api/<entity>/actions/{action}`, `POST /api/<entity>/{id}/actions/{action}` | The [actions](#actions) |
 | `GET /public/product-templates`, `GET /public/product-templates/{id}` | The [blank products](#product-templates), without a login |
+| `GET /public/shops/{shopAddress}`, `GET /public/shops/{shopAddress}/products/{id}` | The [public page](../../../09-pzep/PZEP-0041-public-page-of-a-store.md) of an active store, without a login. It has no costs and no SKUs |
 | `GET`, `POST /admin/users` | Members, for an admin |
 | `POST /admin/users/{id}/roles` | Give a role: `role`, and for one store `scopeType` = `store` and `scopeId` |
 
@@ -86,6 +87,7 @@ All tables are in the schema `pod`. metap adds `id`, `version`, `deleted`, and w
 |---|---|---|
 | `name` | text | Required, up to 200 characters, unique in the workspace |
 | `description` | text | Up to 2,000 characters |
+| `shopAddress` | text | Up to 60 characters, unique in the workspace. Kept as a to z, digits and dashes. With one, everybody sees the products on sale while the store is active |
 | `status` | `draft`, `active`, `inactive` | Starts as `draft`. `activate`, `deactivate`, `reactivate` |
 
 A store is also a scope with the name `store`, for [roles](#roles) in one store only.

@@ -4,6 +4,7 @@ package records
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/metap-org/metap/pkg/action"
@@ -28,11 +29,33 @@ func All[T any](
 	entity, sort string,
 	filters ...[2]string,
 ) ([]Stored[T], error) {
+	return every[T](ctx, backend, rc, entity, query.ListInput{Sort: &sort, Filters: filters})
+}
+
+// Where reads every record that a condition in the query language of metap finds.
+func Where[T any](
+	ctx context.Context, backend action.Backend, rc *permission.RequestContext, entity, condition string,
+) ([]Stored[T], error) {
+	return every[T](ctx, backend, rc, entity, query.ListInput{JQL: &condition})
+}
+
+// OneOf is the condition that a field has one of these ids. There must be one at least.
+func OneOf(field string, ids []uuid.UUID) string {
+	quoted := make([]string, 0, len(ids))
+	for _, id := range ids {
+		quoted = append(quoted, `"`+id.String()+`"`)
+	}
+	return field + " IN (" + strings.Join(quoted, ", ") + ")"
+}
+
+func every[T any](
+	ctx context.Context, backend action.Backend, rc *permission.RequestContext, entity string, input query.ListInput,
+) ([]Stored[T], error) {
 	var out []Stored[T]
+	input.Limit = pageSize
 	for {
-		page, err := backend.List(ctx, entity, query.ListInput{
-			Limit: pageSize, Offset: int64(len(out)), Sort: &sort, Filters: filters,
-		}, rc)
+		input.Offset = int64(len(out))
+		page, err := backend.List(ctx, entity, input, rc)
 		if err != nil {
 			return nil, err
 		}

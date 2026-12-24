@@ -250,6 +250,14 @@ func TestFromADesignToAnOrder(t *testing.T) {
 	}
 	s.must(entities.Revisions, entities.ActionApprove, revision, nil)
 	s.must(entities.Revisions, entities.ActionApprove, revision, nil)
+	found, err := s.Designs.Mockups(t.Context(), s.Designs.Records, s.Admin, []uuid.UUID{product, uuid.New()})
+	require.NoError(t, err)
+	require.Len(t, found, 1)
+	require.Len(t, found[product], 2, "a photo in each color, and no print file")
+	for _, photo := range found[product] {
+		require.Contains(t, urls(images), photo.URL)
+		require.Contains(t, []string{"White", "Black"}, photo.Color)
+	}
 	first := s.Place(s.Order(variants[1]))
 	require.Equal(t, revision.String(), s.lineOf(first)["revisionId"])
 	sheet, err := s.Run(s.As(roles.Operator), entities.Fulfillments, entities.ActionSheet, uuid.Nil, object{
