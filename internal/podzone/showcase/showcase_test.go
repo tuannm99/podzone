@@ -57,7 +57,8 @@ func TestShowcase(t *testing.T) {
 			"id": mug.String(), "title": "mug", "productType": "mug", "currency": "USD", "fromPrice": "9.00", "photoUrl": "",
 		},
 		object{
-			"id": tee.String(), "title": "tee", "productType": "t-shirt", "currency": "USD", "fromPrice": "20.50", "photoUrl": "",
+			"id": tee.String(), "title": "tee", "productType": "t-shirt", "currency": "USD", "fromPrice": "20.50",
+			"photoUrl": "",
 		},
 	}, shop["products"])
 	require.NotContains(t, body, "secret")
