@@ -1,11 +1,11 @@
 import { ApiErrorMessage, invokeAction } from "@metap/platform-ui";
 import { buttonVariants } from "@metap/ui";
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Loading } from "../Loading";
 import type { Text } from "../texts";
 import { useText } from "../useText";
 
-type Image = {
+export type Image = {
   id: string;
   kind: "mockup" | "print";
   side: string;
@@ -16,6 +16,22 @@ type Image = {
 };
 
 const MINUTE = 60 * 1000;
+
+const NEEDS = { colors: "needsColors", print: "needsPrint", mockup: "needsMockup" } as const;
+
+/** What keeps a design from being approved. */
+export function Needs({ needs }: { needs: Images["needs"] }) {
+  const text = useText();
+  const sideOf = (name: string) => (SIDES[name] ? text(SIDES[name]) : name);
+  const all = needs.map(({ code, detail }) =>
+    text(NEEDS[code], { detail: code === "print" ? sideOf(detail) : detail }),
+  );
+  return (
+    <p className="mb-3 text-sm text-destructive">
+      {text("notReady")} {[...new Set(all)].join("; ")}.
+    </p>
+  );
+}
 
 const SIDES: Record<string, Text> = {
   front: "sideFront",
@@ -29,18 +45,27 @@ const SIDES: Record<string, Text> = {
   "right-sleeve": "sideRightSleeve",
 };
 
-/** The photos and print files of a revision of a design. With a color, the photos of that color. */
-export function DesignImages({ revision, color }: { revision: string; color?: string | null }) {
-  const text = useText();
-  const { data, error } = useQuery({
+export type Images = {
+  images: Image[];
+  /** What an approval still needs. */
+  needs: { code: "colors" | "print" | "mockup"; detail: string }[];
+};
+
+/** Asks for the images of a revision, again and again while some are being made. */
+export const imagesOf = (revision: string) =>
+  queryOptions({
     queryKey: ["design-images", revision],
     // The links work for an hour.
     staleTime: 30 * MINUTE,
     refetchInterval: ({ state }) =>
       state.data?.images.some((image) => image.status === "queued") ? 3000 : 30 * MINUTE,
-    queryFn: () =>
-      invokeAction<{ images: Image[] }>("pod.revisions", "images", { id: revision, input: {} }),
+    queryFn: () => invokeAction<Images>("pod.revisions", "images", { id: revision, input: {} }),
   });
+
+/** The photos and print files of a revision of a design. With a color, the photos of that color. */
+export function DesignImages({ revision, color }: { revision: string; color?: string | null }) {
+  const text = useText();
+  const { data, error } = useQuery(imagesOf(revision));
   if (error) return <ApiErrorMessage error={error} />;
   if (!data) return <Loading />;
 

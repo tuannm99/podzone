@@ -71,11 +71,22 @@ function WorkLinks() {
 function ProductLinks() {
   const text = useText();
   const nav = useNavigationAdapter();
-  if (!useCanAccessEntity("pod.products", "create")) return null;
+  const mayImport = useCanAccessEntity("pod.products", "create");
+  const mayApprove = useCanAccessEntity("pod.revisions", "update");
+  const look = buttonVariants({ variant: "outline" });
   return (
-    <nav.Link to="/import-products" className={buttonVariants({ variant: "outline" })}>
-      {text("importProducts")}
-    </nav.Link>
+    <>
+      {mayApprove ? (
+        <nav.Link to="/approve-designs" className={look}>
+          {text("approveDesigns")}
+        </nav.Link>
+      ) : null}
+      {mayImport ? (
+        <nav.Link to="/import-products" className={look}>
+          {text("importProducts")}
+        </nav.Link>
+      ) : null}
+    </>
   );
 }
 

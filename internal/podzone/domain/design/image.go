@@ -94,18 +94,39 @@ func (t Template) hash(
 	return hex.EncodeToString(sum[:])
 }
 
+// Codes of what images still need before they can go to a printer.
+const (
+	// NeedColors is about colors of the product that the template does not have.
+	NeedColors = "colors"
+	// NeedPrint is about the print file of a side.
+	NeedPrint = "print"
+	// NeedMockup is about a photo that is missing in some colors.
+	NeedMockup = "mockup"
+)
+
+// Problem is one thing that images still need. Code and Detail are for a page that says it in the language of the
+// reader. Message says it in English.
+type Problem struct {
+	Code string
+	// Detail is a side, or colors with commas between them.
+	Detail  string
+	Message string
+}
+
 // Problems say why the images cannot go to a printer yet. colors are those that the product is sold in.
-func (t Template) Problems(placements []Placement, images []Image, colors []string) []string {
-	var problems []string
+func (t Template) Problems(placements []Placement, images []Image, colors []string) []Problem {
+	var problems []Problem
 	names, unknown := t.ColorNames(colors)
 	if len(unknown) > 0 {
-		problems = append(problems, missingColors(unknown))
+		problems = append(problems, Problem{NeedColors, strings.Join(unknown, ", "), missingColors(unknown)})
 	}
 	for _, placement := range placements {
 		if !slices.ContainsFunc(images, func(image Image) bool {
 			return image.Kind == KindPrint && image.Side == placement.Side && image.Status == ImageDone
 		}) {
-			problems = append(problems, fmt.Sprintf("the print file of side %q is not ready", placement.Side))
+			problems = append(problems, Problem{
+				NeedPrint, placement.Side, fmt.Sprintf("the print file of side %q is not ready", placement.Side),
+			})
 		}
 	}
 	main := t.MainViews(placements)
@@ -121,9 +142,10 @@ func (t Template) Problems(placements []Placement, images []Image, colors []stri
 			}
 		}
 		if len(missing) > 0 {
-			problems = append(problems, fmt.Sprintf(
-				"the mockup %q is not ready in %s", view.Name, strings.Join(missing, ", "),
-			))
+			in := strings.Join(missing, ", ")
+			problems = append(problems, Problem{
+				NeedMockup, in, fmt.Sprintf("the mockup %q is not ready in %s", view.Name, in),
+			})
 		}
 	}
 	return problems

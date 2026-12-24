@@ -376,7 +376,7 @@ Each picture needs at least 100 DPI at its size. Sides that share a part of the 
 | Action | Input | Answer |
 |---|---|---|
 | `render` | `colors`, `views` | `asked`: how many images are made now. It always makes the print files and one photo for each side, and one scene when `views` is empty. A store has up to 200 waiting images |
-| `images` | none | `images` with `id`, `kind`, `side`, `view`, `color`, `status`, `problem`, `url`, `downloadUrl`, and `problems`: what an approval still needs |
+| `images` | none | `images` with `id`, `kind`, `side`, `view`, `color`, `status`, `problem`, `url`, `downloadUrl`, and what an approval still needs: `problems` in English, and `needs` with `code` (`colors`, `print`, `mockup`) and `detail` (colors or a side) for a page to translate |
 | `approve` | none | `status`. Refused with 409 while there are problems. The former approved revision becomes `replaced` |
 
 An approval needs the print files and a mockup of each side, in each color that the product is sold in.

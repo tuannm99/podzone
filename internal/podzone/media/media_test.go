@@ -141,7 +141,8 @@ func (s *studio) images(revision uuid.UUID) (images []object, problems []any) {
 	for _, image := range out["images"].([]any) {
 		images = append(images, image.(object))
 	}
-	return images, out["problems"].([]any)
+	require.Len(s.T, out["needs"], len(out["problems"].([]any)))
+	return images, out["needs"].([]any)
 }
 
 func (s *studio) age(table string, id any, days int) {
@@ -222,7 +223,7 @@ func TestFromADesignToAnOrder(t *testing.T) {
 	revision, version := s.publish(product, 0, document)
 	images, problems := s.images(revision)
 	require.Empty(t, images)
-	require.NotEmpty(t, problems)
+	require.Contains(t, problems, object{"code": "print", "detail": "front"})
 	_, err := s.do(entities.Revisions, entities.ActionApprove, revision, nil)
 	shoptest.RequireError(t, err, 409, "")
 	_, err = s.do(entities.Revisions, entities.ActionRender, revision, object{"colors": []any{"Purple"}})

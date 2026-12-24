@@ -1,12 +1,10 @@
 import {
   ApiErrorMessage,
   formatDateTime,
-  listRecords,
   useCanAccessEntity,
   useEntityLabels,
   useLocale,
   useNavigationAdapter,
-  type ApiRecord,
 } from "@metap/platform-ui";
 import {
   Button,
@@ -24,6 +22,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { download } from "../csv";
+import { everyRecord } from "../everyRecord";
 import { all, chunks, oneOf, quoted } from "../jql";
 import { Loading } from "../Loading";
 import { useMany } from "../many";
@@ -34,8 +33,6 @@ import { shippedFile, type Shipped, type ShippedLine } from "./shipped";
 
 const WORK = "pod.fulfillments";
 const PERIODS = [1, 7, 30, 90];
-/** The most that metap gives in one page. */
-const PAGE = 200;
 /** How many ids one question names, so that its address stays short. */
 const AT_ONCE = 25;
 
@@ -139,18 +136,6 @@ export function ShippedPage() {
       ) : null}
     </div>
   );
-}
-
-/** All records that a condition finds, page by page. */
-async function everyRecord<T>(entity: string, jql: string, expand?: string[]) {
-  const found: ApiRecord<T>[] = [];
-  let cursor: string | undefined;
-  do {
-    const { data, page } = await listRecords<T>(entity, { jql, expand, limit: PAGE, cursor });
-    found.push(...data);
-    cursor = page?.nextCursor ?? undefined;
-  } while (cursor);
-  return found;
 }
 
 async function readShipped(store: string | undefined, days: number): Promise<Shipped[]> {

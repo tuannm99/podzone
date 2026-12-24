@@ -8,11 +8,24 @@ import type { MadeImage, RevisionImages } from "./RevisionImages";
 
 const waiting = (image: MadeImage) => (image.status === "failed" ? t("Failed") : t("Waiting"));
 
+type Need = RevisionImages["answer"]["value"]["needs"][number];
+
+function nameOfNeed({ code, detail }: Need): string {
+  switch (code) {
+    case "colors":
+      return t("The product template does not have the color {colors}.", { colors: detail });
+    case "print":
+      return t("The print file is missing: {side}.", { side: nameOfPlace(detail) });
+    case "mockup":
+      return t("Photos are missing in {colors}.", { colors: detail });
+  }
+}
+
 /** The photos and print files of the last revision, and its approval. */
 export function ImagesDrawer({ images: made }: { images: RevisionImages }) {
   const { editor } = useDesk();
   const [asking, setAsking] = useState(false);
-  const { images, problems } = made.answer.value;
+  const { images, needs } = made.answer.value;
   // The same photo in every color, then the next one, in the order of the blank product.
   const views = editor.views.value.map(({ view }) => view.name);
   const mockups = images
@@ -58,11 +71,13 @@ export function ImagesDrawer({ images: made }: { images: RevisionImages }) {
       <Approval
         made={made}
         approved={approved}
-        blocked={outdated || queued > 0 || problems.length > 0}
+        blocked={outdated || queued > 0 || needs.length > 0}
         asking={asking}
         onAsk={setAsking}
       />
-      {queued === 0 && !approved && problems.map((problem) => <Note key={problem}>{problem}</Note>)}
+      {queued === 0 &&
+        !approved &&
+        [...new Set(needs.map(nameOfNeed))].map((need) => <Note key={need}>{need}</Note>)}
       <ul className="grid grid-cols-2 gap-3">
         {mockups.map((image) => {
           const label = `${nameOfColor(image.color)}, ${nameOfView(image.view)}`;

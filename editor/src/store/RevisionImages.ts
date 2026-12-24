@@ -20,11 +20,11 @@ export type MadeImage = {
 type Answer = {
   images: MadeImage[];
   /** What an approval still needs. */
-  problems: string[];
+  needs: { code: "colors" | "print" | "mockup"; detail: string }[];
 };
 
 const POLL_MS = 1500;
-const nothing: Answer = { images: [], problems: [] };
+const nothing: Answer = { images: [], needs: [] };
 
 /** The photos and print files of the last revision of a product, and which revision is approved. */
 export class RevisionImages {

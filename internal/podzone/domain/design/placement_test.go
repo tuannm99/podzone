@@ -177,7 +177,7 @@ func TestWhatAPrintStillNeeds(t *testing.T) {
 	}
 	assert.Empty(t, template.Problems(placements, images, []string{"White"}))
 	// The collar was not asked for in the other color, and is not needed.
-	assert.Equal(t, []string{`the mockup "front" is not ready in Dark Navy`},
+	assert.Equal(t, []Problem{{NeedMockup, "Dark Navy", `the mockup "front" is not ready in Dark Navy`}},
 		template.Problems(placements, images, []string{"White", "Dark Navy"}))
 	assert.Len(t, template.Problems(placements, images, []string{"White", "Pink"}), 1)
 
