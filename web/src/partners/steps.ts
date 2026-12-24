@@ -1,6 +1,6 @@
 import { getRecordsByIds, listRecords, type ApiRecord } from "@metap/platform-ui";
 import { all, chunks, oneOf, quoted } from "../jql";
-import { ID } from "./many";
+import { ID } from "../many";
 import type { Asked, Settled } from "./settling";
 
 /** Reads the work for the steps of a settlement. */

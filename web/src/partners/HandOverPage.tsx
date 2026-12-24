@@ -34,7 +34,7 @@ import { CsvUpload } from "../CsvUpload";
 import { countryName } from "../orders/draft";
 import { StoreChoice, useStores } from "../stores";
 import { useText } from "../useText";
-import { ID, nameOf, Results, useMany } from "./many";
+import { ID, nameOf, Results, useMany } from "../many";
 import { PrintedSheet } from "./PrintedSheet";
 import { isRounded, readTracking, sheetFile, type SheetWork, type Tracking } from "./sheet";
 
@@ -288,7 +288,7 @@ export function HandOverPage() {
           />
         </SectionCard>
       ) : null}
-      <Results results={results} />
+      <Results entity={WORK} results={results} />
       {printed ? <PrintedSheet work={printed} onDone={() => setPrinted(null)} /> : null}
     </div>
   );

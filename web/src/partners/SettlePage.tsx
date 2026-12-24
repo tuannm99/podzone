@@ -35,7 +35,7 @@ import { Value } from "../orders/parts";
 import { StoreChoice, useStores } from "../stores";
 import { useText } from "../useText";
 import { Amounts, Strange, verdictText } from "./invoiceParts";
-import { nameOf, Results, useMany } from "./many";
+import { nameOf, Results, useMany } from "../many";
 import {
   costsOf,
   match,
@@ -391,7 +391,7 @@ export function SettlePage() {
           ) : null}
         </SectionCard>
       ) : null}
-      <Results results={results} />
+      <Results entity={WORK} results={results} />
     </div>
   );
 }
