@@ -63,6 +63,7 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0042](./PZEP-0042-page-for-the-buyer-of-an-order.md) | A page for the buyer of an order | Implemented | 2026-12-24 |
 | [PZEP-0043](./PZEP-0043-remove-the-buyer-of-an-order.md) | Remove the buyer of an order | Implemented | 2026-12-24 |
 | [PZEP-0044](./PZEP-0044-similar-products.md) | Make similar products | Implemented | 2026-12-24 |
+| [PZEP-0045](./PZEP-0045-expected-margins-of-a-product.md) | Expected margins of a product | Implemented | 2026-12-24 |
 
 ## Links Back To Delivery
 

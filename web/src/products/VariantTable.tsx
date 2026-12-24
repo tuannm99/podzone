@@ -30,6 +30,7 @@ import { Results, useMany } from "../many";
 import { formatMoney, type Amount } from "../orders/money";
 import { Value } from "../orders/parts";
 import { useText } from "../useText";
+import { Margins } from "./Margins";
 import { MOST_VARIANTS, nameOfPair, newVariants } from "./variants";
 
 const VARIANTS = "pod.variants";
@@ -68,6 +69,7 @@ export function VariantTable({ product: id }: { product: string }) {
     <div className="flex flex-col gap-4">
       {mayAdd ? <AddVariants product={product} variants={variants} many={many} /> : null}
       <Prices currency={product.data.currency} variants={variants} many={many} />
+      {variants.length > 0 ? <Margins product={id} variants={variants} /> : null}
       <Results entity={VARIANTS} results={many.results} />
     </div>
   );

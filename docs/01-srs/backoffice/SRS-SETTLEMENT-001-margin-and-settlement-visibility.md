@@ -10,6 +10,7 @@ health and settlement readiness.
   less partner, shipping and issue costs. The margin of an order adds the shipping the
   buyer paid. Tax is not revenue.
 - If a cost is unknown or in another currency, the margin is shown as unknown.
+- Before a sale, a product shows what one piece of each variant would earn in a country.
 
 Linked docs:
 
@@ -17,3 +18,4 @@ Linked docs:
 - `../../00-project-vision/05-epics-and-user-stories.md`
 - [PZEP-0025](../../09-pzep/PZEP-0025-product-and-order-model.md)
 - [PZEP-0027](../../09-pzep/PZEP-0027-fulfillment-operations.md)
+- [PZEP-0045](../../09-pzep/PZEP-0045-expected-margins-of-a-product.md)

@@ -77,7 +77,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: metap-org/design-system
-          ref: 4d2df659822f540203ceee17c6c01f38bf11347a
+          ref: 51819f4e26f00b9b232445e3916d9c573bf5ead0
           path: design-system
       - uses: actions/checkout@v7
         with:

@@ -40,6 +40,7 @@ func (s service) actions() []action.Action {
 	return []action.Action{
 		action.OnEntity(entities.Orders, entities.ActionPlace, s.place),
 		action.OnEntity(entities.Orders, entities.ActionRecommend, s.recommend),
+		action.OnRecord(entities.Products, entities.ActionMargins, s.margins),
 		action.Custom(entities.Fulfillments, entities.ActionPartnerOptions, s.partnerOptions),
 		action.OnEntity(entities.Fulfillments, entities.ActionSheet, s.sheet),
 		change(s, entities.ActionAdvance, advance),

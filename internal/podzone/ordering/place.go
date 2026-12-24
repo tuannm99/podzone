@@ -295,16 +295,21 @@ func variantLines(
 			return "", nil, nil, action.Invalid("lines", "all products of an order must have the same currency")
 		}
 		currency, productOf[id.String()] = product.Currency, variant.ProductID
-		lines = append(lines, orders.RoutingLine{
-			PreferredPartnerID: product.PreferredPartnerID,
-			Line: orders.Line{
-				VariantID: id.String(), Title: product.Title, ProductType: product.ProductType,
-				SKU: variant.SKU, Color: variant.Color, Size: variant.Size, Quantity: asked[i].Quantity,
-				UnitPrice: variant.RetailPrice.in(currency), UnitBaseCost: variant.BaseCost.in(currency),
-			},
-		})
+		lines = append(lines, routingLine(id, variant, product, asked[i].Quantity))
 	}
 	return currency, lines, productOf, nil
+}
+
+func routingLine(id uuid.UUID, variant variantData, product productData, quantity int) orders.RoutingLine {
+	return orders.RoutingLine{
+		PreferredPartnerID: product.PreferredPartnerID,
+		Line: orders.Line{
+			VariantID: id.String(), Title: product.Title, ProductType: product.ProductType,
+			SKU: variant.SKU, Color: variant.Color, Size: variant.Size, Quantity: quantity,
+			UnitPrice:    variant.RetailPrice.in(product.Currency),
+			UnitBaseCost: variant.BaseCost.in(product.Currency),
+		},
+	}
 }
 
 // approvedDesigns are the revisions to print, by variant. An order keeps them when another one is approved

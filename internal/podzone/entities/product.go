@@ -2,6 +2,7 @@ package entities
 
 import (
 	"github.com/metap-org/metap/pkg/metadata"
+	"github.com/metap-org/metap/pkg/permission"
 	"github.com/metap-org/metap/pkg/reconciler"
 
 	"github.com/tuannm99/podzone/internal/podzone/domain/money"
@@ -37,6 +38,9 @@ const (
 	Active   = "active"
 	Archived = "archived"
 )
+
+// ActionMargins says what each variant would earn.
+const ActionMargins = "margins"
 
 // ActivateProduct is the change of status that needs variants with a price.
 const ActivateProduct = "activate"
@@ -80,6 +84,10 @@ func ProductEntity() metadata.EntityDefinition {
 				metadata.Transition("archiveDraft", Draft, Archived, "Archive"),
 				metadata.Transition("restore", Archived, Draft, "Restore as draft"),
 			},
+		},
+		Actions: []metadata.EntityAction{
+			onRecord(ActionMargins, "Expected margins", permission.PolicyActionRead,
+				"Says what one piece of each active variant would earn in a country. Changes nothing."),
 		},
 		Audit: &metadata.EntityAuditConfig{Enabled: true},
 	})
