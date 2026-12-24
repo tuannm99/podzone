@@ -30,6 +30,8 @@ test:
 coverage:
 	@GOCACHE=$(GO_CACHE) $(GO) test ./internal/... -coverpkg=./internal/... \
 		-covermode=atomic -coverprofile=/tmp/podzone-coverage.out
+	@# Nobody writes the code of protoc by hand.
+	@sed -i.all '/internal\/checkoutpb\//d' /tmp/podzone-coverage.out
 	@coverage=$$(GOCACHE=$(GO_CACHE) $(GO) tool cover \
 		-func=/tmp/podzone-coverage.out | awk '/^total:/ {gsub("%", "", $$3); print $$3}'); \
 	echo "coverage: $${coverage}% (minimum: $(COVERAGE_MIN)%)"; \

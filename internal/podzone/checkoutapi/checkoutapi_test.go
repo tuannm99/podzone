@@ -2,6 +2,7 @@ package checkoutapi_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
 	"sync/atomic"
@@ -9,6 +10,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/metap-org/metap/pkg/action"
+	"github.com/metap-org/metap/pkg/jobs/queue"
 	"github.com/metap-org/metap/pkg/tenancy"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
@@ -356,4 +359,56 @@ func TestOnlyCheckoutMayAsk(t *testing.T) {
 	_, err = client.Quote(t.Context(), basket(&checkoutpb.Line{VariantId: uuid.NewString(), Quantity: 1}))
 	require.Equal(t, codes.Internal, status.Code(err))
 	require.NotContains(t, err.Error(), "pool")
+}
+
+func TestAJobCanRunTwice(t *testing.T) {
+	s := shoptest.New(t, "checkoutapi_twice")
+	client := serve(t, s, &addresses{acme: s.Tenant}, token)
+	ctx := t.Context()
+	s.OpenShop("tee-shop")
+	_, mugs := s.Product("mug", "mug", "3", "9", nil)
+	buy := func() (string, queue.Job) {
+		made, err := client.Start(ctx, start(basket(&checkoutpb.Line{VariantId: mugs[0].String(), Quantity: 1}), "14.00"))
+		require.NoError(t, err)
+		_, err = client.Paid(ctx, &checkoutpb.PaidRequest{
+			Host: "acme.localhost", Key: made.GetKey(), Provider: "mock", Payment: made.GetKey(), Currency: "USD", Amount: "14",
+		})
+		require.NoError(t, err)
+		for _, one := range s.List(entities.Checkouts, entities.StoreField, s.Store) {
+			if shoptest.Plain(t, one.Data)["key"] == made.GetKey() {
+				payload, err := json.Marshal(object{"id": one.ID})
+				require.NoError(t, err)
+				return one.ID.String(), queue.Job{Tenant: s.Tenant, Payload: payload}
+			}
+		}
+		require.Fail(t, "no checkout")
+		return "", queue.Job{}
+	}
+	place := s.Checkouts.Jobs()["checkout.place"]
+
+	// Two workers have the same job, and the queue has it as well.
+	id, job := buy()
+	both := make(chan error, 2)
+	for range 2 {
+		go func() { both <- place.Run(ctx, job) }()
+	}
+	first, second := <-both, <-both
+	require.False(t, first != nil && second != nil, "%v, %v", first, second)
+	s.Work()
+	require.NoError(t, place.Run(ctx, job))
+	require.NoError(t, place.Failed(ctx, job, errors.New("late")), "it is placed already")
+	require.Len(t, s.List(entities.Orders, entities.StoreField, s.Store), 1)
+	require.Equal(t, "placed", s.Get(entities.Checkouts, uuid.MustParse(id))["status"])
+
+	// The team reads why.
+	for want, cause := range map[string]error{
+		"The variant is gone.":  action.Conflict("rule_refused", "The variant is gone."),
+		"country: is not there": action.InvalidFields(map[string][]string{"country": {"is not there"}}),
+	} {
+		id, job := buy()
+		require.NoError(t, place.Failed(ctx, job, cause))
+		found := s.Get(entities.Checkouts, uuid.MustParse(id))
+		require.Equal(t, "stuck", found["status"])
+		require.Contains(t, found["problem"], want)
+	}
 }
