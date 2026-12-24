@@ -9,6 +9,17 @@ RUN CGO_ENABLED=0 go build -o /out/ ./cmd/podzone \
 	github.com/metap-org/tenant-manager/cmd/tenant-manager \
 	github.com/metap-org/metap/cmd/dev-tools
 
+FROM build AS build-storefront
+COPY cmd/storefront cmd/storefront
+COPY internal/storefront internal/storefront
+RUN CGO_ENABLED=0 go build -o /out-storefront/ ./cmd/storefront
+
+# What buyers reach. It has nothing of the services.
+FROM alpine:3.22 AS storefront
+COPY --from=build-storefront /out-storefront/ /usr/local/bin/
+USER 65532
+ENTRYPOINT ["storefront"]
+
 # Only for `make load`, so it is not in the image of the services.
 FROM build AS build-load
 COPY cmd/podzone-load cmd/podzone-load

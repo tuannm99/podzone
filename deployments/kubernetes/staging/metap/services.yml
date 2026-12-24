@@ -273,6 +273,140 @@ spec:
             secretName: podzone-keys
             defaultMode: 0440
 ---
+# Keeps the pages of shops for all copies of the storefront. It may lose them, so it has no disk.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: valkey
+  labels:
+    app: valkey
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: valkey
+  template:
+    metadata:
+      labels:
+        app: valkey
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 999
+        runAsNonRoot: true
+      containers:
+        - name: valkey
+          image: valkey/valkey:8.1-alpine
+          args: ['valkey-server', '--save', '', '--maxmemory', '192mb', '--maxmemory-policy', 'allkeys-lru']
+          ports:
+            - containerPort: 6379
+              name: valkey
+          resources:
+            requests:
+              cpu: '50m'
+              memory: '64Mi'
+            limits:
+              cpu: '500m'
+              memory: '256Mi'
+          readinessProbe:
+            tcpSocket: { port: valkey }
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: valkey }
+            initialDelaySeconds: 15
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: valkey
+spec:
+  selector:
+    app: valkey
+  ports:
+    - port: 6379
+      name: valkey
+      targetPort: valkey
+---
+# Answers buyers. It asks podzone for the pages of shops and keeps them. It has no secret and no database.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storefront
+  labels:
+    app: storefront
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: storefront
+  template:
+    metadata:
+      labels:
+        app: storefront
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 65532
+        runAsNonRoot: true
+      containers:
+        - name: storefront
+          image: tuannm99/podzone-storefront:staging
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 4002
+              name: http
+          env:
+            - name: PODZONE_URL
+              value: http://podzone:4001
+            - name: VALKEY_URL
+              value: redis://valkey:6379
+            # For pages and photos.
+            - name: MEMORY_MB
+              value: '128'
+            - name: GOMEMLIMIT
+              value: '220MiB'
+            - name: SHUTDOWN_DELAY_SECONDS
+              value: '5'
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '64Mi'
+            limits:
+              cpu: '1'
+              memory: '256Mi'
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: storefront
+spec:
+  selector:
+    app: storefront
+  ports:
+    - port: 4002
+      name: http
+      targetPort: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: storefront
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: storefront
+---
 # The pages of web/ and editor/, and the way to the services.
 apiVersion: apps/v1
 kind: Deployment

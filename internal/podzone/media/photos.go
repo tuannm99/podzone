@@ -44,7 +44,9 @@ func (s *Service) photos(ctx context.Context, a *action.Ctx, in photosInput) (ph
 	if err != nil {
 		return out, err
 	}
-	found, err := s.mockups(ctx, a.Records, a.RC, in.IDs, shareLifetime)
+	found, err := s.mockups(ctx, a.Records, a.RC, in.IDs, func(key string) (string, error) {
+		return s.Files.DownloadURL(ctx, a.Tenant, key, "", shareLifetime)
+	})
 	if err != nil {
 		return out, err
 	}

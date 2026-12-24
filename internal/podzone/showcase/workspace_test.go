@@ -52,3 +52,18 @@ func TestTheWorkspaceOfAnAddress(t *testing.T) {
 	require.Equal(t, http.StatusOK, code, "metap knew it")
 	require.Contains(t, body, acme.String())
 }
+
+func TestAPageDoesNotForgetItsShop(t *testing.T) {
+	page := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) }
+	ask := func(book addressBook, workspace uuid.UUID) int {
+		r := httptest.NewRequestWithContext(
+			tenantctx.With(t.Context(), workspace), http.MethodGet, "http://acme.localhost/public/shops/tees", nil)
+		w := httptest.NewRecorder()
+		found(book, page)(w, r)
+		return w.Code
+	}
+	away := addressBook{err: errors.New("no connection")}
+	require.Equal(t, http.StatusNotFound, ask(addressBook{}, uuid.Nil), "there is no such workspace")
+	require.Equal(t, http.StatusServiceUnavailable, ask(away, uuid.Nil), "nobody knows")
+	require.Equal(t, http.StatusNotFound, ask(away, uuid.New()), "it is known, so the page decides")
+}

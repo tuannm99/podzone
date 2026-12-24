@@ -5,15 +5,13 @@ import { useEffect, type ReactNode } from "react";
 
 /** What the pages for people without an account share. */
 
-/** Links to photos end after an hour. */
-const FRESH = 50 * 60_000;
+const FRESH = 60_000;
 
 export function usePublic<T>(path: string) {
   return useQuery({
     queryKey: ["public", path],
     queryFn: async () => (await apiFetch<{ data: T }>(`/public${path}`)).data,
     staleTime: FRESH,
-    refetchInterval: FRESH,
     placeholderData: keepPreviousData,
   });
 }

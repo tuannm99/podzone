@@ -4,9 +4,9 @@
 //	make load                              in another
 //	make load LOAD="-callers 96"           other settings, see -help
 //
-// It runs inside of Docker, straight to podzone: the ingress of the dev is small, and only a neighbor may say for
-// whom it asks, which the rate limit needs. On the first run it signs up its workspaces, and later runs use them
-// again. It is for this one computer, so compare runs with each other and with nothing else.
+// It runs inside of Docker, straight to podzone and the storefront: the ingress of the dev is small, and only a
+// neighbor may say for whom it asks, which the rate limit needs. On the first run it signs up its workspaces, and
+// later runs use them again. It is for this one computer, so compare runs with each other and with nothing else.
 package main
 
 import (
@@ -44,13 +44,14 @@ func main() {
 	var (
 		s                                         settings
 		podzone, tenants, mail, postgres, bouncer string
-		state, only                               string
+		state, only, storefront                   string
 	)
 	flag.IntVar(&s.Callers, "callers", 32, "requests at the same time")
 	flag.IntVar(&s.Workspaces, "workspaces", 16, "workspaces that share them")
 	flag.IntVar(&s.Seconds, "seconds", 8, "length of each case")
 	flag.StringVar(&only, "only", "", "cases to run, such as list,place. All if empty")
 	flag.StringVar(&podzone, "podzone", "http://podzone:4001", "each address behind the name gets requests")
+	flag.StringVar(&storefront, "storefront", "http://storefront:4002", "the same for buyers")
 	flag.StringVar(&tenants, "tenants", "http://tenant-manager:4001", "tenant-manager")
 	flag.StringVar(&mail, "mail", "http://mailpit:8025", "Mailpit")
 	flag.StringVar(&postgres, "postgres", "postgres://postgres:postgres@postgres:5432/postgres", "counts connections")
@@ -66,7 +67,9 @@ func main() {
 	pods, err := addresses(ctx, podzone)
 	fatal(err)
 	s.Pods = len(pods)
-	stack := &stack{pods: pods, tenants: tenants, mail: mail}
+	storefronts, err := addresses(ctx, storefront)
+	fatal(err)
+	stack := &stack{pods: pods, storefronts: storefronts, tenants: tenants, mail: mail}
 	shops, err := stack.shops(ctx, filepath.Join(state, "shops.json"), s.Workspaces)
 	fatal(err)
 	watch, err := newWatch(ctx, postgres, bouncer, pods)

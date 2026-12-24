@@ -8,6 +8,12 @@
 	handle /signup/* {
 		reverse_proxy tenant-manager:4001
 	}
+	handle /public/shops/* {
+		reverse_proxy storefront:4002
+	}
+	handle /public/photos/* {
+		reverse_proxy storefront:4002
+	}
 	handle {
 		reverse_proxy podzone:4001
 	}

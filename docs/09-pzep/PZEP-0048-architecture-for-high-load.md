@@ -2,11 +2,12 @@
 
 ## Status
 
-Approved on 2026-12-24, with all four proposals under [Choices](#choices-for-the-owner). Steps 1 to 3 are
+Approved on 2026-12-24, with all four proposals under [Choices](#choices-for-the-owner). Steps 1 to 4 are
 done: see [Connections to Postgres](../03-architecture-detail-design/10-deployment.md#connections-to-postgres),
 [Load](../03-architecture-detail-design/10-deployment.md#load) and
 [Metrics](../03-architecture-detail-design/10-deployment.md#metrics) and
-[When a part is away](../03-architecture-detail-design/10-deployment.md#when-a-part-is-away). Steps 4 to 8 are open.
+[When a part is away](../03-architecture-detail-design/10-deployment.md#when-a-part-is-away), and the
+[storefront](./PZEP-0049-storefront.md). Steps 5 to 8 are open.
 
 ## Summary
 
@@ -133,7 +134,8 @@ flowchart LR
 | Part | Built on | State |
 |---|---|---|
 | podzone, worker | metap | exists |
-| storefront, checkout, ingest, publisher | `metap/pkg/kit` only, like the edge of waap | new, each when its step comes |
+| storefront | `metap/pkg/kit` only, like the edge of waap | exists |
+| checkout, ingest, publisher | the same | new, each when its step comes |
 
 A service is added when its load or its failures differ from the others, not for each entity.
 
@@ -169,14 +171,13 @@ metap needs no change for cells: it asks the product for the connection of a wor
 | Roles and policies | memory of a pod, exists | 45 s | a change in the same pod at once, in others by time |
 | Policies for records and fields | memory of a pod, [metap 208](https://github.com/metap-org/metap/pull/208) | 45 s | the same |
 | Whether a session was ended | never | | |
-| Published shop and products | Valkey, and memory for a second | until the next version | the publisher writes a new version |
+| Published shop and products | Valkey, and memory of a pod | a minute, and a day when podzone is away | time, later the publisher |
 | Pages and photos of a shop | CDN | a minute, and for ever for files with a version in the name | a new name |
 | Counters of rate limits | Valkey | the window | time |
 
 - Orders, money and stock are never read from a cache to decide something.
 - The storefront goes on when Valkey is empty or away: it asks podzone, one request for each shop at a time.
-- **Photos are signed links today, and each answer has new ones.** No CDN can keep that. Published photos need a public
-  path of their own, with a name that changes with the content.
+- Photos of a shop have public names that change with their content, so a CDN can keep them.
 - **Rate limits count in each pod today**, so ten pods allow ten times as much. The strict limits, for sign-in and orders,
   move to Valkey. The rough one belongs to the ingress.
 
@@ -307,7 +308,7 @@ Each ends with a load test that is compared with the one before.
 | 1 | PgBouncer in Docker and staging. Limits and disk of Postgres | **Done.** The test that killed Postgres passes with three pods |
 | 2 | The load test in the repository, `make load`, and metrics of pools, queue and outbox | **Done.** One command gives the table above |
 | 3 | The additions to metap without Kafka, and an index of the outbox by topic | **Done.** The list of workspaces can be away for 10 minutes. An idle workspace costs nearly nothing |
-| 4 | Storefront: published shops in Valkey, public photos, CDN headers | 20 times the reads of today on the same machine, and none reaches Postgres |
+| 4 | Storefront: published shops in Valkey, public photos, CDN headers | **Done**, in [PZEP-0049](./PZEP-0049-storefront.md): 63 times. 20 times the reads of today on the same machine, and none reaches Postgres |
 | 5 | Kafka: events of all workspaces, the publisher of shops, views | a reader that was off for an hour catches up, and nothing is lost or counted twice |
 | 6 | Cells in `tenant-manager`, and moving a workspace | a workspace moves while others work. A stopped cell stops only its own |
 | 7 | Kustomize base with both overlays, autoscaling, replicas, archive, network policies | a node goes away under load, and no order is lost |

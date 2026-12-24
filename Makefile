@@ -79,14 +79,16 @@ edge-image:
 # Builds and pushes both images, migrates, then starts the services.
 k8s: edge-image
 	docker build -t tuannm99/podzone-metap:$(ENV) -f deployments/docker/metap/Dockerfile .
+	docker build -t tuannm99/podzone-storefront:$(ENV) --target storefront -f deployments/docker/metap/Dockerfile .
 	docker push tuannm99/podzone-metap:$(ENV)
+	docker push tuannm99/podzone-storefront:$(ENV)
 	docker push tuannm99/podzone-edge:$(ENV)
 	kubectl apply -f deployments/kubernetes/$(ENV)/metap/config.yml
 	kubectl delete job podzone-setup --ignore-not-found
 	kubectl apply -f deployments/kubernetes/$(ENV)/metap/setup.yml
 	kubectl wait --for=condition=complete --timeout=30m job/podzone-setup
 	kubectl apply -f deployments/kubernetes/$(ENV)/metap/services.yml -f deployments/kubernetes/$(ENV)/metap/ingress.yml
-	kubectl rollout restart deployment tenant-manager podzone podzone-worker podzone-edge
+	kubectl rollout restart deployment tenant-manager podzone podzone-worker storefront podzone-edge
 
 portfw:
 	@trap 'kill 0' EXIT INT TERM; \

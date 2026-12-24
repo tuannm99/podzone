@@ -32,11 +32,12 @@ const (
 	longSearch = 100
 )
 
-// Photos finds the photos of products. media.Service is one.
+// Photos finds the photos of products and serves them. media.Service is one.
 type Photos interface {
 	Mockups(
 		ctx context.Context, backend action.Backend, rc *permission.RequestContext, products []uuid.UUID,
 	) (map[uuid.UUID][]media.Mockup, error)
+	ServePhoto(w http.ResponseWriter, r *http.Request)
 }
 
 // Service has what the routes need.
@@ -50,9 +51,10 @@ type Service struct {
 func (s *Service) Mount(r *web.Router, state *web.State) {
 	public := web.Public(r, state)
 	public.Get("/public/workspace", workspaceAt(state.Lifecycle))
-	public.Get("/public/shops/{shop}", s.ServeShop)
-	public.Get("/public/shops/{shop}/products/{id}", s.ServeProduct)
-	public.Get("/public/orders/{key}", s.ServeOrder)
+	public.Get("/public/shops/{shop}", found(state.Lifecycle, s.ServeShop))
+	public.Get("/public/shops/{shop}/products/{id}", found(state.Lifecycle, s.ServeProduct))
+	public.Get("/public/photos/{store}/{name}", found(state.Lifecycle, s.Photos.ServePhoto))
+	public.Get("/public/orders/{key}", found(state.Lifecycle, s.ServeOrder))
 }
 
 type shopOutput struct {

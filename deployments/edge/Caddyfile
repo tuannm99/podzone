@@ -1,4 +1,4 @@
-# The only way in from a browser: the pages of web/ and editor/, and the two services behind them.
+# The only way in from a browser: the pages of web/ and editor/, and the services behind them.
 # In production an ingress or a load balancer in front of it ends TLS.
 {
 	auto_https off
@@ -31,6 +31,8 @@
 
 (services) {
 	reverse_proxy /signup/* tenant-manager:4001
+	@shops path /public/shops/* /public/photos/*
+	reverse_proxy @shops storefront:4002
 	reverse_proxy podzone:4001
 }
 

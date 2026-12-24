@@ -173,6 +173,38 @@ services:
       - podzone_keys:/keys
     healthcheck: *healthy
 
+  # Keeps the pages of shops for all copies of the storefront. It may lose them.
+  valkey:
+    image: valkey/valkey:8.1-alpine
+    command: ['valkey-server', '--save', '', '--maxmemory', '64mb', '--maxmemory-policy', 'allkeys-lru']
+    mem_limit: 96m
+    cpus: 0.25
+    restart: unless-stopped
+
+  # Answers buyers. It asks podzone for the pages of shops and keeps them.
+  storefront:
+    image: podzone-storefront-dev:latest
+    build:
+      context: ../..
+      dockerfile: deployments/docker/metap/Dockerfile
+      target: storefront
+    depends_on:
+      podzone:
+        condition: service_healthy
+    environment:
+      PODZONE_URL: http://podzone:4001
+      VALKEY_URL: redis://valkey:6379
+      MEMORY_MB: '32'
+      GOMEMLIMIT: 80MiB
+    healthcheck:
+      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:4002/health']
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    mem_limit: 96m
+    cpus: 1.0
+    restart: unless-stopped
+
   # The same program, only for long jobs. More copies share the work.
   podzone-worker:
     <<: *service
@@ -193,6 +225,8 @@ services:
     image: caddy:2.10-alpine
     depends_on:
       podzone:
+        condition: service_healthy
+      storefront:
         condition: service_healthy
     ports:
       # A browser takes each name under localhost to this machine.

@@ -6,7 +6,8 @@ Parent index: [03 Architecture Detail Design](./README.md). The programs are des
 ## Development
 
 `make dev` runs `deployments/docker/metap.yml`: PostgreSQL with PgBouncer, SeaweedFS (S3), Mailpit, `tenant-manager`,
-`podzone` twice, and Caddy on port 8090, which sends requests to the two services by path. Vite serves `web/` and `editor/` outside of Docker.
+`podzone` twice, `storefront` with Valkey, and Caddy on port 8090, which sends requests to the services by path. Vite serves
+`web/` and `editor/` outside of Docker.
 Ports, databases and keys are for this computer only.
 
 ### Load
@@ -67,13 +68,15 @@ In `metap/`:
 |---|---|
 | `config.yml` | settings that all share: domain, storage, mail |
 | `setup.yml` | a job: databases, migrations, also of each workspace, and the blank products |
-| `services.yml` | `tenant-manager`, `podzone` (2), `podzone-worker`, `podzone-edge` (2) |
+| `services.yml` | `tenant-manager`, `podzone` (2), `podzone-worker`, `storefront` (2), `valkey`, `podzone-edge` (2) |
 | `ingress.yml` | `podzone.tuannm.uk` and `*.podzone.tuannm.uk`, both to the edge, and `s3.tuannm.uk` to SeaweedFS |
 
 ```mermaid
 flowchart LR
     B["Browser"] --> I["Ingress"] --> E["podzone-edge: Caddy with web/ and editor/"]
-    E --> P["podzone"]
+    E --> SF["storefront"] --> P["podzone"]
+    SF --> V[("Valkey")]
+    E --> P
     E --> T["tenant-manager"]
     P --> PB["PgBouncer (2)"] --> PG["Postgres: one database for each workspace"]
     T --> PG
@@ -83,7 +86,7 @@ flowchart LR
     B -->|"signed links"| S3
 ```
 
-The edge, `deployments/edge/Caddyfile`, serves the pages and sends the rest to the two services by path. Limits, sign-in
+The edge, `deployments/edge/Caddyfile`, serves the pages and sends the rest to the services by path. Limits, sign-in
 and permissions are in the services.
 
 ### Connections to Postgres
@@ -134,6 +137,8 @@ Then remove `tmp/keys`. For a new version run only the last line.
 |---|---|
 | The database of `tenant-manager`, so the list of workspaces | Workspaces that a pod knew go on for 15 minutes (`TENANT_REGISTRY_STALE_SECONDS`). One that was suspended in this time stays open as long. A pod that just started knows none, and a workspace that nobody used in the last 15 minutes is forgotten: both answer with errors. Nobody can sign up |
 | `tenant-manager` itself | Nobody can sign up. All else goes on |
+| podzone, or the database of a workspace | Buyers see shops as they were, for up to a day, if somebody opened that page in the last day. All else fails |
+| Valkey | Each copy of the storefront asks podzone itself |
 | A pod that stops | `/ready` says no at once, and it still answers for 5 seconds (`SHUTDOWN_DELAY_SECONDS`), so that nobody sends it requests any more when it goes. `/health` stays ok, or Kubernetes would restart it |
 | A pod that crashes | Its last changes may miss in the history, and their images wait. Another pod that uses the workspace finds them within a minute (`OUTBOX_IDLE_POLL_SECONDS`), and else the worker within 5 minutes |
 

@@ -48,6 +48,7 @@ says. There is no demo account: sign up at <http://localhost:5180/signup>.
 | Folder | Content |
 |---|---|
 | `cmd/podzone`, `internal/podzone` | [the service](docs/03-architecture-detail-design/services/podzone/README.md): records, rules, actions, jobs |
+| `cmd/storefront`, `internal/storefront` | [public pages of shops](docs/09-pzep/PZEP-0049-storefront.md) from a cache |
 | `cmd/podzone-load` | puts load on the dev: `make load` |
 | `pkg/testkit` | a Postgres for tests |
 | `web/` | the web app (React) |

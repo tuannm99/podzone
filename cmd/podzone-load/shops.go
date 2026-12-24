@@ -28,8 +28,8 @@ var client = &http.Client{
 
 // stack is the Docker dev.
 type stack struct {
-	pods          []string
-	tenants, mail string
+	pods, storefronts []string
+	tenants, mail     string
 }
 
 // shop is a workspace with one store, one shirt and some orders.
@@ -40,6 +40,8 @@ type shop struct {
 	Address string
 
 	token string
+	// host is asked in place of the one in the URL.
+	host string
 }
 
 // shops signs in to the workspaces of the last run and makes those that are missing.
@@ -245,6 +247,9 @@ func send(ctx context.Context, method, url string, as *shop, input any) (int, []
 	request.Header.Set("Content-Type", "application/json")
 	// Every request comes from somebody else, or the rate limit would stop them.
 	request.Header.Set("X-Forwarded-For", fmt.Sprintf("9.%d.%d.%d", rand.IntN(256), rand.IntN(256), rand.IntN(256)))
+	if as != nil && as.host != "" {
+		request.Host = as.host
+	}
 	if as != nil && as.Tenant != "" {
 		request.Header.Set("X-Tenant-ID", as.Tenant)
 	}

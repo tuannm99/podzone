@@ -18,22 +18,28 @@ const warmUp = time.Second
 
 type loadCase struct {
 	name string
+	// buyer cases go to the storefront, all others to podzone.
+	buyer bool
 	// ask makes one request as the shop, to the pod.
 	ask func(ctx context.Context, pod string, shop *shop) (status int, body []byte, err error)
 }
 
 var cases = []loadCase{
-	{"read", func(ctx context.Context, pod string, shop *shop) (int, []byte, error) {
+	{"read", false, func(ctx context.Context, pod string, shop *shop) (int, []byte, error) {
 		return send(ctx, "GET", pod+"/api/pod.orders/"+shop.Order, shop, nil)
 	}},
-	{"list", func(ctx context.Context, pod string, shop *shop) (int, []byte, error) {
+	{"list", false, func(ctx context.Context, pod string, shop *shop) (int, []byte, error) {
 		return send(ctx, "GET", pod+"/api/pod.orders?limit=20", shop, nil)
 	}},
-	{"place", func(ctx context.Context, pod string, shop *shop) (int, []byte, error) {
+	{"place", false, func(ctx context.Context, pod string, shop *shop) (int, []byte, error) {
 		return send(ctx, "POST", pod+"/api/pod.orders/actions/place", shop, newOrder(shop))
 	}},
-	{"public", func(ctx context.Context, pod string, as *shop) (int, []byte, error) {
+	// What the storefront asks when it has no page.
+	{"page", false, func(ctx context.Context, pod string, as *shop) (int, []byte, error) {
 		return send(ctx, "GET", pod+"/public/shops/"+as.Address, &shop{Tenant: as.Tenant}, nil)
+	}},
+	{"buyer", true, func(ctx context.Context, pod string, as *shop) (int, []byte, error) {
+		return send(ctx, "GET", pod+"/public/shops/"+as.Address, &shop{host: as.Address + ".localhost"}, nil)
 	}},
 }
 
@@ -54,6 +60,10 @@ type result struct {
 func measure(
 	ctx context.Context, c loadCase, on *stack, watch *watch, shops []*shop, s settings,
 ) (result, error) {
+	pods := on.pods
+	if c.buyer {
+		pods = on.storefronts
+	}
 	begin := time.Now().Add(warmUp)
 	end := begin.Add(time.Duration(s.Seconds) * time.Second)
 	var (
@@ -71,7 +81,7 @@ func measure(
 				if !started.Before(end) {
 					break
 				}
-				status, body, err := c.ask(ctx, on.pods[turn%len(on.pods)], shops[turn%len(shops)])
+				status, body, err := c.ask(ctx, pods[turn%len(pods)], shops[turn%len(shops)])
 				switch {
 				case err != nil:
 					failed, failure = failed+1, err.Error()

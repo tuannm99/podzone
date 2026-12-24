@@ -24,5 +24,5 @@ These worked in the old services and are not in the new one:
 Orders and payments of buyers on the public page of a store, and connections to marketplaces, shipping companies and print
 partners. None has a PZEP yet.
 
-How the system gets ready for high load is in [PZEP-0048](./09-pzep/PZEP-0048-architecture-for-high-load.md). Steps 1 to 3
-of 8 are done: PgBouncer, `make load` with metrics, and podzone goes on when the list of workspaces is away.
+How the system gets ready for high load is in [PZEP-0048](./09-pzep/PZEP-0048-architecture-for-high-load.md). Steps 1 to 4
+of 8 are done: PgBouncer, `make load` with metrics, podzone goes on when the list of workspaces is away, and a storefront answers buyers from a cache.

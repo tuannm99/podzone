@@ -221,7 +221,7 @@ func (d imageData) smallKey() string {
 	if d.Kind == design.KindPrint {
 		return ""
 	}
-	return fmt.Sprintf("images/%s/%s-small.jpg", d.StoreID, d.Hash)
+	return fmt.Sprintf("%s%s/%s-small.jpg", imagesFolder, d.StoreID, d.Hash)
 }
 
 func imageKey(store uuid.UUID, kind, hash string) string {
@@ -229,7 +229,7 @@ func imageKey(store uuid.UUID, kind, hash string) string {
 	if kind == design.KindPrint {
 		extension = ".png"
 	}
-	return fmt.Sprintf("images/%s/%s%s", store, hash, extension)
+	return fmt.Sprintf("%s%s/%s%s", imagesFolder, store, hash, extension)
 }
 
 func uploadKey(id uuid.UUID) string   { return "uploads/" + id.String() + ".png" }
