@@ -83,6 +83,15 @@ const en = {
   copyDesign: "Copy the design too. Open and approve each one before it is printed.",
   tooManyTitles: "At most {{number}} products at once.",
   titlesLeft: "{{number}} left",
+  exportProducts: "Export for Shopify",
+  exportProductsHint:
+    "A file with products on sale, their prices and photos, to import in Shopify. They arrive there as drafts, with the same SKUs, so orders can come back here.",
+  downloadProducts: "Download {{number}} products",
+  tooManyChosen: "A file has up to {{number}} products. Choose fewer.",
+  mixedCurrencies: "A file has one currency, and these have {{names}}.",
+  exported:
+    "The prices are in {{currency}}. Import the file within 7 days, as the links to the photos end then.",
+  withoutPhotos: "No photos, because no design is approved: {{names}}.",
   importProducts: "Import products",
   importProductsHint:
     "Read products of another shop from a CSV file. Products that are here already get only the variants they miss. Nothing of them changes.",
@@ -455,6 +464,14 @@ const vi: typeof en = {
   copyDesign: "Chép cả thiết kế. Bạn cần mở và duyệt từng cái trước khi in.",
   tooManyTitles: "Mỗi lần tối đa {{number}} sản phẩm.",
   titlesLeft: "Còn {{number}}",
+  exportProducts: "Xuất cho Shopify",
+  exportProductsHint:
+    "File gồm các sản phẩm đang bán, giá và ảnh, để nhập vào Shopify. Sang đó chúng ở dạng nháp và giữ nguyên SKU, nên đơn hàng có thể nhập ngược về đây.",
+  downloadProducts: "Tải {{number}} sản phẩm",
+  tooManyChosen: "Mỗi file tối đa {{number}} sản phẩm. Hãy chọn ít hơn.",
+  mixedCurrencies: "Mỗi file chỉ có một loại tiền, còn các sản phẩm này có {{names}}.",
+  exported: "Giá tính bằng {{currency}}. Hãy nhập file trong 7 ngày, vì sau đó link ảnh hết hạn.",
+  withoutPhotos: "Không có ảnh vì chưa duyệt thiết kế: {{names}}.",
   importProducts: "Nhập sản phẩm từ file",
   importProductsHint:
     "Đọc sản phẩm của shop khác từ file CSV. Sản phẩm đã có ở đây chỉ được thêm biến thể còn thiếu, không có gì bị sửa.",

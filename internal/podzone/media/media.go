@@ -26,8 +26,8 @@ const (
 	// linkLifetime is that of links to files of a store.
 	linkLifetime   = time.Hour
 	uploadLifetime = 15 * time.Minute
-	// sheetLifetime is that of the links in a work sheet. S3 allows no more.
-	sheetLifetime = 7 * 24 * time.Hour
+	// shareLifetime is that of links in files for others: partners and other shops. S3 allows no more.
+	shareLifetime = 7 * 24 * time.Hour
 	pngType       = "image/png"
 	jpegType      = "image/jpeg"
 	// maxWaiting is how many images of a store may wait.
@@ -57,6 +57,7 @@ type Service struct {
 // Register adds the actions. deps.Records must check permissions, and be behind no guard.
 func (s *Service) Register(registry *action.Registry, deps action.Deps) error {
 	for _, a := range []action.Action{
+		action.OnEntity(entities.Products, entities.ActionPhotos, s.photos),
 		action.OnEntity(entities.Pictures, entities.ActionUpload, s.upload),
 		action.OnEntity(entities.Pictures, entities.ActionLinks, s.links),
 		action.OnRecord(entities.Pictures, entities.ActionUploaded, s.uploaded),

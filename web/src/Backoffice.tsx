@@ -15,6 +15,7 @@ import { EditRecordPage, NewRecordPage, RecordListPage, RecordPage } from "./pag
 import { HandOverPage } from "./partners/HandOverPage";
 import { SettlePage } from "./partners/SettlePage";
 import { ShippedPage } from "./partners/ShippedPage";
+import { ExportProductsPage } from "./products/ExportProductsPage";
 import { ImportProductsPage } from "./products/ImportProductsPage";
 import { ReportsPage } from "./reports/ReportsPage";
 import { Shell } from "./Shell";
@@ -38,6 +39,7 @@ export default function Backoffice() {
         <Route index element={<OverviewPage />} />
         <Route path="/approve-designs" element={<ApproveDesignsPage />} />
         <Route path="/import-orders" element={<ImportOrdersPage />} />
+        <Route path="/export-products" element={<ExportProductsPage />} />
         <Route path="/import-products" element={<ImportProductsPage />} />
         <Route path="/settle" element={<SettlePage />} />
         <Route path="/reports" element={<ReportsPage />} />

@@ -278,7 +278,7 @@ The storage has an S3 API. metap puts the id of the workspace before each key.
 | `templates/<key>/<hash>` | Photos of the templates, under an id of their own in the place of a workspace |
 
 Browsers read and write with links that end: 15 minutes for an upload, one hour for a file, 7 days for a print file in a
-work sheet.
+work sheet and for a photo in a file for another shop.
 
 ## Jobs
 
@@ -327,8 +327,13 @@ that the present state refuses with 409 `rule_refused`. An amount is a number or
 |---|---|---|
 | `margins` on a product | `country` | `currency` and `variants`: for each active variant `variantId`, `partnerId`, `partner`, `fulfillmentCost`, `shippingCost`, `margin` and `blockCode`. Changes nothing. Needs the right to read products, variants and partners. See [PZEP-0045](../../../09-pzep/PZEP-0045-expected-margins-of-a-product.md) |
 
-It is the margin of one piece that is sent alone by the best partner, without what the buyer pays for shipping. It is there
-for a draft too, and also when it is a loss.
+`POST /api/pod.products/actions/photos` belongs to no single product. It takes `ids`, up to 50, and answers `products` with
+`id` and `photos` of `color`, `view` and `url`: the photos of the approved design, those of the sides first. The links work
+for 7 days without an account, so that another shop can copy the files. See
+[PZEP-0047](../../../09-pzep/PZEP-0047-products-for-another-shop.md).
+
+The number of `margins` is the margin of one piece that is sent alone by the best partner, without what the buyer pays
+for shipping. It is there for a draft too, and also when it is a loss.
 
 ### On `pod.fulfillments`
 

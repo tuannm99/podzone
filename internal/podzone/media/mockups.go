@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/metap-org/metap/pkg/action"
@@ -18,7 +19,7 @@ import (
 type Mockup struct {
 	Color string `json:"color"`
 	View  string `json:"view"`
-	// The links work for an hour, without an account.
+	// The links work without an account, for an hour in the pages of a shop.
 	URL string `json:"url"`
 	// SmallURL is for lists. Photos from before there were small ones have a link to nothing.
 	SmallURL string `json:"smallUrl"`
@@ -28,6 +29,13 @@ type Mockup struct {
 // without an approved design has none.
 func (s *Service) Mockups(
 	ctx context.Context, backend action.Backend, rc *permission.RequestContext, products []uuid.UUID,
+) (map[uuid.UUID][]Mockup, error) {
+	return s.mockups(ctx, backend, rc, products, linkLifetime)
+}
+
+func (s *Service) mockups(
+	ctx context.Context, backend action.Backend, rc *permission.RequestContext, products []uuid.UUID,
+	lifetime time.Duration,
 ) (map[uuid.UUID][]Mockup, error) {
 	out := map[uuid.UUID][]Mockup{}
 	if len(products) == 0 {
@@ -51,11 +59,11 @@ func (s *Service) Mockups(
 	tenant := uuid.MustParse(rc.TenantID)
 	for _, image := range images {
 		product := revisions[image.Data.RevisionID].ProductID
-		url, err := s.Files.DownloadURL(ctx, tenant, image.Data.key(), "", linkLifetime)
+		url, err := s.Files.DownloadURL(ctx, tenant, image.Data.key(), "", lifetime)
 		if err != nil {
 			return nil, err
 		}
-		small, err := s.Files.DownloadURL(ctx, tenant, image.Data.smallKey(), "", linkLifetime)
+		small, err := s.Files.DownloadURL(ctx, tenant, image.Data.smallKey(), "", lifetime)
 		if err != nil {
 			return nil, err
 		}
