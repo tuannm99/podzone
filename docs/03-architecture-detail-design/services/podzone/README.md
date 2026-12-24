@@ -319,6 +319,10 @@ orders do not wait behind images ([PZEP-0054](../../../09-pzep/PZEP-0054-worker-
 
 A job is tried three times. Then the record says `failed` or `rejected`.
 
+The jobs of a suspended workspace wait until it opens again, however long that takes, and that is no try. They then start
+after up to 15 minutes. The jobs of a deleted workspace end. See
+[PZEP-0055](../../../09-pzep/PZEP-0055-jobs-of-a-suspended-workspace.md).
+
 ## Actions
 
 The body is `{"input": {...}}`. An unknown field is refused with 400, a wrong value with 422 and the field, and a request
