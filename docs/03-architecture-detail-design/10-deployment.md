@@ -125,6 +125,9 @@ while the services ran. The script of the copy outside ran between two SeaweedFS
 - With TLS: a wildcard certificate, which needs a DNS challenge, `https` in `PUBLIC_APP_URL` and `S3_PUBLIC_ENDPOINT`, and
   no `COOKIE_SECURE`.
 - `tenant-manager` makes a database for each sign-up, so its user must be allowed to.
-- An open workspace needs up to 4 connections in each copy of a service. Lower `pool_max_conns` before you raise the
-  number of copies.
+- Postgres is what limits how many workspaces work at once, not how many there are. A connection takes 6 to 8 MB of it.
+  A copy of a service has up to 4 for a workspace at work, one after 20 quiet seconds, and none after 10 quiet minutes.
+  With three copies that is about 20 MB for each workspace that somebody used in the last 10 minutes, and more while
+  pages load. The limit of 1 GB is then enough for about 40, an estimate from 12 workspaces in Docker. Watch the memory
+  and `pg_stat_activity`. Raise the limit, or lower `pool_max_conns`, before you raise the number of copies.
 - Change the password of Postgres in `postgres-credentials` before anybody outside can reach the cluster.

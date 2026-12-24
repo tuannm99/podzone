@@ -41,7 +41,7 @@ spec:
             - name: TENANT_ADMIN_DATABASE_URL
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/postgres?sslmode=disable
             - name: TENANT_DSN_TEMPLATE
-              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/{database}?sslmode=disable&pool_max_conns=4
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/{database}?sslmode=disable&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
             - name: SMTP_USER
               valueFrom: { secretKeyRef: { name: global-secrets, key: SMTP_USERNAME, optional: true } }
             - name: SMTP_PASSWORD
@@ -127,7 +127,7 @@ spec:
             - name: TENANT_MANAGER_DATABASE_URL
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/tenant_manager?sslmode=disable
             - name: TENANT_DSN_TEMPLATE
-              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/{database}?sslmode=disable&pool_max_conns=4
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/{database}?sslmode=disable&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
             - name: SMTP_USER
               valueFrom: { secretKeyRef: { name: global-secrets, key: SMTP_USERNAME, optional: true } }
             - name: SMTP_PASSWORD
@@ -230,7 +230,7 @@ spec:
             - name: TENANT_MANAGER_DATABASE_URL
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/tenant_manager?sslmode=disable
             - name: TENANT_DSN_TEMPLATE
-              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/{database}?sslmode=disable&pool_max_conns=4
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/{database}?sslmode=disable&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
             - name: SMTP_USER
               valueFrom: { secretKeyRef: { name: global-secrets, key: SMTP_USERNAME, optional: true } }
             - name: SMTP_PASSWORD
