@@ -17,15 +17,20 @@ type recommendInput struct {
 	Discount amount      `json:"discount"`
 }
 
-// option is one partner with what it would cost. An amount is null when it is unknown.
+// option is one partner with what it would cost. An amount is null when it is unknown. problem is a block code
+// and detail what it is about, so that a page can say it in the language of the reader. reason says it in English.
 type option struct {
-	PartnerID       string `json:"partnerId"`
-	Partner         string `json:"partner"`
-	Eligible        bool   `json:"eligible"`
-	Reason          string `json:"reason"`
-	FulfillmentCost amount `json:"fulfillmentCost"`
-	ShippingCost    amount `json:"shippingCost"`
-	Margin          amount `json:"margin"`
+	PartnerID       string   `json:"partnerId"`
+	Partner         string   `json:"partner"`
+	Eligible        bool     `json:"eligible"`
+	Reason          string   `json:"reason"`
+	Problem         optional `json:"problem"`
+	Detail          optional `json:"detail"`
+	SLADays         int32    `json:"slaDays"`
+	RoutingPriority int32    `json:"routingPriority"`
+	FulfillmentCost amount   `json:"fulfillmentCost"`
+	ShippingCost    amount   `json:"shippingCost"`
+	Margin          amount   `json:"margin"`
 }
 
 // part is what one partner would make. partnerId is null for the lines that nobody can make.
@@ -34,6 +39,7 @@ type part struct {
 	Partner     optional `json:"partner"`
 	Lines       []int    `json:"lines"`
 	Margin      amount   `json:"margin"`
+	BlockCode   optional `json:"blockCode"`
 	BlockReason optional `json:"blockReason"`
 	Summary     string   `json:"summary"`
 }
@@ -78,7 +84,8 @@ func (s service) recommend(ctx context.Context, a *action.Ctx, in recommendInput
 	}
 	for _, p := range found.Parts {
 		one := part{
-			Lines: p.Lines, Margin: amountOf(p.Margin), BlockReason: optional(p.BlockReason), Summary: p.Summary,
+			Lines: p.Lines, Margin: amountOf(p.Margin),
+			BlockCode: optional(p.BlockCode), BlockReason: optional(p.BlockReason), Summary: p.Summary,
 		}
 		if p.Partner != nil {
 			one.PartnerID, one.Partner = optional(p.Partner.ID), optional(p.Partner.Name)
@@ -94,6 +101,8 @@ func options(found []orders.Option, currency string) []option {
 	for _, o := range found {
 		out = append(out, option{
 			PartnerID: o.Partner.ID, Partner: o.Partner.Name, Eligible: o.Eligible, Reason: o.Reason,
+			Problem: optional(o.Problem), Detail: optional(o.Detail),
+			SLADays: o.Partner.SLADays, RoutingPriority: o.Partner.RoutingPriority,
 			FulfillmentCost: amountOf(o.FulfillmentCost.In(currency)),
 			ShippingCost:    amountOf(o.ShippingCost.In(currency)),
 			Margin:          amountOf(o.Margin),

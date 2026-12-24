@@ -309,6 +309,9 @@ that the present state refuses with 409 `rule_refused`. An amount is a number or
 - One partner gets the whole order when it can make it without a loss. Otherwise each line goes to the best partner for
   it. A known profit is better than an unknown margin. The preferred partner wins a tie, then the shorter SLA, the higher
   priority and the name.
+- `options` and `parts` have codes for a page to translate: `problem` with `detail` (the product type or the place) for a
+  partner that cannot do it, and `blockCode` for lines that nobody makes. `reason`, `blockReason` and `summary` say the same in
+  English.
 - Costs of a partner are in USD. For an order in another currency they are unknown, because nothing is converted.
 
 ### On `pod.fulfillments`
