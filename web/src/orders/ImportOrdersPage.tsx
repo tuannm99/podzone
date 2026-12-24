@@ -26,6 +26,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { download, toCsv } from "../csv";
 import { CsvUpload } from "../CsvUpload";
+import { all, chunks, oneOf, quoted } from "../jql";
 import { reasonOf } from "../reason";
 import { useStores } from "../stores";
 import type { Text } from "../texts";
@@ -303,12 +304,9 @@ type ProductData = { title: string; status: string; currency: string };
 /** The variants of a store by their SKU. Those that do not exist are left out. */
 async function readSold(storeId: string, skus: string[]): Promise<Map<string, Sold>> {
   const sold = new Map<string, Sold>();
-  for (let start = 0; start < skus.length; start += SKUS_AT_ONCE) {
-    const these = skus
-      .slice(start, start + SKUS_AT_ONCE)
-      .map((sku) => `sku = "${sku.replace(/["\\]/g, "\\$&")}"`);
+  for (const these of chunks(skus, SKUS_AT_ONCE)) {
     const { data } = await listRecords<VariantData>("pod.variants", {
-      jql: `storeId = "${storeId}" AND (${these.join(" OR ")})`,
+      jql: all(`storeId = ${quoted(storeId)}`, oneOf("sku", these)),
       limit: SKUS_AT_ONCE,
       expand: ["productId"],
     });

@@ -4,9 +4,7 @@ import {
   getRecordsByIds,
   invokeAction,
   useAggregate,
-  useAsyncAction,
   useCanAccessEntity,
-  useInvalidateRecords,
   useLocale,
   useNavigationAdapter,
   useRecords,
@@ -34,9 +32,9 @@ import { useState } from "react";
 import { download } from "../csv";
 import { CsvUpload } from "../CsvUpload";
 import { countryName } from "../orders/draft";
-import { reasonOf } from "../reason";
 import { StoreChoice, useStores } from "../stores";
 import { useText } from "../useText";
+import { ID, nameOf, Results, useMany } from "./many";
 import { PrintedSheet } from "./PrintedSheet";
 import { isRounded, readTracking, sheetFile, type SheetWork, type Tracking } from "./sheet";
 
@@ -54,25 +52,17 @@ type Work = {
   trackingNumber?: string | null;
 };
 
-const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const nameOf = (work: Work) => `${work.title} · ${work.customerName}`;
-
-/** How one of many changes ended. */
-type Result = { id: string; name: string; message: string; failed: boolean };
-
 /** Gives the work of a partner to them as a file, and takes the tracking numbers back. */
 export function HandOverPage() {
   const text = useText();
   const { locale } = useLocale();
   const nav = useNavigationAdapter();
-  const invalidateRecords = useInvalidateRecords();
-  const { busy, run } = useAsyncAction();
+  const { busy, run, each, results, clear } = useMany();
   const mayWork = useCanAccessEntity(WORK, "update");
   const [status, setStatus] = useState("queued");
   const [partner, setPartner] = useState<string | null>(null);
   const [left, setLeft] = useState<Set<string>>(new Set());
   const [printed, setPrinted] = useState<SheetWork[] | null>(null);
-  const [results, setResults] = useState<Result[]>([]);
 
   const { stores, store: storeId } = useStores();
   const { data: partners = [] } = useRecords<{ name: string }>("pod.partners", {}, 100, true, {
@@ -111,26 +101,6 @@ export function HandOverPage() {
         input: { ids: chosen.map((one) => one.id) },
       })
     ).work;
-
-  /** Changes one after the other, as two changes of an order wait for each other anyway. */
-  const each = async <T extends { id: string }>(
-    items: T[],
-    change: (item: T) => Promise<string | undefined>,
-    label: (item: T) => string,
-  ) => {
-    const ended: Result[] = [];
-    for (const item of items) {
-      const result = { id: item.id, name: label(item) };
-      try {
-        const message = await change(item);
-        ended.push({ ...result, message: message ?? text("done"), failed: false });
-      } catch (failure) {
-        ended.push({ ...result, message: reasonOf(failure) ?? text("failed"), failed: true });
-      }
-      setResults([...ended]);
-    }
-    invalidateRecords();
-  };
 
   const start = () =>
     run(() =>
@@ -185,7 +155,7 @@ export function HandOverPage() {
           value={status}
           onValueChange={(next) => {
             setStatus(next);
-            setResults([]);
+            clear();
           }}
         >
           <TabsList>
@@ -318,7 +288,7 @@ export function HandOverPage() {
           />
         </SectionCard>
       ) : null}
-      {results.length > 0 ? <Results results={results} /> : null}
+      <Results results={results} />
       {printed ? <PrintedSheet work={printed} onDone={() => setPrinted(null)} /> : null}
     </div>
   );
@@ -331,32 +301,5 @@ function ShipBy({ record }: { record: ApiRecord<Work> }) {
   const late = new Date(shipBy) < new Date();
   return (
     <span className={late ? "text-destructive" : undefined}>{formatDateTime(shipBy, locale)}</span>
-  );
-}
-
-/** What happened to each of many. Those that were refused come first. */
-function Results({ results }: { results: Result[] }) {
-  const text = useText();
-  const nav = useNavigationAdapter();
-  const failed = results.filter((one) => one.failed);
-  return (
-    <SectionCard title={text("results")}>
-      <ul role="status" className="flex flex-col divide-y divide-border text-sm">
-        {[...failed, ...results.filter((one) => !one.failed)].map((one) => (
-          <li key={one.id} className="flex items-center justify-between gap-4 py-2">
-            {ID.test(one.id) ? (
-              <nav.Link to={nav.toRecordDetail(WORK, one.id)} className="hover:underline">
-                {one.name}
-              </nav.Link>
-            ) : (
-              one.name
-            )}
-            <span className={one.failed ? "text-destructive" : "text-muted-foreground"}>
-              {one.message}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </SectionCard>
   );
 }

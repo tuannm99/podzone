@@ -322,7 +322,7 @@ Each needs the right to update. The answer is `id`, `status` and `orderStatus`.
 | `setIssueStatus` | `issueStatus` | A resolved issue stays resolved |
 | `handleIssue` | `issueCost`, `issueResolution`, `issueNotes` | Needs an issue or a shipment with `delivery_issue` |
 | `ship` | `shipmentStatus`, `carrier`, `trackingNumber`, `trackingUrl`, `shipmentNotes` | Replaces all of them. `in_transit` and `delivered` need a carrier and make the work `shipped` |
-| `settle` | `fulfillmentCost`, `shippingCost`, `settlementStatus`, `settlementNotes` | Both costs are required |
+| `settle` | `fulfillmentCost`, `shippingCost`, `settlementStatus`, `settlementNotes`, `from` | Both costs are required. With `from`, it is refused with 409 `settlement_changed` when the settlement has another status now |
 | `plan` | `assignee`, `shipBy`, `resolveIssueBy` | Replaces all three. Refused when cancelled |
 | `cancel` | `cancelReason`, `fulfillmentCost` | Not when shipped. Work in production needs the cost that the partner asks for. Final: later only `settle` works |
 

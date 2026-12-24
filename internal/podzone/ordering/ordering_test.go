@@ -380,6 +380,12 @@ func TestTheWorkOnAnOrder(t *testing.T) {
 	require.InDelta(t, 3.5, s.Get(entities.Fulfillments, tee)["margin"], 0.00001)
 	require.InDelta(t, 3.5+10, s.Get(entities.Orders, id)["margin"], 0.00001)
 
+	// Paid once, also when two old pages ask for it.
+	pay := object{"fulfillmentCost": "8", "shippingCost": "3", "settlementStatus": "paid", "from": "reconciled"}
+	act(tee, entities.ActionSettle, pay)
+	_, err := s.Run(operator, entities.Fulfillments, entities.ActionSettle, tee, pay)
+	require.ErrorContains(t, err, "The settlement is paid now.")
+
 	// Two people at once: the order has the status of both changes.
 	var wait sync.WaitGroup
 	failures := make([]error, 2)

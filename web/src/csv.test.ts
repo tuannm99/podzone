@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { parseCsv, readTable, toCsv } from "./csv";
+import { parseCsv, readTable, toCsv, readAmount } from "./csv";
 
 test("what is written is read again", () => {
   const rows = [
@@ -47,5 +47,17 @@ test("headings are found however they are written", () => {
   ).toEqual([
     [2, "123", ""],
     [3, "tee", ""],
+  ]);
+});
+
+test("amounts as people write them", () => {
+  const written = ["5", "5.5", "12,5", "$1,234.50", "1.234,50 €", "1,234", "USD 7", "120.000,00 ₫"];
+  expect(written.map(readAmount)).toEqual([5, 5.5, 12.5, 1234.5, 1234.5, 1234, 7, 120000]);
+  expect(["-5", "five", "1.2.3", "", "1e3"].map(readAmount)).toEqual([
+    null,
+    null,
+    null,
+    null,
+    null,
   ]);
 });

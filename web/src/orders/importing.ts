@@ -1,4 +1,4 @@
-import { plain, readTable, type Row } from "../csv";
+import { plain, readAmount, readTable, type Row } from "../csv";
 import { BUYER_FIELDS, COUNTRIES, countryName, REQUIRED_BUYER_FIELDS, type Buyer } from "./draft";
 
 /** Reads orders from a file of another shop. The rules of an order are on the server, see `place`. */
@@ -165,17 +165,6 @@ function readOrder(rows: Row[], columns: Record<Column, string[]>): ImportedOrde
     currency: once("currency").toUpperCase(),
     problems,
   };
-}
-
-/** An amount as people and spreadsheets write it, or null. */
-export function readAmount(written: string): number | null {
-  let digits = written.replace(/[\s\u00A0\p{Sc}]|^[A-Z]{3}|[A-Z]{3}$/gu, "");
-  const comma = digits.lastIndexOf(",");
-  const point = digits.lastIndexOf(".");
-  // With both, the last one starts the decimals. One comma does so before one or two digits.
-  const decimal = comma > point && (point >= 0 || /^\d*,\d{1,2}$/.test(digits)) ? "," : ".";
-  digits = digits.replaceAll(decimal === "," ? "." : ",", "").replace(decimal, ".");
-  return /^\d+(\.\d{1,4})?$|^\.\d{1,4}$/.test(digits) ? Number(digits) : null;
 }
 
 const NAMES = new Map([
