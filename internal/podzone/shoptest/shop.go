@@ -210,6 +210,18 @@ func (s *Shop) Run(who *permission.RequestContext, entity, name string, id uuid.
 	return Plain(s.T, out), nil
 }
 
+// Night does the jobs that the workspace gets by a schedule.
+func (s *Shop) Night() {
+	s.T.Helper()
+	for _, schedule := range ordering.Schedules() {
+		_, err := s.Pool.Exec(context.Background(), `
+			INSERT INTO meta_queue_jobs (id, tenant_id, kind, payload) VALUES (gen_random_uuid(), $1, $2, $3)`,
+			s.Tenant, schedule.Kind, queue.Slot{At: time.Now()})
+		require.NoError(s.T, err)
+	}
+	s.Work()
+}
+
 // Work does all jobs that wait.
 func (s *Shop) Work() {
 	s.T.Helper()

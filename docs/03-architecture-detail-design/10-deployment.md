@@ -141,8 +141,12 @@ done
 
 podzone and its worker reach the databases of workspaces through PgBouncer. It lends a connection for one transaction, so
 more copies of podzone do not need more connections. Straight to Postgres go `tenant-manager`, the job `podzone-setup` and
-the copies, as a migration holds a lock for longer than a transaction. The databases `podzone` and `tenant_manager` too,
-with a few connections for each copy of a service.
+the copies, as a migration holds a lock for longer than a transaction.
+
+**The databases `podzone` and `tenant_manager` are reached past PgBouncer too**, so there each copy of a program counts:
+`pool_max_conns` in its address, times the copies in `production/scaling.yml`. That is 190 at most, with 150 from PgBouncer.
+`max_connections` of the cluster is 360. Count again before you raise the number of copies, see
+[PZEP-0062](../09-pzep/PZEP-0062-jobs-at-a-time-for-all-workspaces.md#connections-past-pgbouncer).
 
 | Setting in `pgbouncer/pgbouncer.yml` | Value | Meaning |
 |---|---|---|

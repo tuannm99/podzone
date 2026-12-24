@@ -10,7 +10,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -42,11 +41,6 @@ type Checkouts struct {
 	// Records asks no role and is behind no guard.
 	Records action.Backend
 	Sink    action.Sink
-
-	mu sync.Mutex
-	// cleaned has the workspaces that this process cleaned on day.
-	day     string
-	cleaned map[uuid.UUID]bool
 }
 
 // Basket is what a buyer wants. Country may be empty for a quote.
@@ -324,15 +318,9 @@ func (c *Checkouts) Start(ctx context.Context, workspace uuid.UUID, in Start) (C
 			Region: request.Address.Region, PostalCode: request.Address.PostalCode,
 		},
 	}
-	clean := c.shouldClean(workspace)
 	err = a.Step(ctx, "keep the checkout", func(ctx context.Context) error {
-		if _, err := a.Records.Create(ctx, entities.Checkouts, records.Object(data), a.RC, nil); err != nil {
-			return err
-		}
-		if !clean {
-			return nil
-		}
-		return askFor(a, jobClean, workspace)
+		_, err := a.Records.Create(ctx, entities.Checkouts, records.Object(data), a.RC, nil)
+		return err
 	})
 	if refused, ok := action.AsError(err); ok && refused.Code == errcode.UniqueViolation {
 		first, again := repeatedCheckout(ctx, a, costs.store, request)
@@ -507,6 +495,14 @@ func (c *Checkouts) Jobs() map[string]queue.Handler {
 	}
 }
 
+// Schedules are the jobs that every workspace gets, whether somebody works there or not.
+func Schedules() []queue.Schedule {
+	return []queue.Schedule{
+		// In UTC, so at night in Vietnam. The hour keeps thousands of workspaces from starting together.
+		{Kind: jobClean, Cron: "17 19 * * *", Over: time.Hour},
+	}
+}
+
 func (c *Checkouts) runPlace(ctx context.Context, asked queue.Job) error {
 	var in checkoutJob
 	if err := asked.Decode(&in); err != nil {
@@ -597,20 +593,6 @@ func (s service) placeAgain(ctx context.Context, a *action.Ctx, _ checkoutData, 
 		return askFor(a, jobPlace, a.ID)
 	})
 	return action.None{}, err
-}
-
-// shouldClean is true for the first checkout of a workspace on each day, in each process.
-func (c *Checkouts) shouldClean(workspace uuid.UUID) bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if today := now().Format(time.DateOnly); c.day != today {
-		c.day, c.cleaned = today, map[uuid.UUID]bool{}
-	}
-	if c.cleaned[workspace] {
-		return false
-	}
-	c.cleaned[workspace] = true
-	return true
 }
 
 // runClean forgets the buyers who did not pay.

@@ -21,7 +21,6 @@ import (
 	"github.com/tuannm99/podzone/internal/checkoutpb"
 	"github.com/tuannm99/podzone/internal/podzone/checkoutapi"
 	"github.com/tuannm99/podzone/internal/podzone/entities"
-	"github.com/tuannm99/podzone/internal/podzone/ordering"
 	"github.com/tuannm99/podzone/internal/podzone/roles"
 	"github.com/tuannm99/podzone/internal/podzone/shoptest"
 )
@@ -308,19 +307,12 @@ func TestAnOrderThatCannotBePlacedIsVisible(t *testing.T) {
 		late,
 	)
 	require.NoError(t, err)
-	// Another process, which has not cleaned today.
-	client = serve(t, &shoptest.Shop{Checkouts: &ordering.Checkouts{
-		Records: s.Checkouts.Records, Sink: s.Checkouts.Sink,
-	}}, &addresses{acme: s.Tenant}, token)
-	fresh := buy()
-	s.Work()
+	s.Night()
 	lateID, ended := stateOf(late)
 	require.Equal(t, "ended", ended["status"])
 	require.Nil(t, ended["buyer"])
-	for _, other := range []string{unpaid, fresh} {
-		_, open := stateOf(other)
-		require.Equal(t, "open", open["status"])
-	}
+	_, open := stateOf(unpaid)
+	require.Equal(t, "open", open["status"])
 	pay(late)
 	_, ended = stateOf(late)
 	require.Equal(t, "stuck", ended["status"], "somebody has to pay it back")
