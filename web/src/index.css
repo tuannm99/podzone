@@ -1,3 +1,16 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* What is printed instead of the page, see src/partners/PrintedSheet.tsx. */
+.printed-sheet {
+  display: none;
+}
+@media print {
+  body:has(> .printed-sheet) > *:not(.printed-sheet) {
+    display: none;
+  }
+  .printed-sheet {
+    display: block;
+  }
+}

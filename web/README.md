@@ -5,7 +5,7 @@ The web app for the service on metap, see [ADR-0011](../docs/08-adr/ADR-0011-web
 ## Run
 
 Until `@metap/ui` and `@metap/platform-ui` are on npm, check out `metap-org/design-system` and `metap-org/platform-ui`
-next to this repository, on the branches `claude/inspiring-goldberg-eo7zya-clear` and
+next to this repository, on the branches `claude/inspiring-goldberg-eo7zya-upload-text` and
 `claude/inspiring-goldberg-eo7zya-records` until their pull requests are merged. Then:
 
 ```bash

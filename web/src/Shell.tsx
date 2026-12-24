@@ -1,5 +1,6 @@
 import { AppShellLayout, useAuth, useHasRole, type ShellNavItem } from "@metap/platform-ui";
 import { Navigate, Outlet } from "react-router-dom";
+import { StoresProvider } from "./stores";
 import { useText } from "./useText";
 
 /** The pages of a signed-in person. The menu hides what the server would refuse anyway. */
@@ -15,6 +16,7 @@ export function Shell() {
     { to: "/", label: text("overview") },
     { to: "/records/pod.orders", label: text("orders"), entity: "pod.orders" },
     { to: "/records/pod.fulfillments", label: text("fulfillments"), entity: "pod.fulfillments" },
+    { to: "/hand-over", label: text("handOver"), entity: "pod.order_contacts" },
     { to: "/records/pod.products", label: text("products"), entity: "pod.products" },
     { to: "/records/pod.stores", label: text("stores"), entity: "pod.stores" },
     { to: "/records/pod.partners", label: text("partners"), entity: "pod.partners" },
@@ -29,7 +31,9 @@ export function Shell() {
   }
   return (
     <AppShellLayout brand="Podzone" navItems={items}>
-      <Outlet />
+      <StoresProvider>
+        <Outlet />
+      </StoresProvider>
     </AppShellLayout>
   );
 }

@@ -41,6 +41,7 @@ const (
 	ActionShip           = "ship"
 	ActionSettle         = "settle"
 	ActionPlan           = "plan"
+	ActionSheet          = "sheet"
 )
 
 // OrderEntity is what one buyer ordered.
@@ -216,6 +217,11 @@ func FulfillmentEntity() metadata.EntityDefinition {
 			action(ActionSettle, "Record the costs"),
 			action(ActionPlan, "Assign"),
 			action(ActionCancel, "Cancel"),
+			{
+				Name: ActionSheet, Label: "Work sheet", Scope: metadata.ActionScopeEntity,
+				Description: "What partners need to make and send the work. Changes nothing.",
+				Requires:    permission.PolicyActionUpdate,
+			},
 		},
 	})
 }

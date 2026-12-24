@@ -270,7 +270,8 @@ The storage has an S3 API. metap puts the id of the workspace before each key.
 | `images/<store>/<hash>.jpg`, `.png` | Mockups and print files |
 | `templates/<key>/<hash>` | Photos of the templates, under an id of their own in the place of a workspace |
 
-Browsers read and write with links that end: 15 minutes for an upload, one hour for a file.
+Browsers read and write with links that end: 15 minutes for an upload, one hour for a file, 7 days for a print file in a
+work sheet.
 
 ## Jobs
 
@@ -324,6 +325,11 @@ Each needs the right to update. The answer is `id`, `status` and `orderStatus`.
 | `settle` | `fulfillmentCost`, `shippingCost`, `settlementStatus`, `settlementNotes` | Both costs are required |
 | `plan` | `assignee`, `shipBy`, `resolveIssueBy` | Replaces all three. Refused when cancelled |
 | `cancel` | `cancelReason`, `fulfillmentCost` | Not when shipped. Work in production needs the cost that the partner asks for. Final: later only `settle` works |
+
+`sheet` belongs to no single fulfillment: `POST /api/pod.fulfillments/actions/sheet` takes `ids`, up to 50, and answers
+`work` with what a partner needs: `id`, `orderId`, `partnerId`, `shipBy`, `customerName`, `address` with the phone and
+without the email, and `lines` with `sku`, `title`, `color`, `size`, `quantity` and `files` of `side` and `url`. The links
+work for 7 days without an account. It is refused with 409 for work that is blocked or cancelled.
 
 One change at a time touches an order, so its status always fits its fulfillments.
 

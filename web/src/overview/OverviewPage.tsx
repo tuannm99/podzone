@@ -6,16 +6,16 @@ import {
   useCanAccessEntity,
   useHasRole,
   useLocale,
-  useLocalStorage,
   useNavigationAdapter,
   useRecords,
   type ApiRecord,
 } from "@metap/platform-ui";
-import { buttonVariants, EmptyState, PageHeader, SectionCard, Select, StatTile } from "@metap/ui";
+import { buttonVariants, EmptyState, PageHeader, SectionCard, StatTile } from "@metap/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { formatMoney } from "../orders/money";
 import { Value } from "../orders/parts";
+import { StoreChoice, useStores } from "../stores";
 import { useText } from "../useText";
 import { countOf, daysOf, incomeOf, lateWork, startOf } from "./figures";
 import { FirstSteps } from "./FirstSteps";
@@ -25,7 +25,6 @@ const ORDERS = "pod.orders";
 const WORK = "pod.fulfillments";
 const DAYS = 30;
 const SHOWN = 5;
-const ALL = "all";
 
 /** The first page: what needs somebody now, and how the last days went. */
 export function OverviewPage() {
@@ -37,13 +36,7 @@ export function OverviewPage() {
   const mayOrder = useCanAccessEntity(ORDERS, "create");
   // One moment for all questions, so that they are asked once.
   const [now] = useState(() => new Date());
-  const [chosen, setChosen] = useLocalStorage<string>("podzone.overview.store", ALL);
-
-  const { data: stores } = useRecords<{ name: string }>("pod.stores", {}, 100, true, {
-    sort: "name",
-  });
-  // The store may be gone, or belong to another workspace.
-  const store = stores?.some((one) => one.id === chosen) ? chosen : undefined;
+  const { stores, store } = useStores();
   const filters = { storeId: store };
   const ready = maySeeOrders && stores !== undefined;
   const orders = useAggregate(ORDERS, { groupBy: "status", filters }, ready);
@@ -90,17 +83,7 @@ export function OverviewPage() {
         title={text("overview")}
         actions={
           <>
-            {stores && stores.length > 1 ? (
-              <Select
-                aria-label={text("stores")}
-                options={[
-                  { value: ALL, label: text("allStores") },
-                  ...stores.map((one) => ({ value: one.id, label: one.data.name })),
-                ]}
-                value={store ?? ALL}
-                onValueChange={(next) => next && setChosen(next)}
-              />
-            ) : null}
+            <StoreChoice />
             {mayOrder && anyOrder ? (
               <nav.Link
                 to={nav.toNewRecord(ORDERS)}

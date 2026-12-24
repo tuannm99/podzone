@@ -66,7 +66,7 @@ func main() {
 		// The actions write orders behind the guards, which refuse every other write to them.
 		Actions: func(state *web.State, registry *action.Registry) error {
 			deps := action.Deps{Records: state.Crud, Sink: action.NewSink(state.Router)}
-			if err := ordering.Register(registry, deps, state.Router); err != nil {
+			if err := ordering.Register(registry, deps, state.Router, designs); err != nil {
 				return err
 			}
 			return designs.Register(registry, deps)

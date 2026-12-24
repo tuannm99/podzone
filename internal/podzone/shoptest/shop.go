@@ -74,9 +74,9 @@ func New(t *testing.T, database string) *Shop {
 		Files: &mediatest.Files{}, Catalog: &templates.Catalog{Pool: pool}, Pool: pool,
 	}
 	deps := action.Deps{Records: service, Sink: action.NewSink(router)}
-	require.NoError(t, ordering.Register(s.Actions, deps, router))
 	designs := &media.Service{Files: s.Files, Templates: s.Catalog, Locker: router, Records: service.Trusted()}
 	require.NoError(t, designs.Register(s.Actions, deps))
+	require.NoError(t, ordering.Register(s.Actions, deps, router, designs))
 	s.worker = &queue.Worker{Pool: pool, Handlers: designs.Jobs(), RetryPause: time.Millisecond}
 	for _, entity := range registry.Definitions() {
 		for _, declared := range entity.Actions {
