@@ -327,7 +327,7 @@ run `globals.sql` first.
 ```bash
 T="kubectl exec -n $NAMESPACE deploy/tenant-manager -- tenant-manager limit-tenant"
 $T <id>                                      # shows them
-$T <id> stores=100 pictureGB=50 requestsPerSecond=200
+$T <id> stores=100 productsPerStore=10000 pictureGB=50 requestsPerSecond=200
 $T <id> stores=                              # the number of everybody again
 ```
 

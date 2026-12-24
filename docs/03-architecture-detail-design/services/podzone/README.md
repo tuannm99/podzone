@@ -40,8 +40,8 @@ again for 30 days (`POST /auth/workspace-deletion/cancel`). 7 days after that, `
 
 ### Limits
 
-A workspace has at most 50 stores, 20 GB of pictures and 50 signed-in requests a second for each process. Buyers are not
-counted. An operator can [give one other numbers](../../10-deployment.md#limits-of-a-workspace). See
+A workspace has at most 50 stores with 5,000 products each, 20 GB of pictures and 50 signed-in requests a second for each
+process. Buyers are not counted. An operator can [give one other numbers](../../10-deployment.md#limits-of-a-workspace). See
 [PZEP-0061](../../../09-pzep/PZEP-0061-limits-of-a-workspace.md).
 
 ## API
