@@ -36,8 +36,8 @@ const BY_ACTIONS: Record<string, ComponentType<{ id: string }> | null> = {
   "pod.order_notes": null,
 };
 
-/** The page of a store has a form of its own for them. */
-const NOT_IN_FORMS: Record<string, string[]> = { "pod.stores": ["shippingPrices"] };
+/** The page of a store shows them in a form of its own. */
+const HIDDEN: Record<string, string[]> = { "pod.stores": ["shippingPrices"] };
 
 /** What a list offers besides a new record. */
 const LINKS: Record<string, ReactNode> = {
@@ -161,7 +161,13 @@ export function RecordPage() {
         </>
       ) : null}
       {entity === "pod.products" ? <Views product={id} /> : null}
-      <RecordWorkspace key={id} entityName={entity} id={id} extraTabs={extraTabs} />
+      <RecordWorkspace
+        key={id}
+        entityName={entity}
+        id={id}
+        extraTabs={extraTabs}
+        hiddenFields={HIDDEN[entity]}
+      />
     </>
   );
 }
@@ -194,7 +200,7 @@ export function NewRecordPage() {
       key={entity}
       entityName={entity}
       defaults={defaults}
-      hiddenFields={product.data ? ["storeId"] : NOT_IN_FORMS[entity]}
+      hiddenFields={product.data ? ["storeId"] : HIDDEN[entity]}
       onSaved={(record) =>
         nav.navigate(
           productId
@@ -215,7 +221,7 @@ export function EditRecordPage() {
       key={id}
       entityName={entity}
       recordId={id}
-      hiddenFields={NOT_IN_FORMS[entity]}
+      hiddenFields={HIDDEN[entity]}
       onSaved={() => nav.navigate(nav.toRecordDetail(entity, id))}
     />
   );
