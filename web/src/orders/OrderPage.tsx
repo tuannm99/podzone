@@ -28,6 +28,7 @@ import { formatMoney, type Amount } from "./money";
 import { CancelOrder } from "./CancelOrder";
 import { Contact } from "./Contact";
 import { Notes } from "./Notes";
+import { ShareOrder } from "./ShareOrder";
 import { BackLink, Facts, Lines, Value } from "./parts";
 
 const ORDERS = "pod.orders";
@@ -73,6 +74,9 @@ export function OrderPage({ id }: { id: string }) {
               >
                 {text("orderAgain")}
               </nav.Link>
+            ) : null}
+            {order.capabilities.canUpdate ? (
+              <ShareOrder id={id} shareKey={String(order.data.shareKey ?? "")} />
             ) : null}
             {mayCancel ? <CancelOrder id={id} /> : null}
           </>

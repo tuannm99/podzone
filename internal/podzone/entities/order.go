@@ -26,11 +26,15 @@ const NoteText = "text"
 // OrderField names the order on each record that belongs to one.
 const OrderField = "orderId"
 
+// ShareKey opens the page of an order for its buyer. Whoever knows it sees the page.
+const ShareKey = "shareKey"
+
 // Actions of orders and fulfillments.
 const (
 	ActionPlace          = "place"
 	ActionCancel         = "cancel"
 	ActionChangeContact  = "changeContact"
+	ActionShare          = "share"
 	ActionRecommend      = "recommend"
 	ActionAdvance        = "advance"
 	ActionPartnerOptions = "partnerOptions"
@@ -67,6 +71,7 @@ func OrderEntity() metadata.EntityDefinition {
 			required("requestId", "Request", 100).Uniq(),
 			// The number that the order has in the shop where the buyer ordered. People ask with it.
 			short("reference", "Reference", orders.MaxReferenceChars).Search(),
+			short(ShareKey, "Key of the page for the buyer", 64).Index(),
 		},
 		ListViews: []metadata.EntityListView{{
 			Name: "default", Label: "Orders",
@@ -95,6 +100,11 @@ func OrderEntity() metadata.EntityDefinition {
 			{
 				Name: ActionChangeContact, Label: "Correct the buyer", Scope: metadata.ActionScopeRecord,
 				Description: "Replaces the name, the contact and the address. The country stays.",
+				Requires:    permission.PolicyActionUpdate,
+			},
+			{
+				Name: ActionShare, Label: "Page for the buyer", Scope: metadata.ActionScopeRecord,
+				Description: "Opens or closes the page where the buyer follows the order.",
 				Requires:    permission.PolicyActionUpdate,
 			},
 		},

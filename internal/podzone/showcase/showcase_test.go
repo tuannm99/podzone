@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -11,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/tuannm99/podzone/internal/podzone/entities"
+	"github.com/tuannm99/podzone/internal/podzone/roles"
 	"github.com/tuannm99/podzone/internal/podzone/shoptest"
 	"github.com/tuannm99/podzone/internal/podzone/showcase"
 )
@@ -94,6 +96,106 @@ func TestShowcase(t *testing.T) {
 	require.NoError(t, s.Move(entities.Stores, s.Store, "deactivate"))
 	code, _, _ = get(s.Tenant, "/public/shops/tee-shop")
 	require.Equal(t, 404, code, "a store that is closed")
+}
+
+func TestThePageOfAnOrder(t *testing.T) {
+	s := shoptest.New(t, "showcase_order")
+	service := &showcase.Service{Records: s.Designs.Records, Photos: s.Designs}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /public/orders/{key}", service.ServeOrder)
+	get := func(tenant uuid.UUID, key string) (int, string, object) {
+		r := httptest.NewRequestWithContext(tenantctx.With(t.Context(), tenant), http.MethodGet, "/public/orders/"+key, nil)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		require.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+		var out struct{ Data object }
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &out))
+		return w.Code, w.Body.String(), out.Data
+	}
+	share := func(role string, order uuid.UUID, open bool) (string, error) {
+		out, err := s.Run(s.As(role), entities.Orders, entities.ActionShare, order, object{"open": open})
+		key, _ := out["shareKey"].(string)
+		return key, err
+	}
+	s.Partner("Secret Printer", "7", "2", "t-shirt")
+	_, tees := s.Product("tee", "t-shirt", "8", "20", nil, "White")
+	_, mugs := s.Product("mug", "mug", "3", "9", nil)
+	in := s.Order(tees[0], mugs[0])
+	in["reference"] = "#1001"
+	order, other := s.Place(in), s.Place(s.Order(tees[0]))
+
+	_, err := share(roles.Viewer, order, true)
+	shoptest.RequireError(t, err, 403, "")
+	key, err := share(roles.Operator, order, true)
+	require.NoError(t, err)
+	require.Len(t, key, 40)
+	again, err := share(roles.Operator, order, true)
+	require.NoError(t, err)
+	require.Equal(t, key, again, "the buyer has this link")
+	foreign, err := share(roles.Operator, other, true)
+	require.NoError(t, err)
+	require.NotEqual(t, key, foreign)
+
+	code, body, page := get(s.Tenant, key)
+	require.Equal(t, 200, code, body)
+	require.Equal(t, "Main", page["store"])
+	require.Equal(t, "#1001", page["reference"])
+	require.NotEmpty(t, page["orderedAt"])
+	parcels := page["parcels"].([]any)
+	require.Len(t, parcels, 2)
+	for _, parcel := range parcels {
+		require.Equal(t, "preparing", parcel.(object)["status"], "also when no partner makes it")
+	}
+	for _, secret := range []string{"Alex", "example.com", "Main St", "Austin", "Secret", "20", "routing", "TEEWHITE"} {
+		require.NotContains(t, strings.ReplaceAll(body, page["orderedAt"].(string), ""), secret)
+	}
+
+	work := s.List(entities.Fulfillments, "orderId", other)[0].ID
+	state := func() object {
+		_, _, page := get(s.Tenant, foreign)
+		return page["parcels"].([]any)[0].(object)
+	}
+	run := func(name string, in object) {
+		_, err := s.Run(s.As(roles.Operator), entities.Fulfillments, name, work, in)
+		require.NoError(t, err)
+	}
+	run(entities.ActionAdvance, nil)
+	require.Equal(t, "making", state()["status"])
+	shipment := object{
+		"shipmentStatus": "label_ready", "carrier": "USPS", "trackingNumber": "94001",
+		"trackingUrl": "https://example.com/94001",
+	}
+	run(entities.ActionShip, shipment)
+	require.Equal(t, "making", state()["status"])
+	require.Empty(t, state()["trackingNumber"], "it leads nowhere yet")
+	shipment["shipmentStatus"] = "in_transit"
+	run(entities.ActionShip, shipment)
+	sent := state()
+	require.Equal(t, "sent", sent["status"])
+	require.Equal(t, "94001", sent["trackingNumber"])
+	require.NotEmpty(t, sent["sentAt"])
+	require.Equal(t, []any{object{"title": "tee", "color": "White", "size": "", "quantity": 1.0}}, sent["lines"])
+	shipment["shipmentStatus"] = "delivered"
+	run(entities.ActionShip, shipment)
+	require.Equal(t, "delivered", state()["status"])
+
+	_, err = s.Run(s.As(roles.Operator), entities.Orders, entities.ActionCancel, order, object{"cancelReason": "private"})
+	require.NoError(t, err)
+	_, body, page = get(s.Tenant, key)
+	require.Equal(t, "cancelled", page["parcels"].([]any)[0].(object)["status"])
+	require.NotContains(t, body, "private")
+
+	_, err = share(roles.Operator, order, false)
+	require.NoError(t, err)
+	fresh, err := share(roles.Operator, order, true)
+	require.NoError(t, err)
+	require.NotEqual(t, key, fresh, "a closed link stays closed")
+	for name, bad := range map[string]string{"closed": key, "id": order.String(), "part": fresh[:39], "text": "x"} {
+		code, _, _ := get(s.Tenant, bad)
+		require.Equal(t, 404, code, name)
+	}
+	code, _, _ = get(uuid.Nil, fresh)
+	require.Equal(t, 404, code, "no workspace")
 }
 
 func TestAddresses(t *testing.T) {

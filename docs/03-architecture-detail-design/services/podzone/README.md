@@ -46,6 +46,7 @@ All routes come from metap. A signed-in client sends a bearer token, or the sess
 | `POST /api/<entity>/actions/{action}`, `POST /api/<entity>/{id}/actions/{action}` | The [actions](#actions) |
 | `GET /public/product-templates`, `GET /public/product-templates/{id}` | The [blank products](#product-templates), without a login |
 | `GET /public/shops/{shopAddress}`, `GET /public/shops/{shopAddress}/products/{id}` | The [public page](../../../09-pzep/PZEP-0041-public-page-of-a-store.md) of an active store, without a login. It has no costs and no SKUs |
+| `GET /public/orders/{shareKey}` | The [page of an order](../../../09-pzep/PZEP-0042-page-for-the-buyer-of-an-order.md) for its buyer, without a login. It says nothing about the buyer |
 | `GET`, `POST /admin/users` | Members, for an admin |
 | `POST /admin/users/{id}/roles` | Give a role: `role`, and for one store `scopeType` = `store` and `scopeId` |
 
@@ -140,6 +141,7 @@ What one buyer ordered. Written by the [actions](#actions) only, like the three 
 | Field | Type | Rule |
 |---|---|---|
 | `requestId` | text | Unique in the store, up to 100 characters |
+| `shareKey` | text | Opens the page for the buyer. Empty while there is no link |
 | `reference` | text | The number of the order in another shop, up to 90 characters. The search of the list finds it. It may be empty, and may be there twice |
 | `title`, `pieces` | text, number | Made from the lines |
 | `customerName`, `country` | text | The country is an ISO 3166-1 code of two letters |
@@ -303,6 +305,7 @@ that the present state refuses with 409 `rule_refused`. An amount is a number or
 | `place` | `storeId`, `requestId`, `reference`, `customerName`, `email`, `phone`, `addressLine1`, `addressLine2`, `city`, `region`, `postalCode`, `country`, `lines` of `variantId` and `quantity`, `shippingCharged`, `discount`, `tax` | `id`, `status`, `created` |
 | `recommend` | `storeId`, `country`, `lines`, `discount` | `currency`, `subtotal`, `summary`, `options`, `parts`. Changes nothing |
 | `cancel` on an order | `cancelReason` | `id`, `status`. Cancels all fulfillments. Refused when one is in production or shipped |
+| `share` on an order | `open` | `shareKey`, or `null` when the page is closed. See [PZEP-0042](../../../09-pzep/PZEP-0042-page-for-the-buyer-of-an-order.md) |
 | `changeContact` on an order | `customerName`, `email`, `phone`, `addressLine1`, `addressLine2`, `city`, `region`, `postalCode` | `id`, `status`. Replaces all of them, until everything was delivered or cancelled. The country stays, as it decides who makes the order |
 
 - The same `requestId` returns the first order with `created` = `false`. With different content it is refused with 409

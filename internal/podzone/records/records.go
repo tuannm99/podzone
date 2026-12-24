@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/metap-org/metap/pkg/action"
@@ -18,7 +19,9 @@ const pageSize = 100
 type Stored[T any] struct {
 	ID      uuid.UUID
 	Version int32
-	Data    T
+	// CreatedAt is when somebody made the record.
+	CreatedAt time.Time
+	Data      T
 }
 
 // All reads every record that matches. sort may be empty.
@@ -112,7 +115,7 @@ func One[T any](
 
 // Read is the record with its data in a type.
 func Read[T any](record action.Record) (Stored[T], error) {
-	out := Stored[T]{ID: record.ID, Version: record.Version}
+	out := Stored[T]{ID: record.ID, Version: record.Version, CreatedAt: record.CreatedAt}
 	raw, err := json.Marshal(record.Data)
 	if err != nil {
 		return out, err

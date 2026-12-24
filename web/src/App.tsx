@@ -9,15 +9,16 @@ import {
   OidcCallbackPage,
   ResetPasswordPage,
 } from "@metap/platform-ui";
-import { Alert } from "@metap/ui";
+import { Alert, ToastProvider } from "@metap/ui";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Outlet, Route, Routes } from "react-router-dom";
 import { Loading } from "./Loading";
 import { LoginPage } from "./pages/LoginPage";
 import { OpenWorkspacePage } from "./pages/OpenWorkspacePage";
 import { SignUpPage } from "./pages/SignUpPage";
 import { VerifySignUpPage } from "./pages/VerifySignUpPage";
+import { OrderStatusPage } from "./shop/OrderStatusPage";
 import { ShopPage, ShopProductPage } from "./shop/ShopPages";
 import { useText } from "./useText";
 
@@ -78,13 +79,25 @@ function WorkspacePages() {
       <Routes>
         <Route path="/shop/:shop" element={<ShopPage />} />
         <Route path="/shop/:shop/:product" element={<ShopProductPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
-        <Route path="/accept-invite" element={<AcceptInvitePage />} />
-        <Route path="/auth/oidc/callback" element={<OidcCallbackPage />} />
+        <Route path="/order/:key" element={<OrderStatusPage />} />
+        {/* The shell of the backoffice shows its own messages. Two would show each one twice. */}
+        <Route element={<WithMessages />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/accept-invite" element={<AcceptInvitePage />} />
+          <Route path="/auth/oidc/callback" element={<OidcCallbackPage />} />
+        </Route>
         <Route path="*" element={<Backoffice />} />
       </Routes>
     </Suspense>
+  );
+}
+
+function WithMessages() {
+  return (
+    <ToastProvider>
+      <Outlet />
+    </ToastProvider>
   );
 }
