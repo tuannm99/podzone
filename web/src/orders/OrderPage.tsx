@@ -22,6 +22,7 @@ import {
 } from "@metap/ui";
 import { useText } from "../useText";
 import { countryName } from "./draft";
+import { REQUEST_PREFIX } from "./importing";
 import { formatMoney, type Amount } from "./money";
 import { CancelOrder } from "./CancelOrder";
 import { Contact } from "./Contact";
@@ -56,7 +57,10 @@ export function OrderPage({ id }: { id: string }) {
           order.data.customerName,
           countryName(String(order.data.country), locale),
           formatDateTime(order.createdAt, locale),
-        ].join(" · ")}
+          referenceOf(order),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         actions={
           <>
             <Value entity={ORDERS} record={order} field="status" />
@@ -102,6 +106,12 @@ export function OrderPage({ id }: { id: string }) {
       </SectionCard>
     </div>
   );
+}
+
+/** The number that the order has in the shop that it was imported from. */
+function referenceOf(order: ApiRecord): string {
+  const request = String(order.data.requestId);
+  return request.startsWith(REQUEST_PREFIX) ? request.slice(REQUEST_PREFIX.length) : "";
 }
 
 /** What each partner does for the order. */

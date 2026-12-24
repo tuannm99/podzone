@@ -17,6 +17,7 @@ import {
 import { Alert, EmptyState, Spinner } from "@metap/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Route, Routes } from "react-router-dom";
+import { ImportOrdersPage } from "./orders/ImportOrdersPage";
 import { HandOverPage } from "./partners/HandOverPage";
 import { OverviewPage } from "./overview/OverviewPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -94,6 +95,7 @@ function WorkspacePages() {
       <Route path="/auth/oidc/callback" element={<OidcCallbackPage />} />
       <Route element={<Shell />}>
         <Route index element={<OverviewPage />} />
+        <Route path="/import-orders" element={<ImportOrdersPage />} />
         <Route path="/hand-over" element={<HandOverPage />} />
         <Route path="/records/:entity" element={<RecordListPage />} />
         <Route path="/records/:entity/new" element={<NewRecordPage />} />

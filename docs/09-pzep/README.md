@@ -52,6 +52,7 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0031](./PZEP-0031-full-move-to-metap-and-stores.md) | Workspaces, stores and the full move to metap | Implemented (not yet applied to a cluster) | 2026-12-23 |
 | [PZEP-0032](./PZEP-0032-cancel-change-and-note-orders.md) | Cancel an order, correct its address, and write notes | Implemented | 2026-12-24 |
 | [PZEP-0033](./PZEP-0033-hand-over-work-to-partners.md) | Hand work over to a partner | Implemented | 2026-12-24 |
+| [PZEP-0034](./PZEP-0034-import-orders-from-a-file.md) | Import orders from a file | Implemented | 2026-12-24 |
 
 ## Links Back To Delivery
 
