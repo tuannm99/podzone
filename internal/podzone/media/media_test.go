@@ -3,10 +3,13 @@ package media_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"image"
 	"image/color"
 	"image/png"
+	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -83,12 +86,31 @@ func (s *studio) upload(file []byte, drawn bool) uuid.UUID {
 	out := s.must(entities.Pictures, entities.ActionUpload, uuid.Nil, object{
 		"storeId": s.Store, "name": "Sun", "bytes": max(len(file), 1), "drawn": drawn,
 	})
-	require.NoError(s.T, s.Files.Put(s.T.Context(), s.Tenant, out["url"].(string), file, "image/png"))
+	s.send(out, file)
 	id := uuid.MustParse(out["id"].(string))
 	s.must(entities.Pictures, entities.ActionUploaded, id, nil)
 	require.Equal(s.T, "checking", s.Get(entities.Pictures, id)["status"])
 	s.Work()
 	return id
+}
+
+// send puts the parts of a file where the links say.
+func (s *studio) send(upload object, file []byte) {
+	s.T.Helper()
+	size := int(upload["partBytes"].(float64))
+	for index, url := range upload["urls"].([]any) {
+		part := file[min(index*size, len(file)):min((index+1)*size, len(file))]
+		require.NoError(s.T, s.Files.Put(s.T.Context(), s.Tenant, url.(string), part, "image/png"))
+	}
+}
+
+// later does the jobs that were asked for another day.
+func (s *studio) later() {
+	s.T.Helper()
+	s.Work()
+	_, err := s.Pool.Exec(s.T.Context(), `UPDATE meta_queue_jobs SET available_at = now() WHERE status = 'queued'`)
+	require.NoError(s.T, err)
+	s.Work()
 }
 
 func (s *studio) object(key string) []byte {
@@ -171,10 +193,8 @@ func TestUpload(t *testing.T) {
 	original := links["pictures"].([]any)[0].(object)["originalUrl"].(string)
 	require.Equal(t, file, s.object(original))
 
-	// A second file at the old link changes nothing.
-	uploadKey := "uploads/" + id.String() + ".png"
-	require.False(t, s.exists(uploadKey))
-	require.NoError(t, s.Files.Put(t.Context(), s.Tenant, uploadKey, square(t, 10, blue), ""))
+	require.Equal(t, "pictures/"+id.String()+"/original.png", original)
+	require.Zero(t, s.Files.Uploads())
 	s.must(entities.Pictures, entities.ActionUploaded, id, nil)
 	s.Work()
 	require.Equal(t, file, s.object(original))
@@ -191,7 +211,7 @@ func TestUpload(t *testing.T) {
 		require.Contains(t, bad["problem"], test.reason, name)
 	}
 	for field, in := range map[string]object{
-		"name": {"storeId": s.Store, "name": " ", "bytes": 1}, "bytes": {"storeId": s.Store, "name": "x", "bytes": 60 << 20},
+		"name": {"storeId": s.Store, "name": " ", "bytes": 1}, "bytes": {"storeId": s.Store, "name": "x", "bytes": 201 << 20},
 	} {
 		_, err := s.do(entities.Pictures, entities.ActionUpload, uuid.Nil, in)
 		shoptest.RequireError(t, err, 422, field)
@@ -200,6 +220,15 @@ func TestUpload(t *testing.T) {
 		object{"storeId": s.Store, "name": "x", "bytes": 5})
 	_, err := s.do(entities.Pictures, entities.ActionUploaded, uuid.MustParse(missing["id"].(string)), nil)
 	shoptest.RequireError(t, err, 409, "")
+	require.Equal(t, 1, s.Files.Uploads())
+
+	// What never became a picture is gone a day later.
+	s.later()
+	require.Zero(t, s.Files.Uploads())
+	left := s.List(entities.Pictures, entities.StoreField, s.Store)
+	require.Len(t, left, 1)
+	require.Equal(t, id, left[0].ID)
+	require.True(t, s.exists(original))
 
 	// Who may not design may still look.
 	in := object{"storeId": s.Store, "name": "x", "bytes": 5}
@@ -336,8 +365,7 @@ func TestFromADesignToAnOrder(t *testing.T) {
 
 	// Only the images of revisions that were never approved go.
 	s.age("pod_images", nil, 40)
-	s.must(entities.Revisions, entities.ActionRender, again, object{"colors": []any{"White"}})
-	s.Work()
+	s.later()
 	left, _ := s.images(unused)
 	require.Empty(t, left)
 	for _, url := range urls(old) {
@@ -437,10 +465,7 @@ func TestSeveralLayersNeedADrawing(t *testing.T) {
 	shoptest.RequireError(t, err, 422, "document", "a drawing is not a layer")
 
 	// The drawing of a revision stays, the unused one goes.
-	s.age("pod_pictures", nil, 2)
-	revision := s.List(entities.Revisions, entities.ProductField, product)[0].ID
-	s.must(entities.Revisions, entities.ActionRender, revision, object{"colors": []any{"White"}})
-	s.Work()
+	s.later()
 	ids := []uuid.UUID{}
 	for _, picture := range s.List(entities.Pictures, entities.StoreField, s.Store) {
 		ids = append(ids, picture.ID)
@@ -448,6 +473,92 @@ func TestSeveralLayersNeedADrawing(t *testing.T) {
 	require.ElementsMatch(t, []uuid.UUID{sun, drawing}, ids)
 	require.False(t, s.exists("pictures/"+wrong.String()+"/original.png"))
 	require.True(t, s.exists("pictures/"+drawing.String()+"/original.png"))
+}
+
+func TestALargePicture(t *testing.T) {
+	s := newStudio(t, "media_large", "front")
+	// More than one part: noise cannot be packed.
+	noise := image.NewNRGBA(image.Rect(0, 0, 7000, 1100))
+	random := rand.New(rand.NewPCG(1, 2))
+	for at := range noise.Pix {
+		noise.Pix[at] = byte(random.UintN(256)) | byte(at%4/3*255)
+	}
+	var file bytes.Buffer
+	require.NoError(t, (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(&file, noise))
+	require.Greater(t, file.Len(), 16<<20)
+	id := s.upload(file.Bytes(), false)
+	picture := s.Get(entities.Pictures, id)
+	require.Equal(t, "ready", picture["status"], picture["problem"])
+	require.EqualValues(t, 6000, picture["workWidth"])
+	sum := sha256.Sum256(file.Bytes())
+	require.Equal(t, hex.EncodeToString(sum[:]), picture["sha256"])
+	links := s.must(entities.Pictures, entities.ActionLinks, uuid.Nil, object{"ids": []any{id}})
+	link := links["pictures"].([]any)[0].(object)
+	require.EqualValues(t, 6000, link["workWidth"])
+	work, err := png.DecodeConfig(bytes.NewReader(s.object(link["workUrl"].(string))))
+	require.NoError(t, err)
+	require.Equal(t, 6000, work.Width)
+
+	// A print uses the work copy, and the original only when it is much larger than the shirt.
+	product, _ := s.Product("tee", "t-shirt", "8", "20", nil, "White")
+	files := []string{link["workUrl"].(string), link["originalUrl"].(string)}
+	var version any = 0
+	for index, width := range []float64{300, 550} {
+		other := files[1-index]
+		kept := s.object(other)
+		require.NoError(t, s.Files.Delete(t.Context(), s.Tenant, other))
+		var revision uuid.UUID
+		revision, version = s.publish(product, version, front(strings.Replace(layer("noise", id, "1", width),
+			fmt.Sprintf(`"height":%g`, width), fmt.Sprintf(`"height":%g`, width*1100/7000), 1)))
+		s.must(entities.Revisions, entities.ActionRender, revision, object{"colors": []any{"White"}})
+		s.Work()
+		images, _ := s.images(revision)
+		for _, one := range images {
+			if index == 0 || one["kind"] == "print" {
+				require.Equal(t, "done", one["status"], one["problem"])
+			}
+		}
+		require.NoError(t, s.Files.Put(t.Context(), s.Tenant, other, kept, ""))
+	}
+}
+
+func TestDeletingAPicture(t *testing.T) {
+	s := newStudio(t, "media_delete", "front")
+	product, _ := s.Product("tee", "t-shirt", "8", "20", nil)
+	file := square(t, 50, blue)
+	sun, moon := s.upload(file, false), s.upload(file, false)
+	space := s.must(entities.Pictures, entities.ActionSpace, uuid.Nil, nil)
+	require.EqualValues(t, 2*len(file), space["usedBytes"])
+	require.EqualValues(t, 20<<30, space["maxBytes"])
+	remove := func(id uuid.UUID) error {
+		_, err := s.do(entities.Pictures, entities.ActionRemove, id, nil)
+		return err
+	}
+	_, err := s.Run(s.As(roles.Viewer), entities.Pictures, entities.ActionRemove, moon, nil)
+	shoptest.RequireError(t, err, 403, "")
+
+	_, version, err := s.save(product, 0, front(layer("a", sun, "1", 5)))
+	require.NoError(t, err)
+	shoptest.RequireError(t, remove(sun), 409, "", "a design has it")
+	require.NoError(t, remove(moon))
+	s.Work()
+	require.False(t, s.exists("pictures/"+moon.String()+"/original.png"))
+	require.False(t, s.exists("pictures/"+moon.String()+"/preview.png"))
+	_, _, err = s.save(product, version, front(layer("a", moon, "1", 5)))
+	shoptest.RequireError(t, err, 422, "document")
+
+	_, version = s.publish(product, version, front(layer("a", sun, "1", 5)))
+	_, _, err = s.save(product, version, front())
+	require.NoError(t, err)
+	shoptest.RequireError(t, remove(sun), 409, "", "a revision has it")
+
+	// The workspace is full.
+	_, err = s.Pool.Exec(t.Context(), `UPDATE pod.pod_pictures SET bytes = $1`, 20<<30)
+	require.NoError(t, err)
+	_, err = s.do(entities.Pictures, entities.ActionUpload, uuid.Nil,
+		object{"storeId": s.Store, "name": "x", "bytes": 5})
+	shoptest.RequireError(t, err, 409, "")
+	require.ErrorContains(t, err, "20 GB")
 }
 
 func TestSavingADesign(t *testing.T) {

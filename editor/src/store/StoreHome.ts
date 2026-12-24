@@ -2,7 +2,13 @@ import { getRecord, listRecords } from "@metap/platform-ui";
 import { signal } from "@preact/signals-react";
 import { act, getBlank, isConflict, listBlanks } from "../api";
 import { allLayers, emptyDocument, isImage, type DesignDocument } from "../core/document";
-import { ChangedElsewhereError, type Home, type Opened, type Work } from "../state/home";
+import {
+  ChangedElsewhereError,
+  type Home,
+  type Opened,
+  type UploadHooks,
+  type Work,
+} from "../state/home";
 import { t } from "../texts";
 import { picturesOf, uploadPicture } from "./pictures";
 import { RevisionImages, type Revision } from "./RevisionImages";
@@ -92,8 +98,11 @@ export class StoreHome implements Home {
     await this.savedDesign();
   }
 
-  upload(file: File) {
-    return uploadPicture(this.storeId.peek(), file);
+  // The size of the work copy that the server makes.
+  readonly photo = { side: 6000, bytes: 100 * 1024 * 1024 };
+
+  upload(file: File, hooks?: UploadHooks) {
+    return uploadPicture(this.storeId.peek(), file, hooks);
   }
 
   async getPicture(id: string) {

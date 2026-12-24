@@ -170,6 +170,37 @@ it("knows whether the images show the present design", async () => {
   expect(editor.outdated.value).toBe(false);
 });
 
+it("shows a picture while it is uploaded, and saves when it has arrived", async () => {
+  await open();
+  const file = new File([], "sun.png", { type: "image/png" });
+  const sun = { ...MOON, id: "sun-1", name: "sun" };
+  let end = { arrive: () => {}, fail: () => {} };
+  home.upload = (_, hooks) =>
+    new Promise((resolve, reject) => {
+      hooks?.started?.({ ...sun, status: "checking" });
+      end = { arrive: () => resolve(sun), fail: () => reject(new Error("no line")) };
+    });
+  const uploading = editor.upload(file);
+  await vi.waitFor(() => expect(names()).toEqual(["sun"]));
+  const saving = editor.save();
+  await Promise.resolve();
+  expect(home.saves).toHaveLength(0);
+  end.arrive();
+  expect(await uploading).toBe(true);
+  expect(await saving).toBe(true);
+  expect(home.saves).toHaveLength(1);
+  expect(editor.pictures.value["sun-1"].status).toBe("ready");
+
+  const failing = editor.upload(file);
+  await vi.waitFor(() => expect(names()).toHaveLength(2));
+  const kept = editor.save();
+  end.fail();
+  expect(await failing).toBe(false);
+  expect(editor.failure.value).toBe("no line");
+  expect(await kept).toBe(true);
+  expect(names()).toEqual([]);
+});
+
 it("changes nothing for somebody who may not edit", async () => {
   home.canEdit = false;
   await open();

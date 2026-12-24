@@ -5,13 +5,12 @@ import { MAX_LAYERS, imageLayer, type GroupLayer, type Layer, type Size } from "
 import { tidy } from "../core/geometry";
 import { isPsd } from "../core/psd";
 import { help, newHelper, type Helper } from "../worker/client";
-import type { PsdPart } from "../worker/tasks";
+import type { PhotoLimits, PsdPart } from "../worker/tasks";
 
 export const PICTURE_TYPES = "image/png,image/jpeg,image/webp,.psd";
+// Like the previews of the server.
+const PREVIEW_PX = 2000;
 const MAX_PSD_BYTES = 300 * 1024 * 1024;
-// A photo needs no more for the largest print, and it has to fit into the trial.
-const PHOTO_SIDE = 4500;
-const PHOTO_BYTES = 19 * 1024 * 1024;
 // Groups in groups that a design takes, besides the one of the file.
 const MAX_GROUPS = 3;
 // Files that are uploaded at the same time.
@@ -22,13 +21,19 @@ const pngName = (name: string) => name.replace(/\.[a-z]+$/i, "") + ".png";
 export const looksLikePsd = async (file: File) =>
   isPsd(new Uint8Array(await file.slice(0, 4).arrayBuffer()));
 
+/** A copy that is quick to draw. */
+export const smaller = (file: Blob, { width, height }: Size): Promise<Blob> =>
+  Math.max(width, height) <= PREVIEW_PX
+    ? Promise.resolve(file)
+    : help("smaller", { file, side: PREVIEW_PX });
+
 // A PNG stays as it is.
-export async function asPng(file: File): Promise<File> {
+export async function asPng(file: File, limits: PhotoLimits): Promise<File> {
   if (file.type === "image/png") return file;
   if (file.type !== "image/jpeg" && file.type !== "image/webp") {
     throw new Error(t("Choose a PNG, JPEG, WebP or PSD file."));
   }
-  const png = await help("photoToPng", { file, side: PHOTO_SIDE, bytes: PHOTO_BYTES });
+  const png = await help("photoToPng", { file, ...limits });
   return new File([png], pngName(file.name), { type: "image/png" });
 }
 

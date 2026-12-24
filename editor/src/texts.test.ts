@@ -3,9 +3,9 @@ import { setLanguage, t } from "./texts";
 import { vi } from "./vi";
 
 it("fills in the values in both languages", () => {
-  expect(t("Uploading {name}…", { name: "a.png" })).toBe("Uploading a.png…");
+  expect(t("Delete {name}", { name: "a.png" })).toBe("Delete a.png");
   setLanguage("vi");
-  expect(t("Uploading {name}…", { name: "a.png" })).toBe("Đang tải lên a.png…");
+  expect(t("Delete {name}", { name: "a.png" })).toBe("Xoá a.png");
   setLanguage("en");
 });
 

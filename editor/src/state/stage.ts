@@ -66,6 +66,8 @@ const LAYER_TOOLS: StageTool[] = ["crop", "eraser", "wand", "mask", "retouch", "
 
 // Limits the work for one picture on large screens.
 const MAX_PIXELS = 1_400_000;
+// After the last drawing.
+const RESTS_AFTER_MS = 300;
 const SNAP_PX = 6;
 // Below this a click does not move anything.
 const DRAG_PX = 3;
@@ -591,7 +593,13 @@ export class Stage {
     const draw = this.drawing();
     if (!draw) return;
     const frame = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(frame);
+    const painter = this.mode.value === "product" ? this.photo.value : undefined;
+    const side = this.editor.sideName.value;
+    const rest = setTimeout(() => painter?.prepare(side), RESTS_AFTER_MS);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(rest);
+    };
   }
 
   private drawing(): (() => void) | undefined {

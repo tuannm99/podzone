@@ -359,7 +359,7 @@ check("the photos open", file(got["data"]["views"][0]["base"])[0] == 200)
 square = png(1000)
 status, got = act(PICTURES, "upload", {"storeId": store["id"], "name": "Sun", "bytes": len(square)})
 need("ask to upload a picture", status == 200, (status, got))
-picture, link = got["data"]["id"], got["data"]["url"]
+picture, (link,) = got["data"]["id"], got["data"]["urls"]
 check("the link takes no other size", file(link, square + b"x")[0] == 403)
 need("it takes the file", file(link, square)[0] == 200, link)
 check("the check starts", act(PICTURES + "/" + picture, "uploaded")[0] == 200)
@@ -374,6 +374,15 @@ links = until(ready, 30)
 need("the picture is ready", links, "not after 30 s")
 check("its preview opens", file(links["previewUrl"])[1][:4] == b"\x89PNG")
 check("not without the signature", file(links["previewUrl"].split("?")[0])[0] == 403)
+status, got = act(PICTURES, "upload", {"storeId": store["id"], "name": "Moon", "bytes": len(square)})
+moon = PICTURES + "/" + got["data"]["id"]
+check("a file that never came is not checked", act(moon, "uploaded")[0] == 409)
+check("an upload cannot be deleted while it runs", act(moon, "remove")[0] == 409)
+file(got["data"]["urls"][0], square)
+act(moon, "uploaded")
+check("a picture without a design can be deleted", until(lambda: act(moon, "remove")[0] == 200, 30))
+status, got = act(PICTURES, "space")
+check("the workspace knows its room", status == 200 and got["data"]["usedBytes"] == len(square), (status, got))
 layer = {
     "id": "a", "type": "image", "name": "Sun", "hidden": False, "locked": False, "opacity": 1, "blend": "normal",
     "pictureId": picture, "flipX": False, "flipY": False, "x": 152.4, "y": 203.2, "width": 127, "height": 127, "rotation": 0,

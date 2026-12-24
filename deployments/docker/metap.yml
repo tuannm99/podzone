@@ -276,7 +276,7 @@ services:
       JOBS_SLOTS: '1'
     volumes:
       - podzone_keys:/keys
-    # One mockup needs about 200 MB.
+    # Large pictures need about 360 MB, see PZEP-0056.
     mem_limit: 768m
     healthcheck: *healthy
 

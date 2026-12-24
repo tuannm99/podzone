@@ -50,11 +50,13 @@ func filled(c color.Color) image.Image {
 	return out
 }
 
+func whole(art image.Image) Art { return Art{Image: art, Size: art.Bounds().Size()} }
+
 func plainPrint(corners [4]design.Point, art image.Image, placement design.Placement) PrintInput {
 	return PrintInput{
 		Side: testSide, Surface: design.Surface{Side: "front", Corners: corners}, Mask: filled(color.White),
 		Displacement: filled(color.RGBA{R: 128, G: 128, B: 128, A: 255}),
-		Picture:      art, Placement: placement,
+		Picture:      whole(art), Placement: placement,
 	}
 }
 
@@ -93,7 +95,7 @@ func TestMockupAndPrintFileShowTheSamePlacement(t *testing.T) {
 			{CenterXMM: 210, CenterYMM: 300, WidthMM: 100, RotationDegrees: -90},
 		} {
 			art := markedDesign(800, 400)
-			printed := Print(art, placement, testSide)
+			printed := Print(whole(art), placement, testSide)
 			mockup, err := Mockup(plainInput(plainPrint(corners, art, placement)))
 			require.NoError(t, err)
 
@@ -152,7 +154,7 @@ func TestPrintFile(t *testing.T) {
 	side.WidthMM, side.HeightMM = 254, 127
 	// The design hangs over the right edge and is cut there.
 	placement := design.Placement{CenterXMM: 254, CenterYMM: 63.5, WidthMM: 50.8}
-	encoded, err := EncodePrintFile(Print(markedDesign(600, 600), placement, side))
+	encoded, err := EncodePrintFile(Print(whole(markedDesign(600, 600)), placement, side))
 	require.NoError(t, err)
 
 	decoded, err := png.Decode(bytes.NewReader(encoded))
@@ -254,7 +256,7 @@ func TestACloseUpIsAPartOfTheDesign(t *testing.T) {
 	closeUp, err := Mockup(plainInput(shown))
 	require.NoError(t, err)
 
-	printed := Print(art, placement, testSide)
+	printed := Print(whole(art), placement, testSide)
 	different := 0
 	for y := range testPhotoSize {
 		for x := range testPhotoSize {
@@ -330,7 +332,7 @@ func TestMockupOfTheShirtLooksAsExpected(t *testing.T) {
 	t.Parallel()
 	input := shirtInput(t)
 	input.Tint = &[3]uint8{0xb3, 0x20, 0x2c}
-	input.Prints[0].Picture = markedDesign(1200, 1200)
+	input.Prints[0].Picture = whole(markedDesign(1200, 1200))
 	input.Prints[0].Placement = design.Placement{CenterXMM: 152, CenterYMM: 175, WidthMM: 220, RotationDegrees: 12}
 	full, err := Mockup(input)
 	require.NoError(t, err)
@@ -357,12 +359,47 @@ func TestMockupOfTheShirtLooksAsExpected(t *testing.T) {
 	assert.Less(t, different, len(out.Pix)/1000)
 }
 
-func TestPreviewIsEnough(t *testing.T) {
+func TestThePixelsThatAreNeeded(t *testing.T) {
 	t.Parallel()
 	surface := design.Surface{Corners: testArea}
 	placement := design.Placement{WidthMM: 300}
-	art := design.Picture{Width: 5000, PreviewWidth: 2000}
-	assert.True(t, PreviewIsEnough(placement, testSide, surface, art))
+	assert.InDelta(t, 3543, PrintWidth(placement, testSide), 1)
+	assert.Less(t, MockupWidth(placement, testSide, surface), 2000.0)
 	surface.Corners = [4]design.Point{{}, {X: 2000}, {X: 2000, Y: 2000}, {Y: 2000}}
-	assert.False(t, PreviewIsEnough(placement, testSide, surface, art))
+	assert.Greater(t, MockupWidth(placement, testSide, surface), 2000.0)
+}
+
+// A part of a picture prints like all of it.
+func TestAPartIsEnough(t *testing.T) {
+	t.Parallel()
+	art := markedDesign(3000, 2000)
+	for at := range art.Pix {
+		if at%4 == 1 {
+			art.Pix[at] = byte(at / 37)
+		}
+	}
+	side := testSide
+	side.WidthMM, side.HeightMM = 60, 80
+	for _, placement := range []design.Placement{
+		{CenterXMM: 30, CenterYMM: 40, WidthMM: 150},
+		{CenterXMM: 70, CenterYMM: 10, WidthMM: 150, RotationDegrees: 25},
+		{CenterXMM: 0, CenterYMM: 90, WidthMM: 400, RotationDegrees: -100},
+		{CenterXMM: 30, CenterYMM: 40, WidthMM: 20, RotationDegrees: 45},
+	} {
+		part := PartOf(art.Rect.Size(), placement, side)
+		if placement.WidthMM == 20 {
+			assert.Equal(t, art.Rect, part)
+		} else {
+			assert.Less(t, part.Dx()*part.Dy(), 3000*2000*3/4)
+		}
+		cut := image.NewRGBA(part)
+		draw.Draw(cut, part, art, part.Min, draw.Src)
+		all := image.NewRGBA(art.Rect)
+		draw.Draw(all, all.Rect, art, image.Point{}, draw.Src)
+		want := Print(whole(all), placement, side)
+		got := Print(Art{Image: cut, Size: art.Rect.Size()}, placement, side)
+		assert.True(t, bytes.Equal(want.Pix, got.Pix), "%+v", placement)
+	}
+	// Nothing of it is on the side.
+	assert.True(t, PartOf(art.Rect.Size(), design.Placement{CenterXMM: 900, WidthMM: 20}, side).Empty())
 }

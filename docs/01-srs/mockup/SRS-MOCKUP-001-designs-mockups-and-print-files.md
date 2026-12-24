@@ -5,7 +5,7 @@ Parent: [Podzone SRS](../podzone-srs.md) · [Traceability Matrix](../traceabilit
 The system shall let a store put its designs on a product, and make the mockup images
 and print files itself.
 
-- A design is a PNG with sRGB color, at most 50 MB and 100 million pixels. The editor turns JPEG and
+- A design is a PNG with sRGB color, at most 200 MB and 100 million pixels. The editor turns JPEG and
   WebP photos and the layers of a Photoshop file into such designs. Any other file is refused with
   the reason.
 - A side of a product template is a place for a print, such as the front or a sleeve. It has

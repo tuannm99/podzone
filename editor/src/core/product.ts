@@ -97,6 +97,8 @@ export class ProductPainter {
   private product: { key: string; canvas: Canvas } | undefined;
   private folds: { key: string; bySurface: Map<number, Folds> } | undefined;
 
+  private last: { camera: Camera; size: Size } | undefined;
+
   private readonly photo: Photo;
 
   constructor(photo: Photo) {
@@ -121,10 +123,21 @@ export class ProductPainter {
     context.clearRect(0, 0, size.width, size.height);
     const key = [camera.scale, camera.x, camera.y, size.width, size.height].join();
     context.drawImage(this.productFor(key, size, camera, color), 0, 0);
+    this.last = { camera, size };
     if (this.folds?.key !== key) this.folds = { key, bySurface: new Map() };
     view.surfaces.forEach((surface, index) => {
       const print = printOf(surface.side);
       if (print && print.layers.length > 0) this.ink(context, camera, index, print, sources);
+    });
+  }
+
+  // Computes what the first print on a side needs, for the last camera. Without it that print would stop
+  // the page for longer.
+  prepare(side: string) {
+    const { last } = this;
+    if (!last) return;
+    this.photo.view.surfaces.forEach((surface, index) => {
+      if (surface.side === side) this.foldsFor(last.camera, last.size, index);
     });
   }
 
@@ -150,7 +163,7 @@ export class ProductPainter {
   private ink(context: Context, camera: Camera, index: number, print: Print, sources: Sources) {
     const surface = this.photo.view.surfaces[index];
     const reach = surface.displacementPx * camera.scale;
-    const { part, shading, shifts, mask } = this.foldsFor(camera, context.canvas, index, reach);
+    const { part, shading, shifts, mask } = this.foldsFor(camera, context.canvas, index);
     if (part.width === 0 || part.height === 0) return;
     const margin = Math.ceil(reach);
     const ink = newLayer(
@@ -172,11 +185,13 @@ export class ProductPainter {
     context.drawImage(layer.canvas, part.x, part.y);
   }
 
-  private foldsFor(camera: Camera, size: Size, index: number, reach: number): Folds {
+  private foldsFor(camera: Camera, size: Size, index: number): Folds {
     const kept = this.folds!.bySurface.get(index);
     if (kept) return kept;
     const { view, shading, surfaces } = this.photo;
-    const part = partOf(view.surfaces[index].corners, size, camera, reach);
+    const { corners, displacementPx } = view.surfaces[index];
+    const reach = displacementPx * camera.scale;
+    const part = partOf(corners, size, camera, reach);
     const own = { scale: camera.scale, x: camera.x - part.x, y: camera.y - part.y };
     const draw = (image: Picture) => {
       const layer = newLayer(part, own);

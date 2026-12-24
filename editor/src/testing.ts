@@ -112,6 +112,7 @@ export class MemoryHome implements Home {
   ignoreOther = async () => {
     this.refusal = undefined;
   };
-  upload = async () => MOON;
+  photo = { side: 1, bytes: 1 };
+  upload: Home["upload"] = async () => MOON;
   getPicture = async () => MOON;
 }

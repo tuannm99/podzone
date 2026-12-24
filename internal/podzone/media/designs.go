@@ -66,15 +66,25 @@ func (s *Service) save(ctx context.Context, a *action.Ctx, in saveInput) (saved,
 		StoreID: product.StoreID, ProductID: in.ProductID, TemplateID: in.TemplateID, Document: in.Document,
 	})
 	var record action.Record
-	switch {
-	case len(found) == 0 && in.Version == 0:
-		// Two first saves at once: the unique key of the product refuses the second.
-		record, err = a.Records.Create(ctx, entities.Designs, data, a.RC, nil)
-	case len(found) == 1 && in.Version == found[0].Version:
-		record, err = a.Records.Update(ctx, entities.Designs, found[0].ID, in.Version, data, a.RC, nil)
-	default:
-		err = changedElsewhere()
+	write := func(ctx context.Context) error {
+		// Somebody may have deleted a picture since.
+		if _, err := printable(ctx, a.Records, a.RC, product.StoreID, document.PictureIDs()); err != nil {
+			return asError("document", err)
+		}
+		switch {
+		case len(found) == 0 && in.Version == 0:
+			// Two first saves at once: the unique key of the product refuses the second.
+			record, err = a.Records.Create(ctx, entities.Designs, data, a.RC, nil)
+		case len(found) == 1 && in.Version == found[0].Version:
+			record, err = a.Records.Update(ctx, entities.Designs, found[0].ID, in.Version, data, a.RC, nil)
+		default:
+			err = changedElsewhere()
+		}
+		return err
 	}
+	err = a.Step(ctx, "keep the design", func(ctx context.Context) error {
+		return s.Locker.WithKeyLock(ctx, a.Tenant, picturesLock(product.StoreID), write)
+	})
 	return saved{ID: record.ID, Version: record.Version}, err
 }
 

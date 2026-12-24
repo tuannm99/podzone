@@ -36,12 +36,42 @@ type PrintInput struct {
 	Surface      design.Surface
 	Mask         image.Image
 	Displacement image.Image
-	Picture      image.Image
+	Picture      Art
 	Placement    design.Placement
 }
 
+// Art is a picture, or the part of it that is needed. The bounds of the image are those of the part.
+type Art struct {
+	Image image.Image
+	// Size is that of the whole picture.
+	Size image.Point
+}
+
+// PartOf is what a print shows of a picture with the given size.
+func PartOf(size image.Point, placement design.Placement, side design.TemplateSide) image.Rectangle {
+	// Millimeters of the side from the center of the picture, turned back, in pixels of the picture.
+	perMM := float64(size.X) / placement.WidthMM
+	sin, cos := math.Sincos(placement.RotationDegrees * math.Pi / 180)
+	left, top, right, bottom := math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)
+	width, height := side.WidthMM, side.HeightMM
+	for _, corner := range [4]design.Point{{}, {X: width}, {Y: height}, {X: width, Y: height}} {
+		x, y := corner.X-placement.CenterXMM, corner.Y-placement.CenterYMM
+		atX := (cos*x+sin*y)*perMM + float64(size.X)/2
+		atY := (cos*y-sin*x)*perMM + float64(size.Y)/2
+		left, right = min(left, atX), max(right, atX)
+		top, bottom = min(top, atY), max(bottom, atY)
+	}
+	// The scaler looks at pixels around, up to a millimeter of the print.
+	around := math.Ceil(perMM) + 2
+	bounded := func(value float64, most int) int { return int(min(max(value, 0), float64(most))) }
+	return image.Rect(
+		bounded(math.Floor(left-around), size.X), bounded(math.Floor(top-around), size.Y),
+		bounded(math.Ceil(right+around), size.X), bounded(math.Ceil(bottom+around), size.Y),
+	)
+}
+
 // Print draws the design at its place on a transparent print area.
-func Print(art image.Image, placement design.Placement, side design.TemplateSide) *image.RGBA {
+func Print(art Art, placement design.Placement, side design.TemplateSide) *image.RGBA {
 	width, height := side.PrintPixels()
 	size := image.Pt(width, height)
 	return placeFlat(art, placement, side, size, image.Rectangle{Max: size})
@@ -50,14 +80,13 @@ func Print(art image.Image, placement design.Placement, side design.TemplateSide
 // placeFlat draws a part of the print area, which has the given size as a whole. The origin of
 // the result is the corner of the part.
 func placeFlat(
-	art image.Image,
+	art Art,
 	placement design.Placement,
 	side design.TemplateSide,
 	size image.Point,
 	part image.Rectangle,
 ) *image.RGBA {
-	bounds := art.Bounds()
-	width, height := float64(bounds.Dx()), float64(bounds.Dy())
+	width, height := float64(art.Size.X), float64(art.Size.Y)
 	pixelsPerMMX := float64(size.X) / side.WidthMM
 	pixelsPerMMY := float64(size.Y) / side.HeightMM
 	mmPerPixel := placement.WidthMM / width
@@ -73,16 +102,13 @@ func placeFlat(
 		(placement.CenterYMM-c*width/2-d*height/2)*pixelsPerMMY - float64(part.Min.Y),
 	}
 	out := image.NewRGBA(image.Rectangle{Max: part.Size()})
-	transform(out, matrix, art, draw.CatmullRom)
+	transform(out, matrix, art.Image, draw.CatmullRom)
 	return out
 }
 
-// transform draws the source on several processors. Its matrix takes the top left
-// corner of the source as the origin.
+// transform draws the source on several processors.
 func transform(out *image.RGBA, matrix f64.Aff3, source image.Image, kernel draw.Interpolator) {
 	bounds := source.Bounds()
-	matrix[2] -= matrix[0]*float64(bounds.Min.X) + matrix[1]*float64(bounds.Min.Y)
-	matrix[5] -= matrix[3]*float64(bounds.Min.X) + matrix[4]*float64(bounds.Min.Y)
 	inRows(out.Rect.Dy(), func(from, to int) {
 		band, _ := out.SubImage(image.Rect(0, from, out.Rect.Dx(), to)).(*image.RGBA)
 		kernel.Transform(band, matrix, source, bounds, draw.Src, nil)
@@ -238,15 +264,15 @@ func flatSize(surface design.Surface) image.Point {
 	return image.Pt(int(math.Ceil(width*flatOversampling)), int(math.Ceil(height*flatOversampling)))
 }
 
-// PreviewIsEnough tells whether a mockup may use the preview instead of the original.
-func PreviewIsEnough(
-	placement design.Placement,
-	side design.TemplateSide,
-	surface design.Surface,
-	picture design.Picture,
-) bool {
-	needed := placement.WidthMM / side.WidthMM * float64(flatSize(surface).X)
-	return picture.PreviewWidth == picture.Width || float64(picture.PreviewWidth) >= needed
+// MockupWidth is how many pixels across a photo needs of the whole picture.
+func MockupWidth(placement design.Placement, side design.TemplateSide, surface design.Surface) float64 {
+	return placement.WidthMM / side.WidthMM * float64(flatSize(surface).X)
+}
+
+// PrintWidth is how many pixels across a print needs of the whole picture.
+func PrintWidth(placement design.Placement, side design.TemplateSide) float64 {
+	width, _ := side.PrintPixels()
+	return placement.WidthMM / side.WidthMM * float64(width)
 }
 
 // sample reads between pixels. Outside the image is transparent, so edges are soft.

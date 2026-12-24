@@ -67,18 +67,21 @@ export class Generator {
       const samples: Record<string, ImageBitmap> = {};
       for (const id of new Set(art.filter(isImage).map((layer) => layer.pictureId))) {
         // A new link, because the one from before may have ended.
-        originals[id] = await download((await this.home.getPicture(id)).originalUrl);
+        const { workUrl, originalUrl } = await this.home.getPicture(id);
+        originals[id] = await download(workUrl || originalUrl);
         await editor.previews.ready(id);
         samples[id] = await createImageBitmap(editor.previews.get(id)!);
       }
       const job = { place, area: areaOf(side), originals, samples };
       const blob = await help("print", job, Object.values(samples));
       if (blob.size > MAX_PICTURE_BYTES) {
-        throw new Error(t("The drawing of the {side} is larger than 50 MB.", { side: name }));
+        throw new Error(t("The drawing of the {side} is larger than 200 MB.", { side: name }));
       }
-      editor.progress.value = t("Uploading the {side}…", { side: name });
-      const file = new File([blob], `${side.name}.png`, { type: "image/png" });
-      const { id } = await uploadPicture(this.home.storeId.peek(), file, true);
+      const file = new File([blob], `${name}.png`, { type: "image/png" });
+      const { id } = await uploadPicture(this.home.storeId.peek(), file, {
+        drawn: true,
+        progress: (text) => (editor.progress.value = text),
+      });
       this.drawnFiles.set(side.name, { layers, id, at: Date.now() });
       drawn[side.name] = id;
     }

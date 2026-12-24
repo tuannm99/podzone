@@ -24,6 +24,8 @@ type Picture struct {
 	SHA256 string
 	// PreviewWidth is that of the small copy.
 	PreviewWidth int
+	// WorkWidth is that of the copy that most prints use. A picture that is not larger has none.
+	WorkWidth int
 	// Drawn files come from the editor and hold all layers of a side.
 	Drawn bool
 }

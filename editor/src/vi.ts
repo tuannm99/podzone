@@ -182,14 +182,14 @@ export const vi = {
   Picture: "Hình",
   "Search pictures": "Tìm hình",
   "No picture has this name.": "Không có hình nào tên này.",
-  "Upload a PNG of at most 50 MB, a photo (JPEG or WebP), or a Photoshop file (PSD) with its layers.":
-    "Tải lên tệp PNG tối đa 50 MB, ảnh (JPEG hoặc WebP), hoặc tệp Photoshop (PSD) kèm các lớp.",
+  "Upload a PNG of at most 200 MB, a photo (JPEG or WebP), or a Photoshop file (PSD) with its layers.":
+    "Tải lên tệp PNG tối đa 200 MB, ảnh (JPEG hoặc WebP), hoặc tệp Photoshop (PSD) kèm các lớp.",
   "Pages of pictures": "Các trang hình",
   Previous: "Trước",
   Next: "Sau",
   "This place shares a part of the product with: {places}. Remove the design there to print here.":
     "Chỗ này dùng chung một phần sản phẩm với: {places}. Xoá thiết kế ở đó để in ở đây.",
-  "The file is larger than 50 MB.": "Tệp lớn hơn 50 MB.",
+  "The file is larger than 200 MB.": "Tệp lớn hơn 200 MB.",
   "The file could not be uploaded. Try again.": "Không tải tệp lên được. Hãy thử lại.",
   "“{name}” cannot be used: {reason}": "Không dùng được “{name}”: {reason}",
   "Checking the file takes too long. Look for it in the pictures later.":
@@ -199,7 +199,16 @@ export const vi = {
   "This picture is too large.": "Hình này quá lớn.",
   "This picture could not be read.": "Không đọc được hình này.",
   "Choose a PNG, JPEG, WebP or PSD file.": "Hãy chọn tệp PNG, JPEG, WebP hoặc PSD.",
-  "Uploading and checking the file…": "Đang tải lên và kiểm tra tệp…",
+  "Uploading the file…": "Đang tải tệp lên…",
+  "Checking the file…": "Đang kiểm tra tệp…",
+  "A picture may have at most 100 million pixels, such as 10000 × 10000.":
+    "Ảnh có tối đa 100 triệu điểm ảnh, ví dụ 10000 × 10000.",
+  "Remove a picture that did not arrive": "Bỏ ảnh tải lên không thành công",
+  "Delete “{name}” and its file? This cannot be undone.":
+    "Xoá “{name}” cùng tệp của ảnh? Không thể hoàn tác.",
+  "Delete {name}": "Xoá {name}",
+  "Your workspace uses {used} of {most} GB for pictures.":
+    "Workspace đang dùng {used} trong {most} GB cho ảnh.",
   "The font {name} could not be loaded. Try again.": "Không tải được phông {name}. Hãy thử lại.",
 
   // Photoshop files.
@@ -492,8 +501,7 @@ export const vi = {
   // Images and approval.
   "Starting the images…": "Đang bắt đầu tạo ảnh…",
   "Drawing the {side}…": "Đang vẽ {side}…",
-  "Uploading the {side}…": "Đang tải lên {side}…",
-  "The drawing of the {side} is larger than 50 MB.": "Bản vẽ {side} lớn hơn 50 MB.",
+  "The drawing of the {side} is larger than 200 MB.": "Bản vẽ {side} lớn hơn 200 MB.",
   "Generate makes the chosen photos in every color of the product, and one print file for each side.":
     "Nút Tạo ảnh làm các ảnh đã chọn theo mọi màu của sản phẩm, và một tệp in cho mỗi mặt.",
   "{product} has no photo in {colors}. Change the color of these variants or archive them before you approve.":
@@ -568,7 +576,7 @@ export const vi = {
   "Making the product…": "Đang tạo sản phẩm…",
   "A picture of this design is no longer in the browser.":
     "Một hình của thiết kế này không còn trong trình duyệt.",
-  "Uploading {name}…": "Đang tải lên {name}…",
+  "Uploading {name}… {percent}%": "Đang tải lên {name}… {percent}%",
   "Saving the design…": "Đang lưu thiết kế…",
   "{name} from my trial": "{name} từ bản dùng thử",
   "The browser stopped this work. Perhaps its memory is full. Try again.":

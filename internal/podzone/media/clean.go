@@ -2,6 +2,7 @@ package media
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -19,44 +20,43 @@ const (
 	cleanBatch            = 100
 )
 
-// clean is a job that removes old files of a store that nobody needs. It runs when images are asked for, so
-// a workspace that nobody uses costs nothing. The next run goes on where one stopped.
-func (s *Service) clean(ctx context.Context, rc *permission.RequestContext, store uuid.UUID) error {
-	if err := s.cleanPictures(ctx, rc, store); err != nil {
-		return err
-	}
-	return s.cleanImages(ctx, rc, store)
-}
-
-func before(age time.Duration) string { return time.Now().Add(-age).UTC().Format(time.RFC3339) }
-
-// cleanPictures removes uploads that never became a picture, and drawn files of no revision.
-func (s *Service) cleanPictures(ctx context.Context, rc *permission.RequestContext, store uuid.UUID) error {
-	unused := fmt.Sprintf(
-		`storeId = %q AND createdAt < %q AND (status IN (%q, %q) OR (drawn = true AND revisionId IS EMPTY))`,
-		store, before(unusedPictureLifetime), entities.PictureUploading, entities.PictureRejected,
-	)
-	page, err := s.Records.List(ctx, entities.Pictures, query.ListInput{Limit: cleanBatch, JQL: &unused}, rc)
+// expire is a job that every upload asks for, a day later. It removes what never became a picture, and drawn
+// files of no revision. It also removes the files of a picture that is gone.
+func (s *Service) expire(ctx context.Context, rc *permission.RequestContext, id uuid.UUID) error {
+	found, err := records.Where[pictureData](ctx, s.Records, rc, entities.Pictures, fmt.Sprintf("id = %q", id))
 	if err != nil {
 		return err
 	}
 	tenant := uuid.MustParse(rc.TenantID)
-	for _, record := range page.Data {
-		// The record goes first: this fails when a revision took the picture meanwhile, and its file must
-		// stay then. An error after it leaves a file that nobody needs.
-		if _, err := s.Records.Delete(ctx, entities.Pictures, record.ID, record.Version, rc, nil); err != nil {
-			return err
+	for _, picture := range found {
+		switch {
+		case picture.Data.Status == entities.PictureChecking:
+			return errors.New("the picture is still being checked")
+		case picture.Data.Status == entities.PictureReady && (!picture.Data.Drawn || picture.Data.RevisionID != nil):
+			return nil
 		}
-		for _, key := range []string{uploadKey(record.ID), originalKey(record.ID), previewKey(record.ID)} {
-			if err := s.Files.Delete(ctx, tenant, key); err != nil {
+		if picture.Data.UploadID != "" {
+			if err := s.Files.AbortParts(ctx, tenant, originalKey(id), picture.Data.UploadID); err != nil {
 				return err
 			}
+		}
+		// The record goes before its files. This fails when a revision took the picture meanwhile.
+		if _, err := s.Records.Delete(ctx, entities.Pictures, id, picture.Version, rc, nil); err != nil {
+			return err
+		}
+	}
+	for _, key := range []string{originalKey(id), workKey(id), previewKey(id)} {
+		if err := s.Files.Delete(ctx, tenant, key); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
-// cleanImages removes the images of revisions that were never approved. They can be made again.
+func before(age time.Duration) string { return time.Now().Add(-age).UTC().Format(time.RFC3339) }
+
+// cleanImages is a job that every request for images asks for, when they are old enough. It removes those of
+// revisions that were never approved. They can be made again.
 func (s *Service) cleanImages(ctx context.Context, rc *permission.RequestContext, store uuid.UUID) error {
 	old := fmt.Sprintf(`storeId = %q AND createdAt < %q`, store, before(imageLifetime))
 	oldest := "createdAt"

@@ -27,6 +27,8 @@ const (
 	ActionUpload   = "upload"
 	ActionUploaded = "uploaded"
 	ActionLinks    = "links"
+	ActionRemove   = "remove"
+	ActionSpace    = "space"
 	ActionSave     = "save"
 	ActionPublish  = "publish"
 	ActionRender   = "render"
@@ -84,7 +86,11 @@ func PictureEntity() metadata.EntityDefinition {
 			count("height", "Height"),
 			count("previewWidth", "Width of the preview"),
 			count("previewHeight", "Height of the preview"),
+			// Of the copy that most prints use. Only large pictures have one.
+			count("workWidth", "Width of the work copy"),
 			short("sha256", "SHA-256", 64),
+			// In the storage, until all parts have arrived.
+			short("uploadId", "Upload", 1000),
 		},
 		ListViews: []metadata.EntityListView{{
 			Name: "default", Label: "Pictures",
@@ -94,11 +100,15 @@ func PictureEntity() metadata.EntityDefinition {
 		}},
 		Actions: []metadata.EntityAction{
 			onEntity(ActionUpload, "Upload", permission.PolicyActionCreate,
-				"Makes a picture and a link that takes its PNG file of exactly the given size."),
+				"Makes a picture, and links that take its PNG file of exactly the given size in parts."),
 			onEntity(ActionLinks, "Links", permission.PolicyActionRead,
 				"Links to the files of up to 100 pictures. They work for one hour."),
 			onRecord(ActionUploaded, "Check", permission.PolicyActionUpdate,
-				"Starts the check of the uploaded file."),
+				"Puts the parts of the file together and starts its check."),
+			onRecord(ActionRemove, "Delete", permission.PolicyActionUpdate,
+				"Deletes a picture and its files. Refused when a design or a revision has it."),
+			onEntity(ActionSpace, "Space", permission.PolicyActionRead,
+				"How many bytes the uploads of the workspace have, and how many they may have."),
 		},
 	})
 }

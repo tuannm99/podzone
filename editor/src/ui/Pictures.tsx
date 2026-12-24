@@ -1,5 +1,5 @@
 import { Button } from "@metap/ui";
-import { Upload } from "lucide-react";
+import { Trash2, Upload } from "lucide-react";
 import { useRef } from "react";
 import { nameOfPlace } from "../names";
 import type { Picture } from "../state/home";
@@ -65,13 +65,19 @@ export function UploadPicture({ onUploaded }: { onUploaded?: () => void }) {
   );
 }
 
-export function PictureGrid({ pictures }: { pictures: Picture[] }) {
+export function PictureGrid({
+  pictures,
+  onDelete,
+}: {
+  pictures: Picture[];
+  onDelete?: (picture: Picture) => void;
+}) {
   const { editor } = useDesk();
   const blocked = useBlocked();
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
       {pictures.map((picture) => (
-        <li key={picture.id}>
+        <li key={picture.id} className="group relative">
           <button
             type="button"
             className="flex w-full flex-col gap-1 rounded-lg border border-border p-1.5 text-xs enabled:hover:border-primary disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
@@ -89,6 +95,18 @@ export function PictureGrid({ pictures }: { pictures: Picture[] }) {
             />
             <span className="w-full truncate">{picture.name}</span>
           </button>
+          {onDelete && !editor.readOnly.value && (
+            <button
+              type="button"
+              className="absolute right-1 top-1 rounded bg-background/90 p-1 text-muted-foreground opacity-0 hover:text-destructive focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
+              disabled={blocked}
+              aria-label={t("Delete {name}", { name: picture.name })}
+              title={t("Delete {name}", { name: picture.name })}
+              onClick={() => onDelete(picture)}
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          )}
         </li>
       ))}
     </ul>

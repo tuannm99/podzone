@@ -1,4 +1,5 @@
 import type { DesignDocument } from "../core/document";
+import type { PhotoLimits } from "../worker/tasks";
 import type { Template, TemplateSummary } from "../core/template";
 
 /** A picture of a store or of a guest. Its links end after a while. */
@@ -12,6 +13,15 @@ export type Picture = {
   /** A small copy that is quick to draw. */
   previewUrl: string;
   originalUrl: string;
+  /** Has fewer pixels than the original, but enough for a print. Empty when the original is not larger. */
+  workUrl?: string;
+};
+
+/** What `upload` tells while it works. */
+export type UploadHooks = {
+  /** The picture can be shown. It is not in the store yet, so a design with it cannot be saved. */
+  started?: (picture: Picture) => void;
+  progress?: (text: string) => void;
 };
 
 export type Work = { templateId: string; document: DesignDocument };
@@ -47,6 +57,8 @@ export interface Home {
   save(work: Work): Promise<void>;
   /** After a ChangedElsewhereError: the next save replaces what the other one saved. */
   ignoreOther(): Promise<void>;
-  upload(file: File): Promise<Picture>;
+  /** What a photo that becomes a PNG may have at most. */
+  readonly photo: PhotoLimits;
+  upload(file: File, hooks?: UploadHooks): Promise<Picture>;
   getPicture(id: string): Promise<Picture>;
 }

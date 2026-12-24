@@ -2401,6 +2401,14 @@
             "Backfilled": false
           }
         },
+        "uploadId": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
         "version": {
           "SQLType": "integer",
           "Nullable": false,
@@ -2410,6 +2418,14 @@
           }
         },
         "width": {
+          "SQLType": "double precision",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "workWidth": {
           "SQLType": "double precision",
           "Nullable": true,
           "Origin": {
