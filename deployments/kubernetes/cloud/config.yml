@@ -20,5 +20,8 @@ data:
   SMTP_HOST: smtp.example.com
   SMTP_PORT: '587'
   SMTP_FROM: podzone@example.com
+  # The cells besides `default`, and those that get new workspaces.
+  # TENANT_CELLS: b
+  # TENANT_NEW_CELLS: default,b
   # Each cell has its own queue there, so moving a workspace takes its waiting jobs along.
   TENANT_JOBS_DATABASE: podzone

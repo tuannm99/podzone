@@ -8,11 +8,14 @@ kind: Kustomization
 namespace: podzone
 resources:
   - ../base
-  - cells/default
+  - cells/default/programs
   - ingress.yml
   - identity.yml
 components:
   - ../components/production
+  # Several cells: these lines, TENANT_CELLS in config.yml and the line in stores/kustomization.yml.
+  # - ../components/cellproxy
+  # - cells/b
 patches:
   - path: config.yml
   # No key for the storage: the pods have an identity.
@@ -62,3 +65,4 @@ images:
   - { name: tuannm99/podzone-metap, newTag: cloud }
   - { name: tuannm99/podzone-storefront, newTag: cloud }
   - { name: tuannm99/podzone-edge, newTag: cloud }
+  - { name: tuannm99/podzone-cellproxy, newTag: cloud }

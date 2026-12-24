@@ -1,3 +1,4 @@
+# For the PgBouncer of every cell.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -11,3 +12,5 @@ spec:
         - podSelector: { matchLabels: { app: podzone } }
         - podSelector: { matchLabels: { app: podzone-worker } }
         - podSelector: { matchLabels: { app: podzone-orders } }
+        # The list of workspaces.
+        - podSelector: { matchLabels: { app: cellproxy } }

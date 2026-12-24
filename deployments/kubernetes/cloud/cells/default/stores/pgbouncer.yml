@@ -1,4 +1,4 @@
-# The settings of ../../pgbouncer, but with a checked certificate on the way to Postgres.
+# The settings of ../../../../pgbouncer, but with a checked certificate on the way to Postgres.
 apiVersion: v1
 kind: ConfigMap
 metadata:
