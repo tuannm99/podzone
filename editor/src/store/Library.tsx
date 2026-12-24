@@ -96,10 +96,14 @@ export function Library({ home }: { home: StoreHome }) {
       )}
       {space.data && (
         <Note>
-          {t("Your workspace uses {used} of {most} GB for pictures.", {
-            used: gigabytes(space.data.usedBytes),
-            most: gigabytes(space.data.maxBytes),
-          })}
+          {space.data.maxBytes > 0
+            ? t("Your workspace uses {used} of {most} GB for pictures.", {
+                used: gigabytes(space.data.usedBytes),
+                most: gigabytes(space.data.maxBytes),
+              })
+            : t("Your workspace uses {used} GB for pictures.", {
+                used: gigabytes(space.data.usedBytes),
+              })}
         </Note>
       )}
     </>

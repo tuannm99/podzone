@@ -287,6 +287,18 @@ dropdb --force <database> && pg_restore --create --exit-on-error -d postgres /ba
 `podzone` and `tenant_manager` are the databases of the services, and each `tenant_...` is a workspace. On an empty server
 run `globals.sql` first.
 
+### Limits of a workspace
+
+```bash
+T="kubectl exec -n $NAMESPACE deploy/tenant-manager -- tenant-manager limit-tenant"
+$T <id>                                      # shows them
+$T <id> stores=100 pictureGB=50 requestsPerSecond=200
+$T <id> stores=                              # the number of everybody again
+```
+
+It counts after 30 seconds. 0 is no limit. A wrong name is no error, so copy these. `TENANT_REQUESTS_PER_SECOND` is for each
+process, so three pods allow three times as much. The other numbers of everybody are in `internal/podzone/limits`.
+
 ### A workspace that was deleted by mistake
 
 - **In the first 30 days** the link in the mail to its admins opens it. Without the mail, run the action `cancelDeletion` on

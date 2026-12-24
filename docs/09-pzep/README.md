@@ -79,6 +79,7 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0058](./PZEP-0058-delete-a-workspace.md) | Delete a workspace and its data | Implemented | 2026-12-24 |
 | [PZEP-0059](./PZEP-0059-logins-of-postgres.md) | podzone owns nothing in Postgres | Implemented | 2026-12-24 |
 | [PZEP-0060](./PZEP-0060-fewer-statements-for-an-order.md) | Fewer statements for an order | Implemented | 2026-12-24 |
+| [PZEP-0061](./PZEP-0061-limits-of-a-workspace.md) | Limits of a workspace | Implemented | 2026-12-24 |
 
 ## Links Back To Delivery
 

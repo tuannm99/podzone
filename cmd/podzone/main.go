@@ -86,7 +86,7 @@ func main() {
 		Migrations:    migrations.FS,
 		MigrationsDir: "internal/podzone/migrations",
 		WrapBackend: func(state *web.State) (action.Backend, error) {
-			return guard.All(state.Crud), nil
+			return guard.All(state.Crud, state.Router), nil
 		},
 		// The actions write orders behind the guards, which refuse every other write to them.
 		Actions: func(state *web.State, registry *action.Registry) error {
@@ -128,6 +128,7 @@ func main() {
 			removeFiles(told, state.Lifecycle, files)
 			designs.Files, designs.Templates = files, &templates.Catalog{Pool: state.Pool}
 			designs.Locker, designs.Records = state.Router, state.Crud.Trusted()
+			designs.Limits = state.Router
 			checkouts.Records, checkouts.Sink = state.Crud.Trusted(), action.NewSink(state.Router)
 			if token == "" {
 				return nil

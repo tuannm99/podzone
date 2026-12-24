@@ -7,7 +7,8 @@ import (
 )
 
 // All puts every guard of the service in front of the records.
-func All(records action.Backend) action.Backend {
+func All(records action.Backend, workspaces Workspaces) action.Backend {
+	records = Limited{Backend: records, Workspaces: workspaces}
 	return ActionsOnly{
 		Backend: StoreRecord{Backend: Partner{Backend: Note{Backend: Store{Backend: Catalog{Backend: records}}}}},
 		Entities: []string{

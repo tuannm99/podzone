@@ -18,6 +18,7 @@ import (
 
 	"github.com/tuannm99/podzone/internal/podzone/domain/design"
 	"github.com/tuannm99/podzone/internal/podzone/entities"
+	"github.com/tuannm99/podzone/internal/podzone/limits"
 	"github.com/tuannm99/podzone/internal/podzone/media/templates"
 	"github.com/tuannm99/podzone/internal/podzone/records"
 )
@@ -53,6 +54,7 @@ type Service struct {
 	Files     Files
 	Templates *templates.Catalog
 	Locker    Locker
+	Limits    limits.Source
 	// Records is behind no guard and asks no role, for the jobs.
 	Records action.Backend
 }

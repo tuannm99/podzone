@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -22,6 +23,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/tuannm99/podzone/internal/podzone/entities"
+	"github.com/tuannm99/podzone/internal/podzone/limits"
 	"github.com/tuannm99/podzone/internal/podzone/media/mediatest"
 	"github.com/tuannm99/podzone/internal/podzone/roles"
 	"github.com/tuannm99/podzone/internal/podzone/shoptest"
@@ -240,6 +242,39 @@ func TestUpload(t *testing.T) {
 	shoptest.RequireError(t, err, 403, "")
 	_, err = s.Records.Create(t.Context(), entities.Pictures, shoptest.Data(picture), s.Admin, nil)
 	shoptest.RequireError(t, err, 403, "")
+}
+
+func TestPicturesHaveSoMuchRoom(t *testing.T) {
+	s := newStudio(t, "media_room", "front")
+	s.Limits = map[string]int64{limits.PictureGB: 1}
+	ask := func() error {
+		_, err := s.do(entities.Pictures, entities.ActionUpload, uuid.Nil,
+			object{"storeId": s.Store, "name": "x", "bytes": 200 << 20})
+		return err
+	}
+	var group sync.WaitGroup
+	refused := make([]error, 8)
+	for i := range refused {
+		group.Go(func() { refused[i] = ask() })
+	}
+	group.Wait()
+	made := 0
+	for _, err := range refused {
+		if err == nil {
+			made++
+			continue
+		}
+		shoptest.RequireError(t, err, 409, "")
+		require.ErrorContains(t, err, "at most 1 GB")
+	}
+	require.Equal(t, 5, made)
+	space := s.must(entities.Pictures, entities.ActionSpace, uuid.Nil, nil)
+	require.EqualValues(t, 1<<30, space["maxBytes"])
+
+	s.Limits[limits.PictureGB] = 0
+	require.NoError(t, ask())
+	space = s.must(entities.Pictures, entities.ActionSpace, uuid.Nil, nil)
+	require.EqualValues(t, 0, space["maxBytes"])
 }
 
 func TestFromADesignToAnOrder(t *testing.T) {
