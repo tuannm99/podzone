@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -116,9 +117,14 @@ func TestPlaceGivesAllLinesToOnePartner(t *testing.T) {
 	in := s.Order(tee, poster)
 	in["lines"].([]object)[0]["quantity"] = 2
 	in["discount"], in["shippingCharged"], in["tax"] = "5.50", 6, "4"
+	in["reference"] = strings.Repeat("9", 91)
+	_, err := s.Run(s.As(roles.Operator), entities.Orders, entities.ActionPlace, uuid.Nil, in)
+	shoptest.RequireError(t, err, 422, "reference")
+	in["reference"] = " #1001 "
 
 	id := s.Place(in)
 	order := s.Get(entities.Orders, id)
+	require.Equal(t, "#1001", order["reference"])
 	require.Equal(t, "queued", order["status"])
 	require.Equal(t, "tee + 1 more", order["title"])
 	require.EqualValues(t, 3, order["pieces"])

@@ -65,10 +65,12 @@ func OrderEntity() metadata.EntityDefinition {
 			metadata.NewField("margin", "Margin", metadata.KindMoney),
 			amount("refund", "To pay back"),
 			required("requestId", "Request", 100).Uniq(),
+			// The number that the order has in the shop where the buyer ordered. People ask with it.
+			short("reference", "Reference", orders.MaxReferenceChars).Search(),
 		},
 		ListViews: []metadata.EntityListView{{
 			Name: "default", Label: "Orders",
-			Fields:   []string{"title", "customerName", StoreField, "total", "currency", Status},
+			Fields:   []string{"title", "customerName", "reference", StoreField, "total", "currency", Status},
 			Filters:  []string{StoreField, Status, "requestId"},
 			MaxLimit: 100,
 		}},

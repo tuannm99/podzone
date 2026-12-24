@@ -22,6 +22,7 @@ type lineInput struct {
 type placeInput struct {
 	StoreID   uuid.UUID `json:"storeId"`
 	RequestID string    `json:"requestId"`
+	Reference string    `json:"reference"`
 
 	CustomerName string `json:"customerName"`
 	Email        string `json:"email"`
@@ -42,8 +43,9 @@ type placeInput struct {
 
 func (in placeInput) request() orders.Request {
 	return orders.Request{
-		ID:    in.RequestID,
-		Buyer: orders.Buyer{Name: in.CustomerName, Email: in.Email, Phone: in.Phone},
+		ID:        in.RequestID,
+		Reference: in.Reference,
+		Buyer:     orders.Buyer{Name: in.CustomerName, Email: in.Email, Phone: in.Phone},
 		Address: orders.Address{
 			Line1: in.AddressLine1, Line2: in.AddressLine2, City: in.City, Region: in.Region,
 			PostalCode: in.PostalCode, Country: in.Country,
@@ -181,6 +183,7 @@ func create(ctx context.Context, a *action.Ctx, store uuid.UUID, request orders.
 		Margin:          amountOf(orders.OrderMargin(order.ShippingCharged, work)),
 		Refund:          amountOf(orders.OrderRefund(order.ShippingCharged, order.Tax, work)),
 		RequestID:       order.RequestID,
+		Reference:       optional(request.Reference),
 	}
 	record, err := a.Records.Create(ctx, entities.Orders, records.Object(data), a.RC, nil)
 	if err != nil {

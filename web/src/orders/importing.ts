@@ -220,6 +220,7 @@ export function toRequest(order: ImportedOrder, sold: Map<string, Sold>, storeId
   return {
     storeId,
     requestId: REQUEST_PREFIX + order.reference,
+    reference: order.reference,
     ...order.buyer,
     lines: [...order.items].map(([sku, quantity]) => ({ variantId: sold.get(sku)!.id, quantity })),
     shippingCharged: order.shippingCharged,

@@ -32,6 +32,7 @@ test("rows of one order come together", () => {
   expect(toRequest(order, sold, "s1")).toMatchObject({
     storeId: "s1",
     requestId: "csv:1001",
+    reference: "1001",
     customerName: "Alex Doe",
     addressLine1: "1 Main St",
     country: "US",

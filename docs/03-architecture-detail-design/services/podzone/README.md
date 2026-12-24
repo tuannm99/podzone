@@ -138,6 +138,7 @@ What one buyer ordered. Written by the [actions](#actions) only, like the three 
 | Field | Type | Rule |
 |---|---|---|
 | `requestId` | text | Unique in the store, up to 100 characters |
+| `reference` | text | The number of the order in another shop, up to 90 characters. The search of the list finds it. It may be empty, and may be there twice |
 | `title`, `pieces` | text, number | Made from the lines |
 | `customerName`, `country` | text | The country is an ISO 3166-1 code of two letters |
 | `currency`, `subtotal`, `discount`, `shippingCharged`, `tax`, `total` | money | `total` = `subtotal` − `discount` + `shippingCharged` + `tax` |
@@ -296,7 +297,7 @@ that the present state refuses with 409 `rule_refused`. An amount is a number or
 
 | Action | Input | Answer |
 |---|---|---|
-| `place` | `storeId`, `requestId`, `customerName`, `email`, `phone`, `addressLine1`, `addressLine2`, `city`, `region`, `postalCode`, `country`, `lines` of `variantId` and `quantity`, `shippingCharged`, `discount`, `tax` | `id`, `status`, `created` |
+| `place` | `storeId`, `requestId`, `reference`, `customerName`, `email`, `phone`, `addressLine1`, `addressLine2`, `city`, `region`, `postalCode`, `country`, `lines` of `variantId` and `quantity`, `shippingCharged`, `discount`, `tax` | `id`, `status`, `created` |
 | `recommend` | `storeId`, `country`, `lines`, `discount` | `currency`, `subtotal`, `summary`, `options`, `parts`. Changes nothing |
 | `cancel` on an order | `cancelReason` | `id`, `status`. Cancels all fulfillments. Refused when one is in production or shipped |
 | `changeContact` on an order | `customerName`, `email`, `phone`, `addressLine1`, `addressLine2`, `city`, `region`, `postalCode` | `id`, `status`. Replaces all of them, until everything was delivered or cancelled. The country stays, as it decides who makes the order |

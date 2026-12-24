@@ -9,12 +9,19 @@ const draft: OrderDraft = {
   shippingCharged: 5,
   discount: 3.5,
   tax: null,
+  reference: "#7",
 };
 
 test("only variants with pieces are ordered", () => {
   const order = toPlace(draft, "r1");
   expect(order.lines).toEqual([{ variantId: "v1", quantity: 2 }]);
-  expect(order).toMatchObject({ requestId: "r1", customerName: "Alex", country: "US", tax: 0 });
+  expect(order).toMatchObject({
+    requestId: "r1",
+    reference: "#7",
+    customerName: "Alex",
+    country: "US",
+    tax: 0,
+  });
 });
 
 test("partners are compared once store, country and pieces are known", () => {

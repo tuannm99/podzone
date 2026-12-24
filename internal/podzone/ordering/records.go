@@ -85,6 +85,7 @@ type orderData struct {
 	Margin          amount    `json:"margin"`
 	Refund          amount    `json:"refund"`
 	RequestID       string    `json:"requestId"`
+	Reference       optional  `json:"reference"`
 }
 
 type contactData struct {

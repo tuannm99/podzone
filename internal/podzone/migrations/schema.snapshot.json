@@ -1587,6 +1587,14 @@
             "Backfilled": true
           }
         },
+        "reference": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
         "refund": {
           "SQLType": "numeric(18,4)",
           "Nullable": true,
@@ -1701,6 +1709,13 @@
         },
         "trgm_pod_orders_customerName": {
           "Expression": "\"customerName\" gin_trgm_ops",
+          "Unique": false,
+          "Using": "gin",
+          "Valid": true,
+          "WhereClause": ""
+        },
+        "trgm_pod_orders_reference": {
+          "Expression": "\"reference\" gin_trgm_ops",
           "Unique": false,
           "Using": "gin",
           "Valid": true,
