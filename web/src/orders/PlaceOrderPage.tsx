@@ -157,6 +157,7 @@ export function PlaceOrderPage({ start }: { start?: Start }) {
             <div className="flex flex-col gap-4">
               <Select
                 label={`${order.fieldLabel("storeId", "Store")} *`}
+                placeholder={text("chooseAStore")}
                 options={stores.map((store) => ({ value: store.id, label: store.data.name }))}
                 value={storeId ?? undefined}
                 onValueChange={(next) => {
