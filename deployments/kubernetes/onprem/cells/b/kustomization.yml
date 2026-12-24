@@ -1,49 +1,40 @@
-# A second cell, not used yet. How to add it: docs/03-architecture-detail-design/10-deployment.md.
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-nameSuffix: -b
+# The cell "b", for ../../kustomization.yml: its programs, and its addresses for what all cells share. ./stores is applied
+# before it. How to add this cell or another one: docs/03-architecture-detail-design/10-deployment.md.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
 resources:
-  - ../../../postgres
-labels:
-  # Not on network policies: the pods of podzone belong to no cell.
-  - pairs: { cell: b }
-    includeSelectors: false
-    fields:
-      - { kind: Service, path: spec/selector, create: true }
-      - { kind: Deployment, path: spec/selector/matchLabels, create: true }
-      - { kind: Deployment, path: spec/template/metadata/labels, create: true }
-      - { kind: PodDisruptionBudget, path: spec/selector/matchLabels, create: true }
+  - programs
 patches:
-  - target: { kind: ObjectStore, name: pg }
+  - target: { kind: Deployment, name: cellproxy }
     patch: |
-      - { op: replace, path: /spec/configuration/destinationPath, value: 's3://CHANGE-ME/postgres-b' }
-      - { op: replace, path: /spec/configuration/endpointURL, value: https://CHANGE-ME }
-  # The names inside of texts and labels.
-  - target: { kind: ConfigMap, name: pgbouncer }
+      - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: PODZONE_URL_B, value: 'http://podzone-b:4001' } }
+      - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: STOREFRONT_URL_B, value: 'http://storefront-b:4002' } }
+  - target: { kind: Deployment, name: tenant-manager }
     patch: |
-      apiVersion: v1
-      kind: ConfigMap
-      metadata: { name: pgbouncer }
-      data:
-        server.ini: |
-          [databases]
-          * = host=pg-b-rw port=5432
-
-          [pgbouncer]
-          server_tls_sslmode = verify-full
-          server_tls_ca_file = /postgres-ca/ca.crt
-  - target: { kind: Deployment, name: pgbouncer }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: TENANT_DSN_TEMPLATE_B
+          value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@pg-b-rw:5432/{database}?sslmode=verify-full&sslrootcert=/postgres-ca-b/ca.crt&connect_timeout=5&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: TENANT_ADMIN_DATABASE_URL_B
+          value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@pg-b-rw:5432/postgres?sslmode=verify-full&sslrootcert=/postgres-ca-b/ca.crt&connect_timeout=5
+      - { op: add, path: /spec/template/spec/containers/0/volumeMounts/-, value: { name: postgres-ca-b, mountPath: /postgres-ca-b, readOnly: true } }
+      - { op: add, path: /spec/template/spec/volumes/-, value: { name: postgres-ca-b, secret: { secretName: pg-b-ca, items: [{ key: ca.crt, path: ca.crt }] } } }
+  # Its second step migrates the workspaces.
+  - target: { kind: Job, name: podzone-setup }
     patch: |
-      apiVersion: apps/v1
-      kind: Deployment
-      metadata: { name: pgbouncer }
-      spec:
-        template:
-          spec:
-            volumes:
-              - name: postgres-ca
-                secret: { secretName: pg-b-ca }
-  - target: { kind: NetworkPolicy, name: pg }
-    patch: |
-      - { op: replace, path: /spec/podSelector/matchLabels/cnpg.io~1cluster, value: pg-b }
-      - { op: replace, path: /spec/ingress/1/from/0/podSelector/matchLabels/cnpg.io~1cluster, value: pg-b }
+      - op: add
+        path: /spec/template/spec/initContainers/1/env/-
+        value:
+          name: TENANT_DSN_TEMPLATE_B
+          value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@pg-b-rw:5432/{database}?sslmode=verify-full&sslrootcert=/postgres-ca-b/ca.crt&connect_timeout=5&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
+      - op: add
+        path: /spec/template/spec/initContainers/1/env/-
+        value:
+          name: TENANT_ADMIN_DATABASE_URL_B
+          value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@pg-b-rw:5432/postgres?sslmode=verify-full&sslrootcert=/postgres-ca-b/ca.crt&connect_timeout=5
+      - { op: add, path: /spec/template/spec/initContainers/1/volumeMounts/-, value: { name: postgres-ca-b, mountPath: /postgres-ca-b, readOnly: true } }
+      - { op: add, path: /spec/template/spec/volumes/-, value: { name: postgres-ca-b, secret: { secretName: pg-b-ca, items: [{ key: ca.crt, path: ca.crt }] } } }

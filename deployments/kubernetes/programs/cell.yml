@@ -1,0 +1,19 @@
+# Where these programs find the queue and the databases of their workspaces. Each environment or cell sets the addresses.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: podzone-cell
+  labels: { step: config }
+data:
+  # The workspaces that they serve, or '' for all.
+  CELL: ''
+  PODZONE_URL: http://podzone:4001
+  VALKEY_URL: redis://valkey:6379
+  # The database podzone, with the queue, is there, past PgBouncer.
+  CELL_POSTGRES_ADDRESS: ''
+  CELL_POSTGRES_OPTIONS: ''
+  # The databases of workspaces.
+  PGBOUNCER_ADDRESS: ''
+  # The list of all workspaces.
+  TENANT_LIST_ADDRESS: ''
+  TENANT_LIST_OPTIONS: ''

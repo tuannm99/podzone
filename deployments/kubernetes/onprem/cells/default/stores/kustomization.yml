@@ -2,10 +2,10 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ../../../postgres
+  - ../../../../postgres
 labels:
   # So that a service does not send anybody to the PgBouncer of another cell.
-  # Not on network policies: the pods of podzone belong to no cell.
+  # Not on network policies: tenant-manager and moving a workspace reach every cell.
   - pairs: { cell: default }
     includeSelectors: false
     fields:

@@ -4,11 +4,9 @@ kind: ConfigMap
 metadata:
   name: podzone-metap
 data:
-  # For migrations, new databases and the services' own databases.
+  # For migrations, new databases and the database of tenant-manager.
   POSTGRES_ADDRESS: CHANGE-ME.rds.amazonaws.com:5432
   POSTGRES_OPTIONS: sslmode=verify-full&sslrootcert=/postgres-ca/ca.crt
-  # For podzone and its worker in the databases of workspaces.
-  PGBOUNCER_ADDRESS: pgbouncer:6432
   # A workspace "acme" is at acme.podzone.example.com. web/ is built with the same VITE_BASE_DOMAIN. ingress.yml has it too.
   TENANT_BASE_DOMAIN: podzone.example.com
   PUBLIC_APP_URL: https://podzone.example.com
@@ -22,3 +20,5 @@ data:
   SMTP_HOST: smtp.example.com
   SMTP_PORT: '587'
   SMTP_FROM: podzone@example.com
+  # Each cell has its own queue there, so moving a workspace takes its waiting jobs along.
+  TENANT_JOBS_DATABASE: podzone

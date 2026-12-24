@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: podzone-cell
+data:
+  CELL: default
+  CELL_POSTGRES_ADDRESS: pg-rw:5432
+  CELL_POSTGRES_OPTIONS: sslmode=verify-full&sslrootcert=/postgres-ca/ca.crt
+  PGBOUNCER_ADDRESS: pgbouncer:6432
+  TENANT_LIST_ADDRESS: pg-rw:5432
+  TENANT_LIST_OPTIONS: sslmode=verify-full&sslrootcert=/postgres-ca/ca.crt

@@ -1,0 +1,42 @@
+# The programs of this cell, and the job that makes its queue.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+nameSuffix: -b
+resources:
+  - ../../../../programs
+components:
+  - ../../../../components/cell
+  - ../../../../components/new-cell
+labels:
+  # So that no service, disruption budget or scaling counts the pods of another cell.
+  - pairs: { cell: b }
+    includeSelectors: false
+    fields:
+      - { kind: Service, path: spec/selector, create: true }
+      - { kind: Deployment, path: spec/selector/matchLabels, create: true }
+      - { kind: Deployment, path: spec/template/metadata/labels, create: true }
+      - { kind: Deployment, path: 'spec/template/spec/topologySpreadConstraints[]/labelSelector/matchLabels', create: true }
+      - { kind: PodDisruptionBudget, path: spec/selector/matchLabels, create: true }
+patches:
+  - path: config.yml
+  # CloudNativePG makes this secret.
+  - target: { kind: Deployment, name: podzone|podzone-worker }
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: any }
+      spec: { template: { spec: { volumes: [{ name: postgres-ca-cell, secret: { secretName: pg-b-ca } }] } } }
+  - target: { kind: Job, name: podzone-cell-setup }
+    patch: |
+      apiVersion: batch/v1
+      kind: Job
+      metadata: { name: any }
+      spec: { template: { spec: { volumes: [{ name: postgres-ca-cell, secret: { secretName: pg-b-ca } }] } } }
+  # Its own queue and its own topics.
+  - target: { kind: TriggerAuthentication, name: podzone-queue }
+    patch: |
+      - { op: replace, path: /spec/secretTargetRef/0/name, value: podzone-queue-b }
+  - target: { kind: ScaledObject, name: podzone-worker }
+    patch: |
+      - { op: replace, path: /spec/triggers/1/metadata/topic, value: b.shop.views }
+      - { op: replace, path: /spec/triggers/1/metadata/consumerGroup, value: podzone-b.shop.views }

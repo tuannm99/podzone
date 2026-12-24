@@ -1,0 +1,70 @@
+# Makes the database podzone of a cell, with its queue, and stores the blank products there. ../../base/setup.yml does it for
+# the first cell, and migrates the workspaces of all.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: podzone-cell-setup
+  labels: { step: setup }
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 1800
+  template:
+    metadata:
+      labels:
+        app: podzone-setup
+    spec:
+      enableServiceLinks: false
+      restartPolicy: Never
+      securityContext:
+        runAsUser: 65532
+        runAsNonRoot: true
+      initContainers:
+        - name: databases
+          image: postgres:15
+          command: ['sh', '/scripts/roles.sh', 'podzone']
+          envFrom:
+            - configMapRef: { name: podzone-cell }
+          env:
+            - name: SERVER
+              value: postgres://$(CELL_POSTGRES_ADDRESS)/{database}?$(CELL_POSTGRES_OPTIONS)
+            - name: PGUSER
+              valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_USER } }
+            - name: PGPASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_PASSWORD } }
+            - name: OWNER_USER
+              valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_USER } }
+            - name: OWNER_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_PASSWORD } }
+            - name: APP_USER
+              valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_USER } }
+            - name: APP_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_PASSWORD } }
+          volumeMounts:
+            - { name: scripts, mountPath: /scripts, readOnly: true }
+            - { name: postgres-ca-cell, mountPath: /postgres-ca-cell, readOnly: true }
+      containers:
+        - name: podzone
+          image: tuannm99/podzone-metap
+          imagePullPolicy: Always
+          command: ['sh', '-ec', 'podzone migrate up && podzone import-templates /mockup-templates/*']
+          envFrom:
+            - configMapRef: { name: podzone-metap }
+            - configMapRef: { name: podzone-cell }
+          env:
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_PASSWORD } }
+            - name: DATABASE_URL
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(CELL_POSTGRES_ADDRESS)/podzone?$(CELL_POSTGRES_OPTIONS)
+            - name: S3_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: global-secrets, key: S3_ACCESS_KEY } }
+            - name: S3_SECRET_KEY
+              valueFrom: { secretKeyRef: { name: global-secrets, key: S3_SECRET_KEY } }
+          volumeMounts:
+            - { name: postgres-ca-cell, mountPath: /postgres-ca-cell, readOnly: true }
+      volumes:
+        - name: scripts
+          configMap: { name: podzone-scripts }
+        - name: postgres-ca-cell
+          secret: { secretName: CHANGE-ME, items: [{ key: ca.crt, path: ca.crt }] }

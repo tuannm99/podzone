@@ -1,0 +1,84 @@
+# Needs the metrics server of Kubernetes, and KEDA for the worker.
+#
+# The target is a share of the CPU that a pod asks for: kustomization.yml.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: storefront
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: storefront }
+  minReplicas: 3
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+    scaleDown:
+      # Load comes in waves, and a new copy starts without its caches.
+      stabilizationWindowSeconds: 600
+---
+# Each copy opens up to 4 connections for each workspace, but only to PgBouncer. When Postgres is the limit, more copies
+# do not help: then a new cell does.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: podzone
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: podzone }
+  minReplicas: 3
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+    scaleDown:
+      # Load comes in waves, and a new copy starts without its caches.
+      stabilizationWindowSeconds: 600
+---
+# More workers when jobs wait or views pile up. One always stays: it also looks after databases that nobody uses.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: podzone-worker
+spec:
+  scaleTargetRef: { name: podzone-worker }
+  minReplicaCount: 1
+  maxReplicaCount: 20
+  pollingInterval: 15
+  cooldownPeriod: 300
+  triggers:
+    - type: postgresql
+      name: jobs
+      authenticationRef: { name: podzone-queue }
+      metadata:
+        # Those that run count too, or a worker would be taken away from its job.
+        query: >-
+          SELECT count(*) FROM meta_queue_jobs
+          WHERE status = 'running' OR (status = 'queued' AND available_at <= now())
+        # A worker does one at a time (JOBS_SLOTS), in about a second.
+        targetQueryValue: '5'
+    - type: apache-kafka
+      name: views
+      metadata:
+        bootstrapServers: kafka-kafka-bootstrap.podzone.svc:9092
+        consumerGroup: podzone-shop.views
+        topic: shop.views
+        # There are 12 partitions, so more than 12 readers do not help.
+        lagThreshold: '20000'
+---
+# KEDA runs in another namespace, so it gets the whole address: "connection" in the secret "podzone-queue".
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: podzone-queue
+spec:
+  secretTargetRef:
+    - { parameter: connection, name: podzone-queue, key: connection }

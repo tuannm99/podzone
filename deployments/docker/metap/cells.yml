@@ -103,6 +103,8 @@ services:
     extends: { file: metap.yml, service: podzone }
     environment: &second
       CELL: b
+      # Through the PgBouncer of the first cell, so that no cell takes connections of that Postgres.
+      TENANT_MANAGER_DATABASE_URL: postgres://podzone_app:podzone_app@pgbouncer:6432/tenant_manager?sslmode=disable&pool_max_conns=2
       DATABASE_URL: postgres://podzone_app:podzone_app@postgres-b:5432/podzone?sslmode=disable&pool_max_conns=4
       TENANT_DSN_TEMPLATE: *bouncer
       MIGRATE_DATABASE_URL: postgres://podzone_owner:podzone_owner@postgres-b:5432/podzone?sslmode=disable
@@ -158,7 +160,7 @@ services:
       tenant-manager:
         condition: service_healthy
     environment:
-      TENANT_MANAGER_DATABASE_URL: postgres://podzone_app:podzone_app@postgres:5432/tenant_manager?sslmode=disable&pool_max_conns=4
+      TENANT_MANAGER_DATABASE_URL: postgres://podzone_app:podzone_app@pgbouncer:6432/tenant_manager?sslmode=disable&pool_max_conns=2
       TENANT_CELLS: b
       PODZONE_URL: http://podzone:4001
       PODZONE_URL_B: http://podzone-b:4001

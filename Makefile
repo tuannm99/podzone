@@ -88,24 +88,26 @@ edge-image:
 	cd editor && pnpm install --frozen-lockfile && VITE_BASE_DOMAIN=$(BASE_DOMAIN) pnpm build
 	docker build -t tuannm99/podzone-edge:$(ENV) -f deployments/edge/Dockerfile .
 
-# Builds and pushes both images, migrates, then starts the services.
+# Builds and pushes the images, migrates, then starts the services.
 k8s: edge-image
 	docker build -t tuannm99/podzone-metap:$(ENV) -f deployments/docker/metap/Dockerfile .
 	docker build -t tuannm99/podzone-storefront:$(ENV) --target storefront -f deployments/docker/metap/Dockerfile .
 	docker build -t tuannm99/podzone-checkout:$(ENV) --target checkout -f deployments/docker/metap/Dockerfile .
 	docker build -t tuannm99/podzone-move:$(ENV) --target move -f deployments/docker/metap/Dockerfile .
+	docker build -t tuannm99/podzone-cellproxy:$(ENV) --target cellproxy -f deployments/docker/metap/Dockerfile .
 	docker push tuannm99/podzone-metap:$(ENV)
 	docker push tuannm99/podzone-storefront:$(ENV)
 	docker push tuannm99/podzone-checkout:$(ENV)
 	docker push tuannm99/podzone-move:$(ENV)
+	docker push tuannm99/podzone-cellproxy:$(ENV)
 	docker push tuannm99/podzone-edge:$(ENV)
 	kubectl apply -k deployments/kubernetes/$(ENV) -l step=config
-	kubectl delete job podzone-setup -n $(NAMESPACE) --ignore-not-found
+	kubectl delete job -l step=setup -n $(NAMESPACE) --ignore-not-found
 	kubectl apply -k deployments/kubernetes/$(ENV) -l step=setup
-	kubectl wait -n $(NAMESPACE) --for=condition=complete --timeout=30m job/podzone-setup
+	kubectl wait -n $(NAMESPACE) --for=condition=complete --timeout=30m job -l step=setup
 	kubectl apply -k deployments/kubernetes/$(ENV) -l 'step notin (config, setup)'
-	kubectl rollout restart -n $(NAMESPACE) deployment tenant-manager podzone podzone-worker storefront podzone-edge
-	kubectl get -n $(NAMESPACE) deployment checkout podzone-orders --ignore-not-found -o name | xargs -r kubectl rollout restart -n $(NAMESPACE)
+	kubectl rollout restart -n $(NAMESPACE) deployment \
+		-l 'app in (tenant-manager, podzone, podzone-worker, podzone-orders, storefront, checkout, podzone-edge, cellproxy)'
 
 portfw:
 	@trap 'kill 0' EXIT INT TERM; \

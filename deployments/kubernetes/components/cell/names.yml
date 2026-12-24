@@ -1,0 +1,10 @@
+# A cell has its name at the end of all its names. These fields name them too.
+nameReference:
+  - kind: Deployment
+    group: apps
+    fieldSpecs:
+      - { kind: ScaledObject, group: keda.sh, path: spec/scaleTargetRef/name }
+  - kind: TriggerAuthentication
+    group: keda.sh
+    fieldSpecs:
+      - { kind: ScaledObject, group: keda.sh, path: spec/triggers/authenticationRef/name }

@@ -1,0 +1,17 @@
+# For the first cell. The others name theirs in ../cells. After ../../components/production, which has the volume.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  # CloudNativePG makes the certificate of a cell. Its secret also has the key, which no pod gets.
+  - target: { kind: Deployment, name: podzone|podzone-worker|podzone-orders|tenant-manager }
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: any }
+      spec: { template: { spec: { volumes: [{ name: postgres-ca, secret: { secretName: pg-ca } }] } } }
+  - target: { kind: Job, name: podzone-setup }
+    patch: |
+      apiVersion: batch/v1
+      kind: Job
+      metadata: { name: any }
+      spec: { template: { spec: { volumes: [{ name: postgres-ca, secret: { secretName: pg-ca } }] } } }

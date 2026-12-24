@@ -1,0 +1,10 @@
+# What each cell after the first needs besides ../cell. The cell names the secret with the certificate of its Postgres.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - setup.yml
+patches:
+  - target: { kind: Deployment, name: podzone|podzone-worker }
+    patch: |
+      - { op: add, path: /spec/template/spec/volumes/-, value: { name: postgres-ca-cell, secret: { secretName: CHANGE-ME, items: [{ key: ca.crt, path: ca.crt }] } } }
+      - { op: add, path: /spec/template/spec/containers/0/volumeMounts/-, value: { name: postgres-ca-cell, mountPath: /postgres-ca-cell, readOnly: true } }

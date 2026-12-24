@@ -2,8 +2,9 @@
 
 ## Status
 
-Implemented for steps 1 to 3, 2026-12-24, and tried with two cells in [Docker](../../deployments/docker/metap/cells.yml).
-Open are step 4, so Kubernetes still shares its pods between cells, and step 5.
+Implemented for steps 1 to 4, 2026-12-24. Steps 1 to 3 were tried with two cells in
+[Docker](../../deployments/docker/metap/cells.yml). The files of step 4 are valid, but nobody has run them on a cluster yet. Step 5 is
+open.
 
 ## Requirement sources
 
@@ -71,6 +72,23 @@ a new cell changes nothing for the others. A new workspace goes to the open cell
 
 Shared by all cells: `tenant-manager` and its list, `cellproxy`, the pages, the storage, Kafka and the keys for sessions.
 `cellproxy` checks no permission. A wrong answer sends a request to a cell that refuses it.
+
+## Kubernetes
+
+| Folder | Content |
+|---|---|
+| `programs` | What serves workspaces, for every environment. The ConfigMap `podzone-cell` says where its databases are |
+| `components/cell` | Copies that grow with the load of this cell alone |
+| `components/new-cell` | The job that makes the queue of each cell after the first |
+| `components/cellproxy` | The proxy, for environments with several cells |
+| `onprem/cells/b` | A whole cell. A copy of it with another letter is the next one, see [10-deployment.md](../03-architecture-detail-design/10-deployment.md) |
+
+All cells are in one namespace, so they share the secrets, and their names end with the cell. Every selector has the label `cell`.
+The list of workspaces is read through the PgBouncer of the first cell. Straight to its Postgres, each new cell would take up to 60 of
+its 360 connections, and the second one would be too many.
+
+A script rendered three cells and compared them: each service, disruption budget and scaling finds only the pods of its cell, and
+each address and certificate exists.
 
 ## Measured
 

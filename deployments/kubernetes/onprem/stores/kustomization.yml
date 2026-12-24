@@ -5,9 +5,9 @@ kind: Kustomization
 namespace: podzone
 resources:
   - namespace.yml
-  - ../cells/default
-  # A second cell: also the lines with "cell-b" in ../kustomization.yml.
-  # - ../cells/b
+  - ../cells/default/stores
+  # A second cell: also the lines for it in ../kustomization.yml.
+  # - ../cells/b/stores
   - ../../kafka
   - ../../staging/persistent/seaweedfs
   - network.yml

@@ -4,6 +4,7 @@ kind: Kustomization
 namespace: default
 resources:
   - ../base
+  - ../programs
   - ingress.yml
 components:
   - ../components/checkout

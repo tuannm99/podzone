@@ -4,25 +4,16 @@ kind: Kustomization
 namespace: podzone
 resources:
   - ../base
+  - cells/default/programs
   - ingress.yml
 components:
   - ../components/production
-  # - ../components/cell-b
+  - postgres-ca
+  # Several cells: these lines, TENANT_CELLS in config.yml and the line in stores/kustomization.yml.
+  # - ../components/cellproxy
+  # - cells/b
 patches:
   - path: config.yml
-  # CloudNativePG makes the certificate of a cell. Its secret also has the key, which no pod gets.
-  - target: { kind: Deployment, name: podzone|podzone-worker|podzone-orders|tenant-manager }
-    patch: |
-      apiVersion: apps/v1
-      kind: Deployment
-      metadata: { name: any }
-      spec: { template: { spec: { volumes: [{ name: postgres-ca, secret: { secretName: pg-ca } }] } } }
-  - target: { kind: Job, name: podzone-setup }
-    patch: |
-      apiVersion: batch/v1
-      kind: Job
-      metadata: { name: any }
-      spec: { template: { spec: { volumes: [{ name: postgres-ca, secret: { secretName: pg-ca } }] } } }
   # CloudNativePG makes the logins, so nobody needs an administrator.
   - target: { kind: Job, name: podzone-setup }
     patch: |
@@ -41,3 +32,4 @@ images:
   - { name: tuannm99/podzone-metap, newTag: onprem }
   - { name: tuannm99/podzone-storefront, newTag: onprem }
   - { name: tuannm99/podzone-edge, newTag: onprem }
+  - { name: tuannm99/podzone-cellproxy, newTag: onprem }

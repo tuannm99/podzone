@@ -1,0 +1,19 @@
+# The programs of the first cell.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../programs
+components:
+  - ../../../components/cell
+labels:
+  # So that no service, disruption budget or scaling counts the pods of another cell.
+  - pairs: { cell: default }
+    includeSelectors: false
+    fields:
+      - { kind: Service, path: spec/selector, create: true }
+      - { kind: Deployment, path: spec/selector/matchLabels, create: true }
+      - { kind: Deployment, path: spec/template/metadata/labels, create: true }
+      - { kind: Deployment, path: 'spec/template/spec/topologySpreadConstraints[]/labelSelector/matchLabels', create: true }
+      - { kind: PodDisruptionBudget, path: spec/selector/matchLabels, create: true }
+patches:
+  - path: config.yml
