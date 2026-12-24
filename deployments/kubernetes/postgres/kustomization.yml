@@ -1,0 +1,12 @@
+# One cell: Postgres with two replicas and an archive (CloudNativePG), and the PgBouncer in front of it.
+# ../onprem/cells has one folder for each cell.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - cluster.yml
+  - network.yml
+  - ../pgbouncer
+patches:
+  - path: pgbouncer.yml
+configurations:
+  - names.yml

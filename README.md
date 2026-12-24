@@ -76,8 +76,8 @@ CI checks formatting, lint and builds. It does not run the tests, so run them be
 
 ## Deployment
 
-`deployments/kubernetes/staging` has the manifests. They have not run on a cluster yet, and there are none for
-production. See [Deployment](docs/03-architecture-detail-design/10-deployment.md).
+`deployments/kubernetes` has the manifests: `staging`, `onprem` and `cloud`. None has run on a
+cluster yet. See [Deployment](docs/03-architecture-detail-design/10-deployment.md).
 
 ## Documentation
 

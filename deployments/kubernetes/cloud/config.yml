@@ -1,0 +1,24 @@
+# Yours: the domain, the mail server and what else says example.com.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: podzone-metap
+data:
+  # For migrations, new databases and the services' own databases.
+  POSTGRES_ADDRESS: CHANGE-ME.rds.amazonaws.com:5432
+  POSTGRES_OPTIONS: sslmode=verify-full&sslrootcert=/postgres-ca/ca.crt
+  # For podzone and its worker in the databases of workspaces.
+  PGBOUNCER_ADDRESS: pgbouncer:6432
+  # A workspace "acme" is at acme.podzone.example.com. web/ is built with the same VITE_BASE_DOMAIN. ingress.yml has it too.
+  TENANT_BASE_DOMAIN: podzone.example.com
+  PUBLIC_APP_URL: https://podzone.example.com
+  # The pods of the cluster, so the edge and the ingress. The address of a caller comes from them.
+  TRUSTED_PROXIES: 10.0.0.0/8
+  KAFKA_BROKERS: kafka-kafka-bootstrap:9092
+  KAFKA_REPLICAS: '3'
+  # The storage of the cloud, with the identity of the pod: ./kustomization.yml.
+  S3_REGION: eu-central-1
+  S3_BUCKET: podzone
+  SMTP_HOST: smtp.example.com
+  SMTP_PORT: '587'
+  SMTP_FROM: podzone@example.com

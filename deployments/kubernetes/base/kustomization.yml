@@ -1,0 +1,21 @@
+# Our services. An environment (../staging, ../onprem, ../cloud) adds addresses, an ingress and the versions of the images.
+# Postgres, Kafka and the storage are not here: those of an environment are applied by hand.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - config.yml
+  - setup.yml
+  - tenant-manager.yml
+  - podzone.yml
+  - podzone-worker.yml
+  - valkey.yml
+  - storefront.yml
+  - podzone-edge.yml
+# `make k8s` applies the settings, then the job, and the rest when the job is done.
+patches:
+  - target: { kind: ConfigMap, name: podzone-metap }
+    patch: |
+      - { op: add, path: /metadata/labels, value: { step: config } }
+  - target: { kind: Job, name: podzone-setup }
+    patch: |
+      - { op: add, path: /metadata/labels, value: { step: setup } }

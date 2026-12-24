@@ -1,0 +1,10 @@
+# A cell has its name at the end of all its names. These fields name them too.
+nameReference:
+  - kind: Cluster
+    group: postgresql.cnpg.io
+    fieldSpecs:
+      - { kind: ScheduledBackup, path: spec/cluster/name }
+  - kind: ObjectStore
+    group: barmancloud.cnpg.io
+    fieldSpecs:
+      - { kind: Cluster, group: postgresql.cnpg.io, path: spec/plugins/parameters/barmanObjectName }

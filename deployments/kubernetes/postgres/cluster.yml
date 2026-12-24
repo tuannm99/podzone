@@ -1,0 +1,79 @@
+# A primary and two replicas on three nodes. When the node of the primary goes away, a replica takes over within about a
+# minute, and it has every order that somebody got an answer for: a commit waits until one replica has it too.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg
+spec:
+  instances: 3
+  # pg_dump in the image that moves workspaces is of this version.
+  imageName: ghcr.io/cloudnative-pg/postgresql:16
+  affinity:
+    topologyKey: kubernetes.io/hostname
+    # Two copies on one node would go away together, so rather one less.
+    podAntiAffinityType: required
+  bootstrap:
+    initdb:
+      database: podzone
+      owner: podzone
+      secret: { name: postgres-credentials }
+  managed:
+    roles:
+      # tenant-manager makes a database for each workspace. It needs no more rights than that.
+      - name: podzone
+        ensure: present
+        login: true
+        createdb: true
+        passwordSecret: { name: postgres-credentials }
+  postgresql:
+    synchronous:
+      method: any
+      number: 1
+      # No write without a second copy, also when two nodes are away.
+      dataDurability: required
+    parameters:
+      max_connections: '300'
+      jit: 'off'
+      shared_buffers: 1GB
+  # 150 MB, and 7 MB for each connection, and shared_buffers. See docs/03-architecture-detail-design/10-deployment.md.
+  resources:
+    requests: { cpu: '1', memory: 4Gi }
+    limits: { cpu: '4', memory: 4Gi }
+  # A fast disk in the node. A copy on another node makes up for a lost one, so the storage needs no copies itself.
+  storage: { size: 100Gi, storageClass: local-path }
+  walStorage: { size: 20Gi, storageClass: local-path }
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters: { barmanObjectName: pg }
+---
+# Every change goes to a storage outside of the cluster, a few minutes late at most. With it and a base copy, Postgres can go
+# back to any moment of two weeks.
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: pg
+spec:
+  retentionPolicy: 14d
+  configuration:
+    # Yours: onprem/cells/<cell>.
+    destinationPath: s3://CHANGE-ME/
+    endpointURL: https://CHANGE-ME
+    s3Credentials:
+      accessKeyId: { name: postgres-archive, key: ACCESS_KEY_ID }
+      secretAccessKey: { name: postgres-archive, key: SECRET_ACCESS_KEY }
+    wal: { compression: gzip }
+    data: { compression: gzip }
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: pg
+spec:
+  # Six fields, the first for seconds: 02:17 in Vietnam.
+  schedule: '0 17 19 * * *'
+  immediate: true
+  backupOwnerReference: self
+  cluster: { name: pg }
+  method: plugin
+  pluginConfiguration: { name: barman-cloud.cloudnative-pg.io }

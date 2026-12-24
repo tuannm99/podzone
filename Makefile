@@ -4,7 +4,9 @@
 GO := go
 GO_CACHE ?= /tmp/podzone-gocache
 COVERAGE_MIN ?= 90
+# staging, onprem or cloud: deployments/kubernetes.
 ENV ?= staging
+NAMESPACE ?= $(if $(filter staging,$(ENV)),default,podzone)
 # Where the workspaces are: "acme" is at acme.$(BASE_DOMAIN).
 BASE_DOMAIN ?= podzone.tuannm.uk
 
@@ -80,15 +82,17 @@ edge-image:
 k8s: edge-image
 	docker build -t tuannm99/podzone-metap:$(ENV) -f deployments/docker/metap/Dockerfile .
 	docker build -t tuannm99/podzone-storefront:$(ENV) --target storefront -f deployments/docker/metap/Dockerfile .
+	docker build -t tuannm99/podzone-move:$(ENV) --target move -f deployments/docker/metap/Dockerfile .
 	docker push tuannm99/podzone-metap:$(ENV)
 	docker push tuannm99/podzone-storefront:$(ENV)
+	docker push tuannm99/podzone-move:$(ENV)
 	docker push tuannm99/podzone-edge:$(ENV)
-	kubectl apply -f deployments/kubernetes/$(ENV)/metap/config.yml
-	kubectl delete job podzone-setup --ignore-not-found
-	kubectl apply -f deployments/kubernetes/$(ENV)/metap/setup.yml
-	kubectl wait --for=condition=complete --timeout=30m job/podzone-setup
-	kubectl apply -f deployments/kubernetes/$(ENV)/metap/services.yml -f deployments/kubernetes/$(ENV)/metap/ingress.yml
-	kubectl rollout restart deployment tenant-manager podzone podzone-worker storefront podzone-edge
+	kubectl apply -k deployments/kubernetes/$(ENV) -l step=config
+	kubectl delete job podzone-setup -n $(NAMESPACE) --ignore-not-found
+	kubectl apply -k deployments/kubernetes/$(ENV) -l step=setup
+	kubectl wait -n $(NAMESPACE) --for=condition=complete --timeout=30m job/podzone-setup
+	kubectl apply -k deployments/kubernetes/$(ENV) -l 'step notin (config, setup)'
+	kubectl rollout restart -n $(NAMESPACE) deployment tenant-manager podzone podzone-worker storefront podzone-edge
 
 portfw:
 	@trap 'kill 0' EXIT INT TERM; \

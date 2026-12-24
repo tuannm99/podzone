@@ -68,24 +68,25 @@ Each copy sees the same queue, and may see the same outboxes. So take `max` and 
 
 ## Kubernetes staging
 
-`deployments/kubernetes/staging` has everything for one cluster:
+`deployments/kubernetes` has our services once, in `base`, and a folder for each environment:
 
-| Path | Content |
+| Folder | For |
 |---|---|
-| `persistent/` | Postgres with PgBouncer and a copy each night, SeaweedFS, and a copy of both outside of the cluster |
-| `metap/` | our services |
-| `secrets.example.env` | every key of the secret `global-secrets` |
-| `offsite.example.env` | the storage outside of the cluster, secret `offsite-backup` |
-| `cert.yml`, `devops/` | an issuer for certificates, and SonarQube |
+| `staging` | one small cluster. This part describes it |
+| `onprem`, `cloud` | several nodes, see [below](#several-nodes) |
 
-In `metap/`:
-
-| File | Content |
+| Path in `staging/` | Content |
 |---|---|
-| `config.yml` | settings that all share: domain, storage, mail |
-| `setup.yml` | a job: databases, migrations, also of each workspace, and the blank products |
-| `services.yml` | `tenant-manager`, `podzone` (2), `podzone-worker`, `storefront` (2), `valkey`, `podzone-edge` (2) |
+| `config.yml` | addresses, domain, storage, mail. What all environments share is in `base/config.yml` |
 | `ingress.yml` | `podzone.tuannm.uk` and `*.podzone.tuannm.uk`, both to the edge, and `s3.tuannm.uk` to SeaweedFS |
+| `persistent/` | Postgres with PgBouncer and a copy each night, SeaweedFS, Kafka, and a copy of the first two outside of the cluster |
+| `cert.yml`, `devops/` | an issuer for certificates, and SonarQube |
+| `../secrets.example.env` | every key of the secret `global-secrets` |
+| `../offsite.example.env` | the storage outside of the cluster, secret `offsite-backup` |
+
+`base/` has `setup.yml`, a job for databases, migrations, also of each workspace, and the blank products, and one file for
+each service: `tenant-manager`, `podzone` (2), `podzone-worker`, `storefront` (2), `valkey`, `podzone-edge` (2). See what comes
+out with `kubectl kustomize deployments/kubernetes/staging`.
 
 ```mermaid
 flowchart LR
@@ -115,7 +116,7 @@ more copies of podzone do not need more connections. Straight to Postgres go `te
 the copies, as a migration holds a lock for longer than a transaction. The databases `podzone` and `tenant_manager` too,
 with a few connections for each copy of a service.
 
-| Setting in `persistent/postgres/pgbouncer.yml` | Value | Meaning |
+| Setting in `pgbouncer/pgbouncer.yml` | Value | Meaning |
 |---|---|---|
 | `default_pool_size` | 2, so 4 with two copies | the most connections of one workspace |
 | `max_user_connections` | 75, so 150 with two copies | the most of all workspaces together |
@@ -134,11 +135,9 @@ First time: set `SMTP_*` in `config.yml`, as a sign-up needs a mail. Then:
 
 ```bash
 kubectl create secret generic global-secrets --from-env-file=<your copy of secrets.example.env>
-kubectl apply -f deployments/kubernetes/staging/persistent/postgres/single.yml
-kubectl apply -f deployments/kubernetes/staging/persistent/postgres/pgbouncer.yml
-kubectl apply -f deployments/kubernetes/staging/persistent/postgres/backup.yml
-kubectl apply -f deployments/kubernetes/staging/persistent/seaweedfs/single.yml
-kubectl apply -f deployments/kubernetes/staging/persistent/kafka/single.yml
+# Only once: it has the first password of Postgres, and would put it back.
+kubectl apply -f deployments/kubernetes/staging/persistent/postgres/credentials.yml
+kubectl apply -k deployments/kubernetes/staging/persistent
 # The keys that sign the sessions.
 docker build -t podzone-metap -f deployments/docker/metap/Dockerfile .
 for name in podzone tenant-manager; do
@@ -162,6 +161,56 @@ kubectl exec kafka-0 -- /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-serv
 Messages in `podzone-shop.views.retry` that stay mean that the database of a workspace is away. The worker says which one in
 its log. To run without Kafka, remove `KAFKA_BROKERS` from `config.yml` and set `OUTBOX_EVENTS_UNUSED: 'true'` there.
 
+### Several nodes
+
+`onprem` and `cloud` are for at least three nodes, in the namespace `podzone`. [PZEP-0052](../09-pzep/PZEP-0052-kubernetes-for-several-nodes.md)
+says why they are as they are. **Nobody has run them on a cluster yet.**
+
+The cluster needs:
+
+| Operator | For | `onprem` | `cloud` |
+|---|---|---|---|
+| ingress-nginx, cert-manager with an issuer `letsencrypt` for DNS | pages, TLS | yes | yes |
+| metrics server, KEDA in the namespace `keda` | more copies under load | yes | yes |
+| Strimzi, which must watch the namespace `podzone` | Kafka | yes | yes |
+| CloudNativePG in `cnpg-system`, with its Barman Cloud plugin | Postgres and its archive | yes | no, the Postgres of the cloud |
+
+1. Replace every `example.com` and `CHANGE-ME` in the folder. The archive of Postgres must go outside of the cluster.
+2. Make the secrets, below. In `cloud` also `postgres-ca`, whose `ca.crt` is the certificate of the cloud, and no
+   `postgres-archive`.
+3. `kubectl apply -k deployments/kubernetes/onprem/stores`, and wait until Postgres and Kafka are ready.
+4. `make k8s ENV=onprem BASE_DOMAIN=<your domain>`.
+
+```bash
+kubectl create namespace podzone
+kubectl config set-context --current --namespace podzone
+P=$(openssl rand -hex 24)
+kubectl create secret generic postgres-credentials --type=kubernetes.io/basic-auth \
+  --from-literal=username=podzone --from-literal=password=$P \
+  --from-literal=POSTGRES_USER=podzone --from-literal=POSTGRES_PASSWORD=$P
+# KEDA counts the jobs that wait. In a cloud the host is that of its Postgres.
+kubectl create secret generic podzone-queue \
+  --from-literal=connection="postgres://podzone:$P@pg-rw.podzone.svc:5432/podzone?sslmode=require"
+kubectl create secret generic postgres-archive --from-literal=ACCESS_KEY_ID=... --from-literal=SECRET_ACCESS_KEY=...
+```
+
+`global-secrets`, `podzone-keys` and `tenant-manager-keys` are as in staging.
+
+**Postgres** (`onprem`) keeps each change on two nodes before it answers, and sends its log to the archive. Going back to a
+moment of the last two weeks makes a new cluster next to the old one, see
+[Recovery](https://cloudnative-pg.io/documentation/current/recovery/). For one workspace, take its database from there with
+`pg_dump` and restore it as below. Try this once before you need it.
+
+**A second cell** (`onprem`):
+
+1. Set the archive in `onprem/cells/b/kustomization.yml`, and use the line `../cells/b` in `onprem/stores/kustomization.yml`.
+   Apply `onprem/stores`, and wait until `pg-b` is ready.
+2. Use the line `../components/cell-b` in `onprem/kustomization.yml`, and run `make k8s ENV=onprem`. New workspaces then go to
+   the cell that has fewer. For a cell of one customer, set `TENANT_NEW_CELLS` to `default` in `components/cell-b`.
+3. To move a workspace, set its id in `postgres/move-workspace.yml` and `kubectl create -f` it.
+
+In `cloud`, a cell is another server of the cloud and another PgBouncer. There are no files for it yet.
+
 ### When a part is away
 
 | Away | What happens |
@@ -171,6 +220,7 @@ its log. To run without Kafka, remove `KAFKA_BROKERS` from `config.yml` and set 
 | A Postgres with workspaces, when there are several | Only its own workspaces, with 503. Their jobs and views come later. If it hangs and does not refuse, their requests wait for up to 15 seconds first |
 | podzone, or the database of a workspace | Buyers see shops as they were, for up to a day, if somebody opened that page in the last day. All else fails |
 | Valkey | Each copy of the storefront asks podzone itself |
+| A node, with several of them | [PZEP-0052](../09-pzep/PZEP-0052-kubernetes-for-several-nodes.md) has a table |
 | Kafka | Nobody notices. Changes of shops show within a minute, and views count later. Each copy of the storefront keeps 20,000 of them. After more than a week, metap cleans no event that nobody took, so the outboxes grow |
 | The worker | No images, and views count later, for up to a week |
 | A pod that stops | `/ready` says no at once, and it still answers for 5 seconds (`SHUTDOWN_DELAY_SECONDS`), so that nobody sends it requests any more when it goes. `/health` stays ok, or Kubernetes would restart it |
@@ -180,7 +230,7 @@ its log. To run without Kafka, remove `KAFKA_BROKERS` from `config.yml` and set 
 
 ### Copies of the databases
 
-`persistent/postgres/backup.yml` dumps every database at 19:17 UTC and keeps the last 14 copies. They hold the data of all
+In staging, `persistent/postgres/backup.yml` dumps every database at 19:17 UTC and keeps the last 14 copies. They hold the data of all
 workspaces, so guard them like the databases. Make one now, and look at what it says:
 
 ```bash

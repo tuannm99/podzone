@@ -1,0 +1,55 @@
+# Three brokers on three nodes, by Strimzi. Two of them have a message before podzone or the storefront hear that it is kept,
+# so one can go away. The same limits as in ../staging/persistent/kafka/single.yml.
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: kafka
+spec:
+  kafka:
+    listeners:
+      - name: plain
+        port: 9092
+        type: internal
+        tls: false
+        # No messages have personal data or secrets, and only these can connect.
+        networkPolicyPeers:
+          - podSelector: { matchLabels: { app: podzone } }
+          - podSelector: { matchLabels: { app: podzone-worker } }
+          - podSelector: { matchLabels: { app: storefront } }
+          - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: keda } }
+    config:
+      # podzone makes its topics, with KAFKA_REPLICAS copies.
+      auto.create.topics.enable: false
+      default.replication.factor: 3
+      min.insync.replicas: 2
+      offsets.topic.replication.factor: 3
+      transaction.state.log.replication.factor: 3
+      transaction.state.log.min.isr: 2
+      log.retention.hours: 168
+      log.retention.bytes: 1073741824
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: broker
+  labels:
+    strimzi.io/cluster: kafka
+spec:
+  replicas: 3
+  roles: [controller, broker]
+  resources:
+    requests: { cpu: 500m, memory: 2Gi }
+    limits: { cpu: '2', memory: 2Gi }
+  jvmOptions: { -Xms: 1g, -Xmx: 1g }
+  template:
+    pod:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector: { matchLabels: { strimzi.io/cluster: kafka, strimzi.io/kind: Kafka } }
+              topologyKey: kubernetes.io/hostname
+  storage:
+    type: jbod
+    volumes:
+      # Each broker has all: 3 topics with 12 partitions of up to 1 GB.
+      - { id: 0, type: persistent-claim, size: 60Gi, deleteClaim: false, kraftMetadata: shared }

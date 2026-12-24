@@ -75,7 +75,7 @@ The Docker dev with `deployments/docker/metap/cells.yml`, two workspaces that wr
 
 ## Not in here
 
-- A cell in staging. Step 7 makes one part of the files for Kubernetes, so that a second cell is a copy with another name.
+- A cell in staging. [PZEP-0052](./PZEP-0052-kubernetes-for-several-nodes.md) has the files for a cluster of several nodes.
 - Requests for a server that hangs wait for up to 15 seconds in PgBouncer. Many of them could fill a copy of podzone. A limit for
   each workspace is a later step.
 - The list of workspaces and the accounts of the service are still on the first server. PZEP-0048 gives them one of their own.

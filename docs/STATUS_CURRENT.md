@@ -27,4 +27,4 @@ partners. None has a PZEP yet.
 How the system gets ready for high load is in [PZEP-0048](./09-pzep/PZEP-0048-architecture-for-high-load.md). Steps 1 to 6
 of 8 are done: PgBouncer, `make load` with metrics, podzone goes on when the list of workspaces is away, a storefront answers
 buyers from a cache, Kafka has the changes of shops and the views of products, and workspaces can be on several Postgres
-servers.
+servers. For step 7 the files for Kubernetes on several nodes are written, and wait for a test on a cluster.

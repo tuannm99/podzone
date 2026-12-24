@@ -1,0 +1,110 @@
+# Who may call whom. Everything else in this namespace is refused, also from other namespaces. The network plugin of the
+# cluster must know NetworkPolicy (Calico, Cilium, k3s), or these files change nothing.
+#
+# "monitoring" is the namespace of whoever collects /metrics, and "ingress-nginx" that of the ingress.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: refuse-all
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+# It serves pages and passes requests on, so it calls nobody else, and nobody outside.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: podzone-edge
+spec:
+  podSelector: { matchLabels: { app: podzone-edge } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports: [{ port: 8080 }]
+      from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+  egress:
+    - ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    - ports: [{ port: 4001 }]
+      to:
+        - podSelector: { matchLabels: { app: podzone } }
+    - ports: [{ port: 4001 }]
+      to:
+        - podSelector: { matchLabels: { app: tenant-manager } }
+    - ports: [{ port: 4002 }]
+      to:
+        - podSelector: { matchLabels: { app: storefront } }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: storefront
+spec:
+  podSelector: { matchLabels: { app: storefront } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports: [{ port: 4002 }]
+      from:
+        - podSelector: { matchLabels: { app: podzone-edge } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+  egress:
+    - ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    - ports: [{ port: 4001 }]
+      to:
+        - podSelector: { matchLabels: { app: podzone } }
+    - ports: [{ port: 6379 }]
+      to:
+        - podSelector: { matchLabels: { app: valkey } }
+    - ports: [{ port: 9092 }]
+      to:
+        - podSelector: { matchLabels: { strimzi.io/cluster: kafka } }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: podzone
+spec:
+  podSelector: { matchLabels: { app: podzone } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 4001 }]
+      from:
+        - podSelector: { matchLabels: { app: podzone-edge } }
+        - podSelector: { matchLabels: { app: storefront } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: podzone-worker
+spec:
+  podSelector: { matchLabels: { app: podzone-worker } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 4001 }]
+      from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tenant-manager
+spec:
+  podSelector: { matchLabels: { app: tenant-manager } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 4001 }]
+      from:
+        - podSelector: { matchLabels: { app: podzone-edge } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: valkey
+spec:
+  podSelector: { matchLabels: { app: valkey } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 6379 }]
+      from:
+        - podSelector: { matchLabels: { app: storefront } }
