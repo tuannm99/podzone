@@ -21,8 +21,8 @@ type Locker interface {
 }
 
 // Register adds the actions. deps.Records must check permissions, and be behind no guard.
-func Register(registry *action.Registry, deps action.Deps, locker Locker) error {
-	s := service{locker: locker}
+func Register(registry *action.Registry, deps action.Deps, locker Locker, printer Printer) error {
+	s := service{locker: locker, printer: printer}
 	for _, a := range s.actions() {
 		if err := a.Register(registry, deps); err != nil {
 			return err
@@ -31,13 +31,17 @@ func Register(registry *action.Registry, deps action.Deps, locker Locker) error 
 	return nil
 }
 
-type service struct{ locker Locker }
+type service struct {
+	locker  Locker
+	printer Printer
+}
 
 func (s service) actions() []action.Action {
 	return []action.Action{
 		action.OnEntity(entities.Orders, entities.ActionPlace, s.place),
 		action.OnEntity(entities.Orders, entities.ActionRecommend, s.recommend),
 		action.Custom(entities.Fulfillments, entities.ActionPartnerOptions, s.partnerOptions),
+		action.OnEntity(entities.Fulfillments, entities.ActionSheet, s.sheet),
 		change(s, entities.ActionAdvance, advance),
 		change(s, entities.ActionReroute, reroute),
 		change(s, entities.ActionOpenIssue, openIssue),

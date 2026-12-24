@@ -277,6 +277,10 @@ status, got = act(path, "cancel", {"cancelReason": "The buyer asked"})
 check("cancel it", status == 200 and got["data"]["status"] == "cancelled", (status, got))
 status, got = call("GET", path, token=token)
 check("the money goes back", status == 200 and float(got["data"]["data"]["refund"]) == 40, (status, got))
+status, got = act(WORK, "sheet", {"ids": [work["id"]]})
+row = got["data"]["work"][0] if status == 200 else {}
+check("the sheet for the partner", row and row["address"]["line1"] == "2 Main St" and row["lines"][0]["quantity"] == 2, got)
+check("B gets no sheet", act(WORK, "sheet", {"ids": [work["id"]]}, token_b)[0] in (403, 404))
 path = WORK + "/" + work["id"]
 status, got = call("PATCH", path, {"version": work["version"], "data": {"status": "shipped"}}, token_a)
 check("nobody writes the status past the rules", status == 403, (status, got))

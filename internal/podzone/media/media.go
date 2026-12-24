@@ -26,8 +26,10 @@ const (
 	// linkLifetime is that of links to files of a store.
 	linkLifetime   = time.Hour
 	uploadLifetime = 15 * time.Minute
-	pngType        = "image/png"
-	jpegType       = "image/jpeg"
+	// sheetLifetime is that of the links in a work sheet. S3 allows no more.
+	sheetLifetime = 7 * 24 * time.Hour
+	pngType       = "image/png"
+	jpegType      = "image/jpeg"
 	// maxWaiting is how many images of a store may wait.
 	maxWaiting = 200
 )

@@ -252,6 +252,14 @@ func TestFromADesignToAnOrder(t *testing.T) {
 	s.must(entities.Revisions, entities.ActionApprove, revision, nil)
 	first := s.Place(s.Order(variants[1]))
 	require.Equal(t, revision.String(), s.lineOf(first)["revisionId"])
+	sheet, err := s.Run(s.As(roles.Operator), entities.Fulfillments, entities.ActionSheet, uuid.Nil, object{
+		"ids": []uuid.UUID{s.List(entities.Fulfillments, "orderId", first)[0].ID},
+	})
+	require.NoError(t, err)
+	printed := sheet["work"].([]any)[0].(object)["lines"].([]any)[0].(object)["files"].([]any)
+	require.Len(t, printed, 1)
+	require.Equal(t, "front", printed[0].(object)["side"])
+	require.Contains(t, urls(images), printed[0].(object)["url"])
 
 	// Equal images of another revision need no work.
 	again, version := s.publish(product, version, document)

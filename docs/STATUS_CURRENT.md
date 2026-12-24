@@ -16,7 +16,7 @@ These worked in the old services and are not in the new one:
 - the approval of a new store. It works at once ([PZEP-0031](./09-pzep/PZEP-0031-full-move-to-metap-and-stores.md), choice 2);
 - organizations above workspaces, and an admin console over all workspaces;
 - Google sign-in for everybody. A workspace can set up single sign-on of its own;
-- changing many fulfillments at once and the activity feed;
+- the activity feed;
 - data. The databases of the old services are not read.
 
 ## Next
