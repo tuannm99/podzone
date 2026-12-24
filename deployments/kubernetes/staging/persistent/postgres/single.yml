@@ -3,25 +3,7 @@
 # and to avoid the RollingUpdate-on-RWO-volume deadlock a Deployment would
 # hit; credentials from a Secret instead of plaintext in this file;
 # realistic resources for the database backing every tenant's schema.
-#
-# NOTE: the Secret below still has the same literal 'postgres'/'postgres'
-# value checked into this file - moving to a Secret object alone does not
-# remove it from git history. Real security benefit requires an operator
-# to rotate this out-of-band (matching PZEP-0009's precedent for
-# backoffice_app's password) before this manifest is applied to any real
-# environment; this PZEP only establishes the plumbing (services already
-# reference this Secret's keys, not a raw value) so that rotation is
-# possible without a manifest change, not a rotated credential itself.
-apiVersion: v1
-kind: Secret
-metadata:
-  name: postgres-credentials
-type: Opaque
-stringData:
-  POSTGRES_USER: 'postgres'
-  POSTGRES_PASSWORD: 'postgres'
-
----
+# The login is in credentials.yml.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:

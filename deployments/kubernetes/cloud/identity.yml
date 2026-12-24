@@ -1,0 +1,9 @@
+# The role may read and write one bucket, and nothing else.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: podzone
+  # Before the job of `make k8s`, which uses it.
+  labels: { step: config }
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::CHANGE-ME:role/podzone

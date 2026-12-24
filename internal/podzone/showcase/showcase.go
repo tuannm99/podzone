@@ -24,6 +24,7 @@ import (
 	"github.com/tuannm99/podzone/internal/podzone/guard"
 	"github.com/tuannm99/podzone/internal/podzone/media"
 	"github.com/tuannm99/podzone/internal/podzone/records"
+	"github.com/tuannm99/podzone/internal/stream"
 )
 
 const (
@@ -32,11 +33,12 @@ const (
 	longSearch = 100
 )
 
-// Photos finds the photos of products. media.Service is one.
+// Photos finds the photos of products and serves them. media.Service is one.
 type Photos interface {
 	Mockups(
 		ctx context.Context, backend action.Backend, rc *permission.RequestContext, products []uuid.UUID,
 	) (map[uuid.UUID][]media.Mockup, error)
+	ServePhoto(w http.ResponseWriter, r *http.Request)
 }
 
 // Service has what the routes need.
@@ -49,9 +51,11 @@ type Service struct {
 // Mount adds the routes. The address of the request names the workspace.
 func (s *Service) Mount(r *web.Router, state *web.State) {
 	public := web.Public(r, state)
-	public.Get("/public/shops/{shop}", s.ServeShop)
-	public.Get("/public/shops/{shop}/products/{id}", s.ServeProduct)
-	public.Get("/public/orders/{key}", s.ServeOrder)
+	public.Get("/public/workspace", workspaceAt(state.Lifecycle))
+	public.Get("/public/shops/{shop}", found(state.Lifecycle, s.ServeShop))
+	public.Get("/public/shops/{shop}/products/{id}", found(state.Lifecycle, s.ServeProduct))
+	public.Get("/public/photos/{store}/{name}", found(state.Lifecycle, s.Photos.ServePhoto))
+	public.Get("/public/orders/{key}", found(state.Lifecycle, s.ServeOrder))
 }
 
 type shopOutput struct {
@@ -81,6 +85,8 @@ type productOutput struct {
 	Currency    string          `json:"currency"`
 	Variants    []variantOutput `json:"variants"`
 	Photos      []media.Mockup  `json:"photos"`
+
+	store uuid.UUID
 }
 
 // variantOutput leaves out the cost, and the SKU, which is a name for the store.
@@ -182,6 +188,9 @@ func (s *Service) ServeProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := s.productPage(r.Context(), r.PathValue("shop"), id)
+	if err == nil {
+		w.Header().Set(stream.StoreHeader, out.store.String())
+	}
 	web.Respond(w, http.StatusOK, out, err)
 }
 
@@ -209,6 +218,7 @@ func (s *Service) productPage(ctx context.Context, address string, id uuid.UUID)
 	out := productOutput{
 		ID: id, Title: product.Title, Description: product.Description, ProductType: product.ProductType,
 		Currency: product.Currency, Variants: []variantOutput{}, Photos: append([]media.Mockup{}, photos[id]...),
+		store: store.ID,
 	}
 	for _, variant := range variants[id] {
 		amount, err := money.Parse(variant.Price.String(), product.Currency)

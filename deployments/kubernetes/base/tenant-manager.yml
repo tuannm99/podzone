@@ -1,0 +1,88 @@
+# Workspaces: sign-up, addresses, their databases.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tenant-manager
+  labels:
+    app: tenant-manager
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tenant-manager
+  template:
+    metadata:
+      labels:
+        app: tenant-manager
+    spec:
+      # Kubernetes would add variables such as PODZONE_PORT.
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 65532
+        runAsNonRoot: true
+        fsGroup: 65532
+      containers:
+        - name: tenant-manager
+          image: tuannm99/podzone-metap
+          imagePullPolicy: Always
+          command: ['tenant-manager']
+          ports:
+            - containerPort: 4001
+              name: http
+          envFrom:
+            - configMapRef: { name: podzone-metap }
+          env:
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_PASSWORD } }
+            - name: DATABASE_URL
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/tenant_manager?$(POSTGRES_OPTIONS)
+            # Nobody publishes its own events. Each has a copy of its record, so they go after a week.
+            - name: OUTBOX_EVENTS_UNUSED
+              value: 'true'
+            - name: TENANT_ADMIN_DATABASE_URL
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/postgres?$(POSTGRES_OPTIONS)
+            - name: TENANT_DSN_TEMPLATE
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/{database}?$(POSTGRES_OPTIONS)&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
+            - name: SMTP_USER
+              valueFrom: { secretKeyRef: { name: global-secrets, key: SMTP_USERNAME, optional: true } }
+            - name: SMTP_PASSWORD
+              valueFrom: { secretKeyRef: { name: global-secrets, key: SMTP_PASSWORD, optional: true } }
+            - name: SECRETS_ENCRYPTION_KEYS
+              valueFrom: { secretKeyRef: { name: global-secrets, key: SECRETS_ENCRYPTION_KEYS } }
+          volumeMounts:
+            - name: keys
+              mountPath: /keys
+              readOnly: true
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '64Mi'
+            limits:
+              cpu: '500m'
+              memory: '256Mi'
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 30
+      volumes:
+        - name: keys
+          secret:
+            secretName: tenant-manager-keys
+            defaultMode: 0440
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tenant-manager
+spec:
+  selector:
+    app: tenant-manager
+  ports:
+    - port: 4001
+      name: http
+      targetPort: http

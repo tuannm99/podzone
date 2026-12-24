@@ -69,6 +69,16 @@ def until(read, seconds):
         time.sleep(1)
 
 
+def soon(read, enough, seconds):
+    """The first answer that is enough, or the last one."""
+    end = time.time() + seconds
+    while True:
+        value = read()
+        if enough(value) or time.time() > end:
+            return value
+        time.sleep(0.3)
+
+
 def token_from_mail(email, skip):
     """The token of the newest mail to email that is not in skip."""
     for mail in call("GET", "/api/v1/messages", base=MAIL)[1]["messages"]:
@@ -171,6 +181,9 @@ for path in (STORES, PARTNERS):
         header = " with the header of A" if tenant else ""
         status, got = call("GET", path, token=token_b, tenant=tenant)
         check(f"B{header} lists 0 in {path}", status == 200 and got["data"] == [], (status, got))
+check("a page knows that it is at the address of a workspace",
+      call("GET", "/public/workspace", host=host_a)[0] == 200)
+check("and that another address is none", call("GET", "/public/workspace", host="nobody.localhost")[0] == 404)
 check("B at the address of A cannot open the store", call("GET", store_path, token=token_b, host=host_a)[0] == 404)
 for tenant in (None, a):
     header = " with the header of A" if tenant else ""
@@ -312,6 +325,16 @@ def file(url, data=None):
         return error.code, b""
 
 
+def public_photo(path, host):
+    """Opens a public photo at the address of a workspace, and says whether a browser may keep it for ever."""
+    ask = urllib.request.Request(BASE + path, headers={"Host": host})
+    try:
+        with urllib.request.urlopen(ask, timeout=20) as answer:
+            return answer.status, answer.headers["Content-Type"], "immutable" in answer.headers["Cache-Control"]
+    except urllib.error.HTTPError as error:
+        return error.code, "", False
+
+
 # The member designs the shirt, and the next order prints it.
 PICTURES, DESIGNS, REVISIONS = "/api/pod.pictures", "/api/pod.designs", "/api/pod.revisions"
 status, got = call("GET", "/public/product-templates")
@@ -385,12 +408,24 @@ check("the store shows nothing to a guest", call("GET", shop, **guest)[0] == 404
 version = call("GET", store_path, token=token_a)[1]["data"]["version"]
 status, got = call("PATCH", store_path, {"version": version, "data": {"shopAddress": "Shirts"}}, token_a)
 need("give it an address", status == 200, (status, got))
-status, got = call("GET", shop, **guest)
+# The storefront knew that there is none. Kafka tells it, sooner than the 10 seconds after which it would ask.
+status, got = soon(lambda: call("GET", shop, **guest), lambda answer: answer[0] == 200, 8)
 need("a guest sees it", status == 200, (status, got))
 shown = [one["id"] for one in got["data"]["products"]]
 check("with the shirt and a photo", shirt["id"] in shown and any(one["photo"] for one in got["data"]["products"]), got)
+photo = next(one["photo"] for one in got["data"]["products"] if one["photo"])
+check("anybody can keep the photo for ever", public_photo(photo["url"], host_a) == (200, "image/jpeg", True), photo)
+check("another workspace has no such photo", public_photo(photo["url"], "nobody.localhost")[0] == 404)
 status, got = call("GET", shop + "/products/" + shirt["id"], **guest)
 check("a product has no cost and no SKU", status == 200 and set(got["data"]["variants"][0]) == {"color", "size", "price"}, got)
+views = PRODUCTS + "/" + shirt["id"]
+check("nobody saw it yet", act(views, "views", {})[1]["data"] == {"today": 0, "week": 0, "month": 0})
+for _ in range(3):
+    seen, _ = call("POST", shop + "/products/" + shirt["id"] + "/views", **guest)
+check("a buyer looks at it", seen == 204, seen)
+status, got = soon(lambda: act(views, "views", {}), lambda answer: answer[1]["data"]["today"] >= 3, 15)
+check("three views count", got["data"]["month"] == 3, got)
+check("B cannot see them", act(views, "views", {}, token_b)[0] in (403, 404))
 check("the other workspace has no such shop", call("GET", shop, token=token_b)[0] == 404)
 
 share = ORDERS + "/" + printed_order

@@ -1,0 +1,11 @@
+# What runs here in front of the services of the cloud, and Kafka. It needs the operator Strimzi.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: podzone
+resources:
+  - namespace.yml
+  - ../../pgbouncer
+  - ../../kafka
+  - network.yml
+patches:
+  - path: pgbouncer.yml

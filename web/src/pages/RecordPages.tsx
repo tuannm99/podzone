@@ -18,6 +18,7 @@ import { OrderPage } from "../orders/OrderPage";
 import { PlaceOrderPage } from "../orders/PlaceOrderPage";
 import { SimilarProducts } from "../products/SimilarProducts";
 import { VariantTable } from "../products/VariantTable";
+import { Views } from "../products/Views";
 import { ShopLink } from "../shop/ShopLink";
 import { useText } from "../useText";
 
@@ -137,6 +138,7 @@ export function RecordPage() {
   return (
     <>
       {entity === "pod.stores" ? <ShopLink store={id} /> : null}
+      {entity === "pod.products" ? <Views product={id} /> : null}
       <RecordWorkspace key={id} entityName={entity} id={id} extraTabs={extraTabs} />
     </>
   );

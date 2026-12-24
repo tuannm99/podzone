@@ -5,9 +5,21 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/podzone cmd/podzone
 COPY internal/podzone internal/podzone
+COPY internal/stream internal/stream
 RUN CGO_ENABLED=0 go build -o /out/ ./cmd/podzone \
 	github.com/metap-org/tenant-manager/cmd/tenant-manager \
 	github.com/metap-org/metap/cmd/dev-tools
+
+FROM build AS build-storefront
+COPY cmd/storefront cmd/storefront
+COPY internal/storefront internal/storefront
+RUN CGO_ENABLED=0 go build -o /out-storefront/ ./cmd/storefront
+
+# What buyers reach. It has nothing of the services.
+FROM alpine:3.22 AS storefront
+COPY --from=build-storefront /out-storefront/ /usr/local/bin/
+USER 65532
+ENTRYPOINT ["storefront"]
 
 # Only for `make load`, so it is not in the image of the services.
 FROM build AS build-load
@@ -17,6 +29,11 @@ RUN CGO_ENABLED=0 go build -o /out-load/ ./cmd/podzone-load
 FROM alpine:3.22 AS load
 COPY --from=build-load /out-load/ /usr/local/bin/
 ENTRYPOINT ["podzone-load"]
+
+# Moves a workspace to another server. It needs pg_dump, and no service does.
+FROM postgres:16-alpine AS move
+COPY --from=build /out/tenant-manager /usr/local/bin/
+ENTRYPOINT ["tenant-manager", "move-tenant"]
 
 FROM alpine:3.22
 COPY --from=build /out/ /usr/local/bin/

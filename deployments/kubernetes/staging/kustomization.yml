@@ -1,0 +1,13 @@
+# One small cluster, all in the namespace "default". Its Postgres, Kafka and storage are in persistent/.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: default
+resources:
+  - ../base
+  - ingress.yml
+patches:
+  - path: config.yml
+images:
+  - { name: tuannm99/podzone-metap, newTag: staging }
+  - { name: tuannm99/podzone-storefront, newTag: staging }
+  - { name: tuannm99/podzone-edge, newTag: staging }

@@ -27,8 +27,6 @@ x-env: &env
   # The caller's address comes from Caddy.
   TRUSTED_PROXIES: 172.16.0.0/12,192.168.0.0/16,10.0.0.0/8
   COOKIE_SECURE: 'false'
-  # Nothing here publishes events. Each has a copy of its record, so they go after a week.
-  OUTBOX_EVENTS_UNUSED: 'true'
   SMTP_HOST: mailpit
   SMTP_PORT: '1025'
   SMTP_FROM: no-reply@podzone.dev
@@ -44,6 +42,12 @@ x-podzone-env: &podzone-env
   IDENTITY_IN_TENANT_DATABASE: 'true'
   # Reads the job queue and the outboxes for /metrics, every 15 seconds.
   METRICS_DATABASE_SECONDS: '15'
+  # Workspaces that were used go on for 15 minutes when the list of workspaces is away.
+  TENANT_REGISTRY_STALE_SECONDS: '900'
+  # Looks for audit entries and jobs right after its own writes, and else once a minute.
+  OUTBOX_IDLE_POLL_SECONDS: '60'
+  # Changes of shops go there, and views of products come from there.
+  KAFKA_BROKERS: kafka:9092
   S3_ENDPOINT: http://seaweedfs:8333
   # Browsers upload and download with links to this address.
   S3_PUBLIC_ENDPOINT: http://localhost:8334
@@ -135,6 +139,8 @@ services:
     environment:
       <<: *env
       DATABASE_URL: postgres://postgres:postgres@postgres:5432/tenant_manager?sslmode=disable
+      # Nobody publishes its own events. Each has a copy of its record, so they go after a week.
+      OUTBOX_EVENTS_UNUSED: 'true'
       TENANT_ADMIN_DATABASE_URL: postgres://postgres:postgres@postgres:5432/postgres?sslmode=disable
       # Signup asks for an address, and the workspace acme answers at http://acme.localhost:8090.
       TENANT_BASE_DOMAIN: localhost
@@ -163,9 +169,72 @@ services:
       <<: *podzone-env
       # The worker below makes the images, so that a request never waits for one.
       JOBS_SLOTS: '0'
+      # The worker looks into the databases that nobody uses, every 5 minutes.
+      AUDIT_DRAIN_SWEEP_SECONDS: '0'
     volumes:
       - podzone_keys:/keys
     healthcheck: *healthy
+
+  # Keeps the pages of shops for all copies of the storefront. It may lose them.
+  valkey:
+    image: valkey/valkey:8.1-alpine
+    command: ['valkey-server', '--save', '', '--maxmemory', '64mb', '--maxmemory-policy', 'allkeys-lru']
+    mem_limit: 96m
+    cpus: 0.25
+    restart: unless-stopped
+
+  # Events between our programs. All of them start and work without it.
+  kafka:
+    image: apache/kafka-native:4.1.0
+    # The volume belongs to root.
+    user: root
+    environment:
+      KAFKA_NODE_ID: '1'
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: '1'
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: '1'
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: '1'
+      # A week, or less when somebody fills it.
+      KAFKA_LOG_RETENTION_HOURS: '168'
+      KAFKA_LOG_RETENTION_BYTES: '16777216'
+      KAFKA_LOG_SEGMENT_BYTES: '8388608'
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    mem_limit: 512m
+    cpus: 0.5
+    restart: unless-stopped
+
+  # Answers buyers. It asks podzone for the pages of shops and keeps them.
+  storefront:
+    image: podzone-storefront-dev:latest
+    build:
+      context: ../..
+      dockerfile: deployments/docker/metap/Dockerfile
+      target: storefront
+    depends_on:
+      podzone:
+        condition: service_healthy
+    environment:
+      PODZONE_URL: http://podzone:4001
+      VALKEY_URL: redis://valkey:6379
+      KAFKA_BROKERS: kafka:9092
+      MEMORY_MB: '32'
+      GOMEMLIMIT: 80MiB
+    healthcheck:
+      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:4002/health']
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    mem_limit: 96m
+    cpus: 1.0
+    restart: unless-stopped
 
   # The same program, only for long jobs. More copies share the work.
   podzone-worker:
@@ -187,6 +256,8 @@ services:
     image: caddy:2.10-alpine
     depends_on:
       podzone:
+        condition: service_healthy
+      storefront:
         condition: service_healthy
     ports:
       # A browser takes each name under localhost to this machine.
@@ -213,4 +284,5 @@ volumes:
   tenant_manager_keys:
   podzone_keys:
   seaweedfs_data:
+  kafka_data:
   load_state:

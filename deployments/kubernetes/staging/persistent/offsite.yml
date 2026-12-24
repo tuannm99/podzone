@@ -1,5 +1,5 @@
 # Takes the pictures, and the copies of the databases that postgres/backup.yml makes, to a storage outside of the
-# cluster each night. It needs the secret "offsite-backup": offsite.example.env.
+# cluster each night. It needs the secret "offsite-backup": ../../offsite.example.env.
 # How to restore: docs/03-architecture-detail-design/10-deployment.md.
 apiVersion: v1
 kind: ConfigMap

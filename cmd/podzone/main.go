@@ -5,10 +5,15 @@
 //
 //	TENANT_MANAGER_DATABASE_URL  the database of tenant-manager
 //	TENANT_DSN_TEMPLATE          connection string of a workspace, with {database}
-//	S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY
-//	                             the storage of pictures and images
+//	TENANT_CELLS                 more servers with workspaces, such as b, each with its TENANT_DSN_TEMPLATE_B
+//	S3_BUCKET, S3_ENDPOINT, S3_ACCESS_KEY, S3_SECRET_KEY
+//	                             the storage of pictures and images. Only the bucket is needed on AWS, where a pod
+//	                             has an identity
 //	S3_PUBLIC_ENDPOINT           the same storage as browsers reach it, if that is another address
 //	S3_REGION                    us-east-1 if it is not set
+//	KAFKA_BROKERS                gets changes of shops and has the views of products, such as kafka:9092. Without it
+//	                             everything else works. A process with JOBS_SLOTS=0 does not count the views
+//	KAFKA_REPLICAS               copies of a new topic, 1 if it is not set
 //
 // Commands, besides `podzone migrate`:
 //
@@ -21,6 +26,10 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"os/signal"
+	"strconv"
+	"syscall"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -29,6 +38,7 @@ import (
 	"github.com/metap-org/metap/pkg/config"
 	"github.com/metap-org/metap/pkg/jobs/queue"
 	"github.com/metap-org/metap/pkg/kit/env"
+	"github.com/metap-org/metap/pkg/messaging/outbox"
 	"github.com/metap-org/metap/pkg/secrets"
 	"github.com/metap-org/metap/pkg/storage/s3store"
 	"github.com/metap-org/metap/pkg/tenancy"
@@ -38,6 +48,7 @@ import (
 	"github.com/metap-org/tenant-manager/registry"
 
 	_ "github.com/tuannm99/podzone/internal/podzone/entities"
+	"github.com/tuannm99/podzone/internal/podzone/events"
 	"github.com/tuannm99/podzone/internal/podzone/guard"
 	"github.com/tuannm99/podzone/internal/podzone/media"
 	"github.com/tuannm99/podzone/internal/podzone/media/templates"
@@ -45,6 +56,7 @@ import (
 	"github.com/tuannm99/podzone/internal/podzone/ordering"
 	_ "github.com/tuannm99/podzone/internal/podzone/roles"
 	"github.com/tuannm99/podzone/internal/podzone/showcase"
+	"github.com/tuannm99/podzone/internal/podzone/views"
 )
 
 func main() {
@@ -56,6 +68,10 @@ func main() {
 		}
 		return
 	}
+	// The reader of views says goodbye to Kafka. If not, the next one would wait until Kafka gives up on this one.
+	told, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	var wait <-chan struct{}
 	designs := &media.Service{}
 	options := app.Options{
 		Name:          "podzone",
@@ -70,6 +86,9 @@ func main() {
 			if err := ordering.Register(registry, deps, state.Router, designs); err != nil {
 				return err
 			}
+			if err := (&views.Service{Databases: state.Router}).Register(registry, deps); err != nil {
+				return err
+			}
 			return designs.Register(registry, deps)
 		},
 		Jobs: func(*web.State) (map[string]queue.Handler, error) { return designs.Jobs(), nil },
@@ -78,6 +97,15 @@ func main() {
 			(&showcase.Service{Records: state.Crud.Trusted(), Photos: designs}).Mount(r, state)
 		},
 		Configure: func(state *web.State) error {
+			if brokers := os.Getenv("KAFKA_BROKERS"); brokers != "" && os.Getenv("JOBS_SLOTS") != "0" {
+				reader := &views.Reader{Brokers: brokers, Databases: state.Router}
+				counted := make(chan struct{})
+				go func() {
+					defer close(counted)
+					reader.Run(told)
+				}()
+				wait = counted
+			}
 			files, err := openStorage(context.Background())
 			if err != nil {
 				return err
@@ -88,6 +116,9 @@ func main() {
 			return nil
 		},
 	}
+	if brokers := os.Getenv("KAFKA_BROKERS"); brokers != "" {
+		options.Events = func(*web.State) (outbox.Sender, error) { return openEvents(brokers) }
+	}
 	// Writing and running migrations needs no workspace.
 	if len(os.Args) < 2 {
 		if err := useWorkspaces(context.Background(), &options); err != nil {
@@ -96,23 +127,39 @@ func main() {
 		}
 	}
 	app.Main(options)
+	if wait != nil {
+		select {
+		case <-wait:
+		case <-time.After(5 * time.Second): // Kafka sorts its readers just now, and nobody can leave.
+		}
+	}
+}
+
+func openEvents(brokers string) (outbox.Sender, error) {
+	replicas, err := strconv.ParseInt(cmp.Or(os.Getenv("KAFKA_REPLICAS"), "1"), 10, 16)
+	if err != nil {
+		return nil, fmt.Errorf("KAFKA_REPLICAS: %w", err)
+	}
+	sender, err := events.New(brokers)
+	if err != nil {
+		return nil, err
+	}
+	go sender.MakeTopics(context.Background(), int16(replicas))
+	return sender, nil
 }
 
 func openStorage(ctx context.Context) (*s3store.S3ObjectStore, error) {
 	settings := s3store.S3ObjectStoreConfig{
+		EndpointURL:       os.Getenv("S3_ENDPOINT"),
 		PublicEndpointURL: os.Getenv("S3_PUBLIC_ENDPOINT"),
 		Region:            cmp.Or(os.Getenv("S3_REGION"), "us-east-1"),
+		AccessKey:         os.Getenv("S3_ACCESS_KEY"),
+		SecretKey:         os.Getenv("S3_SECRET_KEY"),
 		ForcePathStyle:    true,
 	}
-	for name, target := range map[string]*string{
-		"S3_ENDPOINT": &settings.EndpointURL, "S3_BUCKET": &settings.Bucket,
-		"S3_ACCESS_KEY": &settings.AccessKey, "S3_SECRET_KEY": &settings.SecretKey,
-	} {
-		value, err := env.Require(name)
-		if err != nil {
-			return nil, err
-		}
-		*target = value
+	var err error
+	if settings.Bucket, err = env.Require("S3_BUCKET"); err != nil {
+		return nil, err
 	}
 	files, err := s3store.NewS3ObjectStore(ctx, settings)
 	if err != nil {
@@ -152,17 +199,13 @@ func useWorkspaces(ctx context.Context, options *app.Options) error {
 	if err != nil {
 		return err
 	}
-	template, err := env.Require("TENANT_DSN_TEMPLATE")
-	if err != nil {
-		return err
-	}
 	pool, err := pgxpool.New(ctx, url)
 	if err != nil {
 		return err
 	}
 	options.Registry = registry.New(pool)
 	options.TenantSecrets = func(next secrets.Store) (secrets.Store, error) {
-		return dsn.NewStore(template, next)
+		return dsn.FromEnv(next)
 	}
 	options.Lifecycle = addresses{manager: &lifecycle.Service{Pool: pool}}
 	return nil

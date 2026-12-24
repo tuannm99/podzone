@@ -1,0 +1,25 @@
+# What tenant-manager, podzone and its worker share in every environment. Each environment adds its addresses and its
+# domain in its own config.yml. Secrets are in ../secrets.example.env.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: podzone-metap
+data:
+  NODE_ENV: production
+  PORT: '4001'
+  JWKS_KEYS_DIR: /keys
+  # The accounts of a workspace are in its own database.
+  IDENTITY_IN_TENANT_DATABASE: 'true'
+  PRODUCT_NAME: podzone
+  PRODUCT_MIGRATIONS_DIR: /product-migrations
+  # Per address: 20 requests a second, and 600 at once. A page needs about 10, and an office shares an address.
+  RATE_LIMIT_PER_MS: '50'
+  RATE_LIMIT_BURST: '600'
+  # Reads the job queue and the outboxes for /metrics, every 15 seconds.
+  METRICS_DATABASE_SECONDS: '15'
+  # Workspaces that were used go on for 15 minutes when the list of workspaces is away.
+  TENANT_REGISTRY_STALE_SECONDS: '900'
+  # Looks for audit entries and jobs right after its own writes, and else once a minute.
+  OUTBOX_IDLE_POLL_SECONDS: '60'
+  # Still answers for this long after it was told to stop, until nobody sends it requests.
+  SHUTDOWN_DELAY_SECONDS: '5'

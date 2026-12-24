@@ -1,0 +1,66 @@
+# For an environment with several nodes: copies that grow with the load and stay apart, a checked certificate of
+# Postgres, and only the calls that are needed.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - scaling.yml
+  - network.yml
+patches:
+  # Their number is in scaling.yml. With one here as well, each deployment would go back to it.
+  - target: { kind: Deployment, name: podzone|storefront|podzone-edge|podzone-worker }
+    patch: |
+      - { op: remove, path: /spec/replicas }
+  # What a copy gets for sure. scaling.yml adds copies at 70 % of it.
+  - target: { kind: Deployment, name: podzone|storefront }
+    patch: |
+      - { op: replace, path: /spec/template/spec/containers/0/resources/requests/cpu, value: 500m }
+      - { op: replace, path: /spec/template/spec/containers/0/resources/limits/cpu, value: '2' }
+  - target: { kind: Deployment, name: podzone-edge }
+    patch: |
+      - { op: replace, path: /spec/template/spec/containers/0/resources/requests/cpu, value: 200m }
+      - { op: replace, path: /spec/template/spec/containers/0/resources/limits/cpu, value: '1' }
+  # Copies on different nodes, and in different zones if there are some. Not a must, so one node left still runs all.
+  - target: { kind: Deployment, name: podzone }
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: podzone }
+      spec:
+        template:
+          spec:
+            topologySpreadConstraints:
+              - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: podzone } } }
+              - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: podzone } } }
+  - target: { kind: Deployment, name: storefront }
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: storefront }
+      spec:
+        template:
+          spec:
+            topologySpreadConstraints:
+              - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: storefront } } }
+              - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: storefront } } }
+  - target: { kind: Deployment, name: podzone-edge }
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: podzone-edge }
+      spec:
+        template:
+          spec:
+            topologySpreadConstraints:
+              - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: podzone-edge } } }
+              - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: podzone-edge } } }
+  # The certificate that signed those of Postgres, at /postgres-ca/ca.crt. POSTGRES_OPTIONS names it.
+  - target: { kind: Deployment, name: podzone|podzone-worker|tenant-manager }
+    patch: |
+      - { op: add, path: /spec/template/spec/volumes/-, value: { name: postgres-ca, secret: { secretName: postgres-ca, items: [{ key: ca.crt, path: ca.crt }] } } }
+      - { op: add, path: /spec/template/spec/containers/0/volumeMounts/-, value: { name: postgres-ca, mountPath: /postgres-ca, readOnly: true } }
+  - target: { kind: Job, name: podzone-setup }
+    patch: |
+      - { op: add, path: /spec/template/spec/volumes, value: [{ name: postgres-ca, secret: { secretName: postgres-ca, items: [{ key: ca.crt, path: ca.crt }] } }] }
+      - { op: add, path: /spec/template/spec/containers/0/volumeMounts, value: [{ name: postgres-ca, mountPath: /postgres-ca, readOnly: true }] }
+      - { op: add, path: /spec/template/spec/initContainers/0/volumeMounts, value: [{ name: postgres-ca, mountPath: /postgres-ca, readOnly: true }] }
+      - { op: add, path: /spec/template/spec/initContainers/1/volumeMounts, value: [{ name: postgres-ca, mountPath: /postgres-ca, readOnly: true }] }

@@ -1,0 +1,11 @@
+# What keeps data. Apply it once, and again only after a change here: `kubectl apply -k`.
+# offsite.yml needs a storage outside of the cluster and its own secret, so it is applied alone.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: default
+resources:
+  - postgres/single.yml
+  - postgres/backup.yml
+  - ../../pgbouncer
+  - seaweedfs
+  - kafka/single.yml

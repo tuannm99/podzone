@@ -2,10 +2,12 @@
 
 ## Status
 
-Approved on 2026-12-24, with all four proposals under [Choices](#choices-for-the-owner). Steps 1 and 2 are
+Approved on 2026-12-24, with all four proposals under [Choices](#choices-for-the-owner). Steps 1 to 4 are
 done: see [Connections to Postgres](../03-architecture-detail-design/10-deployment.md#connections-to-postgres),
 [Load](../03-architecture-detail-design/10-deployment.md#load) and
-[Metrics](../03-architecture-detail-design/10-deployment.md#metrics). Steps 3 to 8 are open.
+[Metrics](../03-architecture-detail-design/10-deployment.md#metrics) and
+[When a part is away](../03-architecture-detail-design/10-deployment.md#when-a-part-is-away), and the
+[storefront](./PZEP-0049-storefront.md). Steps 5 to 8 are open.
 
 ## Summary
 
@@ -73,6 +75,21 @@ Three copies of podzone with 96 callers gave 1,547, 682, 192 and 582, so Postgre
 second each. No index has the topic, so this reads every event that waits there too. podzone publishes none and keeps them
 for 7 days: 1,731 rows after 284 orders. For a big shop this gets slower every day, also at night.
 
+**What step 3 added.** The same dev:
+
+| | Before | After |
+|---|---|---|
+| Requests that failed while the list of workspaces was away | all, after 30 seconds | none of 6,840 in 15 minutes. Then errors, as set. It worked again at once when the list was back |
+| Statements a second for an open workspace that nobody uses | about 5 for each pod | 0.2, and most of these are for the metrics |
+| SQL to read one order | 9 | 7. Three checks of the session are one |
+| Changes that go into the history in a second, in one workspace | 740 to 980 | 7,200. They go in batches |
+
+Orders in a second did not change: 135 to 187 in four runs, 155 and 162 before, with about 75 statements each. Step 8 has
+to look at that.
+
+The test found one more thing. The web app asked `tenant-manager` at each start whether its address is one of a workspace. So
+a browser showed an error while the API worked. podzone answers this itself now, `GET /public/workspace`.
+
 Other facts:
 
 | Fact | Value | Meaning |
@@ -117,7 +134,8 @@ flowchart LR
 | Part | Built on | State |
 |---|---|---|
 | podzone, worker | metap | exists |
-| storefront, checkout, ingest, publisher | `metap/pkg/kit` only, like the edge of waap | new, each when its step comes |
+| storefront | `metap/pkg/kit` only, like the edge of waap | exists |
+| checkout, ingest, publisher | the same | new, each when its step comes |
 
 A service is added when its load or its failures differ from the others, not for each entity.
 
@@ -136,7 +154,7 @@ somebody can forget. The price is connections, files and migrations, so:
 3. **Moving a workspace** uses the state `migrating`, which exists: answer 503, copy, switch the cell, go on.
 4. **Migrations** run cell by cell, a test cell first. New code must work with the old and the new schema.
 
-metap needs no change for cells: it asks the product for the connection of a workspace. `tenant-manager` needs a field
+metap needs no change for the addresses of cells (step 6 found that a server that hangs held up the others, and fixed it): it asks the product for the connection of a workspace. `tenant-manager` needs a field
 `cell` and one connection template for each cell. waap does not use `tenant-manager`.
 
 ### The list of workspaces must not stop everything
@@ -153,14 +171,13 @@ metap needs no change for cells: it asks the product for the connection of a wor
 | Roles and policies | memory of a pod, exists | 45 s | a change in the same pod at once, in others by time |
 | Policies for records and fields | memory of a pod, [metap 208](https://github.com/metap-org/metap/pull/208) | 45 s | the same |
 | Whether a session was ended | never | | |
-| Published shop and products | Valkey, and memory for a second | until the next version | the publisher writes a new version |
+| Published shop and products | Valkey, and memory of a pod | a minute, and a day when podzone is away | time, later the publisher |
 | Pages and photos of a shop | CDN | a minute, and for ever for files with a version in the name | a new name |
 | Counters of rate limits | Valkey | the window | time |
 
 - Orders, money and stock are never read from a cache to decide something.
 - The storefront goes on when Valkey is empty or away: it asks podzone, one request for each shop at a time.
-- **Photos are signed links today, and each answer has new ones.** No CDN can keep that. Published photos need a public
-  path of their own, with a name that changes with the content.
+- Photos of a shop have public names that change with their content, so a CDN can keep them.
 - **Rate limits count in each pod today**, so ten pods allow ten times as much. The strict limits, for sign-in and orders,
   move to Valkey. The rough one belongs to the ingress.
 
@@ -220,14 +237,11 @@ themselves over a headless service, or a new pod gets no traffic.
 | Postgres | primary and replica for each cell | new cells, not more pods | own nodes with fast local disks |
 | Kafka, Valkey | 3 each | by hand | own disks |
 
-Missing today, in [the manifests](../03-architecture-detail-design/10-deployment.md):
+Missing before step 7, in [the manifests](../03-architecture-detail-design/10-deployment.md):
 
 - Postgres is one pod, and its copies are from the last night. A crash loses up to
   a day. It needs a replica and continuous archiving of its log.
-- `/health` always says ok. Kubernetes needs a second answer, "ready", that fails while a pod starts or stops.
 - No autoscaling, no spreading over nodes, no network policies, no TLS.
-- Every pod looks for audit entries and jobs in every open workspace twice a second. A pod should look after its own write,
-  and one process should look at the rest from time to time.
 - Nothing collects the metrics, and there are no alarms.
 
 ### On own servers and in a cloud
@@ -246,8 +260,8 @@ One base with Kustomize and two overlays. Our programs know protocols and not pr
 | CDN | any outside, or a cache at the ingress | the one of the cloud |
 | Certificates | cert-manager with a DNS challenge | the same, or the one of the cloud |
 
-One gap: metap opens S3 only with a fixed key. A pod in a cloud should use its own identity. When no key is set, metap
-should ask the SDK of AWS for one.
+A pod in a cloud uses its own identity for S3: leave `S3_ACCESS_KEY`, `S3_SECRET_KEY` and `S3_ENDPOINT` empty. Not tried in a
+cloud yet.
 
 ## metap and waap
 
@@ -293,11 +307,11 @@ Each ends with a load test that is compared with the one before.
 |---|---|---|
 | 1 | PgBouncer in Docker and staging. Limits and disk of Postgres | **Done.** The test that killed Postgres passes with three pods |
 | 2 | The load test in the repository, `make load`, and metrics of pools, queue and outbox | **Done.** One command gives the table above |
-| 3 | The additions to metap without Kafka, and an index of the outbox by topic | the list of workspaces can be away for 10 minutes. An idle workspace costs nearly nothing |
-| 4 | Storefront: published shops in Valkey, public photos, CDN headers | 20 times the reads of today on the same machine, and none reaches Postgres |
-| 5 | Kafka: events of all workspaces, the publisher of shops, views | a reader that was off for an hour catches up, and nothing is lost or counted twice |
-| 6 | Cells in `tenant-manager`, and moving a workspace | a workspace moves while others work. A stopped cell stops only its own |
-| 7 | Kustomize base with both overlays, autoscaling, replicas, archive, network policies | a node goes away under load, and no order is lost |
+| 3 | The additions to metap without Kafka, and an index of the outbox by topic | **Done.** The list of workspaces can be away for 10 minutes. An idle workspace costs nearly nothing |
+| 4 | Storefront: published shops in Valkey, public photos, CDN headers | **Done**, in [PZEP-0049](./PZEP-0049-storefront.md): 63 times. 20 times the reads of today on the same machine, and none reaches Postgres |
+| 5 | Kafka: events of all workspaces, changes of shops, views | **Done**, in [PZEP-0050](./PZEP-0050-events-through-kafka.md), where the key of a message is the workspace and not the store: a reader that was off for an hour catches up, and nothing is lost or counted twice |
+| 6 | Cells in `tenant-manager`, and moving a workspace | **Done**, in [PZEP-0051](./PZEP-0051-cells.md): a workspace moves while others work. A stopped cell stops only its own |
+| 7 | Kustomize base with both overlays, autoscaling, replicas, archive, network policies | **Files are written**, in [PZEP-0052](./PZEP-0052-kubernetes-for-several-nodes.md). Open, on a cluster: a node goes away under load, and no order is lost |
 | 8 | Checkout, with gRPC to podzone. Needs a decision on payments | 500 orders/s for five minutes |
 
 Steps 1 to 3 help whatever comes later. Steps 4 to 8 can change order.

@@ -5,7 +5,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Loading } from "../Loading";
 import { formatMoney } from "../orders/money";
 import { useText } from "../useText";
-import { Closed, Frame, usePublic, useTitle } from "./public";
+import { Closed, Frame, usePublic, useTitle, useView } from "./public";
 import { distinct, inOrder, photosOf, pricesOf, type ShopPhoto, type ShopVariant } from "./choice";
 
 /** The pages that everybody can open, without an account: the products of a store. */
@@ -119,10 +119,10 @@ export function ShopProductPage() {
   const { shop = "", product: id = "" } = useParams();
   const [chosen, setChosen] = useState<string>();
   const [shown, setShown] = useState(0);
-  const { data: product, error } = usePublic<Product>(
-    `/shops/${encodeURIComponent(shop)}/products/${encodeURIComponent(id)}`,
-  );
+  const path = `/shops/${encodeURIComponent(shop)}/products/${encodeURIComponent(id)}`;
+  const { data: product, error, isPlaceholderData } = usePublic<Product>(path);
   useTitle(product?.title);
+  useView(path, Boolean(product) && !isPlaceholderData);
   if (error) return <Closed error={error} unknown={text("noShop")} />;
   if (!product) return <Loading />;
 

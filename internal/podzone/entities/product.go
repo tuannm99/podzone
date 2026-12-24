@@ -42,6 +42,8 @@ const (
 const (
 	// ActionMargins says what each variant would earn.
 	ActionMargins = "margins"
+	// ActionViews counts how often buyers opened a product.
+	ActionViews = "views"
 	// ActionPhotos has links for another shop.
 	ActionPhotos = "photos"
 )
@@ -94,6 +96,8 @@ func ProductEntity() metadata.EntityDefinition {
 				"Photos of the approved designs of up to 50 products. The links work for 7 days without an account."),
 			onRecord(ActionMargins, "Expected margins", permission.PolicyActionRead,
 				"Says what one piece of each active variant would earn in a country. Changes nothing."),
+			onRecord(ActionViews, "Views", permission.PolicyActionRead,
+				"How often buyers opened the product on the public page: today, in 7 and in 30 days."),
 		},
 		Audit: &metadata.EntityAuditConfig{Enabled: true},
 	})

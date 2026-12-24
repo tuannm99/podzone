@@ -48,8 +48,10 @@ says. There is no demo account: sign up at <http://localhost:5180/signup>.
 | Folder | Content |
 |---|---|
 | `cmd/podzone`, `internal/podzone` | [the service](docs/03-architecture-detail-design/services/podzone/README.md): records, rules, actions, jobs |
+| `cmd/storefront`, `internal/storefront` | [public pages of shops](docs/09-pzep/PZEP-0049-storefront.md) from a cache |
+| `internal/stream` | the [events](docs/09-pzep/PZEP-0050-events-through-kafka.md) that both exchange through Kafka |
 | `cmd/podzone-load` | puts load on the dev: `make load` |
-| `pkg/testkit` | a Postgres for tests |
+| `pkg/testkit` | a Postgres and a Kafka for tests |
 | `web/` | the web app (React) |
 | `editor/` | the design editor (React), built on its own |
 | `deployments/` | Docker Compose, Kubernetes, the proxy with the web pages (`edge/`), photos of the blank products |
@@ -74,8 +76,8 @@ CI checks formatting, lint and builds. It does not run the tests, so run them be
 
 ## Deployment
 
-`deployments/kubernetes/staging` has the manifests. They have not run on a cluster yet, and there are none for
-production. See [Deployment](docs/03-architecture-detail-design/10-deployment.md).
+`deployments/kubernetes` has the manifests: `staging`, `onprem` and `cloud`. None has run on a
+cluster yet. See [Deployment](docs/03-architecture-detail-design/10-deployment.md).
 
 ## Documentation
 

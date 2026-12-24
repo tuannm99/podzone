@@ -67,6 +67,10 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0046](./PZEP-0046-approve-many-designs.md) | Approve many designs | Implemented | 2026-12-24 |
 | [PZEP-0047](./PZEP-0047-products-for-another-shop.md) | Products for another shop | Implemented | 2026-12-24 |
 | [PZEP-0048](./PZEP-0048-architecture-for-high-load.md) | Architecture for high load on metap | Implementing | 2026-12-24 |
+| [PZEP-0049](./PZEP-0049-storefront.md) | A storefront of its own | Implemented | 2026-12-24 |
+| [PZEP-0050](./PZEP-0050-events-through-kafka.md) | Events through Kafka, and views of products | Implemented | 2026-12-24 |
+| [PZEP-0051](./PZEP-0051-cells.md) | Workspaces on several Postgres servers | Implemented | 2026-12-24 |
+| [PZEP-0052](./PZEP-0052-kubernetes-for-several-nodes.md) | Kubernetes on several nodes, own or in a cloud | Written, not tried on a cluster | 2026-12-24 |
 
 ## Links Back To Delivery
 

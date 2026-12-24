@@ -1,0 +1,16 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: seaweedfs
+spec:
+  podSelector: { matchLabels: { app: seaweedfs } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 8333 }]
+      from:
+        - podSelector: { matchLabels: { app: podzone } }
+        - podSelector: { matchLabels: { app: podzone-worker } }
+        - podSelector: { matchLabels: { app: podzone-setup } }
+        - podSelector: { matchLabels: { app: offsite-backup } }
+        # Browsers, with signed links.
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }

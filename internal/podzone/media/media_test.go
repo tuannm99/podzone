@@ -7,12 +7,15 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/metap-org/metap/pkg/permission"
+	"github.com/metap-org/metap/pkg/tenancy/tenantctx"
 	"github.com/stretchr/testify/require"
 
 	"github.com/tuannm99/podzone/internal/podzone/entities"
@@ -256,12 +259,29 @@ func TestFromADesignToAnOrder(t *testing.T) {
 	require.Len(t, found, 1)
 	require.Len(t, found[product], 2, "a photo in each color, and no print file")
 	for _, photo := range found[product] {
-		require.Contains(t, urls(images), photo.URL)
-		small, _, err := image.Decode(bytes.NewReader(s.object(photo.SmallURL)))
+		require.Contains(t, urls(images), strings.Replace(photo.URL, "/public/photos/", "images/", 1))
+		require.Equal(t, 404, s.guest(uuid.New(), photo.URL).Code, "another workspace")
+		require.Equal(t, 404, s.guest(uuid.Nil, photo.URL).Code, "no workspace")
+		require.Equal(t, 200, s.guest(s.Tenant, photo.URL).Code)
+		answer := s.guest(s.Tenant, photo.SmallURL)
+		require.Equal(t, 200, answer.Code)
+		require.Equal(t, "image/jpeg", answer.Header().Get("Content-Type"))
+		require.Contains(t, answer.Header().Get("Cache-Control"), "immutable")
+		small, _, err := image.Decode(answer.Body)
 		require.NoError(t, err)
 		require.Equal(t, image.Pt(600, 600), small.Bounds().Size())
 		require.Contains(t, []string{"White", "Black"}, photo.Color)
 	}
+	for _, one := range images {
+		if one["kind"] == "print" {
+			file := strings.Replace(one["url"].(string), "images/", "/public/photos/", 1)
+			require.Equal(t, 404, s.guest(s.Tenant, file).Code, "a print file is for the store")
+		}
+	}
+	require.Equal(t, 404, s.guest(s.Tenant, found[product][0].URL+"x").Code)
+	require.Equal(t, 404, s.guest(s.Tenant, "/public/photos/x/"+strings.Repeat("a", 64)+".jpg").Code)
+	require.Equal(t, 404, s.guest(s.Tenant,
+		"/public/photos/"+s.Store.String()+"/"+strings.Repeat("a", 64)+".jpg").Code)
 	viewer, bare := s.As(roles.Viewer), s.Add(entities.Products, object{
 		"storeId": s.Store, "title": "Bare", "productType": "mug", "currency": "USD",
 	})
@@ -329,6 +349,16 @@ func TestFromADesignToAnOrder(t *testing.T) {
 	for _, url := range urls(kept) {
 		require.True(t, s.exists(url))
 	}
+}
+
+// guest asks for a photo without an account.
+func (s *studio) guest(workspace uuid.UUID, path string) *httptest.ResponseRecorder {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /public/photos/{store}/{name}", s.Designs.ServePhoto)
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequestWithContext(
+		tenantctx.With(s.T.Context(), workspace), http.MethodGet, path, nil))
+	return w
 }
 
 func smallOf(url string) string { return strings.TrimSuffix(url, ".jpg") + "-small.jpg" }

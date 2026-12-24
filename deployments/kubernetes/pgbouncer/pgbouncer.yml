@@ -7,15 +7,14 @@ metadata:
   name: pgbouncer
 data:
   pgbouncer.ini: |
-    [databases]
-    * = host=postgres.default.svc.cluster.local port=5432
+    %include /etc/pgbouncer/server.ini
 
     [pgbouncer]
     listen_addr = 0.0.0.0
     listen_port = 6432
     auth_type = scram-sha-256
     auth_file = /etc/pgbouncer/userlist.txt
-    admin_users = postgres
+    admin_users = postgres, podzone
     ; A connection to Postgres is taken for one transaction only. So nothing that lasts longer works here, such as
     ; the lock of a migration.
     pool_mode = transaction
@@ -36,6 +35,10 @@ data:
     idle_transaction_timeout = 120
     log_connections = 0
     log_disconnections = 0
+  # The server behind it. That of staging: other environments replace it.
+  server.ini: |
+    [databases]
+    * = host=postgres.default.svc.cluster.local port=5432
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -88,6 +91,10 @@ spec:
             - name: config
               mountPath: /etc/pgbouncer/pgbouncer.ini
               subPath: pgbouncer.ini
+              readOnly: true
+            - name: config
+              mountPath: /etc/pgbouncer/server.ini
+              subPath: server.ini
               readOnly: true
           resources:
             requests:

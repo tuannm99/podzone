@@ -1,0 +1,29 @@
+# Several nodes of your own. Everything with data is in stores/, and needs no cloud but a storage outside for the archive.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: podzone
+resources:
+  - ../base
+  - ingress.yml
+components:
+  - ../components/production
+  # - ../components/cell-b
+patches:
+  - path: config.yml
+  # CloudNativePG makes the certificate of a cell. Its secret also has the key, which no pod gets.
+  - target: { kind: Deployment, name: podzone|podzone-worker|tenant-manager }
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: any }
+      spec: { template: { spec: { volumes: [{ name: postgres-ca, secret: { secretName: pg-ca } }] } } }
+  - target: { kind: Job, name: podzone-setup }
+    patch: |
+      apiVersion: batch/v1
+      kind: Job
+      metadata: { name: any }
+      spec: { template: { spec: { volumes: [{ name: postgres-ca, secret: { secretName: pg-ca } }] } } }
+images:
+  - { name: tuannm99/podzone-metap, newTag: onprem }
+  - { name: tuannm99/podzone-storefront, newTag: onprem }
+  - { name: tuannm99/podzone-edge, newTag: onprem }

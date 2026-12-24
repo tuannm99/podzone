@@ -1,0 +1,105 @@
+# Stores, products, orders and designs.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: podzone
+  labels:
+    app: podzone
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: podzone
+  template:
+    metadata:
+      labels:
+        app: podzone
+    spec:
+      # Kubernetes would add variables such as PODZONE_PORT.
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 65532
+        runAsNonRoot: true
+        fsGroup: 65532
+      containers:
+        - name: podzone
+          image: tuannm99/podzone-metap
+          imagePullPolicy: Always
+          command: ['podzone']
+          ports:
+            - containerPort: 4001
+              name: http
+          envFrom:
+            - configMapRef: { name: podzone-metap }
+          env:
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_PASSWORD } }
+            - name: DATABASE_URL
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/podzone?$(POSTGRES_OPTIONS)
+            - name: TENANT_MANAGER_DATABASE_URL
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/tenant_manager?$(POSTGRES_OPTIONS)
+            - name: TENANT_DSN_TEMPLATE
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(PGBOUNCER_ADDRESS)/{database}?sslmode=disable&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
+            - name: SMTP_USER
+              valueFrom: { secretKeyRef: { name: global-secrets, key: SMTP_USERNAME, optional: true } }
+            - name: SMTP_PASSWORD
+              valueFrom: { secretKeyRef: { name: global-secrets, key: SMTP_PASSWORD, optional: true } }
+            - name: SECRETS_ENCRYPTION_KEYS
+              valueFrom: { secretKeyRef: { name: global-secrets, key: SECRETS_ENCRYPTION_KEYS } }
+            - name: S3_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: global-secrets, key: S3_ACCESS_KEY } }
+            - name: S3_SECRET_KEY
+              valueFrom: { secretKeyRef: { name: global-secrets, key: S3_SECRET_KEY } }
+            # The worker below makes the images, so that a request never waits for one.
+            - name: JOBS_SLOTS
+              value: '0'
+            # The worker looks into the databases that nobody uses, every 5 minutes.
+            - name: AUDIT_DRAIN_SWEEP_SECONDS
+              value: '0'
+          volumeMounts:
+            - name: keys
+              mountPath: /keys
+              readOnly: true
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '128Mi'
+            limits:
+              cpu: '1'
+              memory: '512Mi'
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 30
+      volumes:
+        - name: keys
+          secret:
+            secretName: podzone-keys
+            defaultMode: 0440
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: podzone
+spec:
+  selector:
+    app: podzone
+  ports:
+    - port: 4001
+      name: http
+      targetPort: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: podzone
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: podzone

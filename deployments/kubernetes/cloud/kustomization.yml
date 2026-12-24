@@ -1,0 +1,49 @@
+# A cluster in a cloud, here AWS: its Postgres and its storage. PgBouncer and Kafka stay ours, so limits and behavior are the
+# same everywhere. Not tried in a cloud yet.
+#
+# Postgres: 16, one server for each cell, with a standby in another zone and at least 14 days of its log. The login of
+# "postgres-credentials" needs CREATEDB. "postgres-ca" has the certificate of the cloud as ca.crt.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: podzone
+resources:
+  - ../base
+  - ingress.yml
+  - identity.yml
+components:
+  - ../components/production
+patches:
+  - path: config.yml
+  # No key for the storage: the pods have an identity.
+  - target: { kind: Deployment, name: podzone|podzone-worker }
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: any }
+      spec:
+        template:
+          spec:
+            serviceAccountName: podzone
+            containers:
+              - name: podzone
+                env:
+                  - { name: S3_ACCESS_KEY, $patch: delete }
+                  - { name: S3_SECRET_KEY, $patch: delete }
+  - target: { kind: Job, name: podzone-setup }
+    patch: |
+      apiVersion: batch/v1
+      kind: Job
+      metadata: { name: any }
+      spec:
+        template:
+          spec:
+            serviceAccountName: podzone
+            containers:
+              - name: podzone
+                env:
+                  - { name: S3_ACCESS_KEY, $patch: delete }
+                  - { name: S3_SECRET_KEY, $patch: delete }
+images:
+  - { name: tuannm99/podzone-metap, newTag: cloud }
+  - { name: tuannm99/podzone-storefront, newTag: cloud }
+  - { name: tuannm99/podzone-edge, newTag: cloud }

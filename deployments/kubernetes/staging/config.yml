@@ -1,32 +1,21 @@
-# What tenant-manager, podzone and its worker share. Secrets are in ../secrets.example.env.
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: podzone-metap
 data:
-  NODE_ENV: production
-  PORT: '4001'
-  JWKS_KEYS_DIR: /keys
   # For migrations, new databases and the services' own databases.
   POSTGRES_ADDRESS: postgres.default.svc.cluster.local:5432
+  POSTGRES_OPTIONS: sslmode=disable
   # For podzone and its worker in the databases of workspaces.
   PGBOUNCER_ADDRESS: pgbouncer.default.svc.cluster.local:6432
-  # The accounts of a workspace are in its own database.
-  IDENTITY_IN_TENANT_DATABASE: 'true'
   # A workspace "acme" is at acme.podzone.tuannm.uk. web/ is built with the same VITE_BASE_DOMAIN.
   TENANT_BASE_DOMAIN: podzone.tuannm.uk
   PUBLIC_APP_URL: http://podzone.tuannm.uk
-  PRODUCT_NAME: podzone
-  PRODUCT_MIGRATIONS_DIR: /product-migrations
   # The pods of the cluster, so the edge and the ingress. The address of a caller comes from them.
   TRUSTED_PROXIES: 10.0.0.0/8
-  # Per address: 20 requests a second, and 600 at once. A page needs about 10, and an office shares an address.
-  RATE_LIMIT_PER_MS: '50'
-  RATE_LIMIT_BURST: '600'
-  # Nothing here publishes events. Each has a copy of its record, so they go after a week.
-  OUTBOX_EVENTS_UNUSED: 'true'
-  # Reads the job queue and the outboxes for /metrics, every 15 seconds.
-  METRICS_DATABASE_SECONDS: '15'
+  # podzone puts changes of shops there and counts the views that come from there. Without this line nothing goes
+  # there, and then OUTBOX_EVENTS_UNUSED has to be 'true' for podzone too.
+  KAFKA_BROKERS: kafka.default.svc.cluster.local:9092
   # Staging has no TLS. Remove this line with TLS: cookies are then for https only.
   COOKIE_SECURE: 'false'
   S3_ENDPOINT: http://seaweedfs.default.svc.cluster.local:8333

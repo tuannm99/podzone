@@ -31,6 +31,7 @@ import (
 	"github.com/tuannm99/podzone/internal/podzone/migrations"
 	"github.com/tuannm99/podzone/internal/podzone/ordering"
 	"github.com/tuannm99/podzone/internal/podzone/roles"
+	"github.com/tuannm99/podzone/internal/podzone/views"
 	"github.com/tuannm99/podzone/pkg/testkit"
 )
 
@@ -49,6 +50,7 @@ type Shop struct {
 	Catalog *templates.Catalog
 	Pool    *pgxpool.Pool
 	Designs *media.Service
+	Router  *tenancy.Router
 
 	worker *queue.Worker
 }
@@ -79,7 +81,9 @@ func New(t *testing.T, database string) *Shop {
 	designs := &media.Service{Files: s.Files, Templates: s.Catalog, Locker: router, Records: service.Trusted()}
 	require.NoError(t, designs.Register(s.Actions, deps))
 	require.NoError(t, ordering.Register(s.Actions, deps, router, designs))
+	require.NoError(t, (&views.Service{Databases: router}).Register(s.Actions, deps))
 	s.Designs = designs
+	s.Router = router
 	s.worker = &queue.Worker{Pool: pool, Handlers: designs.Jobs(), RetryPause: time.Millisecond}
 	for _, entity := range registry.Definitions() {
 		for _, declared := range entity.Actions {

@@ -18,7 +18,14 @@ flowchart LR
 flowchart LR
     B["Browser"] --> E["edge: Caddy with the pages of web/ and editor/"]
     E -->|"/signup, addresses of workspaces"| T["tenant-manager"]
-    E -->|"everything else"| P["podzone: requests"]
+    E -->|"shops and their photos"| SF["storefront"]
+    SF --> V[("Valkey")]
+    SF --> P["podzone: requests"]
+    P -->|"changes of shops"| K[("Kafka")]
+    K --> SF
+    SF -->|"views"| K
+    K --> W
+    E -->|"everything else"| P
     B -->|"signed links to files"| S3["S3 storage"]
     P --> S3
     W["podzone: jobs"] --> S3
@@ -34,10 +41,13 @@ flowchart LR
 |---|---|
 | `edge` | Pages and routing by path. In development, Vite serves the pages and Caddy only routes |
 | `tenant-manager` | Signup, the list of workspaces and their addresses. It makes the database of a workspace |
+| `storefront` | The public pages of shops, which it asks from podzone and keeps, see [PZEP-0049](../09-pzep/PZEP-0049-storefront.md) |
 | `podzone` | Everything else, see its [design](../03-architecture-detail-design/services/podzone/README.md). It runs twice from one image: for requests, and for jobs such as rendering |
 
-All data is in one PostgreSQL server with several databases, and files are in S3-compatible storage. There is no message
-broker and no cache.
+All data is in PostgreSQL, and files are in S3-compatible storage. Valkey only has copies
+of public pages. The databases of workspaces can be on several servers, see [PZEP-0051](../09-pzep/PZEP-0051-cells.md).
+Kafka has events with ids and times for a week, see [PZEP-0050](../09-pzep/PZEP-0050-events-through-kafka.md).
+Everything besides views works without it.
 
 ## Who owns which data
 

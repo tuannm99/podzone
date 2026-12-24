@@ -1,0 +1,49 @@
+# A second cell, not used yet. How to add it: docs/03-architecture-detail-design/10-deployment.md.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+nameSuffix: -b
+resources:
+  - ../../../postgres
+labels:
+  # Not on network policies: the pods of podzone belong to no cell.
+  - pairs: { cell: b }
+    includeSelectors: false
+    fields:
+      - { kind: Service, path: spec/selector, create: true }
+      - { kind: Deployment, path: spec/selector/matchLabels, create: true }
+      - { kind: Deployment, path: spec/template/metadata/labels, create: true }
+      - { kind: PodDisruptionBudget, path: spec/selector/matchLabels, create: true }
+patches:
+  - target: { kind: ObjectStore, name: pg }
+    patch: |
+      - { op: replace, path: /spec/configuration/destinationPath, value: 's3://CHANGE-ME/postgres-b' }
+      - { op: replace, path: /spec/configuration/endpointURL, value: https://CHANGE-ME }
+  # The names inside of texts and labels.
+  - target: { kind: ConfigMap, name: pgbouncer }
+    patch: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: { name: pgbouncer }
+      data:
+        server.ini: |
+          [databases]
+          * = host=pg-b-rw port=5432
+
+          [pgbouncer]
+          server_tls_sslmode = verify-full
+          server_tls_ca_file = /postgres-ca/ca.crt
+  - target: { kind: Deployment, name: pgbouncer }
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: pgbouncer }
+      spec:
+        template:
+          spec:
+            volumes:
+              - name: postgres-ca
+                secret: { secretName: pg-b-ca }
+  - target: { kind: NetworkPolicy, name: pg }
+    patch: |
+      - { op: replace, path: /spec/podSelector/matchLabels/cnpg.io~1cluster, value: pg-b }
+      - { op: replace, path: /spec/ingress/1/from/0/podSelector/matchLabels/cnpg.io~1cluster, value: pg-b }

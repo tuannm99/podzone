@@ -1,0 +1,79 @@
+# Answers buyers. It asks podzone for the pages of shops and keeps them. It has no secret and no database.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storefront
+  labels:
+    app: storefront
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: storefront
+  template:
+    metadata:
+      labels:
+        app: storefront
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 65532
+        runAsNonRoot: true
+      containers:
+        - name: storefront
+          image: tuannm99/podzone-storefront
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 4002
+              name: http
+          env:
+            - name: PODZONE_URL
+              value: http://podzone:4001
+            - name: VALKEY_URL
+              value: redis://valkey:6379
+            - name: KAFKA_BROKERS
+              valueFrom: { configMapKeyRef: { name: podzone-metap, key: KAFKA_BROKERS } }
+            # For pages and photos.
+            - name: MEMORY_MB
+              value: '128'
+            - name: GOMEMLIMIT
+              value: '220MiB'
+            - name: SHUTDOWN_DELAY_SECONDS
+              value: '5'
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '64Mi'
+            limits:
+              cpu: '1'
+              memory: '256Mi'
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: storefront
+spec:
+  selector:
+    app: storefront
+  ports:
+    - port: 4002
+      name: http
+      targetPort: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: storefront
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: storefront

@@ -1,0 +1,18 @@
+# What keeps data. Apply it before `make k8s`, and again only after a change here. It needs the operators CloudNativePG with
+# its Barman plugin and Strimzi.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: podzone
+resources:
+  - namespace.yml
+  - ../cells/default
+  # A second cell: also the lines with "cell-b" in ../kustomization.yml.
+  # - ../cells/b
+  - ../../kafka
+  - ../../staging/persistent/seaweedfs
+  - network.yml
+patches:
+  # One copy: while its node is away nobody can upload or open a picture that no cache has. Orders go on.
+  - target: { kind: StatefulSet, name: seaweedfs }
+    patch: |
+      - { op: replace, path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage, value: 200Gi }

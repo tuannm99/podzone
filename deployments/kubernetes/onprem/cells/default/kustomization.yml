@@ -1,0 +1,21 @@
+# The first cell. It also has the databases of podzone and tenant-manager.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../postgres
+labels:
+  # So that a service does not send anybody to the PgBouncer of another cell.
+  # Not on network policies: the pods of podzone belong to no cell.
+  - pairs: { cell: default }
+    includeSelectors: false
+    fields:
+      - { kind: Service, path: spec/selector, create: true }
+      - { kind: Deployment, path: spec/selector/matchLabels, create: true }
+      - { kind: Deployment, path: spec/template/metadata/labels, create: true }
+      - { kind: PodDisruptionBudget, path: spec/selector/matchLabels, create: true }
+patches:
+  # Where the archive goes, outside of this cluster.
+  - target: { kind: ObjectStore, name: pg }
+    patch: |
+      - { op: replace, path: /spec/configuration/destinationPath, value: 's3://CHANGE-ME/postgres-default' }
+      - { op: replace, path: /spec/configuration/endpointURL, value: https://CHANGE-ME }
