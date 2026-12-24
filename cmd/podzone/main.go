@@ -12,7 +12,8 @@
 //	S3_PUBLIC_ENDPOINT           the same storage as browsers reach it, if that is another address
 //	S3_REGION                    us-east-1 if it is not set
 //	KAFKA_BROKERS                gets changes of shops and has the views of products, such as kafka:9092. Without it
-//	                             everything else works. A process with JOBS_SLOTS=0 does not count the views
+//	                             everything else works
+//	COUNT_VIEWS                  false: this process does not count the views. One with JOBS_SLOTS=0 never does
 //	KAFKA_REPLICAS               copies of a new topic, 1 if it is not set
 //	CHECKOUT_TOKEN               lets the program checkout in, on CHECKOUT_PORT (4003). Without it no shop sells
 //
@@ -107,7 +108,7 @@ func main() {
 			(&showcase.Service{Records: state.Crud.Trusted(), Photos: designs, Sells: token != ""}).Mount(r, state)
 		},
 		Configure: func(state *web.State) error {
-			if brokers := os.Getenv("KAFKA_BROKERS"); brokers != "" && os.Getenv("JOBS_SLOTS") != "0" {
+			if brokers := os.Getenv("KAFKA_BROKERS"); brokers != "" && countsViews() {
 				reader := &views.Reader{Brokers: brokers, Databases: state.Router}
 				counted := make(chan struct{})
 				go func() {
@@ -150,6 +151,10 @@ func main() {
 		case <-late: // Kafka sorts its readers just now, and nobody can leave.
 		}
 	}
+}
+
+func countsViews() bool {
+	return os.Getenv("JOBS_SLOTS") != "0" && os.Getenv("COUNT_VIEWS") != "false"
 }
 
 // openCheckout answers the program checkout until ctx ends.

@@ -305,7 +305,9 @@ work sheet and for a photo in a file for another shop.
 ## Jobs
 
 They wait in `meta_queue_jobs` of the service database, see `pkg/jobs/queue` of metap. A process does `JOBS_SLOTS` of
-them at once. Docker dev runs the program twice: once for requests with 0, and once for jobs with 1.
+them at once, and only the kinds in `JOBS_KINDS` if that is set. Docker dev runs the program three times: `podzone` for
+requests, with 0 slots, `podzone-worker` for every kind of job, and `podzone-orders` only for `checkout.place`, so that paid
+orders do not wait behind images ([PZEP-0054](../../../09-pzep/PZEP-0054-worker-for-orders.md)).
 
 | Job | What it does |
 |---|---|

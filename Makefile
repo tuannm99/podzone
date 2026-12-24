@@ -105,7 +105,7 @@ k8s: edge-image
 	kubectl wait -n $(NAMESPACE) --for=condition=complete --timeout=30m job/podzone-setup
 	kubectl apply -k deployments/kubernetes/$(ENV) -l 'step notin (config, setup)'
 	kubectl rollout restart -n $(NAMESPACE) deployment tenant-manager podzone podzone-worker storefront podzone-edge
-	kubectl get -n $(NAMESPACE) deployment checkout --ignore-not-found -o name | xargs -r kubectl rollout restart -n $(NAMESPACE)
+	kubectl get -n $(NAMESPACE) deployment checkout podzone-orders --ignore-not-found -o name | xargs -r kubectl rollout restart -n $(NAMESPACE)
 
 portfw:
 	@trap 'kill 0' EXIT INT TERM; \

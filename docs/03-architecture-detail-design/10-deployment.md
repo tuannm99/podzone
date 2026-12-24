@@ -86,8 +86,8 @@ Each copy sees the same queue, and may see the same outboxes. So take `max` and 
 
 `base/` has `setup.yml`, a job for databases, migrations, also of each workspace, and the blank products, and one file for
 each service: `tenant-manager`, `podzone` (2), `podzone-worker`, `storefront` (2), `valkey`, `podzone-edge` (2). Staging adds
-`checkout` (2) from `components/checkout`, with a [mock for payments](../09-pzep/PZEP-0053-checkout.md): everybody can order
-there without money. `onprem` and `cloud` have no payments yet, so their shops only show products. See what comes
+`checkout` (2) and `podzone-orders` (2), which only places orders, from `components/checkout`, with a
+[mock for payments](../09-pzep/PZEP-0053-checkout.md): everybody can order there without money. `onprem` and `cloud` have no payments yet, so their shops only show products. See what comes
 out with `kubectl kustomize deployments/kubernetes/staging`.
 
 ```mermaid
@@ -105,6 +105,7 @@ flowchart LR
     P --> PB["PgBouncer (2)"] --> PG["Postgres: one database for each workspace"]
     T --> PG
     W["podzone-worker"] --> PB
+    O["podzone-orders, only staging"] --> PB
     P --> S3["SeaweedFS"]
     W --> S3
     B -->|"signed links"| S3

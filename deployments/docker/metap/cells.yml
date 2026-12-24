@@ -75,5 +75,8 @@ services:
   podzone-worker:
     environment: *podzone-cells
 
+  podzone-orders:
+    environment: *podzone-cells
+
 volumes:
   postgres_b_data:
