@@ -1,4 +1,5 @@
 import {
+  ApiErrorMessage,
   apiFetch,
   createRecord,
   updateRecord,
@@ -13,7 +14,6 @@ import {
   EmptyState,
   Input,
   SectionCard,
-  Spinner,
   Table,
   TableBody,
   TableCell,
@@ -24,6 +24,7 @@ import {
 } from "@metap/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { Loading } from "../Loading";
 import { readAmount } from "../csv";
 import { Results, useMany } from "../many";
 import { formatMoney, type Amount } from "../orders/money";
@@ -57,11 +58,12 @@ const typed = (value: string) => (value.trim() ? (readAmount(value) ?? undefined
 
 /** All variants of a product in one table: to add many, and to change their prices. */
 export function VariantTable({ product: id }: { product: string }) {
-  const { data: product } = useRecord<Product>("pod.products", id);
+  const { data: product, error } = useRecord<Product>("pod.products", id);
   const { data: variants } = useRecords<Variant>(VARIANTS, { productId: id }, MOST_VARIANTS);
   const mayAdd = useCanAccessEntity(VARIANTS, "create");
   const many = useMany();
-  if (!product || !variants) return <Spinner />;
+  if (error) return <ApiErrorMessage error={error} />;
+  if (!product || !variants) return <Loading />;
   return (
     <div className="flex flex-col gap-4">
       {mayAdd ? <AddVariants product={product} variants={variants} many={many} /> : null}

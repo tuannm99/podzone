@@ -17,6 +17,9 @@ data:
   PRODUCT_MIGRATIONS_DIR: /product-migrations
   # The pods of the cluster, so the edge and the ingress. The address of a caller comes from them.
   TRUSTED_PROXIES: 10.0.0.0/8
+  # Per address: 20 requests a second, and 600 at once. A page needs about 10, and an office shares an address.
+  RATE_LIMIT_PER_MS: '50'
+  RATE_LIMIT_BURST: '600'
   # Staging has no TLS. Remove this line with TLS: cookies are then for https only.
   COOKIE_SECURE: 'false'
   S3_ENDPOINT: http://seaweedfs.default.svc.cluster.local:8333

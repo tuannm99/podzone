@@ -1,6 +1,7 @@
 import { ApiErrorMessage, invokeAction } from "@metap/platform-ui";
-import { buttonVariants, Spinner } from "@metap/ui";
+import { buttonVariants } from "@metap/ui";
 import { useQuery } from "@tanstack/react-query";
+import { Loading } from "../Loading";
 import type { Text } from "../texts";
 import { useText } from "../useText";
 
@@ -41,7 +42,7 @@ export function DesignImages({ revision, color }: { revision: string; color?: st
       invokeAction<{ images: Image[] }>("pod.revisions", "images", { id: revision, input: {} }),
   });
   if (error) return <ApiErrorMessage error={error} />;
-  if (!data) return <Spinner />;
+  if (!data) return <Loading />;
 
   const same = (image: Image) => !color || image.color.toLowerCase() === color.toLowerCase();
   const photos = data.images.filter((image) => image.kind === "mockup" && same(image));

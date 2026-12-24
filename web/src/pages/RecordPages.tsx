@@ -7,9 +7,10 @@ import {
   useRecord,
   useRecords,
 } from "@metap/platform-ui";
-import { buttonVariants, Spinner } from "@metap/ui";
+import { buttonVariants, EmptyState } from "@metap/ui";
 import type { ComponentType } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
+import { Loading } from "../Loading";
 import { ProductDesign } from "../designs/ProductDesign";
 import { FulfillmentPage } from "../orders/FulfillmentPage";
 import { OrderPage } from "../orders/OrderPage";
@@ -90,10 +91,14 @@ export function NewRecordPage() {
   const product = useRecord("pod.products", productId);
   const isProduct = entity === "pod.products";
   const stores = useRecords("pod.stores", {}, 2, isProduct);
+  const text = useText();
+  const mayOrder = useCanAccessEntity("pod.orders", "create");
 
-  if (entity === "pod.orders") return <PlaceOrderPage />;
+  if (entity === "pod.orders") {
+    return mayOrder ? <PlaceOrderPage /> : <EmptyState title={text("nothingForYou")} />;
+  }
   if (entity in BY_ACTIONS) return <Navigate to={nav.toRecordList(entity)} replace />;
-  if (product.isLoading || stores.isLoading) return <Spinner />;
+  if (product.isLoading || stores.isLoading) return <Loading />;
 
   let defaults: Record<string, unknown> | undefined;
   if (product.data) defaults = { productId, storeId: product.data.data.storeId };

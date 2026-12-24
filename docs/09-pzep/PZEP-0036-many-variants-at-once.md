@@ -41,4 +41,4 @@ No change of the API.
 |---|---|---|
 | 1 | Only new pairs are made, each with a SKU of its own, 200 at most in a product | tests of `web/` |
 | 2 | Add 6 variants, change the price of all and of one, and put the product on sale | flow in Docker |
-| 3 | Somebody who cannot change variants sees no fields to type into | `useCanAccessEntity`, and the server refuses. Not tried in a browser |
+| 3 | Somebody who cannot change variants sees no fields to type into | each role in a browser |

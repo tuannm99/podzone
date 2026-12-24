@@ -19,10 +19,10 @@ import {
   DialogTitle,
   PageHeader,
   SectionCard,
-  Spinner,
 } from "@metap/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { Loading } from "../Loading";
 import { useText } from "../useText";
 import { countryName } from "./draft";
 import { BackLink, Facts, Lines, PartnerOptions, Value, type PartnerOption } from "./parts";
@@ -78,7 +78,7 @@ export function FulfillmentPage({ id }: { id: string }) {
   const [open, setOpen] = useState<Form | "reroute" | null>(null);
   const { data: record, error } = useRecord<Data>(WORK, id);
   if (error) return <ApiErrorMessage error={error} />;
-  if (!record) return <Spinner />;
+  if (!record) return <Loading />;
 
   const data = record.data;
   const mayWork = record.capabilities.canUpdate;
@@ -263,7 +263,7 @@ function Reroute({ id, onClose }: { id: string; onClose: () => void }) {
         </DialogHeader>
         <div className="mt-2">
           {error ? <ApiErrorMessage error={error} /> : null}
-          {!data && !error ? <Spinner /> : null}
+          {!data && !error ? <Loading /> : null}
           {data ? (
             <PartnerOptions
               options={data.options}
