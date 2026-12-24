@@ -277,6 +277,8 @@ const en = {
   inProduction: "In production",
   nothingWaits: "Nothing waits for you.",
   nothingLate: "Nothing is late.",
+  partnersToAsk: "Partners with late work or open issues",
+  openIssues: "Open issues",
   ordersPerDay: "Orders per day, last 30 days",
   income: "Income, last 30 days",
   incomeHint:
@@ -656,6 +658,8 @@ const vi: typeof en = {
   inProduction: "Đang sản xuất",
   nothingWaits: "Không có việc nào đang chờ bạn.",
   nothingLate: "Không có việc nào trễ hạn.",
+  partnersToAsk: "Đối tác đang trễ hạn hoặc có sự cố",
+  openIssues: "Sự cố chưa xong",
   ordersPerDay: "Đơn mỗi ngày, 30 ngày qua",
   income: "Doanh thu 30 ngày qua",
   incomeHint: "Đã trừ tiền trả lại người mua. Lãi chưa gồm những đơn còn chi phí chưa biết.",
