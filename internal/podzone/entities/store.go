@@ -24,6 +24,9 @@ const (
 	StoreInactive = "inactive"
 )
 
+// StoreAddress is where everybody can see the products of the store. The page is closed without one.
+const StoreAddress = "shopAddress"
+
 // StoreEntity is one shop of a workspace.
 func StoreEntity() metadata.EntityDefinition {
 	name := metadata.NewField("name", "Name", metadata.KindString).Require().Uniq().Sort().Search()
@@ -38,6 +41,7 @@ func StoreEntity() metadata.EntityDefinition {
 		Fields: []metadata.EntityField{
 			name,
 			description,
+			short(StoreAddress, "Address of the public page", 60).Uniq(),
 			metadata.EnumField("status", "Status", StoreDraft, StoreActive, StoreInactive).Index(),
 		},
 		ListViews: []metadata.EntityListView{{

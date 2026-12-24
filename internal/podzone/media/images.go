@@ -13,10 +13,14 @@ import (
 
 	"github.com/tuannm99/podzone/internal/podzone/domain/design"
 	"github.com/tuannm99/podzone/internal/podzone/entities"
+	"github.com/tuannm99/podzone/internal/podzone/media/picture"
 	"github.com/tuannm99/podzone/internal/podzone/media/render"
 	"github.com/tuannm99/podzone/internal/podzone/media/templates"
 	"github.com/tuannm99/podzone/internal/podzone/records"
 )
+
+// smallSize is enough for a list on a sharp screen.
+const smallSize = 600
 
 // makeImage is the job of one image. An equal one of the store is used again.
 func (s *Service) makeImage(ctx context.Context, rc *permission.RequestContext, id uuid.UUID) error {
@@ -25,7 +29,7 @@ func (s *Service) makeImage(ctx context.Context, rc *permission.RequestContext, 
 		return err
 	}
 	tenant := uuid.MustParse(rc.TenantID)
-	if made, err := s.finish(ctx, rc, id, nil); made || err != nil {
+	if made, err := s.finish(ctx, rc, id, nil, nil); made || err != nil {
 		return err
 	}
 	revision, err := records.One[revisionData](ctx, s.Records, rc, entities.Revisions, record.Data.RevisionID)
@@ -43,23 +47,23 @@ func (s *Service) makeImage(ctx context.Context, rc *permission.RequestContext, 
 	work := drawing{
 		files: s.Files, tenant: tenant, template: template, placements: revision.Data.Placements, pictures: used,
 	}
-	var encoded []byte
+	var encoded, small []byte
 	if record.Data.Kind == design.KindPrint {
 		encoded, err = work.print(ctx, record.Data.Side)
 	} else {
-		encoded, err = work.mockup(ctx, record.Data.View, record.Data.Color)
+		encoded, small, err = work.mockup(ctx, record.Data.View, record.Data.Color)
 	}
 	if err != nil {
 		return err
 	}
-	_, err = s.finish(ctx, rc, id, encoded)
+	_, err = s.finish(ctx, rc, id, encoded, small)
 	return err
 }
 
 // finish marks the image as done when its file is there. It stores the file first if it is given. The lock
 // keeps the clean-up from deleting a file that the image is about to use.
 func (s *Service) finish(
-	ctx context.Context, rc *permission.RequestContext, id uuid.UUID, file []byte,
+	ctx context.Context, rc *permission.RequestContext, id uuid.UUID, file, small []byte,
 ) (bool, error) {
 	record, err := records.One[imageData](ctx, s.Records, rc, entities.Images, id)
 	if err != nil {
@@ -72,6 +76,12 @@ func (s *Service) finish(
 			contentType := jpegType
 			if record.Data.Kind == design.KindPrint {
 				contentType = pngType
+			}
+			// The small one goes first: who finds the large one can count on both.
+			if small != nil {
+				if err := s.Files.Put(ctx, tenant, record.Data.smallKey(), small, jpegType); err != nil {
+					return err
+				}
 			}
 			if err := s.Files.Put(ctx, tenant, key, file, contentType); err != nil {
 				return err
@@ -132,11 +142,12 @@ func (d *drawing) print(ctx context.Context, sideName string) ([]byte, error) {
 	return render.EncodePrintFile(render.Print(art, placement, side))
 }
 
-func (d *drawing) mockup(ctx context.Context, viewName, colorName string) ([]byte, error) {
+// mockup returns the photo, and a small one for lists.
+func (d *drawing) mockup(ctx context.Context, viewName, colorName string) (photo, small []byte, err error) {
 	color, known := d.template.Color(colorName)
 	view, found := d.template.View(viewName)
 	if !known || !found {
-		return nil, fmt.Errorf("template has no color %q or no view %q", colorName, viewName)
+		return nil, nil, fmt.Errorf("template has no color %q or no view %q", colorName, viewName)
 	}
 	var input render.Input
 	baseKey := view.Bases[color.Name]
@@ -144,16 +155,15 @@ func (d *drawing) mockup(ctx context.Context, viewName, colorName string) ([]byt
 		baseKey = view.Base
 		tint, err := render.ParseHex(color.Hex)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		input.Tint = &tint
 	}
 	for key, target := range map[string]*image.Image{
 		baseKey: &input.Base, view.Mask: &input.Mask, view.Shading: &input.Shading,
 	} {
-		var err error
 		if *target, err = d.layer(ctx, key); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	for _, surface := range view.Surfaces {
@@ -163,27 +173,30 @@ func (d *drawing) mockup(ctx context.Context, viewName, colorName string) ([]byt
 		}
 		side, known := d.template.Side(surface.Side)
 		if !known {
-			return nil, fmt.Errorf("template has no side %q", surface.Side)
+			return nil, nil, fmt.Errorf("template has no side %q", surface.Side)
 		}
 		print := render.PrintInput{Side: side, Surface: surface, Placement: placement}
-		var err error
 		if print.Mask, err = d.layer(ctx, surface.Mask); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if print.Displacement, err = d.layer(ctx, surface.Displacement); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		small := render.PreviewIsEnough(placement, side, surface, d.pictures[placement.PictureID])
-		if print.Picture, err = d.picture(ctx, placement.PictureID, small); err != nil {
-			return nil, err
+		preview := render.PreviewIsEnough(placement, side, surface, d.pictures[placement.PictureID])
+		if print.Picture, err = d.picture(ctx, placement.PictureID, preview); err != nil {
+			return nil, nil, err
 		}
 		input.Prints = append(input.Prints, print)
 	}
 	result, err := render.Mockup(input)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return render.EncodeJPEG(result)
+	if photo, err = render.EncodeJPEG(result); err != nil {
+		return nil, nil, err
+	}
+	small, err = render.EncodeJPEG(picture.Shrink(result, smallSize))
+	return photo, small, err
 }
 
 func (d *drawing) layer(ctx context.Context, key string) (image.Image, error) {

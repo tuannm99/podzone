@@ -47,7 +47,7 @@ func Check(data []byte) (image.Point, Preview, error) {
 	if err != nil {
 		return image.Point{}, Preview{}, errDamaged
 	}
-	small := shrink(decoded)
+	small := Shrink(decoded, previewSize)
 	var encoded bytes.Buffer
 	encoder := png.Encoder{CompressionLevel: png.BestSpeed}
 	if err := encoder.Encode(&encoded, small); err != nil {
@@ -56,7 +56,8 @@ func Check(data []byte) (image.Point, Preview, error) {
 	return header, Preview{PNG: encoded.Bytes(), Size: small.Rect.Size()}, nil
 }
 
-func shrink(source image.Image) *image.RGBA {
+// Shrink copies an image so that no side is longer than longest. It never makes one larger.
+func Shrink(source image.Image, longest int) *image.RGBA {
 	bounds := source.Bounds()
 	switch source.(type) {
 	case *image.RGBA, *image.NRGBA:
@@ -66,7 +67,7 @@ func shrink(source image.Image) *image.RGBA {
 		draw.Draw(converted, converted.Rect, source, bounds.Min, draw.Src)
 		source, bounds = converted, converted.Rect
 	}
-	scale := min(1, previewSize/float64(max(bounds.Dx(), bounds.Dy())))
+	scale := min(1, float64(longest)/float64(max(bounds.Dx(), bounds.Dy())))
 	out := image.NewRGBA(image.Rect(
 		0, 0,
 		max(1, int(math.Round(float64(bounds.Dx())*scale))),

@@ -30,6 +30,7 @@ import { SignUpPage } from "./pages/SignUpPage";
 import { VerifySignUpPage } from "./pages/VerifySignUpPage";
 import { ImportProductsPage } from "./products/ImportProductsPage";
 import { ReportsPage } from "./reports/ReportsPage";
+import { ShopPage, ShopProductPage } from "./shop/ShopPages";
 import { Shell } from "./Shell";
 import { useText } from "./useText";
 
@@ -93,6 +94,8 @@ function WorkspacePages() {
   };
   return (
     <Routes>
+      <Route path="/shop/:shop" element={<ShopPage />} />
+      <Route path="/shop/:shop/:product" element={<ShopProductPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />

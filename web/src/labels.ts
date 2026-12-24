@@ -113,7 +113,12 @@ const buyer = { customerName: "Người mua", country: "Quốc gia" };
 const vi: Record<string, EntityLabelOverrides> = {
   "pod.stores": {
     entity: "Store",
-    fields: { name: "Tên", description: "Mô tả", status: "Trạng thái" },
+    fields: {
+      name: "Tên",
+      description: "Mô tả",
+      shopAddress: "Địa chỉ trang công khai",
+      status: "Trạng thái",
+    },
     transitions: { activate: "Kích hoạt", deactivate: "Ngừng", reactivate: "Kích hoạt lại" },
   },
   "pod.partners": {

@@ -21,4 +21,5 @@ These worked in the old services and are not in the new one:
 
 ## Next
 
-The storefront, payments, and connections to marketplaces, shipping companies and print partners. None has a PZEP yet.
+Orders and payments of buyers on the public page of a store, and connections to marketplaces, shipping companies and print
+partners. None has a PZEP yet.

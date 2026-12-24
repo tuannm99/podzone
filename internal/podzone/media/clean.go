@@ -110,6 +110,11 @@ func (s *Service) removeImage(
 		if err != nil || len(same) > 0 {
 			return err
 		}
+		if key := image.Data.smallKey(); key != "" {
+			if err := s.Files.Delete(ctx, tenant, key); err != nil {
+				return err
+			}
+		}
 		return s.Files.Delete(ctx, tenant, image.Data.key())
 	})
 	return removed, err

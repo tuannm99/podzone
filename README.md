@@ -16,9 +16,9 @@ workspace a database of its own.
   all in the browser.
 - **Mockups**: our own product photos in several views and colors, and print files at 300 DPI.
 - **Trial**: anyone can try the editor for 30 minutes without an account.
+- **Public page**: an active store with an address shows its products, photos and prices to everybody.
 
-Not built yet: the storefront for buyers, payments, and connections to marketplaces, shipping companies or print
-partners.
+Not built yet: orders and payments of buyers, and connections to marketplaces, shipping companies or print partners.
 
 ## Quick start
 

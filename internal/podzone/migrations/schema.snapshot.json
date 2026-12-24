@@ -2620,6 +2620,14 @@
             "Backfilled": true
           }
         },
+        "shopAddress": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
         "status": {
           "SQLType": "varchar(80)",
           "Nullable": true,
@@ -2663,6 +2671,13 @@
         },
         "uniq_pod_stores_name": {
           "Expression": "\"name\"",
+          "Unique": true,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": "deleted = false"
+        },
+        "uniq_pod_stores_shopAddress": {
+          "Expression": "\"shopAddress\"",
           "Unique": true,
           "Using": "",
           "Valid": true,

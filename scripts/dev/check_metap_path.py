@@ -378,6 +378,20 @@ status, got = call("GET", "/api/pod.order_lines?orderId=" + got["data"]["id"], t
 printed = got["data"][0]["data"].get("revisionId") if status == 200 else got
 check("the order prints the design", printed == revision.rsplit("/", 1)[1], printed)
 
+shop = "/public/shops/shirts"
+guest = {"host": host_a}
+check("the store shows nothing to a guest", call("GET", shop, **guest)[0] == 404)
+version = call("GET", store_path, token=token_a)[1]["data"]["version"]
+status, got = call("PATCH", store_path, {"version": version, "data": {"shopAddress": "Shirts"}}, token_a)
+need("give it an address", status == 200, (status, got))
+status, got = call("GET", shop, **guest)
+need("a guest sees it", status == 200, (status, got))
+shown = [one["id"] for one in got["data"]["products"]]
+check("with the shirt and a photo", shirt["id"] in shown and any(one["photo"] for one in got["data"]["products"]), got)
+status, got = call("GET", shop + "/products/" + shirt["id"], **guest)
+check("a product has no cost and no SKU", status == 200 and set(got["data"]["variants"][0]) == {"color", "size", "price"}, got)
+check("the other workspace has no such shop", call("GET", shop, token=token_b)[0] == 404)
+
 check("sign out", call("POST", "/auth/logout", token=token_a)[0] == 204)
 check("the token no longer works", call("GET", STORES, token=token_a)[0] == 401)
 
