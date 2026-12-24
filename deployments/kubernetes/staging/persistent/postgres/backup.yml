@@ -1,0 +1,97 @@
+# A copy of every database each night, 14 of them. How to restore one: docs/03-architecture-detail-design/10-deployment.md.
+# With local-path the copies are on the disk of the cluster. Take them somewhere else too.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-backup
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-backup
+data:
+  backup.sh: |
+    # A folder has its name only when all of it is there, and old ones go only after that.
+    set -eu
+    umask 077
+    keep=${KEEP:-14}
+    cd /backup
+    rm -rf ./*.part
+    now=$(date -u +%Y-%m-%dT%H%M%S)
+    mkdir "$now.part"
+    pg_dumpall --globals-only -f "$now.part/globals.sql"
+    psql -d postgres -AtX -v ON_ERROR_STOP=1 -o "$now.part/databases" \
+      -c 'SELECT datname FROM pg_database WHERE datallowconn AND NOT datistemplate ORDER BY datname'
+    while read -r name; do
+      pg_dump -Fc -d "$name" -f "$now.part/$name.dump"
+    done < "$now.part/databases"
+    mv "$now.part" "$now"
+    ls -d 2*T* | sort | head -n "-$keep" | while read -r old; do rm -rf "./$old"; done
+    echo "$now: $(wc -l < "$now/databases") databases, $(du -sh "$now" | cut -f1)"
+
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+spec:
+  # 02:17 in Vietnam.
+  schedule: '17 19 * * *'
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 7200
+      template:
+        metadata:
+          labels:
+            app: postgres-backup
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: backup
+              # The same version as the server: an older pg_dump refuses a newer one.
+              image: postgres:15
+              command: ['sh', '/scripts/backup.sh']
+              env:
+                - name: PGHOST
+                  value: postgres
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres-credentials
+                      key: POSTGRES_USER
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres-credentials
+                      key: POSTGRES_PASSWORD
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                - name: scripts
+                  mountPath: /scripts
+              resources:
+                requests:
+                  cpu: '50m'
+                  memory: '64Mi'
+                limits:
+                  cpu: '500m'
+                  memory: '256Mi'
+          volumes:
+            - name: backup
+              persistentVolumeClaim:
+                claimName: postgres-backup
+            - name: scripts
+              configMap:
+                name: postgres-backup

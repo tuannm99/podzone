@@ -15,7 +15,7 @@ Ports, databases and keys are for this computer only.
 
 | Path | Content |
 |---|---|
-| `persistent/` | Postgres and SeaweedFS |
+| `persistent/` | Postgres with a copy each night, and SeaweedFS |
 | `metap/` | our services |
 | `secrets.example.env` | every key of the secret `global-secrets` |
 | `cert.yml`, `devops/` | an issuer for certificates, and SonarQube |
@@ -50,6 +50,7 @@ First time: set `SMTP_*` in `config.yml`, as a sign-up needs a mail. Then:
 ```bash
 kubectl create secret generic global-secrets --from-env-file=<your copy of secrets.example.env>
 kubectl apply -f deployments/kubernetes/staging/persistent/postgres/single.yml
+kubectl apply -f deployments/kubernetes/staging/persistent/postgres/backup.yml
 kubectl apply -f deployments/kubernetes/staging/persistent/seaweedfs/single.yml
 # The keys that sign the sessions.
 docker build -t podzone-metap -f deployments/docker/metap/Dockerfile .
@@ -63,9 +64,36 @@ make k8s ENV=staging
 
 Then remove `tmp/keys`. For a new version run only the last line.
 
+### Copies of the databases
+
+`persistent/postgres/backup.yml` dumps every database at 19:17 UTC and keeps the last 14 copies. They hold the data of all
+workspaces, so guard them like the databases. Make one now, and look at what it says:
+
+```bash
+kubectl create job --from=cronjob/postgres-backup postgres-backup-now
+kubectl logs -f job/postgres-backup-now
+```
+
+To restore one database, start a pod with `postgres:15` that has the claim `postgres-backup` at `/backup` and the
+variables of the job. This replaces the database with the copy, and everything after the copy is lost. The other
+workspaces go on, and the services connect again by themselves:
+
+```bash
+dropdb --force <database> && pg_restore --create --exit-on-error -d postgres /backup/<copy>/<database>.dump
+```
+
+`podzone` and `tenant_manager` are the databases of the services, and each `tenant_...` is a workspace. On an empty server
+run `globals.sql` first.
+
+Not covered yet:
+
+- The copies are on the disk of the cluster. Take them somewhere else for the day that this disk breaks.
+- SeaweedFS has no copy. Uploaded pictures cannot be made again. Mockups and print files can.
+
 **Status on 2026-12-24: not applied to a cluster.** The job and the services were run with Docker, with the commands,
 users and variables of these files, on an empty Postgres 15. Sign-up, the design editor, images, an order and a trial
-worked in a browser.
+worked in a browser. The script of the copies ran against Postgres 15 and 16, and a workspace was restored from one
+while the services ran.
 
 - It needs DNS for every name under `podzone.tuannm.uk`. `/etc/hosts` cannot do that.
 - With TLS: a wildcard certificate, which needs a DNS challenge, `https` in `PUBLIC_APP_URL` and `S3_PUBLIC_ENDPOINT`, and
