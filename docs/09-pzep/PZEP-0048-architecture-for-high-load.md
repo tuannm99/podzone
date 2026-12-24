@@ -2,7 +2,8 @@
 
 ## Status
 
-Review. Written 2026-12-24. Nothing here is built, except the two pull requests under [metap and waap](#metap-and-waap).
+Approved on 2026-12-24, with all four proposals under [Choices](#choices-for-the-owner). Step 1 is done: see
+[Connections to Postgres](../03-architecture-detail-design/10-deployment.md#connections-to-postgres). Steps 2 to 8 are open.
 
 ## Summary
 
@@ -40,13 +41,26 @@ SQL and the check of the token. More pods help until Postgres is full.
 | One pod, 32 callers, Postgres limited to 512 MB | Result |
 |---|---|
 | Straight to Postgres | The kernel killed Postgres. 276 of 885 requests failed, for every workspace |
-| Through PgBouncer | No failure |
+| Through PgBouncer | No failure in 10 seconds. Step 1 showed that this does not last, see below |
+
+**What step 1 added.** With three pods and 48 connections, 512 MB were not enough either: Postgres was killed in the fifth run,
+as a connection grows to about 7 MB while it lives. So PgBouncer alone does not save Postgres. A limit for all connections
+together does, with memory that fits: 150 MB, and 7 MB for each. Three pods and 96 callers, Postgres with 1 CPU and 1 GB:
+
+| Connections for each workspace | For all | Used | Orders/s in two runs |
+|---|---|---|---|
+| 3 | 40 | 40 | 79 and 76. Workspaces take connections from each other |
+| 3 | 60 | 48 | 114 and 158 |
+| 2 | 40 | 32 | 132 and 179 |
+| 2 | 60 | 32 | 152 and 183 |
+
+So two for each workspace are enough here.
 
 Other facts:
 
 | Fact | Value | Meaning |
 |---|---|---|
-| A workspace without data | 19 MB and about 790 files | The disk of staging, 2 GB, is full at about 100 workspaces |
+| A workspace without data | 19 MB and about 790 files | A disk of 2 GB, as staging had, is full at about 100 workspaces |
 | Statements while nobody works | 149 transactions/s for 2 pods and 16 open workspaces, so about 5 for each pod and workspace | 10 pods and 500 open workspaces would do over 20,000/s for nothing |
 | The database of `tenant-manager` cannot be reached | All fine for up to 30 s, then **every** request of every workspace gets 503 | The smallest database is the one that stops everything |
 | `GET /health` over HTTP and JSON | 0.2 ms | The protocol is not what makes a request slow. SQL is |
@@ -95,9 +109,9 @@ A service is added when its load or its failures differ from the others, not for
 **A database for each workspace stays.** It gives strong separation, a restore of one customer, and no filter that
 somebody can forget. The price is connections, files and migrations, so:
 
-1. **PgBouncer in transaction mode** in front of every Postgres. A workspace gets at most 6 connections in total, however
+1. **PgBouncer in transaction mode** in front of every Postgres. A workspace gets at most 4 connections in total, however
    many pods there are, so one busy workspace cannot take all of them. Reading, listing and placing orders ran
-   through it without a change. Signing up and the worker were not tried with it yet. Migrations, `CREATE DATABASE` and
+   through it without a change. The worker and all checks of `make dev-check` did too. Migrations, `CREATE DATABASE` and
    backups go straight to Postgres, as a migration holds a lock for its session.
 2. **Cells.** A cell is one Postgres with its replica and its PgBouncer. The list of workspaces says in which cell each
    one is. The pods stay shared, as a pod can open any cell. A cell is full at 1,000 workspaces or 100 at work, a first
@@ -191,7 +205,7 @@ themselves over a headless service, or a new pod gets no traffic.
 
 Missing today, in [the manifests](../03-architecture-detail-design/10-deployment.md):
 
-- Postgres is one pod with 1 GB of memory and a disk of 2 GB, and its copies are from the last night. A crash loses up to
+- Postgres is one pod, and its copies are from the last night. A crash loses up to
   a day. It needs a replica and continuous archiving of its log.
 - `/health` always says ok. Kubernetes needs a second answer, "ready", that fails while a pod starts or stops.
 - No autoscaling, no spreading over nodes, no network policies, no TLS.
@@ -260,7 +274,7 @@ Each ends with a load test that is compared with the one before.
 
 | # | Step | Done when |
 |---|---|---|
-| 1 | PgBouncer in Docker and staging. Limits and disk of Postgres | the test that killed Postgres passes with three pods |
+| 1 | PgBouncer in Docker and staging. Limits and disk of Postgres | **Done.** The test that killed Postgres passes with three pods |
 | 2 | The load test in the repository, `make load`, and metrics of pools, queue and outbox | one command gives the table above |
 | 3 | The additions to metap without Kafka | the list of workspaces can be away for 10 minutes. An idle workspace costs nearly nothing |
 | 4 | Storefront: published shops in Valkey, public photos, CDN headers | 20 times the reads of today on the same machine, and none reaches Postgres |
@@ -282,6 +296,8 @@ Steps 1 to 3 help whatever comes later. Steps 4 to 8 can change order.
 | A service mesh now | One more system to run, for few calls between services. Look again after step 8 |
 
 ## Choices for the owner
+
+All approved as proposed, on 2026-12-24.
 
 1. The numbers under [Target](#target).
 2. Storefront and checkout as programs of their own, apart from metap. Proposed: yes.

@@ -40,7 +40,7 @@ spec:
       containers:
         - name: postgres
           image: postgres:15
-          # Each workspace has a database, and each service keeps a pool for it while somebody works.
+          # Most connections come from PgBouncer, which has a limit: pgbouncer.yml.
           args: ['postgres', '-c', 'max_connections=300', '-c', 'jit=off']
           ports:
             - containerPort: 5432
@@ -63,11 +63,11 @@ spec:
           resources:
             requests:
               cpu: '250m'
-              memory: '256Mi'
-            limits:
-              cpu: '1'
-              # An open workspace needs about 20 MB: docs/03-architecture-detail-design/10-deployment.md.
               memory: '1Gi'
+            limits:
+              cpu: '2'
+              # 150 MB, and 7 MB for each connection: docs/03-architecture-detail-design/10-deployment.md.
+              memory: '2Gi'
           readinessProbe:
             exec:
               command: ['pg_isready', '-U', 'postgres']
@@ -87,7 +87,8 @@ spec:
         storageClassName: local-path
         resources:
           requests:
-            storage: 2Gi
+            # A workspace without data takes 19 MB.
+            storage: 20Gi
 
 ---
 apiVersion: v1
