@@ -58,6 +58,11 @@ const en = {
   problemOption: "Variants here differ by color and size only, and not by {{what}}",
   problemElsewhere: "Several products here match it by SKU or name",
   problemCurrency: "The product here has prices in {{what}}",
+  views: "Views in the shop",
+  viewsHint: "Once for each visit of a buyer. A new view needs a few seconds to show here.",
+  viewsToday: "Today",
+  viewsWeek: "7 days",
+  viewsMonth: "30 days",
   expectedMargins: "What one piece earns",
   expectedMarginsHint:
     "The saved price, less what the best partner takes to make one piece and send it alone. What the buyer pays for shipping comes on top.",
@@ -441,6 +446,11 @@ const vi: typeof en = {
   problemOption: "Biến thể ở đây chỉ khác nhau về màu và size, không có {{what}}",
   problemElsewhere: "Có nhiều sản phẩm ở đây trùng SKU hoặc tên",
   problemCurrency: "Sản phẩm ở đây đang tính giá bằng {{what}}",
+  views: "Lượt xem trên shop",
+  viewsHint: "Mỗi lần khách ghé tính một lượt. Lượt mới cần vài giây để hiện ở đây.",
+  viewsToday: "Hôm nay",
+  viewsWeek: "7 ngày",
+  viewsMonth: "30 ngày",
   expectedMargins: "Lãi trên một chiếc",
   expectedMarginsHint:
     "Giá bán đã lưu trừ đi chi phí của đối tác tốt nhất để làm và gửi riêng một chiếc. Phí giao hàng khách trả được cộng thêm ngoài số này.",

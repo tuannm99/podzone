@@ -5,6 +5,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/podzone cmd/podzone
 COPY internal/podzone internal/podzone
+COPY internal/stream internal/stream
 RUN CGO_ENABLED=0 go build -o /out/ ./cmd/podzone \
 	github.com/metap-org/tenant-manager/cmd/tenant-manager \
 	github.com/metap-org/metap/cmd/dev-tools

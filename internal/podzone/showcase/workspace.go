@@ -11,6 +11,8 @@ import (
 	"github.com/metap-org/metap/pkg/tenancy"
 	"github.com/metap-org/metap/pkg/tenancy/tenantctx"
 	"github.com/metap-org/metap/pkg/web"
+
+	"github.com/tuannm99/podzone/internal/stream"
 )
 
 // workspaceAt answers whether the address of the request is one of a workspace. The web app asks that when a page
@@ -36,11 +38,11 @@ func workspaceAt(addresses tenancy.WorkspaceLifecycle) http.HandlerFunc {
 // storefront would forget the page then, and a buyer the shop.
 func found(addresses tenancy.WorkspaceLifecycle, page http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if tenantctx.From(r.Context()) == uuid.Nil {
-			if _, err := lookUp(addresses, r); err != nil {
-				web.Respond(w, 0, nil, err)
-				return
-			}
+		if workspace := tenantctx.From(r.Context()); workspace != uuid.Nil {
+			w.Header().Set(stream.WorkspaceHeader, workspace.String())
+		} else if _, err := lookUp(addresses, r); err != nil {
+			web.Respond(w, 0, nil, err)
+			return
 		}
 		page(w, r)
 	}

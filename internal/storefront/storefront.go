@@ -21,7 +21,10 @@ import (
 
 	"github.com/metap-org/metap/pkg/kit/errcode"
 	"github.com/metap-org/metap/pkg/kit/httpx"
+	"github.com/twmb/franz-go/pkg/kgo"
 	"golang.org/x/sync/singleflight"
+
+	"github.com/tuannm99/podzone/internal/stream"
 )
 
 const (
@@ -55,10 +58,14 @@ type Service struct {
 	memory  *memory
 	shared  *Valkey
 	asking  singleflight.Group
+	changed changes
+	// views takes the views of products. Without it nobody counts them.
+	views *kgo.Client
 	// Stopping makes /ready say no.
 	Stopping atomic.Bool
 
 	fromMemory, fromShared, fromPodzone, old, failed atomic.Int64
+	viewsTaken, viewsLost                            atomic.Int64
 }
 
 // New asks podzone at the address. It uses up to memoryBytes for answers. shared may be nil.
@@ -103,6 +110,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET /public/shops/{shop}/products/{id}", func(w http.ResponseWriter, r *http.Request) {
 		s.serve(w, r, nil, kind{shared: true})
 	})
+	mux.HandleFunc("POST /public/shops/{shop}/products/{id}/views", s.serveView)
 	mux.HandleFunc("GET /public/photos/{store}/{name}", func(w http.ResponseWriter, r *http.Request) {
 		s.serve(w, r, nil, kind{forever: true})
 	})
@@ -225,6 +233,8 @@ func (s *Service) find(ctx context.Context, q question) (answer, error) {
 	}
 	age := time.Since(have.At)
 	switch {
+	case ok && !q.forever && s.changed.after(have.Workspace, have.At):
+		return s.ask(ctx, q, have)
 	case ok && age < fresh:
 		s.fromShared.Add(1)
 		have.next = time.Now().Add(min(look, fresh-age))
@@ -300,8 +310,10 @@ func (s *Service) podzoneSays(ctx context.Context, q question) (answer, error) {
 		(response.StatusCode >= http.StatusMultipleChoices && response.StatusCode < http.StatusBadRequest) {
 		return answer{}, fmt.Errorf("podzone answered %d", response.StatusCode)
 	}
-	return newAnswer(
-		response.StatusCode, cmp.Or(response.Header.Get("Content-Type"), "application/octet-stream"), body, at), nil
+	out := newAnswer(
+		response.StatusCode, cmp.Or(response.Header.Get("Content-Type"), "application/octet-stream"), body, at)
+	out.Workspace, out.Store = response.Header.Get(stream.WorkspaceHeader), response.Header.Get(stream.StoreHeader)
+	return out, nil
 }
 
 func newAnswer(status int, contentType string, body []byte, at time.Time) answer {
@@ -338,6 +350,10 @@ func matches(ifNoneMatch, tag string) bool {
 
 func (s *Service) serveMetrics(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
+	fmt.Fprintln(w, "# HELP storefront_views_total Views of products that Kafka has, and that it did not take.")
+	fmt.Fprintln(w, "# TYPE storefront_views_total counter")
+	fmt.Fprintf(w, "storefront_views_total{outcome=\"kept\"} %d\n", s.viewsTaken.Load())
+	fmt.Fprintf(w, "storefront_views_total{outcome=\"lost\"} %d\n", s.viewsLost.Load())
 	fmt.Fprintln(w, "# HELP storefront_answers_total Answers by where they came from. Those of old pages went out late.")
 	fmt.Fprintln(w, "# TYPE storefront_answers_total counter")
 	for _, one := range []struct {

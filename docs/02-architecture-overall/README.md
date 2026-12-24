@@ -21,6 +21,10 @@ flowchart LR
     E -->|"shops and their photos"| SF["storefront"]
     SF --> V[("Valkey")]
     SF --> P["podzone: requests"]
+    P -->|"changes of shops"| K[("Kafka")]
+    K --> SF
+    SF -->|"views"| K
+    K --> W
     E -->|"everything else"| P
     B -->|"signed links to files"| S3["S3 storage"]
     P --> S3
@@ -41,7 +45,8 @@ flowchart LR
 | `podzone` | Everything else, see its [design](../03-architecture-detail-design/services/podzone/README.md). It runs twice from one image: for requests, and for jobs such as rendering |
 
 All data is in one PostgreSQL server with several databases, and files are in S3-compatible storage. Valkey only has copies
-of public pages. There is no message broker.
+of public pages. Kafka has events with ids and times for a week, see [PZEP-0050](../09-pzep/PZEP-0050-events-through-kafka.md).
+Everything besides views works without it.
 
 ## Who owns which data
 

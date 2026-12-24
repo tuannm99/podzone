@@ -10,6 +10,9 @@
 //	                             has an identity
 //	S3_PUBLIC_ENDPOINT           the same storage as browsers reach it, if that is another address
 //	S3_REGION                    us-east-1 if it is not set
+//	KAFKA_BROKERS                gets changes of shops and has the views of products, such as kafka:9092. Without it
+//	                             everything else works. A process with JOBS_SLOTS=0 does not count the views
+//	KAFKA_REPLICAS               copies of a new topic, 1 if it is not set
 //
 // Commands, besides `podzone migrate`:
 //
@@ -22,6 +25,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strconv"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -30,6 +34,7 @@ import (
 	"github.com/metap-org/metap/pkg/config"
 	"github.com/metap-org/metap/pkg/jobs/queue"
 	"github.com/metap-org/metap/pkg/kit/env"
+	"github.com/metap-org/metap/pkg/messaging/outbox"
 	"github.com/metap-org/metap/pkg/secrets"
 	"github.com/metap-org/metap/pkg/storage/s3store"
 	"github.com/metap-org/metap/pkg/tenancy"
@@ -39,6 +44,7 @@ import (
 	"github.com/metap-org/tenant-manager/registry"
 
 	_ "github.com/tuannm99/podzone/internal/podzone/entities"
+	"github.com/tuannm99/podzone/internal/podzone/events"
 	"github.com/tuannm99/podzone/internal/podzone/guard"
 	"github.com/tuannm99/podzone/internal/podzone/media"
 	"github.com/tuannm99/podzone/internal/podzone/media/templates"
@@ -46,6 +52,7 @@ import (
 	"github.com/tuannm99/podzone/internal/podzone/ordering"
 	_ "github.com/tuannm99/podzone/internal/podzone/roles"
 	"github.com/tuannm99/podzone/internal/podzone/showcase"
+	"github.com/tuannm99/podzone/internal/podzone/views"
 )
 
 func main() {
@@ -71,6 +78,9 @@ func main() {
 			if err := ordering.Register(registry, deps, state.Router, designs); err != nil {
 				return err
 			}
+			if err := (&views.Service{Databases: state.Router}).Register(registry, deps); err != nil {
+				return err
+			}
 			return designs.Register(registry, deps)
 		},
 		Jobs: func(*web.State) (map[string]queue.Handler, error) { return designs.Jobs(), nil },
@@ -79,6 +89,10 @@ func main() {
 			(&showcase.Service{Records: state.Crud.Trusted(), Photos: designs}).Mount(r, state)
 		},
 		Configure: func(state *web.State) error {
+			if brokers := os.Getenv("KAFKA_BROKERS"); brokers != "" && os.Getenv("JOBS_SLOTS") != "0" {
+				reader := &views.Reader{Brokers: brokers, Databases: state.Router}
+				go reader.Run(context.Background())
+			}
 			files, err := openStorage(context.Background())
 			if err != nil {
 				return err
@@ -89,6 +103,9 @@ func main() {
 			return nil
 		},
 	}
+	if brokers := os.Getenv("KAFKA_BROKERS"); brokers != "" {
+		options.Events = func(*web.State) (outbox.Sender, error) { return openEvents(brokers) }
+	}
 	// Writing and running migrations needs no workspace.
 	if len(os.Args) < 2 {
 		if err := useWorkspaces(context.Background(), &options); err != nil {
@@ -97,6 +114,19 @@ func main() {
 		}
 	}
 	app.Main(options)
+}
+
+func openEvents(brokers string) (outbox.Sender, error) {
+	replicas, err := strconv.ParseInt(cmp.Or(os.Getenv("KAFKA_REPLICAS"), "1"), 10, 16)
+	if err != nil {
+		return nil, fmt.Errorf("KAFKA_REPLICAS: %w", err)
+	}
+	sender, err := events.New(brokers)
+	if err != nil {
+		return nil, err
+	}
+	go sender.MakeTopics(context.Background(), int16(replicas))
+	return sender, nil
 }
 
 func openStorage(ctx context.Context) (*s3store.S3ObjectStore, error) {

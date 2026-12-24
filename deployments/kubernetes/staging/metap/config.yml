@@ -23,8 +23,9 @@ data:
   # Per address: 20 requests a second, and 600 at once. A page needs about 10, and an office shares an address.
   RATE_LIMIT_PER_MS: '50'
   RATE_LIMIT_BURST: '600'
-  # Nothing here publishes events. Each has a copy of its record, so they go after a week.
-  OUTBOX_EVENTS_UNUSED: 'true'
+  # podzone puts changes of shops there and counts the views that come from there. Without this line nothing goes
+  # there, and then OUTBOX_EVENTS_UNUSED has to be 'true' for podzone too.
+  KAFKA_BROKERS: kafka.default.svc.cluster.local:9092
   # Reads the job queue and the outboxes for /metrics, every 15 seconds.
   METRICS_DATABASE_SECONDS: '15'
   # Workspaces that were used go on for 15 minutes when the list of workspaces is away.

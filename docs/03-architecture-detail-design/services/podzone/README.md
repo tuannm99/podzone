@@ -48,6 +48,7 @@ All routes come from metap. A signed-in client sends a bearer token, or the sess
 | `GET /public/workspace` | Whether the address of the request is one of a workspace: its `id`, 404 if not, 503 if nobody can tell now. The web app asks this first |
 | `GET /public/shops/{shopAddress}`, `GET /public/shops/{shopAddress}/products/{id}` | The [public page](../../../09-pzep/PZEP-0041-public-page-of-a-store.md) of an active store, without a login. It has no costs and no SKUs. Buyers reach it through the [storefront](../../../09-pzep/PZEP-0049-storefront.md) |
 | `GET /public/photos/{store}/{name}` | A photo of an approved design for that page. Its name changes with its content |
+| `POST /public/shops/{shopAddress}/products/{id}/views` | Counts a look at a product. Only at the storefront, see [PZEP-0050](../../../09-pzep/PZEP-0050-events-through-kafka.md) |
 | `GET /public/orders/{shareKey}` | The [page of an order](../../../09-pzep/PZEP-0042-page-for-the-buyer-of-an-order.md) for its buyer, without a login. It says nothing about the buyer |
 | `GET`, `POST /admin/users` | Members, for an admin |
 | `POST /admin/users/{id}/roles` | Give a role: `role`, and for one store `scopeType` = `store` and `scopeId` |
@@ -328,6 +329,7 @@ that the present state refuses with 409 `rule_refused`. An amount is a number or
 | Action | Input | Answer |
 |---|---|---|
 | `margins` on a product | `country` | `currency` and `variants`: for each active variant `variantId`, `partnerId`, `partner`, `fulfillmentCost`, `shippingCost`, `margin` and `blockCode`. Changes nothing. Needs the right to read products, variants and partners. See [PZEP-0045](../../../09-pzep/PZEP-0045-expected-margins-of-a-product.md) |
+| `views` on a product | | `today`, `week` and `month`: how often buyers opened it today, in 7 and in 30 days, by UTC. See [PZEP-0050](../../../09-pzep/PZEP-0050-events-through-kafka.md) |
 
 `POST /api/pod.products/actions/photos` belongs to no single product. It takes `ids`, up to 50, and answers `products` with
 `id` and `photos` of `color`, `view` and `url`: the photos of the approved design, those of the sides first. The links work

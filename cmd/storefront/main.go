@@ -2,6 +2,8 @@
 //
 //	PODZONE_URL             podzone, such as http://podzone:4001
 //	VALKEY_URL              keeps pages for all copies, such as redis://valkey:6379. Without it each has its own
+//	KAFKA_BROKERS           tells of changes in shops, and takes views of products, such as kafka:9092. Without it a
+//	                        change shows within a minute, and nobody counts views
 //	PORT                    4002 if it is not set
 //	MEMORY_MB               for pages and photos in this process, 64 if it is not set
 //	SHUTDOWN_DELAY_SECONDS  how long it still answers after it was told to stop
@@ -52,6 +54,17 @@ func run() error {
 	service, err := storefront.New(podzone, megabytes<<20, shared)
 	if err != nil {
 		return err
+	}
+	if brokers := os.Getenv("KAFKA_BROKERS"); brokers != "" {
+		end, err := service.Connect(brokers)
+		if err != nil {
+			return err
+		}
+		defer func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			end(ctx)
+		}()
 	}
 	told, stop := shutdown.Context(context.Background())
 	defer stop()

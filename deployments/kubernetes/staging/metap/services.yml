@@ -38,6 +38,9 @@ spec:
               valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_PASSWORD } }
             - name: DATABASE_URL
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/tenant_manager?sslmode=disable
+            # Nobody publishes its own events. Each has a copy of its record, so they go after a week.
+            - name: OUTBOX_EVENTS_UNUSED
+              value: 'true'
             - name: TENANT_ADMIN_DATABASE_URL
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/postgres?sslmode=disable
             - name: TENANT_DSN_TEMPLATE
@@ -363,6 +366,8 @@ spec:
               value: http://podzone:4001
             - name: VALKEY_URL
               value: redis://valkey:6379
+            - name: KAFKA_BROKERS
+              valueFrom: { configMapKeyRef: { name: podzone-metap, key: KAFKA_BROKERS } }
             # For pages and photos.
             - name: MEMORY_MB
               value: '128'

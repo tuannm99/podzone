@@ -12,6 +12,8 @@ type answer struct {
 	Type   string
 	Body   []byte
 	Tag    string
+	// Workspace and Store are whose page it is, if podzone said so.
+	Workspace, Store string
 	// At is when podzone said it.
 	At time.Time
 	// next is when this copy has to look for a newer one.

@@ -6,7 +6,7 @@ Parent index: [03 Architecture Detail Design](./README.md). The programs are des
 ## Development
 
 `make dev` runs `deployments/docker/metap.yml`: PostgreSQL with PgBouncer, SeaweedFS (S3), Mailpit, `tenant-manager`,
-`podzone` twice, `storefront` with Valkey, and Caddy on port 8090, which sends requests to the services by path. Vite serves
+`podzone` twice, `storefront` with Valkey, Kafka, and Caddy on port 8090, which sends requests to the services by path. Vite serves
 `web/` and `editor/` outside of Docker.
 Ports, databases and keys are for this computer only.
 
@@ -46,6 +46,8 @@ Nothing collects them yet. No metric names a workspace.
 | `metap_jobs_total{outcome="failed"}` | images are missing |
 | `metap_outbox_oldest_seconds` | the history of records is behind, or no job starts. Normal is a few seconds |
 
+The storefront has `storefront_answers_total` and `storefront_views_total` on port 4002.
+
 Each copy sees the same queue, and may see the same outboxes. So take `max` and not `sum` over the copies for
 `metap_jobs_open`, `metap_jobs_oldest_wait_seconds` and `metap_outbox_*`. podzone reads these every
 `METRICS_DATABASE_SECONDS`, 15, and only looks at outboxes of workspaces in use.
@@ -76,6 +78,9 @@ flowchart LR
     B["Browser"] --> I["Ingress"] --> E["podzone-edge: Caddy with web/ and editor/"]
     E --> SF["storefront"] --> P["podzone"]
     SF --> V[("Valkey")]
+    P --> K[("Kafka")]
+    K <--> SF
+    K --> W
     E --> P
     E --> T["tenant-manager"]
     P --> PB["PgBouncer (2)"] --> PG["Postgres: one database for each workspace"]
@@ -119,6 +124,7 @@ kubectl apply -f deployments/kubernetes/staging/persistent/postgres/single.yml
 kubectl apply -f deployments/kubernetes/staging/persistent/postgres/pgbouncer.yml
 kubectl apply -f deployments/kubernetes/staging/persistent/postgres/backup.yml
 kubectl apply -f deployments/kubernetes/staging/persistent/seaweedfs/single.yml
+kubectl apply -f deployments/kubernetes/staging/persistent/kafka/single.yml
 # The keys that sign the sessions.
 docker build -t podzone-metap -f deployments/docker/metap/Dockerfile .
 for name in podzone tenant-manager; do
@@ -131,6 +137,17 @@ make k8s ENV=staging
 
 Then remove `tmp/keys`. For a new version run only the last line.
 
+### Kafka
+
+podzone makes the topics when it starts. How far the reader of views is behind, in the column `LAG`:
+
+```bash
+kubectl exec kafka-0 -- /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --all-groups
+```
+
+Messages in `podzone-shop.views.retry` that stay mean that the database of a workspace is away. The worker says which one in
+its log. To run without Kafka, remove `KAFKA_BROKERS` from `config.yml` and set `OUTBOX_EVENTS_UNUSED: 'true'` there.
+
 ### When a part is away
 
 | Away | What happens |
@@ -139,6 +156,8 @@ Then remove `tmp/keys`. For a new version run only the last line.
 | `tenant-manager` itself | Nobody can sign up. All else goes on |
 | podzone, or the database of a workspace | Buyers see shops as they were, for up to a day, if somebody opened that page in the last day. All else fails |
 | Valkey | Each copy of the storefront asks podzone itself |
+| Kafka | Nobody notices. Changes of shops show within a minute, and views count later. Each copy of the storefront keeps 20,000 of them. After more than a week, metap cleans no event that nobody took, so the outboxes grow |
+| The worker | No images, and views count later, for up to a week |
 | A pod that stops | `/ready` says no at once, and it still answers for 5 seconds (`SHUTDOWN_DELAY_SECONDS`), so that nobody sends it requests any more when it goes. `/health` stays ok, or Kubernetes would restart it |
 | A pod that crashes | Its last changes may miss in the history, and their images wait. Another pod that uses the workspace finds them within a minute (`OUTBOX_IDLE_POLL_SECONDS`), and else the worker within 5 minutes |
 

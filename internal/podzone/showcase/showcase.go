@@ -24,6 +24,7 @@ import (
 	"github.com/tuannm99/podzone/internal/podzone/guard"
 	"github.com/tuannm99/podzone/internal/podzone/media"
 	"github.com/tuannm99/podzone/internal/podzone/records"
+	"github.com/tuannm99/podzone/internal/stream"
 )
 
 const (
@@ -84,6 +85,8 @@ type productOutput struct {
 	Currency    string          `json:"currency"`
 	Variants    []variantOutput `json:"variants"`
 	Photos      []media.Mockup  `json:"photos"`
+
+	store uuid.UUID
 }
 
 // variantOutput leaves out the cost, and the SKU, which is a name for the store.
@@ -185,6 +188,9 @@ func (s *Service) ServeProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := s.productPage(r.Context(), r.PathValue("shop"), id)
+	if err == nil {
+		w.Header().Set(stream.StoreHeader, out.store.String())
+	}
 	web.Respond(w, http.StatusOK, out, err)
 }
 
@@ -212,6 +218,7 @@ func (s *Service) productPage(ctx context.Context, address string, id uuid.UUID)
 	out := productOutput{
 		ID: id, Title: product.Title, Description: product.Description, ProductType: product.ProductType,
 		Currency: product.Currency, Variants: []variantOutput{}, Photos: append([]media.Mockup{}, photos[id]...),
+		store: store.ID,
 	}
 	for _, variant := range variants[id] {
 		amount, err := money.Parse(variant.Price.String(), product.Currency)

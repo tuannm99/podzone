@@ -11,6 +11,8 @@ import (
 	"github.com/metap-org/metap/pkg/tenancy"
 	"github.com/metap-org/metap/pkg/tenancy/tenantctx"
 	"github.com/stretchr/testify/require"
+
+	"github.com/tuannm99/podzone/internal/stream"
 )
 
 type addressBook struct {
@@ -60,6 +62,9 @@ func TestAPageDoesNotForgetItsShop(t *testing.T) {
 			tenantctx.With(t.Context(), workspace), http.MethodGet, "http://acme.localhost/public/shops/tees", nil)
 		w := httptest.NewRecorder()
 		found(book, page)(w, r)
+		if workspace != uuid.Nil {
+			require.Equal(t, workspace.String(), w.Header().Get(stream.WorkspaceHeader))
+		}
 		return w.Code
 	}
 	away := addressBook{err: errors.New("no connection")}

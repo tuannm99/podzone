@@ -45,6 +45,9 @@ type stored struct {
 	Status int             `json:"status"`
 	At     time.Time       `json:"at"`
 	Body   json.RawMessage `json:"body"`
+	// Pages from before there were views have none.
+	Workspace string `json:"workspace"`
+	Store     string `json:"store"`
 }
 
 func (v *Valkey) get(ctx context.Context, key string) (answer, bool) {
@@ -62,14 +65,16 @@ func (v *Valkey) get(ctx context.Context, key string) (answer, bool) {
 	if err := json.Unmarshal(raw, &found); err != nil {
 		return answer{}, false
 	}
-	return newAnswer(found.Status, jsonType, found.Body, found.At), true
+	out := newAnswer(found.Status, jsonType, found.Body, found.At)
+	out.Workspace, out.Store = found.Workspace, found.Store
+	return out, true
 }
 
 func (v *Valkey) put(ctx context.Context, key string, a answer, keep time.Duration) {
 	if !v.here() {
 		return
 	}
-	raw, err := json.Marshal(stored{Status: a.Status, At: a.At, Body: a.Body})
+	raw, err := json.Marshal(stored{Status: a.Status, At: a.At, Body: a.Body, Workspace: a.Workspace, Store: a.Store})
 	if err != nil {
 		slog.Error("storefront: an answer is no JSON", "error", err)
 		return
