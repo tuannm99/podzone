@@ -1,10 +1,8 @@
 import { isImage, placeOf, plainImage, visibleArt } from "../core/document";
-import { printFile } from "../core/print";
-import { RasterCache } from "../core/raster";
 import { nameOfPlace } from "../names";
 import { areaOf, type Editor } from "../state/editor";
-import { loadImage } from "../state/previews";
 import { t } from "../texts";
+import { help } from "../worker/client";
 import { MAX_PICTURE_BYTES, uploadPicture } from "./pictures";
 import type { StoreHome } from "./StoreHome";
 
@@ -65,31 +63,34 @@ export class Generator {
       }
       const name = nameOfPlace(side.name);
       editor.progress.value = t("Drawing the {side}…", { side: name });
-      const originals = new Map<string, HTMLImageElement>();
+      const originals: Record<string, Blob> = {};
+      const samples: Record<string, ImageBitmap> = {};
       for (const id of new Set(art.filter(isImage).map((layer) => layer.pictureId))) {
         // A new link, because the one from before may have ended.
-        const image = await loadImage((await this.home.getPicture(id)).originalUrl);
+        const { workUrl, originalUrl } = await this.home.getPicture(id);
+        originals[id] = await download(workUrl || originalUrl);
         await editor.previews.ready(id);
-        await image.decode();
-        originals.set(id, image);
+        samples[id] = await createImageBitmap(editor.previews.get(id)!);
       }
-      for (const layer of art) if (layer.type === "text") await editor.fonts.load(layer.text);
-      const blob = await printFile(place, areaOf(side), {
-        image: (id) => originals.get(id),
-        // The wand looks at the same small copy as in the editor.
-        sample: editor.previews.get,
-        text: editor.fonts.get,
-        cache: new RasterCache(150_000_000, true),
-      });
+      const job = { place, area: areaOf(side), originals, samples };
+      const blob = await help("print", job, Object.values(samples));
       if (blob.size > MAX_PICTURE_BYTES) {
-        throw new Error(t("The drawing of the {side} is larger than 50 MB.", { side: name }));
+        throw new Error(t("The drawing of the {side} is larger than 200 MB.", { side: name }));
       }
-      editor.progress.value = t("Uploading the {side}…", { side: name });
-      const file = new File([blob], `${side.name}.png`, { type: "image/png" });
-      const { id } = await uploadPicture(this.home.storeId.peek(), file, true);
+      const file = new File([blob], `${name}.png`, { type: "image/png" });
+      const { id } = await uploadPicture(this.home.storeId.peek(), file, {
+        drawn: true,
+        progress: (text) => (editor.progress.value = text),
+      });
       this.drawnFiles.set(side.name, { layers, id, at: Date.now() });
       drawn[side.name] = id;
     }
     return drawn;
   }
+}
+
+async function download(url: string): Promise<Blob> {
+  const answer = await fetch(url).catch(() => undefined);
+  if (!answer?.ok) throw new Error(t("A picture could not be loaded. Reload the page."));
+  return answer.blob();
 }

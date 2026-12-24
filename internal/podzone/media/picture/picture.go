@@ -5,7 +5,7 @@ import (
 	"bytes"
 	"compress/zlib"
 	"encoding/binary"
-	"fmt"
+	"errors"
 	"image"
 	"image/png"
 	"io"
@@ -21,12 +21,11 @@ import (
 
 const (
 	maxPixels = 100_000_000
-	// Limits memory: 100 million pixels with 8 bits, half of that with 16 bits.
-	maxDecodedBytes = 400_000_000
 	// A real sRGB profile has a few kilobytes.
 	maxProfileBytes = 4 << 20
 
 	previewSize = 2000
+	workSize    = 6000
 )
 
 var pngSignature = []byte("\x89PNG\r\n\x1a\n")
@@ -36,24 +35,66 @@ type Preview struct {
 	Size image.Point
 }
 
-// Check returns the size of a PNG that we can print, and a copy that is small enough for a
-// browser. Any other file is a *design.InvalidError.
-func Check(data []byte) (image.Point, Preview, error) {
-	header, err := inspect(data)
-	if err != nil {
-		return image.Point{}, Preview{}, err
+// WorkSize is that of a copy that has enough pixels for nearly every print. ok is false for a picture that is
+// not larger.
+func WorkSize(size image.Point) (work image.Point, ok bool) {
+	work = fit(size, workSize)
+	return work, work != size
+}
+
+func fit(size image.Point, longest int) image.Point {
+	scale := min(1, float64(longest)/float64(max(size.X, size.Y)))
+	side := func(length int) int { return max(1, int(math.Round(float64(length)*scale))) }
+	return image.Pt(side(size.X), side(size.Y))
+}
+
+// Check reads the whole file and returns a copy that is small enough for a browser. work takes the PNG with
+// WorkSize, and is nil when there is none. A file that we cannot print is a *design.InvalidError.
+func (r *Reader) Check(work io.Writer) (Preview, error) {
+	small := image.NewRGBA(image.Rectangle{Max: fit(r.Size, previewSize)})
+	rows := 0
+	keep := func(row []byte) error {
+		copy(small.Pix[rows*small.Stride:], row)
+		rows++
+		return nil
 	}
-	decoded, err := png.Decode(bytes.NewReader(data))
-	if err != nil {
-		return image.Point{}, Preview{}, errDamaged
+	add, end := newShrinker(r.Size, small.Rect.Max, keep).add, func() error { return nil }
+	if size, ok := WorkSize(r.Size); ok && work != nil {
+		file, err := newWriter(work, size, r.Alpha)
+		if err != nil {
+			return Preview{}, err
+		}
+		// The preview is made from the work copy, which is quicker.
+		preview := newShrinker(size, small.Rect.Max, keep)
+		add, end = newShrinker(r.Size, size, func(row []byte) error {
+			if err := file.write(row); err != nil {
+				return err
+			}
+			return preview.add(row)
+		}).add, file.close
 	}
-	small := Shrink(decoded, previewSize)
+	row := make([]byte, r.Size.X*4)
+	for {
+		err := r.Next(row)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return Preview{}, err
+		}
+		if err := add(row); err != nil {
+			return Preview{}, err
+		}
+	}
+	if err := end(); err != nil {
+		return Preview{}, err
+	}
 	var encoded bytes.Buffer
 	encoder := png.Encoder{CompressionLevel: png.BestSpeed}
 	if err := encoder.Encode(&encoded, small); err != nil {
-		return image.Point{}, Preview{}, err
+		return Preview{}, err
 	}
-	return header, Preview{PNG: encoded.Bytes(), Size: small.Rect.Size()}, nil
+	return Preview{PNG: encoded.Bytes(), Size: small.Rect.Size()}, nil
 }
 
 // Shrink copies an image so that no side is longer than longest. It never makes one larger.
@@ -67,12 +108,7 @@ func Shrink(source image.Image, longest int) *image.RGBA {
 		draw.Draw(converted, converted.Rect, source, bounds.Min, draw.Src)
 		source, bounds = converted, converted.Rect
 	}
-	scale := min(1, float64(longest)/float64(max(bounds.Dx(), bounds.Dy())))
-	out := image.NewRGBA(image.Rect(
-		0, 0,
-		max(1, int(math.Round(float64(bounds.Dx())*scale))),
-		max(1, int(math.Round(float64(bounds.Dy())*scale))),
-	))
+	out := image.NewRGBA(image.Rectangle{Max: fit(bounds.Size(), longest)})
 	matrix := f64.Aff3{
 		float64(out.Rect.Dx()) / float64(bounds.Dx()), 0, 0,
 		0, float64(out.Rect.Dy()) / float64(bounds.Dy()), 0,
@@ -88,82 +124,6 @@ func Shrink(source image.Image, longest int) *image.RGBA {
 	}
 	group.Wait()
 	return out
-}
-
-// inspect checks what can be checked without decoding the pixels.
-func inspect(data []byte) (image.Point, error) {
-	if !bytes.HasPrefix(data, pngSignature) {
-		return image.Point{}, invalid("the file is not a PNG")
-	}
-	var header image.Point
-	profileKnown, gamma := false, uint32(0)
-	rest := data[len(pngSignature):]
-	for first := true; ; first = false {
-		if len(rest) < 12 {
-			return image.Point{}, errDamaged
-		}
-		length := int64(binary.BigEndian.Uint32(rest))
-		kind := string(rest[4:8])
-		if length > int64(len(rest)-12) {
-			return image.Point{}, errDamaged
-		}
-		body := rest[8 : 8+length]
-		rest = rest[12+length:]
-		if first != (kind == "IHDR") {
-			return image.Point{}, errDamaged
-		}
-		switch kind {
-		case "IHDR":
-			var err error
-			if header, err = readHeader(body); err != nil {
-				return image.Point{}, err
-			}
-		case "sRGB":
-			profileKnown = true
-		case "iCCP":
-			if err := checkProfile(body); err != nil {
-				return image.Point{}, err
-			}
-			profileKnown = true
-		case "cICP":
-			// Color primaries of BT.709 with the sRGB curve.
-			if len(body) != 4 || body[0] != 1 || body[1] != 13 {
-				return image.Point{}, errProfile
-			}
-			profileKnown = true
-		case "gAMA":
-			if len(body) == 4 {
-				gamma = binary.BigEndian.Uint32(body)
-			}
-		case "IDAT":
-			// 1/2.2, which programs write for sRGB.
-			if !profileKnown && gamma != 0 && (gamma < 45000 || gamma > 46000) {
-				return image.Point{}, errProfile
-			}
-			return header, nil
-		}
-	}
-}
-
-func readHeader(body []byte) (image.Point, error) {
-	if len(body) != 13 {
-		return image.Point{}, errDamaged
-	}
-	width, height := int64(binary.BigEndian.Uint32(body)), int64(binary.BigEndian.Uint32(body[4:]))
-	if width == 0 || height == 0 || width > maxPixels || height > maxPixels || width*height > maxPixels {
-		return image.Point{}, invalid(fmt.Sprintf("the image may have at most %d million pixels", maxPixels/1_000_000))
-	}
-	bytesPerPixel := int64(4)
-	if body[8] == 16 {
-		bytesPerPixel = 8
-	}
-	if width*height*bytesPerPixel > maxDecodedBytes {
-		return image.Point{}, invalid(fmt.Sprintf(
-			"an image with 16 bits per color may have at most %d million pixels; save it with 8 bits",
-			maxDecodedBytes/8/1_000_000,
-		))
-	}
-	return image.Pt(int(width), int(height)), nil
 }
 
 var errProfile = invalid("the PNG has another color profile; convert it to sRGB and export it again")
@@ -222,4 +182,9 @@ var errDamaged = invalid("the PNG is damaged or incomplete")
 
 func invalid(message string) error {
 	return &design.InvalidError{Message: message}
+}
+
+func isInvalid(err error) bool {
+	var known *design.InvalidError
+	return errors.As(err, &known)
 }

@@ -1,60 +1,43 @@
 // Turns the files that people have into the PNG files that the server takes.
 import { t } from "../texts";
 import type { Picture } from "./home";
-import { newContext } from "../core/canvas";
 import { MAX_LAYERS, imageLayer, type GroupLayer, type Layer, type Size } from "../core/document";
 import { tidy } from "../core/geometry";
-import { isPsd, readPsd, type PsdLayer, type PsdNode } from "../core/psd";
+import { isPsd } from "../core/psd";
+import { help, newHelper, type Helper } from "../worker/client";
+import type { PhotoLimits, PsdPart } from "../worker/tasks";
 
 export const PICTURE_TYPES = "image/png,image/jpeg,image/webp,.psd";
+// Like the previews of the server.
+const PREVIEW_PX = 2000;
 const MAX_PSD_BYTES = 300 * 1024 * 1024;
-// A photo needs no more for the largest print, and it has to fit into the trial.
-const PHOTO_SIDE = 4500;
-const PHOTO_BYTES = 19 * 1024 * 1024;
 // Groups in groups that a design takes, besides the one of the file.
 const MAX_GROUPS = 3;
 // Files that are uploaded at the same time.
 const AT_ONCE = 3;
-
-const pngOf = (canvas: HTMLCanvasElement): Promise<Blob> =>
-  new Promise((resolve, reject) =>
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error(t("This picture is too large.")))),
-      "image/png",
-    ),
-  );
 
 const pngName = (name: string) => name.replace(/\.[a-z]+$/i, "") + ".png";
 
 export const looksLikePsd = async (file: File) =>
   isPsd(new Uint8Array(await file.slice(0, 4).arrayBuffer()));
 
+/** A copy that is quick to draw. */
+export const smaller = (file: Blob, { width, height }: Size): Promise<Blob> =>
+  Math.max(width, height) <= PREVIEW_PX
+    ? Promise.resolve(file)
+    : help("smaller", { file, side: PREVIEW_PX });
+
 // A PNG stays as it is.
-export async function asPng(file: File): Promise<File> {
+export async function asPng(file: File, limits: PhotoLimits): Promise<File> {
   if (file.type === "image/png") return file;
   if (file.type !== "image/jpeg" && file.type !== "image/webp") {
     throw new Error(t("Choose a PNG, JPEG, WebP or PSD file."));
   }
-  let photo: ImageBitmap;
-  try {
-    photo = await createImageBitmap(file);
-  } catch (error) {
-    throw new Error(t("This picture could not be read."), { cause: error });
-  }
-  const draw = (scale: number) => {
-    const context = newContext(photo.width * scale, photo.height * scale);
-    context.drawImage(photo, 0, 0, context.canvas.width, context.canvas.height);
-    return pngOf(context.canvas);
-  };
-  try {
-    const scale = Math.min(1, PHOTO_SIDE / Math.max(photo.width, photo.height));
-    let png = await draw(scale);
-    if (png.size > PHOTO_BYTES) png = await draw(scale * Math.sqrt(PHOTO_BYTES / png.size) * 0.95);
-    return new File([png], pngName(file.name), { type: "image/png" });
-  } finally {
-    photo.close();
-  }
+  const png = await help("photoToPng", { file, ...limits });
+  return new File([png], pngName(file.name), { type: "image/png" });
 }
+
+type PsdLayer = Extract<PsdPart, { kind: "layer" }>;
 
 export type Imported = { layer: Layer; pictures: Picture[]; notes: string[] };
 
@@ -67,10 +50,26 @@ export async function importPsd(
   progress: (text: string) => void,
 ): Promise<Imported> {
   if (file.size > MAX_PSD_BYTES) throw new Error(t("A Photoshop file may have at most 300 MB."));
-  const psd = readPsd(await file.arrayBuffer());
+  const helper = newHelper();
+  try {
+    return await importWith(helper, file, area, room, upload, progress);
+  } finally {
+    helper.stop();
+  }
+}
+
+async function importWith(
+  helper: Helper,
+  file: File,
+  area: Size,
+  room: number,
+  upload: (file: File) => Promise<Picture>,
+  progress: (text: string) => void,
+): Promise<Imported> {
+  const psd = await helper.run("openPsd", { file });
   const notes = [...psd.notes];
   const wanted: PsdLayer[] = [];
-  const collect = (nodes: PsdNode[]) => {
+  const collect = (nodes: PsdPart[]) => {
     for (const node of nodes) {
       if (node.kind === "group") collect(node.layers);
       else wanted.push(node);
@@ -97,11 +96,8 @@ export async function importPsd(
   const work = async () => {
     while (next < wanted.length) {
       const layer = wanted[next++];
-      const pixels = layer.pixels();
-      if (pixels) {
-        const context = newContext(pixels.width, pixels.height);
-        context.putImageData(new ImageData(pixels.data, pixels.width, pixels.height), 0, 0);
-        const png = await pngOf(context.canvas);
+      const png = await helper.run("psdLayer", { index: layer.index });
+      if (png) {
         const name = `${pngName(file.name).slice(0, -4)} - ${layer.name}`.slice(0, 150) + ".png";
         pictures.set(layer, await upload(new File([png], name, { type: "image/png" })));
       }
@@ -124,13 +120,13 @@ export async function importPsd(
     (area.width - psd.width * scale) / 2,
     (area.height - psd.height * scale) / 2,
   ];
-  const settingsOf = ({ name, hidden, opacity, blend }: PsdNode) => ({
+  const settingsOf = ({ name, hidden, opacity, blend }: PsdPart) => ({
     name,
     hidden,
     opacity,
     blend,
   });
-  const layersOf = (nodes: PsdNode[], depth: number): Layer[] =>
+  const layersOf = (nodes: PsdPart[], depth: number): Layer[] =>
     nodes.flatMap((node): Layer[] => {
       if (node.kind === "group") {
         const layers = layersOf(node.layers, depth + 1);
@@ -157,7 +153,7 @@ export async function importPsd(
   return { layer, pictures: [...pictures.values()], notes: [...new Set(notes)] };
 }
 
-const countGroups = (nodes: PsdNode[]): number =>
+const countGroups = (nodes: PsdPart[]): number =>
   nodes.reduce((sum, node) => sum + (node.kind === "group" ? 1 + countGroups(node.layers) : 0), 0);
 
 const newGroup = (layers: Layer[]): GroupLayer => ({

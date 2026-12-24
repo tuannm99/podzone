@@ -234,7 +234,11 @@ An uploaded PNG. The file never changes, so a design or a revision only names th
 | `problem` | text | Why it was rejected |
 | `drawn` | yes or no | The editor drew it from several layers. It cannot be a layer itself |
 | `revisionId` | revision | The revision that a drawn picture was made for |
-| `bytes`, `width`, `height`, `previewWidth`, `previewHeight`, `sha256` | number, text | Up to 50 MB |
+| `bytes`, `width`, `height`, `previewWidth`, `previewHeight`, `sha256` | number, text | Up to 200 MB, 100 million pixels and 50,000 for a side, 25 million for an interlaced file |
+| `workWidth` | number | Of the work copy. Only a picture with a side of more than 6000 pixels has one |
+| `uploadId` | text | Of the storage, until all parts have arrived |
+
+All uploads of a workspace have at most 20 GB. Copies and images do not count.
 
 ### `pod.designs`
 
@@ -293,13 +297,14 @@ The storage has an S3 API. metap puts the id of the workspace before each key.
 
 | Key | Content |
 |---|---|
-| `uploads/<picture>.png` | What the browser sent, until it is checked |
-| `pictures/<picture>/original.png`, `preview.png` | A checked picture |
+| `pictures/<picture>/original.png` | What the browser sent. Nobody can change it, as an upload in parts ends once |
+| `pictures/<picture>/work.png` | A copy with a longest side of 6000 pixels, enough for nearly every print. Only large pictures have it |
+| `pictures/<picture>/preview.png` | A copy with a longest side of 2000 pixels, for the editor and most mockups |
 | `images/<store>/<hash>.jpg`, `.png` | Mockups and print files |
 | `images/<store>/<hash>-small.jpg` | A mockup of 600 pixels for lists. Older mockups have none |
 | `templates/<key>/<hash>` | Photos of the templates, under an id of their own in the place of a workspace |
 
-Browsers read and write with links that end: 15 minutes for an upload, one hour for a file, 7 days for a print file in a
+Browsers read and write with links that end: 6 hours for an upload, one hour for a file, 7 days for a print file in a
 work sheet and for a photo in a file for another shop.
 
 ## Jobs
@@ -311,9 +316,10 @@ orders do not wait behind images ([PZEP-0054](../../../09-pzep/PZEP-0054-worker-
 
 | Job | What it does |
 |---|---|
-| `picture.check` | Checks the uploaded file, keeps it and makes the preview |
+| `picture.check` | Reads the uploaded file row by row, so its memory does not depend on the file, and makes the copies |
+| `picture.expire` | A day after an upload was asked for: removes it if it was not finished or was rejected, or is a drawing of no revision. Also removes the files of a deleted picture |
 | `image.render` | Makes one image, or uses an equal one of the store |
-| `store.clean` | Runs when images are asked for. After one day it removes uploads that were not finished or were rejected, and drawn pictures of no revision. After 30 days it removes the images of revisions that were never approved |
+| `store.clean` | 30 days after images were asked for: removes those of revisions that were never approved |
 | `checkout.place` | Places the order of a paid checkout. It is tried five times, and then the checkout is `stuck` |
 | `checkout.clean` | Ends checkouts that nobody paid for 7 days. A new checkout starts it, once a day |
 
@@ -400,9 +406,11 @@ One change at a time touches an order, so its status always fits its fulfillment
 
 | Action | Input | Answer |
 |---|---|---|
-| `upload` | `storeId`, `name`, `bytes`, `drawn` | `id` and `url`. The link takes one `PUT` of exactly this size with `Content-Type: image/png` |
-| `uploaded` on a picture | none | Starts the check |
-| `links` | `ids`, up to 100 | `pictures` with `id`, `name`, `status`, `problem`, `width`, `height`, `previewUrl`, `originalUrl` |
+| `upload` | `storeId`, `name`, `bytes`, `drawn` | `id`, `partBytes` and `urls`. Each link takes one `PUT` with the next `partBytes` of the file, the last one with the rest. 409 when the workspace is full |
+| `uploaded` on a picture | none | Puts the parts together and starts the check. 409 when a part is missing |
+| `remove` on a picture | none | Deletes it and its files. 409 when a saved design or a revision has it |
+| `space` | none | `usedBytes` and `maxBytes` of the uploads of the workspace |
+| `links` | `ids`, up to 100 | `pictures` with `id`, `name`, `status`, `problem`, `width`, `height`, `previewUrl`, `originalUrl`, `workUrl`, `workWidth` |
 
 ### On `pod.designs`
 

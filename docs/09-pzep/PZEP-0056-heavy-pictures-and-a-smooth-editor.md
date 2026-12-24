@@ -2,7 +2,7 @@
 
 ## Status
 
-Step 1 is implemented, 2026-12-24. Steps 2 to 4 are proposed and wait for the owner.
+Implemented, 2026-12-24. The owner approved steps 2 to 4 the same day.
 
 ## Requirement sources
 
@@ -63,9 +63,9 @@ it rests. A worker's answer for settings that changed meanwhile is dropped.
    about 2 seconds, before the upload ends.
 2. The file goes to the storage in parts of 16 MB, three at a time. A part that fails is sent again, and not the whole file.
 3. The server reads the PNG row by row, so its memory does not depend on the file, and makes the work copy and the preview.
-   Publishing waits until that is done.
+   Saving a design with the picture waits until that is done.
 
-metap needs three additions for it: read a file as a stream, copy a file inside of the storage, and links for an upload in parts.
+metap has the additions for it: read and write a file as a stream, links for an upload in parts, and jobs that start later.
 
 ### Where files are, and until when
 
@@ -74,11 +74,11 @@ All are in S3 under the id of the workspace. The database only has their ids and
 | File | Until when | Change |
 |---|---|---|
 | Trial without an account | A day after its 30 minutes, only in the browser. It goes when the trial is opened after that | none |
-| Upload that was not finished or was refused | 1 day | Every day in each workspace, also without images. The storage drops parts of uploads after 2 days |
+| Upload that was not finished or was refused | 1 day | Every upload asks for a job a day later, also without images |
 | Print drawn for a revision that was never made | 1 day | the same |
 | Mockups and print files of a revision that was never approved | 30 days. They can be made again | the same |
 | Mockups and print files of an approved revision | kept, as orders print them | none |
-| Original, work copy, preview | as long as the picture is in the library | A person can delete a picture that no design uses. Nothing deletes an original by itself |
+| Original, work copy, preview | as long as the picture is in the library | A person can delete a picture that no saved design and no revision has. Nothing deletes an original by itself |
 
 A workspace gets a limit for all its files, 20 GB at first, and sees how much it uses.
 
@@ -87,9 +87,9 @@ A workspace gets a limit for all its files, 20 GB at first, and sees how much it
 | Step | What | Where |
 |---|---|---|
 | 1, done | A frame computes only the part of the photo where the print is, and keeps the product in its color | editor |
-| 2 | The worker: preview, subject, print. One drawing for each frame | editor |
-| 3 | Files up to 200 MB: upload in parts, check row by row, work copy | metap, podzone, editor |
-| 4 | Daily clean-up, deleting pictures, the limit of a workspace | podzone, editor, web |
+| 2, done | The worker: preview, subject, print. One drawing for each frame | editor |
+| 3, done | Files up to 200 MB: upload in parts, check row by row, work copy | metap, podzone, editor |
+| 4, done | Clean-up, deleting pictures, the limit of a workspace | metap, podzone, editor |
 
 ## Acceptance criteria
 
@@ -112,3 +112,40 @@ Median of 14 frames with 1.4 million pixels, the most that the stage draws, on t
 
 With the same scaler the new pixels differ from the old by 2 of 255 at most, in 0.006 % of the values. The new code also uses the
 better scaler of the browser, as the flat view and the print do, so small pictures on the product look a little sharper.
+
+## Decisions while building
+
+| Decision | Why |
+|---|---|
+| Parts go straight to the final key, and nothing is copied after the check | An upload in parts ends once, so nobody can change the file after it |
+| The reader of PNG files is our own, about 400 lines | The one of Go only reads a whole picture. Tests compare every kind of PNG with it. The checksums of all chunks are checked |
+| An interlaced PNG may have 25 million pixels | Its rows are spread over the file, so it is read whole |
+| A print uses the work copy if that has the pixels, else only the part of the original that is on the side | 300 DPI of a shirt are 3600 pixels |
+| The browser draws a print from the work copies too | It would not have the memory for several originals |
+| Photos become a PNG with up to 6000 pixels and 100 MB in a store, 4500 and 19 MB in the trial | The size of the work copy, and the room of the trial |
+| A job for each upload a day later, and no daily look at each workspace | Quiet workspaces cost nothing |
+| A picture in a revision cannot be deleted, also when the revision is old | An order may print it, and images can be made again |
+| 20 GB for the uploads of a workspace, the same for all | A limit that depends on a plan needs plans first |
+| A lifecycle rule of the bucket for parts is not set | The job ends unfinished uploads. A rule can catch what a crash between the storage and the database leaves |
+
+## Measured after steps 2 to 4
+
+On the Docker stack on the same computer, in the real editor. The browser still has no graphics card.
+
+| What | Before | After |
+|---|---|---|
+| Print of 3600 × 4800 in the browser | The page stands still for up to 2.4 s | at most 12 ms. The file is the same, byte by byte |
+| Subject | 2 to 2.5 s | 13 ms. Then the longest frame is 57 ms |
+| Slider for colors | 53 ms for each step | 24 ms |
+| Check 99 million pixels, 178 MB | 612 MB of memory, without the program | 40 MB, with one more copy |
+| The whole worker: check that file, make four mockups and two prints of it | | 357 MB at most, of 768 |
+| That file in the editor | Refused | On the shirt after 3 s, saved after 18 s |
+| A part that breaks two times during it | | Only this part is sent again |
+| Longest frame when a picture of 48 million pixels arrives | | 100 ms, once |
+
+AC-2 is met just so without a graphics card: the first drawing on a photo is the longest one. AC-5 is met after one day.
+
+## Left open
+
+- Phones were not measured. WebGL for the folds is the next step if they are too slow.
+- Deleting a workspace does not delete its files yet.

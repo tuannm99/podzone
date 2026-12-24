@@ -6,16 +6,18 @@ import { t } from "../texts";
 import { Note, TextButton } from "../ui/controls";
 import { useDesk } from "../ui/context";
 import { PictureGrid, UploadPicture } from "../ui/Pictures";
-import { listPictures } from "./pictures";
+import type { Picture } from "../state/home";
+import { deletePicture, listPictures, spaceOfPictures } from "./pictures";
 import type { StoreHome } from "./StoreHome";
 
+const gigabytes = (bytes: number) => (Math.ceil((bytes / 2 ** 30) * 10) / 10).toString();
 const PER_PAGE = 12;
 // Shorter than the links to the pictures work.
 const FRESH_MS = 30 * 60 * 1000;
 
 /** The pictures of the store. A click puts one on the shown side. */
 export function Library({ home }: { home: StoreHome }) {
-  useDesk();
+  const { editor } = useDesk();
   const storeId = home.storeId.value;
   const [typed, setTyped] = useState("");
   const [shown, setShown] = useState({ search: "", page: 1 });
@@ -33,12 +35,25 @@ export function Library({ home }: { home: StoreHome }) {
     placeholderData: keepPreviousData,
     staleTime: FRESH_MS,
   });
+  const space = useQuery({ queryKey: ["space"], queryFn: spaceOfPictures, staleTime: FRESH_MS });
+  const changed = () => {
+    void queries.invalidateQueries({ queryKey: ["pictures", storeId] });
+    void queries.invalidateQueries({ queryKey: ["space"] });
+  };
+  const remove = async ({ id, name }: Picture) => {
+    if (!window.confirm(t("Delete “{name}” and its file? This cannot be undone.", { name })))
+      return;
+    const done = await editor.run("upload", async () => {
+      // The server only knows the saved design.
+      if (!(await editor.save())) throw new Error(editor.saveError.peek());
+      await deletePicture(id);
+    });
+    if (done) changed();
+  };
   const show = (by: number) => setShown((old) => ({ ...old, page: old.page + by }));
   return (
     <>
-      <UploadPicture
-        onUploaded={() => void queries.invalidateQueries({ queryKey: ["pictures", storeId] })}
-      />
+      <UploadPicture onUploaded={changed} />
       <Input
         type="search"
         className="h-9"
@@ -61,11 +76,11 @@ export function Library({ home }: { home: StoreHome }) {
           {shown.search
             ? t("No picture has this name.")
             : t(
-                "Upload a PNG of at most 50 MB, a photo (JPEG or WebP), or a Photoshop file (PSD) with its layers.",
+                "Upload a PNG of at most 200 MB, a photo (JPEG or WebP), or a Photoshop file (PSD) with its layers.",
               )}
         </Note>
       )}
-      {data && <PictureGrid pictures={data.pictures} />}
+      {data && <PictureGrid pictures={data.pictures} onDelete={remove} />}
       {data && data.pages > 1 && (
         <nav className="flex items-center gap-2" aria-label={t("Pages of pictures")}>
           <TextButton disabled={shown.page <= 1} onClick={() => show(-1)}>
@@ -78,6 +93,14 @@ export function Library({ home }: { home: StoreHome }) {
             {t("Next")}
           </TextButton>
         </nav>
+      )}
+      {space.data && (
+        <Note>
+          {t("Your workspace uses {used} of {most} GB for pictures.", {
+            used: gigabytes(space.data.usedBytes),
+            most: gigabytes(space.data.maxBytes),
+          })}
+        </Note>
       )}
     </>
   );

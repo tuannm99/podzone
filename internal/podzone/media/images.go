@@ -118,6 +118,7 @@ type drawing struct {
 	pictures   map[string]design.Picture
 	// decoded are the files so far. Places of a photo may share them.
 	decoded map[string]image.Image
+	art     map[artKey]render.Art
 }
 
 func (d *drawing) placement(side string) (design.Placement, bool) {
@@ -135,7 +136,12 @@ func (d *drawing) print(ctx context.Context, sideName string) ([]byte, error) {
 	if !placed || !known {
 		return nil, fmt.Errorf("revision or template has no side %q", sideName)
 	}
-	art, err := d.picture(ctx, placement.PictureID, false)
+	of := d.pictures[placement.PictureID]
+	key := originalKey
+	if of.WorkWidth > 0 && float64(of.WorkWidth) >= render.PrintWidth(placement, side) {
+		key = workKey
+	}
+	art, err := d.picture(ctx, key, placement, side)
 	if err != nil {
 		return nil, err
 	}
@@ -182,8 +188,15 @@ func (d *drawing) mockup(ctx context.Context, viewName, colorName string) (photo
 		if print.Displacement, err = d.layer(ctx, surface.Displacement); err != nil {
 			return nil, nil, err
 		}
-		preview := render.PreviewIsEnough(placement, side, surface, d.pictures[placement.PictureID])
-		if print.Picture, err = d.picture(ctx, placement.PictureID, preview); err != nil {
+		of := d.pictures[placement.PictureID]
+		key := originalKey
+		if of.PreviewWidth == of.Width || float64(of.PreviewWidth) >= render.MockupWidth(placement, side, surface) {
+			key = previewKey
+		} else if of.WorkWidth > 0 {
+			// No photo shows more than it has.
+			key = workKey
+		}
+		if print.Picture, err = d.picture(ctx, key, placement, side); err != nil {
 			return nil, nil, err
 		}
 		input.Prints = append(input.Prints, print)
@@ -200,38 +213,17 @@ func (d *drawing) mockup(ctx context.Context, viewName, colorName string) (photo
 }
 
 func (d *drawing) layer(ctx context.Context, key string) (image.Image, error) {
-	return d.load(ctx, templates.Owner, key, func(data []byte) (image.Image, error) {
-		decoded, _, err := image.Decode(bytes.NewReader(data))
-		return decoded, err
-	})
-}
-
-func (d *drawing) picture(ctx context.Context, id string, small bool) (image.Image, error) {
-	parsed, err := uuid.Parse(id)
-	if err != nil {
-		return nil, err
-	}
-	key := originalKey(parsed)
-	if small {
-		key = previewKey(parsed)
-	}
-	return d.load(ctx, d.tenant, key, render.DecodeDesign)
-}
-
-func (d *drawing) load(
-	ctx context.Context, owner uuid.UUID, key string, decode func([]byte) (image.Image, error),
-) (image.Image, error) {
 	if known, ok := d.decoded[key]; ok {
 		return known, nil
 	}
-	data, found, err := d.files.Get(ctx, owner, key)
+	data, found, err := d.files.Get(ctx, templates.Owner, key)
 	if err != nil {
 		return nil, err
 	}
 	if !found {
 		return nil, fmt.Errorf("the file %q is missing", key)
 	}
-	decoded, err := decode(data)
+	decoded, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", key, err)
 	}
@@ -240,4 +232,43 @@ func (d *drawing) load(
 	}
 	d.decoded[key] = decoded
 	return decoded, nil
+}
+
+// artKey is a file and what is needed of it.
+type artKey struct {
+	file      string
+	placement design.Placement
+}
+
+// picture reads what a side shows of one of the files of a picture.
+func (d *drawing) picture(
+	ctx context.Context, keyOf func(uuid.UUID) string, placement design.Placement, side design.TemplateSide,
+) (render.Art, error) {
+	id, err := uuid.Parse(placement.PictureID)
+	if err != nil {
+		return render.Art{}, err
+	}
+	key := artKey{file: keyOf(id), placement: placement}
+	if known, ok := d.art[key]; ok {
+		return known, nil
+	}
+	file, _, found, err := d.files.Open(ctx, d.tenant, key.file)
+	if err != nil {
+		return render.Art{}, err
+	}
+	if !found {
+		return render.Art{}, fmt.Errorf("the file %q is missing", key.file)
+	}
+	defer file.Close()
+	part, size, err := picture.ReadPart(file, func(size image.Point) image.Rectangle {
+		return render.PartOf(size, placement, side)
+	})
+	if err != nil {
+		return render.Art{}, fmt.Errorf("%s: %w", key.file, err)
+	}
+	if d.art == nil {
+		d.art = map[artKey]render.Art{}
+	}
+	d.art[key] = render.Art{Image: part, Size: size}
+	return d.art[key], nil
 }

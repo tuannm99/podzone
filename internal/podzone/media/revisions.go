@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/metap-org/metap/pkg/action"
@@ -47,7 +48,7 @@ func (s *Service) render(ctx context.Context, a *action.Ctx, data revisionData, 
 			if err != nil {
 				return err
 			}
-			return ask(a, jobClean, data.StoreID)
+			return askLater(a, jobClean, data.StoreID, imageLifetime+time.Minute)
 		})
 	})
 	return renderOutput{Asked: asked}, err

@@ -24,8 +24,9 @@ import (
 
 const (
 	// linkLifetime is that of links to files of a store.
-	linkLifetime   = time.Hour
-	uploadLifetime = 15 * time.Minute
+	linkLifetime = time.Hour
+	// uploadLifetime is long, because a large file takes a while on a slow line.
+	uploadLifetime = 6 * time.Hour
 	// shareLifetime is that of links in files for others: partners and other shops. S3 allows no more.
 	shareLifetime = 7 * 24 * time.Hour
 	pngType       = "image/png"
@@ -38,6 +39,8 @@ const (
 type Files interface {
 	storage.ObjectStore
 	storage.Linker
+	storage.Streamer
+	storage.PartsLinker
 }
 
 // Locker lets one caller at a time change what a key names, see ordering.Locker.
@@ -61,6 +64,8 @@ func (s *Service) Register(registry *action.Registry, deps action.Deps) error {
 		action.OnEntity(entities.Pictures, entities.ActionUpload, s.upload),
 		action.OnEntity(entities.Pictures, entities.ActionLinks, s.links),
 		action.OnRecord(entities.Pictures, entities.ActionUploaded, s.uploaded),
+		action.OnRecord(entities.Pictures, entities.ActionRemove, s.remove),
+		action.OnEntity(entities.Pictures, entities.ActionSpace, s.space),
 		action.OnEntity(entities.Designs, entities.ActionSave, s.save),
 		action.OnRecord(entities.Designs, entities.ActionPublish, s.publish),
 		action.OnRecord(entities.Revisions, entities.ActionRender, s.render),
@@ -79,6 +84,7 @@ const (
 	jobCheck  = "picture.check"
 	jobRender = "image.render"
 	jobClean  = "store.clean"
+	jobExpire = "picture.expire"
 )
 
 // job is what all jobs carry. ID is the record that the job is about.
@@ -113,7 +119,8 @@ func (s *Service) Jobs() map[string]queue.Handler {
 	return map[string]queue.Handler{
 		jobCheck:  {Run: run(s.check), Failed: failed(s.checkFailed)},
 		jobRender: {Run: run(s.makeImage), Failed: failed(s.imageFailed)},
-		jobClean:  {Run: run(s.clean)},
+		jobClean:  {Run: run(s.cleanImages)},
+		jobExpire: {Run: run(s.expire)},
 	}
 }
 
@@ -135,6 +142,14 @@ func problem(cause error) string {
 
 func ask(a *action.Ctx, kind string, id uuid.UUID) error {
 	event, err := queue.Event(a.Tenant, kind, id, job{ID: id, By: a.RC.UserID})
+	if err != nil {
+		return err
+	}
+	return a.Emit(event)
+}
+
+func askLater(a *action.Ctx, kind string, id uuid.UUID, after time.Duration) error {
+	event, err := queue.EventAt(a.Tenant, kind, id, job{ID: id, By: a.RC.UserID}, time.Now().Add(after))
 	if err != nil {
 		return err
 	}
@@ -171,12 +186,15 @@ type pictureData struct {
 	Height        int        `json:"height"`
 	PreviewWidth  int        `json:"previewWidth"`
 	PreviewHeight int        `json:"previewHeight"`
+	WorkWidth     int        `json:"workWidth"`
 	SHA256        string     `json:"sha256"`
+	UploadID      string     `json:"uploadId"`
 }
 
 func (d pictureData) picture() design.Picture {
 	return design.Picture{
-		Width: d.Width, Height: d.Height, SHA256: d.SHA256, PreviewWidth: d.PreviewWidth, Drawn: d.Drawn,
+		Width: d.Width, Height: d.Height, SHA256: d.SHA256, PreviewWidth: d.PreviewWidth, WorkWidth: d.WorkWidth,
+		Drawn: d.Drawn,
 	}
 }
 
@@ -232,9 +250,12 @@ func imageKey(store uuid.UUID, kind, hash string) string {
 	return fmt.Sprintf("%s%s/%s%s", imagesFolder, store, hash, extension)
 }
 
-func uploadKey(id uuid.UUID) string   { return "uploads/" + id.String() + ".png" }
+// originalKey is the file that somebody uploaded. It never changes, because an upload ends once.
 func originalKey(id uuid.UUID) string { return "pictures/" + id.String() + "/original.png" }
-func previewKey(id uuid.UUID) string  { return "pictures/" + id.String() + "/preview.png" }
+
+// workKey is a copy with fewer pixels, enough for nearly every print. Only large pictures have it.
+func workKey(id uuid.UUID) string    { return "pictures/" + id.String() + "/work.png" }
+func previewKey(id uuid.UUID) string { return "pictures/" + id.String() + "/preview.png" }
 
 // pictures returns those that exist, by id. The ids come from a browser.
 func pictures(

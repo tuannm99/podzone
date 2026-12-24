@@ -1,4 +1,5 @@
 // Lines of the pen. Each node has a handle on both sides, and between two nodes is a cubic curve.
+import type { Context } from "./canvas";
 import { type Path, type Shape } from "./art";
 import { contentMatrix, type Art, type Box, type ShapeLayer } from "./document";
 import { apply, applyInverse, type Point } from "./geometry";
@@ -91,12 +92,7 @@ export const insetOf = ({ path, border }: Shape, { width, height }: Omit<Box, "x
   path?.closed || !border ? 0 : Math.min(border.width, width, height) / 2;
 
 // Puts the path on a canvas. The middle of the box is at 0, 0.
-export function tracePath(
-  context: CanvasRenderingContext2D,
-  shape: Shape,
-  width: number,
-  height: number,
-) {
+export function tracePath(context: Context, shape: Shape, width: number, height: number) {
   if (!shape.path) return;
   const inset = insetOf(shape, { width, height, rotation: 0 });
   const place = ({ x, y }: Point) => ({

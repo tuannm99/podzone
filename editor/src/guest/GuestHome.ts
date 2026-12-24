@@ -4,7 +4,8 @@ import { emptyDocument } from "../core/document";
 import type { TemplateSummary } from "../core/template";
 import type { Home, Opened, Picture, Work } from "../state/home";
 import { t } from "../texts";
-import { readPicture, smaller } from "./pictureFile";
+import { smaller } from "../state/importPicture";
+import { readPicture } from "./pictureFile";
 import { trialStorage, type TrialPicture, type TrialStorage, type TrialWork } from "./storage";
 
 export const SESSION_MS = 30 * 60 * 1000;
@@ -121,6 +122,9 @@ export class GuestHome implements Home {
     // Nobody else changes it.
   }
 
+  // It has to fit into the trial.
+  readonly photo = { side: 4500, bytes: 19 * 1024 * 1024 };
+
   async upload(file: File): Promise<Picture> {
     const stored = await readPicture(file);
     const picture = await pictureOf(stored);
@@ -147,6 +151,6 @@ async function pictureOf({ id, name, width, height, file }: TrialPicture): Promi
     status: "ready",
     problem: "",
     originalUrl: URL.createObjectURL(file),
-    previewUrl: URL.createObjectURL(await smaller(file, width, height)),
+    previewUrl: URL.createObjectURL(await smaller(file, { width, height })),
   };
 }

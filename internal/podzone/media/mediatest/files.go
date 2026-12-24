@@ -4,6 +4,8 @@ package mediatest
 import (
 	"bytes"
 	"context"
+	"fmt"
+	"io"
 	"sync"
 	"time"
 
@@ -15,6 +17,7 @@ import (
 type Files struct {
 	mutex   sync.Mutex
 	objects map[string][]byte
+	uploads map[string]map[int32]storage.Part
 }
 
 func objectKey(owner uuid.UUID, key string) string { return owner.String() + "/" + key }
@@ -60,4 +63,84 @@ func (f *Files) UploadURL(_ context.Context, _ uuid.UUID, key string, _ storage.
 // DownloadURL returns the key.
 func (f *Files) DownloadURL(_ context.Context, _ uuid.UUID, key, _ string, _ time.Duration) (string, error) {
 	return key, nil
+}
+
+// Open reads an object.
+func (f *Files) Open(ctx context.Context, owner uuid.UUID, key string) (io.ReadCloser, int64, bool, error) {
+	data, ok, err := f.Get(ctx, owner, key)
+	return io.NopCloser(bytes.NewReader(data)), int64(len(data)), ok, err
+}
+
+// PutStream stores what body has.
+func (f *Files) PutStream(ctx context.Context, owner uuid.UUID, key string, body io.Reader, kind string) error {
+	data, err := io.ReadAll(body)
+	if err != nil {
+		return err
+	}
+	return f.Put(ctx, owner, key, data, kind)
+}
+
+// StartParts returns an id for each upload.
+func (f *Files) StartParts(_ context.Context, _ uuid.UUID, _, _ string) (string, error) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	if f.uploads == nil {
+		f.uploads = map[string]map[int32]storage.Part{}
+	}
+	id := uuid.NewString()
+	f.uploads[id] = map[int32]storage.Part{}
+	return id, nil
+}
+
+// PartURL returns a key that takes the part with Put.
+func (f *Files) PartURL(_ context.Context, _ uuid.UUID, _ string, part storage.Part) (string, error) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	f.uploads[part.UploadID][part.Number] = part
+	return partKey(part.UploadID, part.Number), nil
+}
+
+func partKey(upload string, number int32) string { return fmt.Sprintf("parts/%s/%d", upload, number) }
+
+// FinishParts joins the parts.
+func (f *Files) FinishParts(ctx context.Context, owner uuid.UUID, key, upload string, size int64) error {
+	f.mutex.Lock()
+	parts, ok := f.uploads[upload]
+	f.mutex.Unlock()
+	if !ok {
+		return storage.ErrNoUpload
+	}
+	var whole []byte
+	for number := range int32(len(parts)) {
+		data, _, err := f.Get(ctx, owner, partKey(upload, number+1))
+		if err != nil {
+			return err
+		}
+		whole = append(whole, data...)
+	}
+	if int64(len(whole)) != size {
+		return storage.ErrPartsMissing
+	}
+	if err := f.Put(ctx, owner, key, whole, ""); err != nil {
+		return err
+	}
+	return f.AbortParts(ctx, owner, key, upload)
+}
+
+// AbortParts forgets an upload.
+func (f *Files) AbortParts(_ context.Context, owner uuid.UUID, _, upload string) error {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	for number := range f.uploads[upload] {
+		delete(f.objects, objectKey(owner, partKey(upload, number)))
+	}
+	delete(f.uploads, upload)
+	return nil
+}
+
+// Uploads is how many have not ended.
+func (f *Files) Uploads() int {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	return len(f.uploads)
 }

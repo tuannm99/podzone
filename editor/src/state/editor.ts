@@ -24,6 +24,7 @@ import type {
   Box,
   DesignDocument,
   ImageLayer,
+  Layer,
   Place,
   ShapeLayer,
   Size,
@@ -44,12 +45,14 @@ import { t } from "../texts";
 import { Fonts } from "./fonts";
 import { ChangedElsewhereError } from "./home";
 import type { Blank, Home, Picture, Work } from "./home";
+import { Subjects } from "./subjects";
 import { asPng, importPsd, looksLikePsd } from "./importPicture";
 import { Previews } from "./previews";
 import { Loader, linked, messageOf } from "./signals";
 
 const SAVE_AFTER_MS = 1000;
 // Steps of the same kind belong together when they follow each other this fast.
+const RESTS_AFTER_MS = 200;
 const MERGE_MS = 800;
 // Links to photos are asked for again this long before they end.
 const RENEW_BEFORE_MS = 5 * 60 * 1000;
@@ -88,6 +91,8 @@ export class Editor {
   private readonly home: Home;
   readonly previews = new Previews();
   readonly fonts: Fonts;
+  readonly subjects = new Subjects();
+  private readonly cache = new RasterCache(60_000_000, false);
   // What the layers are drawn with.
   readonly sources: Sources;
 
@@ -95,8 +100,13 @@ export class Editor {
     this.home = home;
     this.fonts = fonts;
     const { get } = this.previews;
-    const cache = new RasterCache(60_000_000, false);
-    this.sources = { image: get, sample: get, text: fonts.get, cache };
+    this.sources = {
+      image: get,
+      sample: get,
+      text: fonts.get,
+      waits: (layer) => this.subjects.waits(layer, get(layer.pictureId)),
+      cache: this.cache,
+    };
   }
 
   readonly opened = new Loader(
@@ -232,8 +242,19 @@ export class Editor {
       const joined = merge && now - this.lastStep < MERGE_MS;
       this.lastStep = now;
       this.history.value = push(this.history.value, label, work, joined);
+      if (merge) this.adjust();
       return true;
     });
+  }
+
+  // While a setting follows a slider. Then changed layers are drawn with fewer pixels.
+  readonly adjusting = signal(false);
+  private resting: ReturnType<typeof setTimeout> | undefined;
+
+  private adjust() {
+    this.adjusting.value = true;
+    clearTimeout(this.resting);
+    this.resting = setTimeout(() => (this.adjusting.value = false), RESTS_AFTER_MS);
   }
 
   goTo(step: number) {
@@ -418,7 +439,11 @@ export class Editor {
   };
 
   addPicture(picture: Picture) {
-    if (picture.status !== "ready" || this.conflicts(this.sideName.value).length > 0) return;
+    if (picture.status === "ready") this.put(picture);
+  }
+
+  private put(picture: Picture) {
+    if (this.conflicts(this.sideName.value).length > 0) return;
     this.added.value = { ...this.added.value, [picture.id]: picture };
     const name = picture.name.replace(/\.png$/i, "");
     const layer = imageLayer(picture.id, name, fitBox(picture, this.area.value));
@@ -700,6 +725,7 @@ export class Editor {
   // Saves until nothing is left. False when that failed.
   async save(): Promise<boolean> {
     while (this.unsaved.value && !this.changedElsewhere.value) {
+      await this.arriving;
       const work = this.committed.value;
       this.saving ??= this.saveOnce(work).finally(() => (this.saving = undefined));
       await this.saving;
@@ -757,11 +783,50 @@ export class Editor {
         await this.uploadPsd(file);
         return;
       }
-      const png = await asPng(file);
-      this.progress.value = t("Uploading and checking the file…");
-      const picture = await this.home.upload(png);
-      if (!this.stopped) this.addPicture(picture);
+      const png = await asPng(file, this.home.photo);
+      this.progress.value = t("Uploading the file…");
+      let shown = "";
+      let arrived = () => {};
+      const arrival = new Promise<void>((resolve) => (arrived = resolve));
+      try {
+        const picture = await this.home.upload(png, {
+          progress: (text) => (this.progress.value = text),
+          started: (picture) => {
+            if (this.stopped) return;
+            shown = picture.id;
+            // Before the step that asks for saving.
+            this.arriving = arrival;
+            this.put(picture);
+          },
+        });
+        if (this.stopped) return;
+        if (shown) this.added.value = { ...this.added.value, [picture.id]: picture };
+        else this.addPicture(picture);
+      } catch (error) {
+        if (shown && !this.stopped) this.dropPicture(shown);
+        throw error;
+      } finally {
+        this.arriving = undefined;
+        arrived();
+      }
     });
+  }
+
+  // While a picture of the design is on its way. The server does not take the design before.
+  private arriving: Promise<void> | undefined;
+
+  // Removes the layers with a picture that did not arrive.
+  private dropPicture(pictureId: string) {
+    const work = this.committed.value;
+    const uses = (layer: Layer) => isImage(layer) && layer.pictureId === pictureId;
+    const places = Object.entries(work.document.places).map(([side, place]) => {
+      const ids = allLayers(place.layers)
+        .filter(uses)
+        .map((layer) => layer.id);
+      return [side, ids.length > 0 ? commands.remove(place, ids) : place];
+    });
+    const document = { ...work.document, places: Object.fromEntries(places) };
+    this.step(t("Remove a picture that did not arrive"), { ...work, document });
   }
 
   private async uploadPsd(file: File) {

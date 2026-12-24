@@ -1,12 +1,12 @@
 import { signal } from "@preact/signals-react";
 
 import * as commands from "../core/commands";
-import { fullSize, paintLayer, type Art, type ImageLayer } from "../core/document";
+import { findLayer, fullSize, paintLayer, type Art, type ImageLayer } from "../core/document";
 import { drawLine, newContext, readAll } from "../core/canvas";
 import { round, type Point } from "../core/geometry";
 import { similarPlace } from "../core/heal";
 import { alphaOf, simplify, wandRegion } from "../core/pixels";
-import { sampleOf, subjectOf } from "../core/raster";
+import { sampleOf } from "../core/raster";
 import {
   MAX_MASK_STEPS,
   MAX_POINTS,
@@ -238,14 +238,14 @@ export class PixelTools {
     const step: SubjectStep = { op: "only", kind: "subject", area: area ?? inside };
     await this.editor.run("subject", async () => {
       this.editor.progress.value = t("Looking for the subject…");
-      // It takes a second or two, so the text is shown first.
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      const { region } = subjectOf(step, picture);
+      const { region } = await this.editor.subjects.find(step, picture);
       const found = region.reduce((sum, value) => sum + value, 0) / region.length;
       if (found < 0.002 || found > 0.995) {
         throw new Error(t("No subject was found. Draw a box around it with the mask tool."));
       }
-      this.addStep(t("Cut out the subject"), layer, step);
+      // It may have changed meanwhile.
+      const now = findLayer(this.editor.place.value.layers, layer.id);
+      if (now?.type === "image") this.addStep(t("Cut out the subject"), now, step);
     });
   }
 

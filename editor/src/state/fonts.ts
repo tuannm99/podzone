@@ -1,9 +1,12 @@
 import { signal } from "@preact/signals-react";
 
 import { FONT_PARTS, fontOf, type Text } from "../core/art";
+import { newContext, type Context } from "../core/canvas";
 import { FONT_PX } from "../core/draw";
 import { t } from "../texts";
 import { layoutText, type Measure, type TextLayout } from "../core/text";
+
+type WorkerScope = { fonts: FontFaceSet };
 
 const nameOf = ({ font, weight, italic }: Text) =>
   `${font}-${weight}-${italic ? "italic" : "normal"}`;
@@ -14,7 +17,7 @@ export class Fonts {
   readonly failure = signal("");
   private readonly loading = new Map<string, Promise<void>>();
   private readonly layouts = new WeakMap<Text, TextLayout>();
-  private context: CanvasRenderingContext2D | undefined;
+  private context: Context | undefined;
 
   // Asks again for a file that did not arrive before.
   load(text: Text): Promise<void> {
@@ -51,7 +54,9 @@ export class Fonts {
       });
     });
     await Promise.all(faces.map((face) => face.load()));
-    for (const face of faces) document.fonts.add(face);
+    // A worker has its own.
+    const { fonts } = typeof document === "undefined" ? (self as unknown as WorkerScope) : document;
+    for (const face of faces) fonts.add(face);
   }
 
   // Not the name of a font that the computer may have too.
@@ -71,7 +76,7 @@ export class Fonts {
   };
 
   protected measureWith(font: string): Measure {
-    this.context ??= document.createElement("canvas").getContext("2d")!;
+    this.context ??= newContext(1, 1);
     const { context } = this;
     context.font = font;
     return (text) => {

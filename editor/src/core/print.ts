@@ -1,3 +1,4 @@
+import { newContext } from "./canvas";
 import type { Place, Size } from "./document";
 import { drawLayers, type Sources } from "./draw";
 import { encodePng, type Strip } from "./png";
@@ -14,11 +15,7 @@ export const printSize = (area: Size): Size => ({
 // The print area with its layers, in the resolution of the print.
 export function printFile(place: Place, area: Size, sources: Sources): Promise<Blob> {
   const size = printSize(area);
-  const canvas = document.createElement("canvas");
-  canvas.width = size.width;
-  canvas.height = STRIP_ROWS;
-  const context = canvas.getContext("2d", { willReadFrequently: true })!;
-  context.imageSmoothingQuality = "high";
+  const context = newContext(size.width, STRIP_ROWS, true);
   function* strips(): Generator<Strip> {
     for (let top = 0; top < size.height; top += STRIP_ROWS) {
       const rows = Math.min(STRIP_ROWS, size.height - top);

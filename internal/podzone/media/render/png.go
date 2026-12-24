@@ -21,20 +21,6 @@ const jpegQuality = 92
 
 var pngSignature = []byte("\x89PNG\r\n\x1a\n")
 
-// DecodeDesign expects a file that passed picture.Check.
-func DecodeDesign(data []byte) (image.Image, error) {
-	decoded, err := png.Decode(bytes.NewReader(data))
-	if err != nil {
-		return nil, invalid("the PNG is damaged or incomplete")
-	}
-	switch decoded.(type) {
-	case *image.RGBA, *image.NRGBA:
-		return decoded, nil
-	}
-	// The scaler is much slower with other types.
-	return toRGBA(decoded), nil
-}
-
 func toRGBA(source image.Image) *image.RGBA {
 	if converted, ok := source.(*image.RGBA); ok && converted.Rect.Min == (image.Point{}) {
 		return converted
@@ -84,10 +70,6 @@ func appendChunk(out []byte, kind string, body []byte) []byte {
 	out = append(out, kind...)
 	out = append(out, body...)
 	return binary.BigEndian.AppendUint32(out, crc32.ChecksumIEEE(out[start:]))
-}
-
-func invalid(message string) error {
-	return &design.InvalidError{Message: message}
 }
 
 // ParseHex reads a color such as #1a1a1a.

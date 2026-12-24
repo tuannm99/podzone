@@ -31,9 +31,8 @@ export async function takeOver(
     if (taken.pictures[id]) continue;
     const picture = stored.find((item) => item.id === id);
     if (!picture) throw new Error(t("A picture of this design is no longer in the browser."));
-    progress(t("Uploading {name}…", { name: picture.name }));
     const file = new File([picture.file], picture.name, { type: "image/png" });
-    const { id: uploaded } = await uploadPicture(storeId, file);
+    const { id: uploaded } = await uploadPicture(storeId, file, { progress });
     taken = await remember({ ...taken, pictures: { ...taken.pictures, [id]: uploaded } });
   }
   progress(t("Saving the design…"));

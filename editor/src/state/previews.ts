@@ -6,7 +6,12 @@ export function loadImage(url: string): Promise<HTMLImageElement> {
     const image = new Image();
     // The pixels are read again, which browsers only allow with this.
     image.crossOrigin = "anonymous";
-    image.onload = () => resolve(image);
+    // Unpacked beside the page, or the first drawing would stop it.
+    image.onload = () =>
+      void image.decode().then(
+        () => resolve(image),
+        () => resolve(image),
+      );
     image.onerror = () => reject(new Error(t("A picture could not be loaded. Reload the page.")));
     image.src = url;
   });

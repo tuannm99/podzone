@@ -1,5 +1,6 @@
 // What a layer can be besides a picture: text and shapes. internal/podzone/domain/design/art.go reads the
 // same format.
+import type { Context } from "./canvas";
 import { t } from "../texts";
 import list from "./fonts.json";
 
@@ -92,7 +93,7 @@ export const colorsOfFill = (fill: Fill | null): string[] =>
 // ---- Fills on a canvas. The middle of the layer is at 0, 0.
 
 export function styleOf(
-  context: CanvasRenderingContext2D,
+  context: Context,
   fill: Fill,
   width: number,
   height: number,
@@ -132,12 +133,7 @@ function cornersOf({ kind, points, inner }: Shape, width: number, height: number
   }));
 }
 
-export function shapePath(
-  context: CanvasRenderingContext2D,
-  shape: Shape,
-  width: number,
-  height: number,
-) {
+export function shapePath(context: Context, shape: Shape, width: number, height: number) {
   context.beginPath();
   if (shape.kind === "ellipse") {
     context.ellipse(0, 0, width / 2, height / 2, 0, 0, 2 * Math.PI);
