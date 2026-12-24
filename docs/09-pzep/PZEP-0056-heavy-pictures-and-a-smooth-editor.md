@@ -73,7 +73,7 @@ All are in S3 under the id of the workspace. The database only has their ids and
 
 | File | Until when | Change |
 |---|---|---|
-| Trial without an account | 30 minutes, only in the browser | none |
+| Trial without an account | A day after its 30 minutes, only in the browser. It goes when the trial is opened after that | none |
 | Upload that was not finished or was refused | 1 day | Every day in each workspace, also without images. The storage drops parts of uploads after 2 days |
 | Print drawn for a revision that was never made | 1 day | the same |
 | Mockups and print files of a revision that was never approved | 30 days. They can be made again | the same |
