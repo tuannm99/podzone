@@ -103,6 +103,8 @@ func main() {
 			maps.Copy(jobs, checkouts.Jobs())
 			return jobs, nil
 		},
+		// Somebody has paid for some of them.
+		KeepJobsOfClosedTenants: true,
 		Routes: func(r *web.Router, state *web.State) {
 			designs.Mount(r, state)
 			(&showcase.Service{Records: state.Crud.Trusted(), Photos: designs, Sells: token != ""}).Mount(r, state)

@@ -1,12 +1,12 @@
 // Puts prints on a photo of the product, like internal/podzone/media/render.
-import type { TemplateColor, TemplateView } from "./template";
+import type { Point, TemplateColor, TemplateView } from "./template";
 import { bend, readShifts, type Pixels, type Shifts } from "./bend";
+import { newContext, readAll, type Context } from "./canvas";
 import type { Layer, Size } from "./document";
 import { drawLayers, type Sources } from "./draw";
 import { toPhoto } from "./geometry";
 
 type Picture = CanvasImageSource;
-type Context = CanvasRenderingContext2D;
 
 export type Photo = {
   view: TemplateView;
@@ -45,13 +45,10 @@ export type Print = { area: Size; layers: Layer[] };
 // Pixels of the canvas for a pixel of the photo, and where the photo begins.
 export type Camera = { scale: number; x: number; y: number };
 
-function newLayer(size: Size, camera: Camera, margin = 0): Context {
-  const canvas = document.createElement("canvas");
-  canvas.width = size.width + 2 * margin;
-  canvas.height = size.height + 2 * margin;
-  // Most layers are read back or put on one that is.
-  const context = canvas.getContext("2d", { willReadFrequently: true })!;
-  context.setTransform(camera.scale, 0, 0, camera.scale, camera.x + margin, camera.y + margin);
+// `read` is for a layer whose pixels are read back, or that is put on such a one.
+function newLayer(size: Size, camera: Camera, read = true): Context {
+  const context = newContext(size.width, size.height, read);
+  context.setTransform(camera.scale, 0, 0, camera.scale, camera.x, camera.y);
   return context;
 }
 
@@ -64,9 +61,41 @@ function combine(context: Context, layer: Context, mode: GlobalCompositeOperatio
   context.restore();
 }
 
-// Draws one photo again and again. What depends only on the camera is kept.
+// Whole pixels of the canvas.
+type Part = { x: number; y: number; width: number; height: number };
+
+// What a print meets on its part of the photo.
+type Folds = { part: Part; shading: Pixels; shifts: Shifts; mask: HTMLCanvasElement };
+
+// The part of the canvas where a print can be. It moves by `reach` at most.
+export function partOf(corners: Point[], size: Size, camera: Camera, reach: number): Part {
+  const [topLeft, topRight, , bottomLeft] = corners;
+  // Where toPhoto puts it, which knows three of the corners.
+  const last = {
+    x: topRight.x + bottomLeft.x - topLeft.x,
+    y: topRight.y + bottomLeft.y - topLeft.y,
+  };
+  const all = [topLeft, topRight, bottomLeft, last];
+  const xs = all.map(({ x }) => x * camera.scale + camera.x);
+  const ys = all.map(({ y }) => y * camera.scale + camera.y);
+  // One more pixel, because colors are read between pixels.
+  const from = (values: number[]) => Math.max(0, Math.floor(Math.min(...values) - reach) - 1);
+  const to = (values: number[], most: number) =>
+    Math.min(most, Math.ceil(Math.max(...values) + reach) + 1);
+  const [x, y] = [from(xs), from(ys)];
+  return {
+    x,
+    y,
+    width: Math.max(0, to(xs, size.width) - x),
+    height: Math.max(0, to(ys, size.height) - y),
+  };
+}
+
+// Draws one photo again and again. What depends only on the camera and the color is kept, so that a
+// frame costs by the size of the prints and not by that of the photo.
 export class ProductPainter {
-  private folds: { key: string; shading: Pixels; shifts: Map<number, Shifts> } | undefined;
+  private product: { key: string; canvas: HTMLCanvasElement } | undefined;
+  private folds: { key: string; bySurface: Map<number, Folds> } | undefined;
 
   private readonly photo: Photo;
 
@@ -81,34 +110,49 @@ export class ProductPainter {
     printOf: (side: string) => Print | undefined,
     sources: Sources,
   ) {
-    const { view, base, mask, colored } = this.photo;
+    const { view } = this.photo;
     const size = { width: canvas.width, height: canvas.height };
     const context = canvas.getContext("2d")!;
     context.resetTransform();
     context.clearRect(0, 0, size.width, size.height);
-    context.setTransform(camera.scale, 0, 0, camera.scale, camera.x, camera.y);
-    context.drawImage(base, 0, 0, view.width, view.height);
-    if (!colored) {
-      const tint = newLayer(size, camera);
-      tint.drawImage(mask, 0, 0, view.width, view.height);
-      tint.globalCompositeOperation = "source-in";
-      tint.fillStyle = color.hex;
-      tint.fillRect(0, 0, view.width, view.height);
-      combine(context, tint, "multiply");
-    }
+    const key = [camera.scale, camera.x, camera.y, size.width, size.height].join();
+    context.drawImage(this.productFor(key, size, camera, color), 0, 0);
+    if (this.folds?.key !== key) this.folds = { key, bySurface: new Map() };
     view.surfaces.forEach((surface, index) => {
       const print = printOf(surface.side);
       if (print && print.layers.length > 0) this.ink(context, camera, index, print, sources);
     });
   }
 
+  // The product in its color, without a print.
+  private productFor(at: string, size: Size, camera: Camera, color: TemplateColor) {
+    const { view, base, mask, colored } = this.photo;
+    const key = [at, colored ? "" : color.hex].join();
+    if (this.product?.key === key) return this.product.canvas;
+    const context = newLayer(size, camera, false);
+    context.drawImage(base, 0, 0, view.width, view.height);
+    if (!colored) {
+      const tint = newLayer(size, camera, false);
+      tint.drawImage(mask, 0, 0, view.width, view.height);
+      tint.globalCompositeOperation = "source-in";
+      tint.fillStyle = color.hex;
+      tint.fillRect(0, 0, view.width, view.height);
+      combine(context, tint, "multiply");
+    }
+    this.product = { key, canvas: context.canvas };
+    return context.canvas;
+  }
+
   private ink(context: Context, camera: Camera, index: number, print: Print, sources: Sources) {
-    const { view, surfaces } = this.photo;
-    const surface = view.surfaces[index];
-    const size = { width: context.canvas.width, height: context.canvas.height };
+    const surface = this.photo.view.surfaces[index];
     const reach = surface.displacementPx * camera.scale;
+    const { part, shading, shifts, mask } = this.foldsFor(camera, context.canvas, index, reach);
+    if (part.width === 0 || part.height === 0) return;
     const margin = Math.ceil(reach);
-    const ink = newLayer(size, camera, margin);
+    const ink = newLayer(
+      { width: part.width + 2 * margin, height: part.height + 2 * margin },
+      { scale: camera.scale, x: camera.x - part.x + margin, y: camera.y - part.y + margin },
+    );
     const { a, b, c, d, e, f } = toPhoto(surface.corners, print.area);
     ink.transform(a, b, c, d, e, f);
     ink.beginPath();
@@ -116,29 +160,32 @@ export class ProductPainter {
     ink.clip();
     drawLayers(ink, print.layers, sources);
     const flat = ink.getImageData(0, 0, ink.canvas.width, ink.canvas.height);
-    const { shading, shifts } = this.foldsFor(camera, size, index, reach);
     const printed = bend(flat, shifts, shading, margin);
-    const layer = newLayer(size, camera);
-    layer.putImageData(new ImageData(printed, size.width, size.height), 0, 0);
+    const layer = newContext(part.width, part.height, true);
+    layer.putImageData(new ImageData(printed, part.width, part.height), 0, 0);
     layer.globalCompositeOperation = "destination-in";
-    layer.drawImage(surfaces[index].mask, 0, 0, view.width, view.height);
-    combine(context, layer, "source-over");
+    layer.drawImage(mask, 0, 0);
+    context.drawImage(layer.canvas, part.x, part.y);
   }
 
-  private foldsFor(camera: Camera, size: Size, index: number, reach: number) {
+  private foldsFor(camera: Camera, size: Size, index: number, reach: number): Folds {
+    const kept = this.folds!.bySurface.get(index);
+    if (kept) return kept;
     const { view, shading, surfaces } = this.photo;
-    const pixels = (image: Picture) => {
-      const layer = newLayer(size, camera);
+    const part = partOf(view.surfaces[index].corners, size, camera, reach);
+    const own = { scale: camera.scale, x: camera.x - part.x, y: camera.y - part.y };
+    const draw = (image: Picture) => {
+      const layer = newLayer(part, own);
       layer.drawImage(image, 0, 0, view.width, view.height);
-      return layer.getImageData(0, 0, size.width, size.height);
+      return layer;
     };
-    const key = [camera.scale, camera.x, camera.y, size.width, size.height].join();
-    if (this.folds?.key !== key) this.folds = { key, shading: pixels(shading), shifts: new Map() };
-    let shifts = this.folds.shifts.get(index);
-    if (!shifts) {
-      shifts = readShifts(pixels(surfaces[index].displacement), reach);
-      this.folds.shifts.set(index, shifts);
-    }
-    return { shading: this.folds.shading, shifts };
+    const folds = {
+      part,
+      shading: readAll(draw(shading)),
+      shifts: readShifts(readAll(draw(surfaces[index].displacement)), reach),
+      mask: draw(surfaces[index].mask).canvas,
+    };
+    this.folds!.bySurface.set(index, folds);
+    return folds;
   }
 }
