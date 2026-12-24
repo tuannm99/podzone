@@ -137,8 +137,11 @@ func main() {
 			return err
 		},
 	}
+	// Without Kafka nobody reads any.
+	options.EventsWanted = func(string) bool { return false }
 	if brokers := os.Getenv("KAFKA_BROKERS"); brokers != "" {
 		options.Events = func(*web.State) (outbox.Sender, error) { return openEvents(brokers) }
+		options.EventsWanted = events.Wanted
 	}
 	// Writing and running migrations needs no workspace.
 	if len(os.Args) < 2 {

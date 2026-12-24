@@ -18,6 +18,7 @@ import (
 	"github.com/metap-org/metap/pkg/jobs/queue"
 	"github.com/metap-org/metap/pkg/kit/errcode"
 	"github.com/metap-org/metap/pkg/permission"
+	"github.com/metap-org/metap/pkg/tenancy"
 
 	"github.com/tuannm99/podzone/internal/podzone/domain/money"
 	"github.com/tuannm99/podzone/internal/podzone/domain/orders"
@@ -183,8 +184,18 @@ func system(workspace uuid.UUID) *permission.RequestContext {
 	return &permission.RequestContext{TenantID: workspace.String(), Roles: []string{"admin"}, HasRoles: true}
 }
 
+// wholeSink runs each step without savepoints, which are a quarter of its statements. Nothing here goes on after a
+// write that was refused.
+type wholeSink struct{ action.Sink }
+
+func (s wholeSink) Atomic(
+	ctx context.Context, workspace uuid.UUID, work func(context.Context, action.Writer) error,
+) error {
+	return s.Sink.Atomic(tenancy.WithoutSavepoints(ctx), workspace, work)
+}
+
 func (c *Checkouts) context(workspace uuid.UUID) (*action.Ctx, error) {
-	unit, err := action.NewUnit(c.Sink, system(workspace))
+	unit, err := action.NewUnit(wholeSink{c.Sink}, system(workspace))
 	if err != nil {
 		return nil, err
 	}

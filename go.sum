@@ -478,8 +478,8 @@ github.com/mattn/go-isatty v0.0.24 h1:tGZZoVgT/KiqK1c8ocVLeDS8BSWMRd47J3Lbz7vsRe
 github.com/mattn/go-isatty v0.0.24/go.mod h1:nMCL3Zebbrt45jsMDgnfIwz6ydEQApk5oEI3HqDio6A=
 github.com/mattn/go-runewidth v0.0.31 h1:1oCV4ReTlosDBc6rYRw5cL8S/4y8iv5oRl4SJ5IBgwo=
 github.com/mattn/go-runewidth v0.0.31/go.mod h1:3qAiGCV4Koz/yuveO58qUefmUTRm8r0IGEXZ9jeHp/8=
-github.com/metap-org/metap v1.2.1-0.20261224134425-e3c42f05e394 h1:bXFsLwsuJ+9+bGG+fpzGvqBNR34vyB9ZGmFbHRm65fQ=
-github.com/metap-org/metap v1.2.1-0.20261224134425-e3c42f05e394/go.mod h1:WLkxH+WylfSiO/7Xe4g3ZbB+sDNLYXnd6Rt83h1Gzwc=
+github.com/metap-org/metap v1.2.1-0.20261224150459-765a0a234cb6 h1:T9asKNGYdhHj6Owr+sqSOz6sOSGOJ+O8CCekRcZJiTE=
+github.com/metap-org/metap v1.2.1-0.20261224150459-765a0a234cb6/go.mod h1:WLkxH+WylfSiO/7Xe4g3ZbB+sDNLYXnd6Rt83h1Gzwc=
 github.com/metap-org/tenant-manager v0.0.0-20261224144043-50192bad30d6 h1:w9WlZ9HQEIssXH3yJnPAtJdya5u2nN+yw9WvVQH6t7I=
 github.com/metap-org/tenant-manager v0.0.0-20261224144043-50192bad30d6/go.mod h1:aQoq4U8EKdE0TQtWvFkwj3YH/YTOKyKx/WeXhmLXCNA=
 github.com/mgechev/revive v1.15.0 h1:vJ0HzSBzfNyPbHKolgiFjHxLek9KUijhqh42yGoqZ8Q=

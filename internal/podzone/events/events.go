@@ -20,6 +20,9 @@ var inCatalog = map[string]bool{
 	entities.Revisions: true, entities.Images: true,
 }
 
+// Wanted reports whether any program reads the events of a topic. metap does not write the others.
+func Wanted(topic string) bool { return inCatalog[events.ParseTopic(topic).Entity] }
+
 // Sender takes events of metap to Kafka. An event of metap has a copy of the record, and ours only its id: a reader
 // asks podzone for more, which checks what it may see.
 type Sender struct {
@@ -44,13 +47,13 @@ func (s *Sender) MakeTopics(ctx context.Context, replicas int16) {
 	stream.MakeTopics(ctx, s.client, replicas)
 }
 
-// Send leaves out what no program reads.
+// Send leaves out what no program reads, which an older copy of podzone may have written.
 func (s *Sender) Send(ctx context.Context, messages []outbox.Message) error {
 	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	var out []*kgo.Record
 	for _, m := range messages {
-		if !inCatalog[events.ParseTopic(m.Topic).Entity] {
+		if !Wanted(m.Topic) {
 			continue
 		}
 		about, err := events.Decode[events.Envelope](m.Payload)
