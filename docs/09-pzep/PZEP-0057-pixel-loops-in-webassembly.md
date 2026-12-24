@@ -90,7 +90,18 @@ The file has 58 KB, 24 KB when it is compressed.
 | The subject is computed at all pixels | A thin band beside its edge was left out and counted as 0, so the edge was too thin. This changes 0.2 % of the pixels, by up to 28 of 255, also in designs that are already saved |
 | After an error the TypeScript takes over until the page is loaded again | The memory of the Rust code may be damaged |
 
-AC-2 has one exception. An outline begins where a layer covers half of a pixel, so a difference of 1 can move its edge by a part of a
-pixel: 172 of 17 million pixels in the print above.
+Rust against the TypeScript of now, in the print above with its 17.28 million pixels:
 
+| Difference, of 255 | Pixels |
+|---|---|
+| None | 99.69 % |
+| About 1 | 0.29 % |
+| 2 to 20 | 2143 |
+| More | 172 |
+
+They are at the soft edge of the subject. The mask differs by 1 there, and the bend, the colors and the canvas each round again, which
+makes up to 4 of it. More than that only comes from the outline: it begins where a layer covers half of a pixel, so its edge can move by
+a part of a pixel. AC-2 is met but for this.
+
+The photo of these measurements is a simple drawn one. A real photo with hair was not compared.
 Phones, Safari and Firefox were not measured.
