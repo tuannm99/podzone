@@ -109,21 +109,28 @@ and two Postgres. One checkout is an order with its payment.
 
 | | |
 |---|---|
-| Checkouts a second | 146, with 32 callers on 16 workspaces |
-| Time for both requests | half in 206 ms, 95 % in 313 ms |
+| Checkouts a second | 233 and 308 in two runs, with 32 callers on 16 workspaces |
+| Time for both requests | half in 99 to 119 ms, 95 % in 177 to 218 ms |
 | Failed | 0 |
-| After two loads and some orders by hand | 3,146 paid checkouts, 3,146 orders, none stuck |
-| SQL for each checkout | 59, with what follows from it in that time |
-| One worker with one slot | about 29 orders a second. 1,458 waited, and the last was placed after 50 seconds |
+| After all loads and some orders by hand | 22,081 paid checkouts, 22,081 orders, none stuck |
+| SQL for each checkout | 32, with what follows from it in that time |
+| One worker with one slot | about 85 orders a second, and 40 to 60 while the load runs beside it |
 
 So nothing gets lost and nothing is ordered twice, but **500 a second for five minutes is not shown**. It needs more copies
-and more than this one computer. What would help, by what the log of Postgres shows:
+and more than this one computer.
 
-1. metap reads the policies of an entity again in every step, with a transaction around it, also for the system, which may
-   do everything. That is about a third of the statements of a checkout. Better in metap, for all of its users.
-2. A peak waits for the workers. At 29 orders a second for each, 500 a second need 17 or more, or a peak that is worked off
+The first measurement was 146 to 162 a second, with 58 statements each. A worker placed about 2 orders a second until up to
+45 seconds after a load, then about 40. Two changes in metap made the difference:
+
+- The admin role, which jobs and the checkout have, reads no policies any more. No policy binds it.
+- Taking a job from the queue costs by the workspaces that wait, and not by the jobs. Before, one claim read all waiting jobs,
+  and with the statistics of Postgres from before a peak it took 0.3 s with 2,000 of them.
+
+What would help next:
+
+1. A peak waits for the workers. At 85 orders a second for each, 500 a second need 6 or more, or a peak that is worked off
    later. Buyers see "we make your order" until then.
-3. Orders and images share the slots of the worker. A worker that only places orders would keep them apart.
+2. Orders and images share the slots of the worker. A worker that only places orders would keep them apart.
 
 ## Acceptance
 
