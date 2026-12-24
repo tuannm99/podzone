@@ -77,6 +77,7 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0056](./PZEP-0056-heavy-pictures-and-a-smooth-editor.md) | Pictures up to 200 MB and a smooth editor | Implemented | 2026-12-24 |
 | [PZEP-0057](./PZEP-0057-pixel-loops-in-webassembly.md) | Pixel loops in WebAssembly | Implemented | 2026-12-24 |
 | [PZEP-0058](./PZEP-0058-delete-a-workspace.md) | Delete a workspace and its data | Implemented | 2026-12-24 |
+| [PZEP-0059](./PZEP-0059-logins-of-postgres.md) | podzone owns nothing in Postgres | Implemented | 2026-12-24 |
 
 ## Links Back To Delivery
 

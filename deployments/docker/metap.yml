@@ -9,8 +9,8 @@ x-service: &service
     context: ../..
     dockerfile: deployments/docker/metap/Dockerfile
   depends_on:
-    postgres:
-      condition: service_healthy
+    postgres-roles:
+      condition: service_completed_successfully
   mem_limit: 256m
   cpus: 1.0
   restart: unless-stopped
@@ -20,7 +20,7 @@ x-env: &env
   PORT: '4001'
   JWKS_KEYS_DIR: /keys
   # Straight to Postgres, as tenant-manager migrates the databases. podzone has its own below.
-  TENANT_DSN_TEMPLATE: postgres://postgres:postgres@postgres:5432/{database}?sslmode=disable&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
+  TENANT_DSN_TEMPLATE: postgres://podzone_owner:podzone_owner@postgres:5432/{database}?sslmode=disable&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
   # A workspace is deleted 30 days after its owner asked for it, and its database and files go 7 days later.
   TENANT_DROP_AFTER_SECONDS: '604800'
   # Per address: 20 requests a second, and 600 at once. A page needs about 10, and an office shares an address.
@@ -37,10 +37,11 @@ x-env: &env
 
 x-podzone-env: &podzone-env
   <<: *env
-  DATABASE_URL: postgres://postgres:postgres@postgres:5432/podzone?sslmode=disable
-  TENANT_MANAGER_DATABASE_URL: postgres://postgres:postgres@postgres:5432/tenant_manager?sslmode=disable
+  # It reads and writes rows. The tables belong to podzone_owner, see PZEP-0059.
+  DATABASE_URL: postgres://podzone_app:podzone_app@postgres:5432/podzone?sslmode=disable
+  TENANT_MANAGER_DATABASE_URL: postgres://podzone_app:podzone_app@postgres:5432/tenant_manager?sslmode=disable
   # Through PgBouncer, so more copies of podzone do not need more connections to Postgres.
-  TENANT_DSN_TEMPLATE: postgres://postgres:postgres@pgbouncer:6432/{database}?sslmode=disable&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
+  TENANT_DSN_TEMPLATE: postgres://podzone_app:podzone_app@pgbouncer:6432/{database}?sslmode=disable&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
   IDENTITY_IN_TENANT_DATABASE: 'true'
   # Reads the job queue and the outboxes for /metrics, every 15 seconds.
   METRICS_DATABASE_SECONDS: '15'
@@ -66,9 +67,8 @@ services:
     command: ['postgres', '-c', 'max_connections=300', '-c', 'jit=off']
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./metap/databases.sql:/docker-entrypoint-initdb.d/databases.sql:ro
     healthcheck:
-      # Over TCP: the server that runs databases.sql on the first start only listens on a socket.
+      # Over TCP: the server of the first start only listens on a socket.
       test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres']
       interval: 3s
       timeout: 5s
@@ -78,6 +78,26 @@ services:
     cpus: 1.0
     restart: unless-stopped
 
+  # Makes the logins of our programs and the first two databases, and ends.
+  postgres-roles:
+    image: postgres:16-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ['sh', '/roles.sh', 'tenant_manager', 'podzone']
+    environment:
+      SERVER: postgres://postgres:5432/{database}?sslmode=disable
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      OWNER_USER: podzone_owner
+      OWNER_PASSWORD: podzone_owner
+      APP_USER: podzone_app
+      APP_PASSWORD: podzone_app
+    volumes:
+      - ../kubernetes/base/roles.sh:/roles.sh:ro
+    mem_limit: 64m
+    cpus: 0.5
+
   # Shares few connections to Postgres between all copies of podzone.
   pgbouncer:
     image: edoburu/pgbouncer:v1.25.1-p0
@@ -86,8 +106,8 @@ services:
         condition: service_healthy
     environment:
       AUTH_TYPE: scram-sha-256
-      DB_USER: postgres
-      DB_PASSWORD: postgres
+      DB_USER: podzone_app
+      DB_PASSWORD: podzone_app
     volumes:
       - ./metap/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
     healthcheck:
@@ -140,10 +160,11 @@ services:
     command: ['tenant-manager']
     environment:
       <<: *env
-      DATABASE_URL: postgres://postgres:postgres@postgres:5432/tenant_manager?sslmode=disable
+      DATABASE_URL: postgres://podzone_owner:podzone_owner@postgres:5432/tenant_manager?sslmode=disable
       # Nobody publishes its own events. Each has a copy of its record, so they go after a week.
       OUTBOX_EVENTS_UNUSED: 'true'
-      TENANT_ADMIN_DATABASE_URL: postgres://postgres:postgres@postgres:5432/postgres?sslmode=disable
+      TENANT_ADMIN_DATABASE_URL: postgres://podzone_owner:podzone_owner@postgres:5432/postgres?sslmode=disable
+      TENANT_APP_ROLE: podzone_app
       # Signup asks for an address, and the workspace acme answers at http://acme.localhost:8090.
       TENANT_BASE_DOMAIN: localhost
       PRODUCT_NAME: podzone
@@ -173,6 +194,8 @@ services:
       JOBS_SLOTS: '0'
       # The worker looks into the databases that nobody uses, every 5 minutes.
       AUDIT_DRAIN_SWEEP_SECONDS: '0'
+      # For the migrations at the start, see metap/start.sh.
+      MIGRATE_DATABASE_URL: postgres://podzone_owner:podzone_owner@postgres:5432/podzone?sslmode=disable
       # Lets the service checkout in, on port 4003.
       CHECKOUT_TOKEN: checkout-dev-secret
     volumes:

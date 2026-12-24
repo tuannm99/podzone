@@ -114,6 +114,29 @@ flowchart LR
 The edge, `deployments/edge/Caddyfile`, serves the pages and sends the rest to the services by path. Limits, sign-in
 and permissions are in the services.
 
+### Logins of Postgres
+
+| Secret | Login | Used by |
+|---|---|---|
+| `postgres-credentials` | an administrator | the first step of `podzone-setup`, and the copies in staging. `onprem` has none |
+| `postgres-owner` | `podzone_owner`: makes databases and tables | `tenant-manager`, `podzone-setup`, moving a workspace |
+| `postgres-app` | `podzone_app`: reads and writes rows | podzone, its workers, PgBouncer |
+
+`podzone-setup` makes the last two on the server, with the passwords of the secrets. To change a password, change the secret,
+run `make k8s`, and restart PgBouncer and the services. [PZEP-0059](../09-pzep/PZEP-0059-logins-of-postgres.md) says why there are two.
+
+Each has letters and digits only, as it becomes a part of addresses. Keep the names, as PgBouncer and CloudNativePG have them
+in their settings:
+
+```bash
+for name in owner app; do
+  P=$(openssl rand -hex 24)
+  kubectl create secret generic postgres-$name --type=kubernetes.io/basic-auth \
+    --from-literal=username=podzone_$name --from-literal=password=$P \
+    --from-literal=POSTGRES_USER=podzone_$name --from-literal=POSTGRES_PASSWORD=$P
+done
+```
+
 ### Connections to Postgres
 
 podzone and its worker reach the databases of workspaces through PgBouncer. It lends a connection for one transaction, so
@@ -143,7 +166,10 @@ not start and the old ones go on:
 kubectl patch secret global-secrets -p "{\"stringData\":{\"CHECKOUT_TOKEN\":\"$(openssl rand -hex 32)\"}}"
 ```
 
-First time: set `SMTP_*` in `config.yml`, as a sign-up needs a mail. Then:
+The secrets `postgres-owner` and `postgres-app` come first too, see [Logins of Postgres](#logins-of-postgres). Its databases
+change their owner by themselves.
+
+First time: make those two secrets, and set `SMTP_*` in `config.yml`, as a sign-up needs a mail. Then:
 
 ```bash
 kubectl create secret generic global-secrets --from-env-file=<your copy of secrets.example.env>
@@ -188,21 +214,19 @@ The cluster needs:
 | CloudNativePG in `cnpg-system`, with its Barman Cloud plugin | Postgres and its archive | yes | no, the Postgres of the cloud |
 
 1. Replace every `example.com` and `CHANGE-ME` in the folder. The archive of Postgres must go outside of the cluster.
-2. Make the secrets, below. In `cloud` also `postgres-ca`, whose `ca.crt` is the certificate of the cloud, and no
-   `postgres-archive`.
+2. Make the secrets, below. In `cloud` also `postgres-ca`, whose `ca.crt` is the certificate of the cloud, and
+   `postgres-credentials` with `POSTGRES_USER` and `POSTGRES_PASSWORD` of its administrator, but no `postgres-archive`.
 3. `kubectl apply -k deployments/kubernetes/onprem/stores`, and wait until Postgres and Kafka are ready.
 4. `make k8s ENV=onprem BASE_DOMAIN=<your domain>`.
 
 ```bash
 kubectl create namespace podzone
 kubectl config set-context --current --namespace podzone
-P=$(openssl rand -hex 24)
-kubectl create secret generic postgres-credentials --type=kubernetes.io/basic-auth \
-  --from-literal=username=podzone --from-literal=password=$P \
-  --from-literal=POSTGRES_USER=podzone --from-literal=POSTGRES_PASSWORD=$P
+# postgres-owner and postgres-app: "Logins of Postgres" above. Then P is the password of the app.
+P=$(kubectl get secret postgres-app -o jsonpath='{.data.password}' | base64 -d)
 # KEDA counts the jobs that wait. In a cloud the host is that of its Postgres.
 kubectl create secret generic podzone-queue \
-  --from-literal=connection="postgres://podzone:$P@pg-rw.podzone.svc:5432/podzone?sslmode=require"
+  --from-literal=connection="postgres://podzone_app:$P@pg-rw.podzone.svc:5432/podzone?sslmode=require"
 kubectl create secret generic postgres-archive --from-literal=ACCESS_KEY_ID=... --from-literal=SECRET_ACCESS_KEY=...
 ```
 
@@ -316,9 +340,8 @@ while the services ran. The script of the copy outside ran between two SeaweedFS
 - It needs DNS for every name under `podzone.tuannm.uk`. `/etc/hosts` cannot do that.
 - With TLS: a wildcard certificate, which needs a DNS challenge, `https` in `PUBLIC_APP_URL` and `S3_PUBLIC_ENDPOINT`, and
   no `COOKIE_SECURE`.
-- `tenant-manager` makes a database for each sign-up, so its user must be allowed to.
 - PgBouncer ran with the settings, the user and the stop command of `pgbouncer.yml` in Docker, with two copies and three of
   podzone. The spreading over nodes was not tried.
 - A workspace without data takes 19 MB of disk, so the 20 GB of Postgres are for some hundred workspaces.
-- Change the password of Postgres in `postgres-credentials` before anybody outside can reach the cluster. Use letters and
-  digits only, as it becomes a part of addresses. Then restart PgBouncer and the services.
+- Change the password of the administrator, in Postgres and in `postgres-credentials`, before anybody outside can reach the
+  cluster.

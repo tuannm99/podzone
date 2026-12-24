@@ -55,8 +55,8 @@ Implemented, 2026-12-24. The owner approved it the same day.
 
 - Turning on `TENANT_DROP_AFTER_SECONDS` also drops the databases that a failed sign-up or a move (`moved_…`,
   [PZEP-0051](./PZEP-0051-cells.md)) left behind, after the same 7 days.
-- podzone now writes to the row of the workspace in the database of `tenant-manager`. An account of its own for podzone needs
-  `UPDATE` there.
+- podzone now writes to the row of the workspace in the database of `tenant-manager`. Since
+  [PZEP-0059](./PZEP-0059-logins-of-postgres.md) it may change nothing else there.
 - The key for the storage needs the right to list the bucket and its unfinished uploads.
 
 ## Acceptance criteria

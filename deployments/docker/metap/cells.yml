@@ -5,8 +5,8 @@
 #   docker compose -f … -f … run --rm --build move <id of the workspace> b
 #
 # Paths are those of metap.yml, the first file.
-x-direct: &direct postgres://postgres:postgres@postgres-b:5432/{database}?sslmode=disable&connect_timeout=5&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
-x-bouncer: &bouncer postgres://postgres:postgres@pgbouncer-b:6432/{database}?sslmode=disable&connect_timeout=5&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
+x-direct: &direct postgres://podzone_owner:podzone_owner@postgres-b:5432/{database}?sslmode=disable&connect_timeout=5&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
+x-bouncer: &bouncer postgres://podzone_app:podzone_app@pgbouncer-b:6432/{database}?sslmode=disable&connect_timeout=5&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
 
 services:
   postgres-b:
@@ -25,6 +25,18 @@ services:
     cpus: 1.0
     restart: unless-stopped
 
+  # The same logins there.
+  postgres-roles:
+    depends_on:
+      postgres-b:
+        condition: service_healthy
+    command:
+      - sh
+      - -ec
+      - |
+        sh /roles.sh tenant_manager podzone
+        SERVER='postgres://postgres-b:5432/{database}?sslmode=disable' sh /roles.sh
+
   pgbouncer-b:
     image: edoburu/pgbouncer:v1.25.1-p0
     depends_on:
@@ -34,8 +46,8 @@ services:
     command: ['/usr/bin/pgbouncer', '/etc/pgbouncer/pgbouncer.ini']
     environment:
       AUTH_TYPE: scram-sha-256
-      DB_USER: postgres
-      DB_PASSWORD: postgres
+      DB_USER: podzone_app
+      DB_PASSWORD: podzone_app
     volumes:
       - ./metap/pgbouncer.ini:/cell/pgbouncer.ini:ro
     healthcheck:
@@ -50,9 +62,10 @@ services:
   tenant-manager:
     environment: &manager-cells
       TENANT_CELLS: b
+      TENANT_APP_ROLE: podzone_app
       TENANT_NEW_CELLS: default,b
       TENANT_DSN_TEMPLATE_B: *direct
-      TENANT_ADMIN_DATABASE_URL_B: postgres://postgres:postgres@postgres-b:5432/postgres?sslmode=disable&connect_timeout=5
+      TENANT_ADMIN_DATABASE_URL_B: postgres://podzone_owner:podzone_owner@postgres-b:5432/postgres?sslmode=disable&connect_timeout=5
 
   move:
     image: podzone-move-dev:latest
@@ -63,9 +76,9 @@ services:
     profiles: [move]
     environment:
       <<: *manager-cells
-      DATABASE_URL: postgres://postgres:postgres@postgres:5432/tenant_manager?sslmode=disable
-      TENANT_ADMIN_DATABASE_URL: postgres://postgres:postgres@postgres:5432/postgres?sslmode=disable
-      TENANT_DSN_TEMPLATE: postgres://postgres:postgres@postgres:5432/{database}?sslmode=disable
+      DATABASE_URL: postgres://podzone_owner:podzone_owner@postgres:5432/tenant_manager?sslmode=disable
+      TENANT_ADMIN_DATABASE_URL: postgres://podzone_owner:podzone_owner@postgres:5432/postgres?sslmode=disable
+      TENANT_DSN_TEMPLATE: postgres://podzone_owner:podzone_owner@postgres:5432/{database}?sslmode=disable
 
   podzone:
     environment: &podzone-cells

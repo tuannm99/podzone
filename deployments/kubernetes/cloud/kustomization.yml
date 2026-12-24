@@ -2,7 +2,7 @@
 # same everywhere. Not tried in a cloud yet.
 #
 # Postgres: 16, one server for each cell, with a standby in another zone and at least 14 days of its log. The login of
-# "postgres-credentials" needs CREATEDB. "postgres-ca" has the certificate of the cloud as ca.crt.
+# "postgres-credentials" is its administrator: it makes the logins of our programs, and only the job podzone-setup knows it. "postgres-ca" has the certificate of the cloud as ca.crt.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: podzone

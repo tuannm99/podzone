@@ -23,6 +23,20 @@ patches:
       kind: Job
       metadata: { name: any }
       spec: { template: { spec: { volumes: [{ name: postgres-ca, secret: { secretName: pg-ca } }] } } }
+  # CloudNativePG makes the logins, so nobody needs an administrator.
+  - target: { kind: Job, name: podzone-setup }
+    patch: |
+      apiVersion: batch/v1
+      kind: Job
+      metadata: { name: any }
+      spec:
+        template:
+          spec:
+            initContainers:
+              - name: databases
+                env:
+                  - { name: PGUSER, valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_USER } } }
+                  - { name: PGPASSWORD, valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_PASSWORD } } }
 images:
   - { name: tuannm99/podzone-metap, newTag: onprem }
   - { name: tuannm99/podzone-storefront, newTag: onprem }

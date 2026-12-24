@@ -33,9 +33,9 @@ spec:
             - configMapRef: { name: podzone-metap }
           env:
             - name: POSTGRES_USER
-              valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_USER } }
+              valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_USER } }
             - name: POSTGRES_PASSWORD
-              valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_PASSWORD } }
+              valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_PASSWORD } }
             - name: DATABASE_URL
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/tenant_manager?$(POSTGRES_OPTIONS)
             # Nobody publishes its own events. Each has a copy of its record, so they go after a week.
@@ -43,6 +43,9 @@ spec:
               value: 'true'
             - name: TENANT_ADMIN_DATABASE_URL
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/postgres?$(POSTGRES_OPTIONS)
+            # podzone has a login that may change no table. PZEP-0059.
+            - name: TENANT_APP_ROLE
+              valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_USER } }
             - name: TENANT_DSN_TEMPLATE
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/{database}?$(POSTGRES_OPTIONS)&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
             - name: SMTP_USER

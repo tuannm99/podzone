@@ -33,9 +33,9 @@ spec:
             - configMapRef: { name: podzone-metap }
           env:
             - name: POSTGRES_USER
-              valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_USER } }
+              valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_USER } }
             - name: POSTGRES_PASSWORD
-              valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_PASSWORD } }
+              valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_PASSWORD } }
             - name: DATABASE_URL
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/podzone?$(POSTGRES_OPTIONS)
             - name: TENANT_MANAGER_DATABASE_URL
