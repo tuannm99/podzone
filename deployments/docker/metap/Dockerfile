@@ -9,6 +9,15 @@ RUN CGO_ENABLED=0 go build -o /out/ ./cmd/podzone \
 	github.com/metap-org/tenant-manager/cmd/tenant-manager \
 	github.com/metap-org/metap/cmd/dev-tools
 
+# Only for `make load`, so it is not in the image of the services.
+FROM build AS build-load
+COPY cmd/podzone-load cmd/podzone-load
+RUN CGO_ENABLED=0 go build -o /out-load/ ./cmd/podzone-load
+
+FROM alpine:3.22 AS load
+COPY --from=build-load /out-load/ /usr/local/bin/
+ENTRYPOINT ["podzone-load"]
+
 FROM alpine:3.22
 COPY --from=build /out/ /usr/local/bin/
 COPY internal/podzone/migrations /product-migrations

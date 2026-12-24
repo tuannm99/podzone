@@ -42,6 +42,8 @@ x-podzone-env: &podzone-env
   # Through PgBouncer, so more copies of podzone do not need more connections to Postgres.
   TENANT_DSN_TEMPLATE: postgres://postgres:postgres@pgbouncer:6432/{database}?sslmode=disable&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
   IDENTITY_IN_TENANT_DATABASE: 'true'
+  # Reads the job queue and the outboxes for /metrics, every 15 seconds.
+  METRICS_DATABASE_SECONDS: '15'
   S3_ENDPOINT: http://seaweedfs:8333
   # Browsers upload and download with links to this address.
   S3_PUBLIC_ENDPOINT: http://localhost:8334
@@ -195,8 +197,20 @@ services:
     cpus: 0.25
     restart: unless-stopped
 
+  # `make load`. It is not a part of the stack, so `make dev` does not start it.
+  load:
+    image: podzone-load-dev:latest
+    build:
+      context: ../..
+      dockerfile: deployments/docker/metap/Dockerfile
+      target: load
+    profiles: [load]
+    volumes:
+      - load_state:/state
+
 volumes:
   postgres_data:
   tenant_manager_keys:
   podzone_keys:
   seaweedfs_data:
+  load_state:

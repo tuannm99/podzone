@@ -2,8 +2,10 @@
 
 ## Status
 
-Approved on 2026-12-24, with all four proposals under [Choices](#choices-for-the-owner). Step 1 is done: see
-[Connections to Postgres](../03-architecture-detail-design/10-deployment.md#connections-to-postgres). Steps 2 to 8 are open.
+Approved on 2026-12-24, with all four proposals under [Choices](#choices-for-the-owner). Steps 1 and 2 are
+done: see [Connections to Postgres](../03-architecture-detail-design/10-deployment.md#connections-to-postgres),
+[Load](../03-architecture-detail-design/10-deployment.md#load) and
+[Metrics](../03-architecture-detail-design/10-deployment.md#metrics). Steps 3 to 8 are open.
 
 ## Summary
 
@@ -55,6 +57,21 @@ together does, with memory that fits: 150 MB, and 7 MB for each. Three pods and 
 | 2 | 60 | 32 | 152 and 183 |
 
 So two for each workspace are enough here.
+
+**What step 2 added.** `make load` on the dev of step 1, Postgres with 1 CPU:
+
+| Case, 32 callers and one podzone | Requests/s in two runs | p99 | SQL for each | Waited for a connection |
+|---|---|---|---|---|
+| Read one order | 1,447 and 1,591 | 49 ms | 9 | 0.2 ms |
+| List 20 orders | 638 and 613 | 102 ms | 13 | 0.2 ms |
+| Place an order | 155 and 162 | 305 ms | 77 | 0.6 ms |
+| Public page of a shop | 612 and 638 | 100 ms | 26 | 2.7 ms |
+
+Three copies of podzone with 96 callers gave 1,547, 682, 192 and 582, so Postgres is the limit here and not podzone.
+
+**Looking for work reads all unused events.** Every pod asks the outbox of each open workspace for jobs and audit entries, twice a
+second each. No index has the topic, so this reads every event that waits there too. podzone publishes none and keeps them
+for 7 days: 1,731 rows after 284 orders. For a big shop this gets slower every day, also at night.
 
 Other facts:
 
@@ -211,7 +228,7 @@ Missing today, in [the manifests](../03-architecture-detail-design/10-deployment
 - No autoscaling, no spreading over nodes, no network policies, no TLS.
 - Every pod looks for audit entries and jobs in every open workspace twice a second. A pod should look after its own write,
   and one process should look at the rest from time to time.
-- There are metrics of requests, but none of pools, of the queue or of the outbox, and no alarms.
+- Nothing collects the metrics, and there are no alarms.
 
 ### On own servers and in a cloud
 
@@ -275,8 +292,8 @@ Each ends with a load test that is compared with the one before.
 | # | Step | Done when |
 |---|---|---|
 | 1 | PgBouncer in Docker and staging. Limits and disk of Postgres | **Done.** The test that killed Postgres passes with three pods |
-| 2 | The load test in the repository, `make load`, and metrics of pools, queue and outbox | one command gives the table above |
-| 3 | The additions to metap without Kafka | the list of workspaces can be away for 10 minutes. An idle workspace costs nearly nothing |
+| 2 | The load test in the repository, `make load`, and metrics of pools, queue and outbox | **Done.** One command gives the table above |
+| 3 | The additions to metap without Kafka, and an index of the outbox by topic | the list of workspaces can be away for 10 minutes. An idle workspace costs nearly nothing |
 | 4 | Storefront: published shops in Valkey, public photos, CDN headers | 20 times the reads of today on the same machine, and none reaches Postgres |
 | 5 | Kafka: events of all workspaces, the publisher of shops, views | a reader that was off for an hour catches up, and nothing is lost or counted twice |
 | 6 | Cells in `tenant-manager`, and moving a workspace | a workspace moves while others work. A stopped cell stops only its own |

@@ -1,4 +1,4 @@
-.PHONY: help test coverage lint vulncheck fmt sonar dev dev-down dev-check edge-image k8s portfw
+.PHONY: help test coverage lint vulncheck fmt sonar dev dev-down dev-check load edge-image k8s portfw
 .DEFAULT_GOAL := help
 
 GO := go
@@ -11,6 +11,7 @@ BASE_DOMAIN ?= podzone.tuannm.uk
 help:
 	@echo "make dev         start everything in Docker, http://<workspace>.localhost:8090"
 	@echo "make dev-check   sign up two workspaces on it and check that they cannot see each other"
+	@echo "make load        put load on it and compare with the run before (LOAD=\"-callers 96\")"
 	@echo "make dev-down    stop it"
 	@echo "make test        all Go tests, needs Docker"
 	@echo "make coverage    the same, and fails below $(COVERAGE_MIN)%"
@@ -50,6 +51,9 @@ dev-down:
 
 dev-check:
 	python3 scripts/dev/check_metap_path.py
+
+load:
+	docker compose -f deployments/docker/metap.yml --profile load run --rm --no-deps --build load $(LOAD)
 
 sonar:
 	$(GO) test ./cmd/... ./internal/... -coverprofile=coverage.out

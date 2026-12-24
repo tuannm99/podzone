@@ -29,6 +29,7 @@ You need Docker with Compose, Node.js 24, pnpm and `make`.
 ```bash
 make dev         # the services; the first build takes a while
 make dev-check   # in another terminal: checks that workspaces and stores are apart
+make load        # how many requests it can take, next to the run before
 make dev-down    # stops it
 ```
 
@@ -47,6 +48,7 @@ says. There is no demo account: sign up at <http://localhost:5180/signup>.
 | Folder | Content |
 |---|---|
 | `cmd/podzone`, `internal/podzone` | [the service](docs/03-architecture-detail-design/services/podzone/README.md): records, rules, actions, jobs |
+| `cmd/podzone-load` | puts load on the dev: `make load` |
 | `pkg/testkit` | a Postgres for tests |
 | `web/` | the web app (React) |
 | `editor/` | the design editor (React), built on its own |

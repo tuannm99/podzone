@@ -63,6 +63,10 @@
 	handle @sso {
 		import page /index.html
 	}
+	# For the monitoring inside of the cluster only.
+	handle /metrics {
+		respond 404
+	}
 	handle @api {
 		import services
 	}
