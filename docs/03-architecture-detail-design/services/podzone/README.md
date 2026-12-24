@@ -297,7 +297,7 @@ that the present state refuses with 409 `rule_refused`. An amount is a number or
 | `place` | `storeId`, `requestId`, `customerName`, `email`, `phone`, `addressLine1`, `addressLine2`, `city`, `region`, `postalCode`, `country`, `lines` of `variantId` and `quantity`, `shippingCharged`, `discount`, `tax` | `id`, `status`, `created` |
 | `recommend` | `storeId`, `country`, `lines`, `discount` | `currency`, `subtotal`, `summary`, `options`, `parts`. Changes nothing |
 | `cancel` on an order | `cancelReason` | `id`, `status`. Cancels all fulfillments. Refused when one is in production or shipped |
-| `changeContact` on an order | `customerName`, `email`, `phone`, `addressLine1`, `addressLine2`, `city`, `region`, `postalCode` | `id`, `status`. Replaces all of them, until something is shipped. The country stays, as it decides who makes the order |
+| `changeContact` on an order | `customerName`, `email`, `phone`, `addressLine1`, `addressLine2`, `city`, `region`, `postalCode` | `id`, `status`. Replaces all of them, until everything was delivered or cancelled. The country stays, as it decides who makes the order |
 
 - The same `requestId` returns the first order with `created` = `false`. With different content it is refused with 409
   `request_id_reused`.
