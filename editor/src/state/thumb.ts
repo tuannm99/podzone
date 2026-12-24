@@ -99,6 +99,7 @@ export function showThumb(
       void editor.color.value;
       void editor.previews.get("");
       void editor.fonts.loaded.value;
+      void editor.subjects.found.value;
       const loaded = photo.value;
       if (!loaded) return;
       const timer = setTimeout(() => draw(loaded.view, loaded.painter), DRAW_AFTER_MS);

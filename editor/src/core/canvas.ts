@@ -1,21 +1,32 @@
 // Small things that everything that draws needs.
 import type { Pixels } from "./pixels";
 
-export type Context = CanvasRenderingContext2D;
+export type Canvas = HTMLCanvasElement | OffscreenCanvas;
+export type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 const LEVELS = 24;
 
+function newCanvas(width: number, height: number): Canvas {
+  // A worker has no document.
+  if (typeof document === "undefined") return new OffscreenCanvas(width, height);
+  return Object.assign(document.createElement("canvas"), { width, height });
+}
+
 export function newContext(width: number, height: number, read = false): Context {
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(width));
-  canvas.height = Math.max(1, Math.round(height));
-  const context = canvas.getContext("2d", { willReadFrequently: read })!;
+  const size = [Math.max(1, Math.round(width)), Math.max(1, Math.round(height))] as const;
+  const context = newCanvas(...size).getContext("2d", { willReadFrequently: read }) as Context;
   context.imageSmoothingQuality = "high";
   return context;
 }
 
 export const readAll = (context: Context): Pixels & ImageData =>
   context.getImageData(0, 0, context.canvas.width, context.canvas.height);
+
+/** Undefined when the canvas is too large for the browser. */
+export function pngOf(canvas: Canvas): Promise<Blob | undefined> {
+  if ("convertToBlob" in canvas) return canvas.convertToBlob().catch(() => undefined);
+  return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob ?? undefined)));
+}
 
 // ---- Lines with soft edges.
 

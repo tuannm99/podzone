@@ -1,7 +1,7 @@
 // Puts prints on a photo of the product, like internal/podzone/media/render.
 import type { Point, TemplateColor, TemplateView } from "./template";
 import { bend, readShifts, type Pixels, type Shifts } from "./bend";
-import { newContext, readAll, type Context } from "./canvas";
+import { newContext, readAll, type Canvas, type Context } from "./canvas";
 import type { Layer, Size } from "./document";
 import { drawLayers, type Sources } from "./draw";
 import { toPhoto } from "./geometry";
@@ -65,7 +65,7 @@ function combine(context: Context, layer: Context, mode: GlobalCompositeOperatio
 type Part = { x: number; y: number; width: number; height: number };
 
 // What a print meets on its part of the photo.
-type Folds = { part: Part; shading: Pixels; shifts: Shifts; mask: HTMLCanvasElement };
+type Folds = { part: Part; shading: Pixels; shifts: Shifts; mask: Canvas };
 
 // The part of the canvas where a print can be. It moves by `reach` at most.
 export function partOf(corners: Point[], size: Size, camera: Camera, reach: number): Part {
@@ -94,7 +94,7 @@ export function partOf(corners: Point[], size: Size, camera: Camera, reach: numb
 // Draws one photo again and again. What depends only on the camera and the color is kept, so that a
 // frame costs by the size of the prints and not by that of the photo.
 export class ProductPainter {
-  private product: { key: string; canvas: HTMLCanvasElement } | undefined;
+  private product: { key: string; canvas: Canvas } | undefined;
   private folds: { key: string; bySurface: Map<number, Folds> } | undefined;
 
   private readonly photo: Photo;
@@ -103,8 +103,12 @@ export class ProductPainter {
     this.photo = photo;
   }
 
+  get sides(): string[] {
+    return this.photo.view.surfaces.map((surface) => surface.side);
+  }
+
   paint(
-    canvas: HTMLCanvasElement,
+    canvas: Canvas,
     camera: Camera,
     color: TemplateColor,
     printOf: (side: string) => Print | undefined,
@@ -112,7 +116,7 @@ export class ProductPainter {
   ) {
     const { view } = this.photo;
     const size = { width: canvas.width, height: canvas.height };
-    const context = canvas.getContext("2d")!;
+    const context = canvas.getContext("2d") as Context;
     context.resetTransform();
     context.clearRect(0, 0, size.width, size.height);
     const key = [camera.scale, camera.x, camera.y, size.width, size.height].join();

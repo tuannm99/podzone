@@ -1,6 +1,6 @@
 // Layers whose pixels change are drawn into a canvas of their own first. These are kept, because
 // they stay the same while a layer is moved, and while the print is drawn strip by strip.
-import { drawLine, newContext, readAll, type Context, type Line } from "./canvas";
+import { drawLine, newContext, readAll, type Canvas, type Context, type Line } from "./canvas";
 import { fullSize, type Art, type ImageLayer, type Size } from "./document";
 import {
   adjustPixels,
@@ -29,32 +29,43 @@ import {
   type Warp,
 } from "./settings";
 
-export type Picture = HTMLImageElement | HTMLCanvasElement;
+export type Picture = HTMLImageElement | ImageBitmap | Canvas;
 
 // The longest side of a kept canvas in the editor. The print has every pixel that it needs.
 const SCREEN_SIDE = 2000;
+// While a slider moves.
+const ROUGH_SIDE = 1000;
+// The least for a picture whose pixels change.
+const LEAST_SIDE = 500;
+const KEPT_SIZES = 4;
 const PRINT_SIDE = 12_000;
 const SAMPLE_SIDE = 1000;
 
 // What a step takes that looks at the picture, and the colors of the edge of what is left.
 type FoundStep = WandStep | SubjectStep;
-type Found = { mask: HTMLCanvasElement; patch: HTMLCanvasElement };
+type Found = { mask: Canvas; patch: Canvas };
 
 // Keeps canvases until they have too many pixels together.
 export class RasterCache {
-  private readonly kept = new Map<string, HTMLCanvasElement>();
+  private readonly kept = new Map<string, Canvas>();
   private readonly ids = new WeakMap<object, number>();
-  private readonly found = new WeakMap<FoundStep, { key: string; found: Found }>();
+  private readonly found = new WeakMap<FoundStep, { key: string; found: Found }[]>();
   private count = 0;
   private pixels = 0;
 
   private readonly maxPixels: number;
   // For the print: every size as asked for.
   readonly exact: boolean;
+  // For fewer pixels while a setting changes all the time.
+  rough = false;
 
   constructor(maxPixels: number, exact: boolean) {
     this.maxPixels = maxPixels;
     this.exact = exact;
+  }
+
+  get side(): number {
+    return this.exact ? PRINT_SIDE : this.rough ? ROUGH_SIDE : SCREEN_SIDE;
   }
 
   // Settings never change, a change makes new ones. So the object itself is the key.
@@ -65,7 +76,7 @@ export class RasterCache {
     return id;
   }
 
-  get(key: string, make: () => HTMLCanvasElement): HTMLCanvasElement {
+  get(key: string, make: () => Canvas): Canvas {
     let canvas = this.kept.get(key);
     if (canvas) {
       // The last one used is the last one to go.
@@ -83,14 +94,23 @@ export class RasterCache {
     return canvas;
   }
 
-  peek = (key: string) => this.kept.get(key);
+  // Also keeps it longer, as it was used.
+  peek(key: string): Canvas | undefined {
+    const canvas = this.kept.get(key);
+    if (canvas) {
+      this.kept.delete(key);
+      this.kept.set(key, canvas);
+    }
+    return canvas;
+  }
 
   // It is slow, and steps after it change often.
   find(step: FoundStep, key: string, make: () => Found): Found {
-    const kept = this.found.get(step);
-    if (kept?.key === key) return kept.found;
+    const kept = this.found.get(step) ?? [];
+    const known = kept.find((item) => item.key === key);
+    if (known) return known.found;
     const found = make();
-    this.found.set(step, { key, found });
+    this.found.set(step, [{ key, found }, ...kept.slice(0, KEPT_SIZES - 1)]);
     return found;
   }
 }
@@ -148,15 +168,20 @@ export function sampleOf(picture: Picture): Pixels {
 // The same for the editor and the print, so it is looked for once.
 const subjects = new WeakMap<SubjectStep, { from: Picture; subject: Subject }>();
 
-export function subjectOf(
-  step: SubjectStep,
-  from: Picture,
-  sample = () => sampleOf(from),
-): Subject {
+export const knownSubject = (step: SubjectStep, from: Picture): Subject | undefined => {
   const kept = subjects.get(step);
-  if (kept?.from === from) return kept.subject;
-  const subject = findSubject(sample(), step.area);
+  return kept?.from === from ? kept.subject : undefined;
+};
+
+export function keepSubject(step: SubjectStep, from: Picture, subject: Subject) {
   subjects.set(step, { from, subject });
+}
+
+function subjectOf(step: SubjectStep, from: Picture, sample: () => Pixels): Subject {
+  const known = knownSubject(step, from);
+  if (known) return known;
+  const subject = findSubject(sample(), step.area);
+  keepSubject(step, from, subject);
   return subject;
 }
 
@@ -253,7 +278,7 @@ function retouched(
   height: number,
   steps: RetouchStep[],
   cache: RasterCache,
-): HTMLCanvasElement {
+): Canvas {
   const start = [cache.idOf(picture), Math.round(width), Math.round(height)].join();
   const keyOf = (count: number) =>
     [start, ...steps.slice(0, count).map((step) => cache.idOf(step))].join();
@@ -284,7 +309,7 @@ export function reachOf(effects: Effects | undefined): number {
 
 // The effects from bottom to top: shadow, glow, outline, and the layer. `scale` is pixels for a
 // millimeter.
-function drawEffects(content: Context, effects: Effects, scale: number): HTMLCanvasElement {
+function drawEffects(content: Context, effects: Effects, scale: number): Canvas {
   const pixels = readAll(content);
   const { width, height } = pixels;
   if (effects.blur > 0) blurPixels(pixels, effects.blur * scale);
@@ -321,9 +346,15 @@ function drawEffects(content: Context, effects: Effects, scale: number): HTMLCan
 // ---- Layers.
 
 // Sizes in steps, so that zooming does not draw everything again each time.
-function limited(scale: number, side: number, exact: boolean): number {
+function limited(scale: number, side: number, most: number, exact: boolean): number {
   const step = exact ? scale : 2 ** (Math.ceil(Math.log2(scale) * 2 - 1e-6) / 2);
-  return Math.min(step, (exact ? PRINT_SIDE : SCREEN_SIDE) / side);
+  return Math.min(step, most / side);
+}
+
+function screenSide(needed: number): number {
+  let side = LEAST_SIDE;
+  while (side < needed && side < SCREEN_SIDE) side *= 2;
+  return side;
 }
 
 // What a layer shows before its mask, colors and effects.
@@ -336,8 +367,8 @@ export type Content = {
   draw(context: Context): void;
 };
 
-// A picture with its mask and colors, before it is cropped. Its size does not depend on that of
-// the layer, except that the print does not need more pixels than it has.
+// A picture with its mask and colors, before it is cropped. The screen gets one of a few sizes, so
+// that a layer can become larger without a new one each time.
 export function cookedPicture(
   layer: ImageLayer,
   { picture, sample }: Content,
@@ -351,13 +382,25 @@ export function cookedPicture(
     (full.height * scale) / picture.height,
   );
   const side = Math.max(picture.width, picture.height);
-  const most = cache.exact ? Math.min(needed, PRINT_SIDE / side) : SCREEN_SIDE / side;
-  const factor = Math.min(1, most);
-  const [width, height] = [picture.width * factor, picture.height * factor];
-  const base = layer.retouch ? retouched(picture, width, height, layer.retouch, cache) : picture;
+  const sizeFor = (most: number) => {
+    const factor = Math.min(1, cache.exact ? Math.min(needed, most / side) : most / side);
+    return [picture.width * factor, picture.height * factor] as const;
+  };
+  // In one size, because all steps would be drawn again.
+  const whole = cache.exact ? PRINT_SIDE : SCREEN_SIDE;
+  const base = layer.retouch
+    ? retouched(picture, ...sizeFor(whole), layer.retouch, cache)
+    : picture;
   if (!layer.mask && !layer.adjust) return base;
-  const size = [cache.idOf(base), Math.round(width), Math.round(height)].join();
-  const key = [size, cache.idOf(layer.mask), cache.idOf(layer.adjust)].join();
+  const sizeKey = ([width, height]: readonly [number, number]) =>
+    [cache.idOf(base), Math.round(width), Math.round(height)].join();
+  const keyOf = (size: string) => [size, cache.idOf(layer.mask), cache.idOf(layer.adjust)].join();
+  const most = cache.exact ? PRINT_SIDE : screenSide(needed * side);
+  const sharp = cache.peek(keyOf(sizeKey(sizeFor(most))));
+  if (sharp) return sharp;
+  const [width, height] = sizeFor(Math.min(most, cache.side));
+  const size = sizeKey([width, height]);
+  const key = keyOf(size);
   return cache.get(key, () => {
     const content = newContext(width, height, true);
     content.drawImage(base, 0, 0, content.canvas.width, content.canvas.height);
@@ -405,7 +448,7 @@ export function rasterOf(
   contentId: object,
   scale: number,
   cache: RasterCache,
-): { canvas: HTMLCanvasElement; margin: number } {
+): { canvas: Canvas; margin: number } {
   const { width, height, warp } = layer;
   let margin = reachOf(layer.effects);
   if (warp) {
@@ -413,10 +456,17 @@ export function rasterOf(
     margin += Math.max(-left * width, (right - 1) * width, -top * height, (bottom - 1) * height);
   }
   const size = { width: width + 2 * margin, height: height + 2 * margin };
-  const perMm = limited(scale, Math.max(size.width, size.height), cache.exact);
   const settings = [contentId, layer.mask, layer.adjust, layer.effects, layer.crop, warp];
   if (layer.type === "image") settings.push(layer.retouch);
-  const key = [...settings.map((item) => cache.idOf(item)), width, height, perMm].join();
+  const ids = settings.map((item) => cache.idOf(item));
+  const keyOf = (perMm: number) => [...ids, width, height, perMm].join();
+  const longest = Math.max(size.width, size.height);
+  const sharp = cache.peek(
+    keyOf(limited(scale, longest, cache.exact ? PRINT_SIDE : SCREEN_SIDE, cache.exact)),
+  );
+  if (sharp) return { canvas: sharp, margin };
+  const perMm = limited(scale, longest, cache.side, cache.exact);
+  const key = keyOf(perMm);
   const canvas = cache.get(key, () => {
     // The scale of both directions, after the size was rounded to pixels.
     const draw = (extra: number) => {

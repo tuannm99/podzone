@@ -14,6 +14,7 @@ import {
   type ShapeLayer,
 } from "../core/document";
 import type { ShapeKind } from "../core/art";
+import { newContext } from "../core/canvas";
 import { drawLayers } from "../core/draw";
 import {
   apply,
@@ -563,7 +564,7 @@ export class Stage {
     const stops = [
       () => listening.abort(),
       this.photo.start(),
-      effect(() => this.draw()),
+      effect(() => this.drawSoon()),
       // Another side has other places, and another tool ends the path.
       effect(() => {
         void this.editor.sideName.value;
@@ -579,7 +580,21 @@ export class Stage {
     };
   }
 
-  private draw() {
+  // Once for each picture of the screen, however often something changes in between.
+  private drawSoon() {
+    // What is read here draws again. The drawing itself comes later.
+    const { sources, subjects, previews, fonts } = this.editor;
+    void previews.get("");
+    void fonts.loaded.value;
+    void subjects.found.value;
+    sources.cache.rough = this.editor.adjusting.value;
+    const draw = this.drawing();
+    if (!draw) return;
+    const frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }
+
+  private drawing(): (() => void) | undefined {
     const { width, height } = this.size.value;
     const canvas = this.canvas.value;
     const color = this.editor.color.value;
@@ -589,8 +604,10 @@ export class Stage {
       Math.sqrt(MAX_PIXELS / (width * height)),
     );
     const size = { width: Math.round(width * density), height: Math.round(height * density) };
-    if (canvas.width !== size.width) canvas.width = size.width;
-    if (canvas.height !== size.height) canvas.height = size.height;
+    const fit = () => {
+      if (canvas.width !== size.width) canvas.width = size.width;
+      if (canvas.height !== size.height) canvas.height = size.height;
+    };
     const sources = this.editor.sources;
     if (this.mode.value === "product") {
       const painter = this.photo.value;
@@ -603,41 +620,44 @@ export class Stage {
         const side = template?.sides.find((item) => item.name === name);
         return side && { area: areaOf(side), layers: placeOf(document, name).layers };
       };
-      painter.paint(canvas, camera, color, printOf, sources);
-      return;
+      // Read now, so that a change of them draws again.
+      const prints = new Map(painter.sides.map((name) => [name, printOf(name)]));
+      return () => {
+        fit();
+        painter.paint(canvas, camera, color, (name) => prints.get(name), sources);
+      };
     }
-    const context = canvas.getContext("2d");
-    if (!context) return;
-    // Alone first: layers blend with each other and not with the product, as in the print.
-    const ink = window.document.createElement("canvas");
-    ink.width = size.width;
-    ink.height = size.height;
-    const flat = ink.getContext("2d")!;
     const { a, b, c, d, e, f } = this.toScreen.value;
     const area = this.editor.area.value;
-    for (const target of [context, flat]) {
-      target.setTransform(
-        a * density,
-        b * density,
-        c * density,
-        d * density,
-        e * density,
-        f * density,
-      );
-    }
-    flat.imageSmoothingQuality = "high";
-    flat.beginPath();
-    flat.rect(0, 0, area.width, area.height);
-    flat.clip();
-    drawLayers(flat, this.editor.place.value.layers, sources);
-    context.save();
-    context.resetTransform();
-    context.clearRect(0, 0, size.width, size.height);
-    context.restore();
-    context.fillStyle = color.hex;
-    context.fillRect(0, 0, area.width, area.height);
-    context.resetTransform();
-    context.drawImage(ink, 0, 0);
+    const { layers } = this.editor.place.value;
+    return () => {
+      fit();
+      const context = canvas.getContext("2d")!;
+      // Alone first: layers blend with each other and not with the product, as in the print.
+      const flat = newContext(size.width, size.height);
+      for (const target of [context, flat]) {
+        target.setTransform(
+          a * density,
+          b * density,
+          c * density,
+          d * density,
+          e * density,
+          f * density,
+        );
+      }
+      flat.beginPath();
+      flat.rect(0, 0, area.width, area.height);
+      flat.clip();
+      drawLayers(flat, layers, sources);
+      context.save();
+      context.resetTransform();
+      context.clearRect(0, 0, size.width, size.height);
+      context.restore();
+      context.fillStyle = color.hex;
+      context.fillRect(0, 0, area.width, area.height);
+      context.resetTransform();
+      context.drawImage(flat.canvas, 0, 0);
+    };
   }
 
   // ---- The pointer.

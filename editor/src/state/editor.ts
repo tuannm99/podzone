@@ -44,12 +44,14 @@ import { t } from "../texts";
 import { Fonts } from "./fonts";
 import { ChangedElsewhereError } from "./home";
 import type { Blank, Home, Picture, Work } from "./home";
+import { Subjects } from "./subjects";
 import { asPng, importPsd, looksLikePsd } from "./importPicture";
 import { Previews } from "./previews";
 import { Loader, linked, messageOf } from "./signals";
 
 const SAVE_AFTER_MS = 1000;
 // Steps of the same kind belong together when they follow each other this fast.
+const RESTS_AFTER_MS = 200;
 const MERGE_MS = 800;
 // Links to photos are asked for again this long before they end.
 const RENEW_BEFORE_MS = 5 * 60 * 1000;
@@ -88,6 +90,8 @@ export class Editor {
   private readonly home: Home;
   readonly previews = new Previews();
   readonly fonts: Fonts;
+  readonly subjects = new Subjects();
+  private readonly cache = new RasterCache(60_000_000, false);
   // What the layers are drawn with.
   readonly sources: Sources;
 
@@ -95,8 +99,13 @@ export class Editor {
     this.home = home;
     this.fonts = fonts;
     const { get } = this.previews;
-    const cache = new RasterCache(60_000_000, false);
-    this.sources = { image: get, sample: get, text: fonts.get, cache };
+    this.sources = {
+      image: get,
+      sample: get,
+      text: fonts.get,
+      waits: (layer) => this.subjects.waits(layer, get(layer.pictureId)),
+      cache: this.cache,
+    };
   }
 
   readonly opened = new Loader(
@@ -232,8 +241,19 @@ export class Editor {
       const joined = merge && now - this.lastStep < MERGE_MS;
       this.lastStep = now;
       this.history.value = push(this.history.value, label, work, joined);
+      if (merge) this.adjust();
       return true;
     });
+  }
+
+  // While a setting follows a slider. Then changed layers are drawn with fewer pixels.
+  readonly adjusting = signal(false);
+  private resting: ReturnType<typeof setTimeout> | undefined;
+
+  private adjust() {
+    this.adjusting.value = true;
+    clearTimeout(this.resting);
+    this.resting = setTimeout(() => (this.adjusting.value = false), RESTS_AFTER_MS);
   }
 
   goTo(step: number) {

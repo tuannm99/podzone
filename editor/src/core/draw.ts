@@ -1,7 +1,15 @@
 // The only place that draws layers: for the editor, for the previews and for the print.
 import { shapePath, styleOf, type Text } from "./art";
+import { newContext, type Canvas, type Context } from "./canvas";
 import { tracePath } from "./path";
-import { withClips, type Art, type Layer, type ShapeLayer, type TextLayer } from "./document";
+import {
+  withClips,
+  type Art,
+  type ImageLayer,
+  type Layer,
+  type ShapeLayer,
+  type TextLayer,
+} from "./document";
 import {
   RasterCache,
   cookedPicture,
@@ -13,14 +21,14 @@ import {
 } from "./raster";
 import type { TextLayout } from "./text";
 
-type Context = CanvasRenderingContext2D;
-
 // What layers need from outside. Undefined while it is loading, and then the layer is left out.
 export type Sources = {
   image(pictureId: string): Picture | undefined;
   // A small copy of the picture. It is the same for the editor and the print.
   sample(pictureId: string): Picture | undefined;
   text(text: Text): { font: string; layout: TextLayout } | undefined;
+  // Whether something about the layer is still being worked out.
+  waits?(layer: ImageLayer): boolean;
   cache: RasterCache;
 };
 // The size of the letters in `font` above.
@@ -30,12 +38,8 @@ const MIN_STEP_MM = 3;
 
 // An empty canvas with the same size and transform.
 function another(context: Context): Context {
-  const canvas = document.createElement("canvas");
-  canvas.width = context.canvas.width;
-  canvas.height = context.canvas.height;
-  const out = canvas.getContext("2d")!;
+  const out = newContext(context.canvas.width, context.canvas.height);
   out.setTransform(context.getTransform());
-  out.imageSmoothingQuality = "high";
   return out;
 }
 
@@ -165,6 +169,7 @@ function contentOf(layer: Art, sources: Sources): { content: Content; id: object
     case "image": {
       const picture = sources.image(layer.pictureId);
       const sample = sources.sample(layer.pictureId);
+      if (sources.waits?.(layer)) return undefined;
       return picture && { id: picture, content: { picture, sample, draw: () => undefined } };
     }
     case "text":
@@ -186,7 +191,7 @@ function contentOf(layer: Art, sources: Sources): { content: Content; id: object
 }
 
 // Tiles over everything that can be seen.
-function drawPattern(context: Context, layer: Art, tile: HTMLCanvasElement, margin: number) {
+function drawPattern(context: Context, layer: Art, tile: Canvas, margin: number) {
   const { gapX, gapY, shift } = layer.pattern!;
   const [stepX, stepY] = [
     Math.max(layer.width + gapX, MIN_STEP_MM),
@@ -229,14 +234,7 @@ function drawPattern(context: Context, layer: Art, tile: HTMLCanvasElement, marg
   }
 }
 
-function drawTile(
-  context: Context,
-  tile: HTMLCanvasElement,
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
-) {
+function drawTile(context: Context, tile: Canvas, x1: number, y1: number, x2: number, y2: number) {
   if (x1 === x2 || y1 === y2) return;
   // A mirrored tile goes from right to left.
   if (x2 > x1 && y2 > y1) {

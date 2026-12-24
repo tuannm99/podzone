@@ -1,4 +1,5 @@
 import { t } from "../texts";
+import { help } from "../worker/client";
 import type { TrialPicture } from "./storage";
 
 export const MAX_TRIAL_BYTES = 20 * 1024 * 1024;
@@ -26,22 +27,7 @@ export async function readPicture(file: File): Promise<TrialPicture> {
 }
 
 /** A copy that is quick to draw. */
-export async function smaller(file: Blob, width: number, height: number): Promise<Blob> {
-  const scale = PREVIEW_PX / Math.max(width, height);
-  if (scale >= 1) return file;
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(width * scale));
-  canvas.height = Math.max(1, Math.round(height * scale));
-  const context = canvas.getContext("2d");
-  if (!context) return file;
-  let image: ImageBitmap;
-  try {
-    image = await createImageBitmap(file);
-  } catch (error) {
-    throw new Error(t("This file is damaged."), { cause: error });
-  }
-  context.imageSmoothingQuality = "high";
-  context.drawImage(image, 0, 0, canvas.width, canvas.height);
-  image.close();
-  return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob ?? file), "image/png"));
-}
+export const smaller = (file: Blob, width: number, height: number): Promise<Blob> =>
+  Math.max(width, height) <= PREVIEW_PX
+    ? Promise.resolve(file)
+    : help("smaller", { file, side: PREVIEW_PX });

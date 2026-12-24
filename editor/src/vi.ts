@@ -542,7 +542,6 @@ export const vi = {
   "Choose a PNG file.": "Hãy chọn tệp PNG.",
   "The trial takes pictures of at most 25 million pixels, such as 5000 × 5000.":
     "Bản dùng thử nhận hình tối đa 25 triệu điểm ảnh, ví dụ 5000 × 5000.",
-  "This file is damaged.": "Tệp này bị hỏng.",
   "Color of the product": "Màu sản phẩm",
   "Small and with a mark. A store makes large photos and the print files.":
     "Ảnh nhỏ và có dấu. Cửa hàng thì tạo được ảnh lớn và tệp in.",
@@ -572,4 +571,6 @@ export const vi = {
   "Uploading {name}…": "Đang tải lên {name}…",
   "Saving the design…": "Đang lưu thiết kế…",
   "{name} from my trial": "{name} từ bản dùng thử",
+  "The browser stopped this work. Perhaps its memory is full. Try again.":
+    "Trình duyệt đã dừng việc này. Có thể đã hết bộ nhớ. Hãy thử lại.",
 } as const;
