@@ -1,6 +1,6 @@
 /** What the server says about a product, without a login. */
 export type ShopVariant = { color: string; size: string; price: string };
-export type ShopPhoto = { color: string; view: string; url: string };
+export type ShopPhoto = { color: string; view: string; url: string; smallUrl: string };
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 

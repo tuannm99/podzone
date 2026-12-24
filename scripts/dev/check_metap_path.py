@@ -387,7 +387,7 @@ need("give it an address", status == 200, (status, got))
 status, got = call("GET", shop, **guest)
 need("a guest sees it", status == 200, (status, got))
 shown = [one["id"] for one in got["data"]["products"]]
-check("with the shirt and a photo", shirt["id"] in shown and any(one["photoUrl"] for one in got["data"]["products"]), got)
+check("with the shirt and a photo", shirt["id"] in shown and any(one["photo"] for one in got["data"]["products"]), got)
 status, got = call("GET", shop + "/products/" + shirt["id"], **guest)
 check("a product has no cost and no SKU", status == 200 and set(got["data"]["variants"][0]) == {"color", "size", "price"}, got)
 check("the other workspace has no such shop", call("GET", shop, token=token_b)[0] == 404)

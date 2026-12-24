@@ -256,6 +256,9 @@ func TestFromADesignToAnOrder(t *testing.T) {
 	require.Len(t, found[product], 2, "a photo in each color, and no print file")
 	for _, photo := range found[product] {
 		require.Contains(t, urls(images), photo.URL)
+		small, _, err := image.Decode(bytes.NewReader(s.object(photo.SmallURL)))
+		require.NoError(t, err)
+		require.Equal(t, image.Pt(600, 600), small.Bounds().Size())
 		require.Contains(t, []string{"White", "Black"}, photo.Color)
 	}
 	first := s.Place(s.Order(variants[1]))
@@ -302,6 +305,7 @@ func TestFromADesignToAnOrder(t *testing.T) {
 	require.Empty(t, left)
 	for _, url := range urls(old) {
 		require.False(t, s.exists(url))
+		require.False(t, s.exists(smallOf(url)))
 	}
 	kept, _ := s.images(revision)
 	require.Len(t, kept, 3)
@@ -309,6 +313,8 @@ func TestFromADesignToAnOrder(t *testing.T) {
 		require.True(t, s.exists(url))
 	}
 }
+
+func smallOf(url string) string { return strings.TrimSuffix(url, ".jpg") + "-small.jpg" }
 
 func urls(images []object) []string {
 	var out []string

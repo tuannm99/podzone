@@ -68,8 +68,8 @@ type productSummary struct {
 	Currency    string    `json:"currency"`
 	// FromPrice is the lowest one.
 	FromPrice string `json:"fromPrice"`
-	// PhotoURL is empty for a product without an approved design.
-	PhotoURL string `json:"photoUrl"`
+	// Photo is missing for a product without an approved design.
+	Photo *media.Mockup `json:"photo"`
 }
 
 type productOutput struct {
@@ -167,7 +167,7 @@ func (s *Service) shopPage(ctx context.Context, address, search string, page int
 			return shopOutput{}, err
 		}
 		if found := photos[product.ID]; len(found) > 0 {
-			one.PhotoURL = found[0].URL
+			one.Photo = &found[0]
 		}
 		out.Products = append(out.Products, one)
 	}

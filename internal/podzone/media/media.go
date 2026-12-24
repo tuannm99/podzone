@@ -215,6 +215,14 @@ func (d imageData) image() design.Image {
 // key is shared by equal images of a store.
 func (d imageData) key() string { return imageKey(d.StoreID, d.Kind, d.Hash) }
 
+// smallKey is a photo for lists. A print file has none.
+func (d imageData) smallKey() string {
+	if d.Kind == design.KindPrint {
+		return ""
+	}
+	return fmt.Sprintf("images/%s/%s-small.jpg", d.StoreID, d.Hash)
+}
+
 func imageKey(store uuid.UUID, kind, hash string) string {
 	extension := ".jpg"
 	if kind == design.KindPrint {

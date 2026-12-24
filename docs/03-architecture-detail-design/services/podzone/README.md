@@ -272,6 +272,7 @@ The storage has an S3 API. metap puts the id of the workspace before each key.
 | `uploads/<picture>.png` | What the browser sent, until it is checked |
 | `pictures/<picture>/original.png`, `preview.png` | A checked picture |
 | `images/<store>/<hash>.jpg`, `.png` | Mockups and print files |
+| `images/<store>/<hash>-small.jpg` | A mockup of 600 pixels for lists. Older mockups have none |
 | `templates/<key>/<hash>` | Photos of the templates, under an id of their own in the place of a workspace |
 
 Browsers read and write with links that end: 15 minutes for an upload, one hour for a file, 7 days for a print file in a

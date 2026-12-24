@@ -38,16 +38,17 @@ than 100 bytes.
 
 | Route | Answer |
 |---|---|
-| `GET /public/shops/{shopAddress}?page=&search=` | `name`, `description`, `products` (12 a page: `id`, `title`, `productType`, `currency`, `fromPrice`, `photoUrl`), `page`, `pages` |
-| `GET /public/shops/{shopAddress}/products/{id}` | `id`, `title`, `description`, `productType`, `currency`, `variants` (`color`, `size`, `price`), `photos` (`color`, `view`, `url`) |
+| `GET /public/shops/{shopAddress}?page=&search=` | `name`, `description`, `products` (12 a page: `id`, `title`, `productType`, `currency`, `fromPrice`, `photo`), `page`, `pages` |
+| `GET /public/shops/{shopAddress}/products/{id}` | `id`, `title`, `description`, `productType`, `currency`, `variants` (`color`, `size`, `price`), `photos` (`color`, `view`, `url`, `smallUrl`) |
 
-The links to photos work for an hour. The rate limit of metap holds for these routes too.
+`photo` is one of `photos`, or `null`. Lists show the small photo of 600 pixels, which is made together with the large
+one. A photo from before has only the large one, and the page falls back to it. The links work for an hour. The rate limit of metap holds for these routes too.
 
 ## Not in here
 
 - Orders, a cart, payments and accounts of buyers.
 - A domain for each store, and a look that a store can change.
-- Small photos for the list, and a cache. A page takes a few queries. Both become useful with real visitors.
+- A cache. A page takes a few queries. It becomes useful with real visitors.
 - Text for search engines. The page is made in the browser.
 
 ## Acceptance

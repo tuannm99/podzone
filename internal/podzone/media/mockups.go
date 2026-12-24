@@ -18,8 +18,10 @@ import (
 type Mockup struct {
 	Color string `json:"color"`
 	View  string `json:"view"`
-	// URL works for an hour, without an account.
+	// The links work for an hour, without an account.
 	URL string `json:"url"`
+	// SmallURL is for lists. Photos from before there were small ones have a link to nothing.
+	SmallURL string `json:"smallUrl"`
 }
 
 // Mockups finds the photos of products, by product. Those that show the first side come first. A product
@@ -53,7 +55,13 @@ func (s *Service) Mockups(
 		if err != nil {
 			return nil, err
 		}
-		out[product] = append(out[product], Mockup{Color: image.Data.Color, View: image.Data.View, URL: url})
+		small, err := s.Files.DownloadURL(ctx, tenant, image.Data.smallKey(), "", linkLifetime)
+		if err != nil {
+			return nil, err
+		}
+		out[product] = append(out[product], Mockup{
+			Color: image.Data.Color, View: image.Data.View, URL: url, SmallURL: small,
+		})
 	}
 	for _, revision := range revisions {
 		template, err := s.Templates.Get(ctx, revision.TemplateID)

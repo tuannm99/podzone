@@ -54,11 +54,11 @@ func TestShowcase(t *testing.T) {
 	require.EqualValues(t, 1, shop["pages"])
 	require.Equal(t, []any{
 		object{
-			"id": mug.String(), "title": "mug", "productType": "mug", "currency": "USD", "fromPrice": "9.00", "photoUrl": "",
+			"id": mug.String(), "title": "mug", "productType": "mug", "currency": "USD", "fromPrice": "9.00", "photo": nil,
 		},
 		object{
 			"id": tee.String(), "title": "tee", "productType": "t-shirt", "currency": "USD", "fromPrice": "20.50",
-			"photoUrl": "",
+			"photo": nil,
 		},
 	}, shop["products"])
 	require.NotContains(t, body, "secret")

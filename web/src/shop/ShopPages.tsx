@@ -18,7 +18,7 @@ type Shop = {
     title: string;
     currency: string;
     fromPrice: string;
-    photoUrl: string;
+    photo: ShopPhoto | null;
   }[];
   page: number;
   pages: number;
@@ -100,7 +100,7 @@ export function ShopPage() {
         {data.products.map((product) => (
           <li key={product.id}>
             <Link to={`/shop/${shop}/${product.id}`} className="group flex flex-col gap-2">
-              <Photo url={product.photoUrl} title={product.title} />
+              <Photo photo={product.photo} title={product.title} small />
               <span className="font-medium group-hover:underline">{product.title}</span>
               <span className="text-sm text-muted-foreground">
                 {text("fromPrice", {
@@ -161,7 +161,7 @@ export function ShopProductPage() {
       </Link>
       <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
         <div className="flex flex-col gap-3">
-          <Photo url={photo?.url ?? ""} title={[product.title, color].filter(Boolean).join(", ")} />
+          <Photo photo={photo} title={[product.title, color].filter(Boolean).join(", ")} />
           {photos.length > 1 ? (
             <ul className="grid grid-cols-5 gap-2">
               {photos.map((one, index) => (
@@ -173,7 +173,12 @@ export function ShopProductPage() {
                     className={`block w-full overflow-hidden rounded-md border-2 ${one === photo ? "border-foreground" : "border-transparent"}`}
                     onClick={() => setShown(index)}
                   >
-                    <img src={one.url} alt="" className="aspect-square w-full object-cover" />
+                    <Picture
+                      photo={one}
+                      alt=""
+                      className="aspect-square w-full object-cover"
+                      small
+                    />
                   </button>
                 </li>
               ))}
@@ -233,14 +238,36 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-function Photo({ url, title }: { url: string; title: string }) {
+function Photo(props: { photo: ShopPhoto | null | undefined; title: string; small?: boolean }) {
   const text = useText();
-  return url ? (
-    <img src={url} alt={title} className="aspect-square w-full rounded-lg bg-muted object-cover" />
+  return props.photo ? (
+    <Picture
+      photo={props.photo}
+      alt={props.title}
+      className="aspect-square w-full rounded-lg bg-muted object-cover"
+      small={props.small}
+    />
   ) : (
     <div className="flex aspect-square w-full items-center justify-center rounded-lg bg-muted text-sm text-muted-foreground">
       {text("noPhoto")}
     </div>
+  );
+}
+
+type PictureProps = { photo: ShopPhoto; alt: string; className: string; small?: boolean };
+
+function Picture({ photo, alt, className, small }: PictureProps) {
+  // Photos that were made before there were small ones have the large one only.
+  const [missing, setMissing] = useState("");
+  const src = small && missing !== photo.smallUrl ? photo.smallUrl : photo.url;
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading={small ? "lazy" : undefined}
+      className={className}
+      onError={() => small && setMissing(photo.smallUrl)}
+    />
   );
 }
 

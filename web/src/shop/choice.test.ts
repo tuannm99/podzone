@@ -1,7 +1,12 @@
 import { expect, test } from "vitest";
 import { distinct, inOrder, photosOf, pricesOf } from "./choice";
 
-const photo = (color: string, view: string) => ({ color, view, url: `${color}-${view}` });
+const photo = (color: string, view: string) => ({
+  color,
+  view,
+  url: `${color}-${view}`,
+  smallUrl: "",
+});
 
 test("a color shows its own photos, and all when it has none", () => {
   const photos = [photo("White", "front"), photo("Black", "front"), photo("White", "back")];
