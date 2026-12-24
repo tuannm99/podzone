@@ -50,13 +50,13 @@ All routes come from metap. A signed-in client sends a bearer token, or the sess
 
 ## Roles
 
-| Role | Held in | Stores | Partners | Products, variants, designs | Orders | Buyer contact |
+| Role | Held in | Stores | Partners | Products, variants, designs | Orders | Buyer contact, notes |
 |---|---|---|---|---|---|---|
 | `admin` | workspace | everything | everything | everything | everything | everything |
 | `member` | workspace | nothing | read | nothing | nothing | nothing |
-| `store_manager` | a store | read and change its own | nothing | everything | read and work | read |
+| `store_manager` | a store | read and change its own | nothing | everything | read and work | read, correct the contact, write notes |
 | `designer` | a store | read its own | nothing | everything | read | nothing |
-| `operator` | a store | read its own | nothing | read | read and work | read |
+| `operator` | a store | read its own | nothing | read | read and work | read, correct the contact, write notes |
 | `viewer` | a store | read its own | nothing | read | read | nothing |
 
 - A role held in the workspace works in all stores. Give a store role with a scope, never without one.
@@ -142,10 +142,12 @@ What one buyer ordered. Written by the [actions](#actions) only, like the three 
 | `customerName`, `country` | text | The country is an ISO 3166-1 code of two letters |
 | `currency`, `subtotal`, `discount`, `shippingCharged`, `tax`, `total` | money | `total` = `subtotal` − `discount` + `shippingCharged` + `tax` |
 | `margin` | money | `shippingCharged` and the margins of the fulfillments. Empty while one of these is unknown |
+| `refund` | money | What goes back to the buyer: the `total` of the cancelled fulfillments, and the shipping and the tax when all are cancelled |
 | `status` | see below | Follows from the fulfillments |
 
 | Status | When |
 |---|---|
+| `cancelled` | All fulfillments are cancelled. Otherwise the cancelled ones do not count |
 | `needs_attention` | A fulfillment is blocked, or has an issue that is not resolved |
 | `shipped` | All are shipped |
 | `partially_shipped` | One is shipped |
@@ -157,6 +159,12 @@ What one buyer ordered. Written by the [actions](#actions) only, like the three 
 Email, phone and address of the buyer, one record for each order: `orderId`, `email`, `phone`, `addressLine1`,
 `addressLine2`, `city`, `region`, `postalCode`. It is a table of its own because fewer people may read it than the
 order. It has no history, so there is no second copy.
+
+### `pod.order_notes`
+
+What people wrote about an order: `orderId` and `text`, up to 2,000 characters. The author is `createdBy` of the record.
+Nobody can change or delete a note, not even an admin. Only a store manager and an operator can read them, as people write
+phone numbers and addresses into them.
 
 ### `pod.order_lines`
 
@@ -174,10 +182,11 @@ make.
 |---|---|---|
 | `orderId`, `partnerId` | order, partner | No partner while it is blocked |
 | `title`, `customerName`, `country`, `pieces`, `currency`, `total` | copies | `total` is what the buyer paid for its lines |
-| `status` | `queued`, `routing_blocked`, `in_production`, `shipped` | |
+| `status` | `queued`, `routing_blocked`, `in_production`, `shipped`, `cancelled` | |
+| `cancelReason`, `cancelledAt` | text, time | Set when it is cancelled |
 | `summary`, `blockCode`, `blockReason` | text | Why this partner, or why nobody |
 | `assignee`, `shipBy`, `resolveIssueBy` | text, time | The plan |
-| `fulfillmentCost`, `shippingCost`, `issueCost`, `margin` | money | `margin` = `total` − the three costs |
+| `fulfillmentCost`, `shippingCost`, `issueCost`, `margin` | money | `margin` = `total` − the three costs. A cancelled one brings nothing in, so it is what it cost |
 | `issueType` | `artwork_issue`, `partner_delay`, `address_hold`, `reprint_request` | |
 | `issueStatus` | `open`, `escalated`, `resolved` | |
 | `issueResolution`, `issueNotes` | `monitor`, `reprint`, `refund`, `carrier_claim`, `address_retry` | |
@@ -287,6 +296,8 @@ that the present state refuses with 409 `rule_refused`. An amount is a number or
 |---|---|---|
 | `place` | `storeId`, `requestId`, `customerName`, `email`, `phone`, `addressLine1`, `addressLine2`, `city`, `region`, `postalCode`, `country`, `lines` of `variantId` and `quantity`, `shippingCharged`, `discount`, `tax` | `id`, `status`, `created` |
 | `recommend` | `storeId`, `country`, `lines`, `discount` | `currency`, `subtotal`, `summary`, `options`, `parts`. Changes nothing |
+| `cancel` on an order | `cancelReason` | `id`, `status`. Cancels all fulfillments. Refused when one is in production or shipped |
+| `changeContact` on an order | `customerName`, `email`, `phone`, `addressLine1`, `addressLine2`, `city`, `region`, `postalCode` | `id`, `status`. Replaces all of them, until everything was delivered or cancelled. The country stays, as it decides who makes the order |
 
 - The same `requestId` returns the first order with `created` = `false`. With different content it is refused with 409
   `request_id_reused`.
@@ -311,7 +322,8 @@ Each needs the right to update. The answer is `id`, `status` and `orderStatus`.
 | `handleIssue` | `issueCost`, `issueResolution`, `issueNotes` | Needs an issue or a shipment with `delivery_issue` |
 | `ship` | `shipmentStatus`, `carrier`, `trackingNumber`, `trackingUrl`, `shipmentNotes` | Replaces all of them. `in_transit` and `delivered` need a carrier and make the work `shipped` |
 | `settle` | `fulfillmentCost`, `shippingCost`, `settlementStatus`, `settlementNotes` | Both costs are required |
-| `plan` | `assignee`, `shipBy`, `resolveIssueBy` | Replaces all three |
+| `plan` | `assignee`, `shipBy`, `resolveIssueBy` | Replaces all three. Refused when cancelled |
+| `cancel` | `cancelReason`, `fulfillmentCost` | Not when shipped. Work in production needs the cost that the partner asks for. Final: later only `settle` works |
 
 One change at a time touches an order, so its status always fits its fulfillments.
 
@@ -345,7 +357,7 @@ An approval needs the print files and a mockup of each side, in each color that 
 ## Limits
 
 - Two changes of a product at the same moment can leave it active without a price. `place` checks the price again.
-- An order cannot be cancelled or changed after it was placed.
+- The lines and the country of an order cannot be changed. Cancel it and place a new one.
 
 - `go.mod` names commits of metap and `tenant-manager` that are not in a release yet. Use the releases once they are out.
 - The first history entries of a new workspace can take 30 seconds to appear.

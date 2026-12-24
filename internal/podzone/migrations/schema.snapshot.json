@@ -212,6 +212,22 @@
             "Backfilled": true
           }
         },
+        "cancelReason": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "cancelledAt": {
+          "SQLType": "timestamptz",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
         "carrier": {
           "SQLType": "text",
           "Nullable": true,
@@ -1318,6 +1334,150 @@
         }
       }
     },
+    "pod.pod_order_notes": {
+      "Table": "pod.pod_order_notes",
+      "HasLegacyData": false,
+      "LegacySyncTriggers": null,
+      "Columns": {
+        "code": {
+          "SQLType": "varchar(120)",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "created_at": {
+          "SQLType": "timestamptz",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "created_by": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "deleted": {
+          "SQLType": "boolean",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "id": {
+          "SQLType": "uuid",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "orderId": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "status": {
+          "SQLType": "varchar(80)",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "storeId": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "text": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "updated_at": {
+          "SQLType": "timestamptz",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "updated_by": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        },
+        "version": {
+          "SQLType": "integer",
+          "Nullable": false,
+          "Origin": {
+            "Kind": 0,
+            "Backfilled": false
+          }
+        }
+      },
+      "Indexes": {
+        "idx_pod_order_notes_orderId": {
+          "Expression": "\"orderId\"",
+          "Unique": false,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": ""
+        },
+        "idx_pod_order_notes_storeId": {
+          "Expression": "\"storeId\"",
+          "Unique": false,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": ""
+        }
+      },
+      "ForeignKeys": {
+        "fk_pod_order_notes_orderId": {
+          "Column": "orderId",
+          "RefTable": "pod.pod_orders",
+          "RefColumn": "id",
+          "ScopeColumn": "storeId",
+          "OnDelete": 0,
+          "Validated": true
+        },
+        "fk_pod_order_notes_storeId": {
+          "Column": "storeId",
+          "RefTable": "pod.pod_stores",
+          "RefColumn": "id",
+          "OnDelete": 0,
+          "Validated": true
+        }
+      },
+      "Uniques": {
+        "uniq_pod_order_notes_storeId_id": {
+          "Columns": [
+            "storeId",
+            "id"
+          ]
+        }
+      }
+    },
     "pod.pod_orders": {
       "Table": "pod.pod_orders",
       "HasLegacyData": false,
@@ -1405,6 +1565,14 @@
         },
         "pieces": {
           "SQLType": "double precision",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "refund": {
+          "SQLType": "numeric(18,4)",
           "Nullable": true,
           "Origin": {
             "Kind": 1,

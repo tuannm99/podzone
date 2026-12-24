@@ -17,12 +17,20 @@ const (
 	Fulfillments  = "pod.fulfillments"
 )
 
+// OrderNotes is what people write about an order. They make a note as a plain record.
+const OrderNotes = "pod.order_notes"
+
+// NoteText is the only field of a note that a person fills in.
+const NoteText = "text"
+
 // OrderField names the order on each record that belongs to one.
 const OrderField = "orderId"
 
 // Actions of orders and fulfillments.
 const (
 	ActionPlace          = "place"
+	ActionCancel         = "cancel"
+	ActionChangeContact  = "changeContact"
 	ActionRecommend      = "recommend"
 	ActionAdvance        = "advance"
 	ActionPartnerOptions = "partnerOptions"
@@ -54,6 +62,7 @@ func OrderEntity() metadata.EntityDefinition {
 			amount("tax", "Tax").Require(),
 			amount("total", "Total").Require(),
 			metadata.NewField("margin", "Margin", metadata.KindMoney),
+			amount("refund", "To pay back"),
 			required("requestId", "Request", 100).Uniq(),
 		},
 		ListViews: []metadata.EntityListView{{
@@ -75,7 +84,35 @@ func OrderEntity() metadata.EntityDefinition {
 				Description: "Says which partners would make an order. Changes nothing.",
 				Requires:    permission.PolicyActionCreate,
 			},
+			{
+				Name: ActionCancel, Label: "Cancel the order", Scope: metadata.ActionScopeRecord,
+				Description: "Cancels all its fulfillments, while no partner has started.",
+				Requires:    permission.PolicyActionUpdate,
+			},
+			{
+				Name: ActionChangeContact, Label: "Correct the buyer", Scope: metadata.ActionScopeRecord,
+				Description: "Replaces the name, the contact and the address. The country stays.",
+				Requires:    permission.PolicyActionUpdate,
+			},
 		},
+	})
+}
+
+// OrderNoteEntity is a note about an order. People write phone numbers and addresses into notes, so the same
+// roles read it as OrderContactEntity.
+func OrderNoteEntity() metadata.EntityDefinition {
+	return StoreRecord(metadata.EntityDefinition{
+		Name:      OrderNotes,
+		Label:     "Note",
+		TableName: reconciler.QualifiedTableNameIn(OrderNotes, Schema),
+		Fields: []metadata.EntityField{
+			SameStoreRef(OrderField, "Order", Orders, "title").Require().Index(),
+			required(NoteText, "Note", 2000).WithWidget(metadata.WidgetTextarea),
+		},
+		ListViews: []metadata.EntityListView{{
+			Name: "default", Label: "Notes",
+			Fields: []string{OrderField, NoteText}, Filters: []string{StoreField, OrderField}, MaxLimit: 100,
+		}},
 	})
 }
 
@@ -129,6 +166,8 @@ func FulfillmentEntity() metadata.EntityDefinition {
 			short("summary", "Why this partner", 2000),
 			short("blockCode", "Block", 64),
 			short("blockReason", "Why it is blocked", 2000),
+			note("cancelReason", "Why it was cancelled"),
+			date("cancelledAt", "Cancelled"),
 
 			short("assignee", "Assigned to", 200).Search(),
 			date("shipBy", "Ship by").Sort(),
@@ -176,6 +215,7 @@ func FulfillmentEntity() metadata.EntityDefinition {
 			action(ActionShip, "Record the shipment"),
 			action(ActionSettle, "Record the costs"),
 			action(ActionPlan, "Assign"),
+			action(ActionCancel, "Cancel"),
 		},
 	})
 }
@@ -223,6 +263,7 @@ func init() {
 	metadata.SubmitEntity(OrderContactEntity)
 	metadata.SubmitEntity(FulfillmentEntity)
 	metadata.SubmitEntity(OrderLineEntity)
+	metadata.SubmitEntity(OrderNoteEntity)
 
 	lines := []string{"title", VariantSKU, VariantColor, VariantSize, "quantity", "unitPrice", "discount"}
 	metadata.SubmitRelatedViews(Orders, func() []metadata.RelatedView {

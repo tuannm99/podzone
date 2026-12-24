@@ -34,16 +34,22 @@ func change[In any](
 	return action.OnRecord(entities.Fulfillments, name,
 		func(ctx context.Context, a *action.Ctx, first fulfillmentData, in In) (changed, error) {
 			var out changed
-			err := a.Step(ctx, name, func(ctx context.Context) error {
-				return s.locker.WithKeyLock(ctx, a.Tenant, "podzone:order:"+first.OrderID.String(),
-					func(ctx context.Context) error {
-						var err error
-						out, err = apply(ctx, a, in, fn)
-						return err
-					})
+			err := s.alone(ctx, a, first.OrderID, func(ctx context.Context) error {
+				var err error
+				out, err = apply(ctx, a, in, fn)
+				return err
 			})
 			return out, asError(err)
 		})
+}
+
+// alone runs fn in one transaction, while nobody else changes the order or its fulfillments.
+func (s service) alone(
+	ctx context.Context, a *action.Ctx, order uuid.UUID, fn func(ctx context.Context) error,
+) error {
+	return a.Step(ctx, a.Name, func(ctx context.Context) error {
+		return s.locker.WithKeyLock(ctx, a.Tenant, "podzone:order:"+order.String(), fn)
+	})
 }
 
 func apply[In any](
@@ -67,7 +73,7 @@ func apply[In any](
 	return changed{ID: a.ID, Status: w.Status, OrderStatus: status}, err
 }
 
-// followOrder gives the order the status and the margin that follow from its fulfillments.
+// followOrder gives the order the status and the amounts that follow from its fulfillments.
 func followOrder(ctx context.Context, a *action.Ctx, id uuid.UUID) (string, error) {
 	got, err := a.Records.Get(ctx, entities.Orders, id, a.RC)
 	if err != nil {
@@ -77,8 +83,7 @@ func followOrder(ctx context.Context, a *action.Ctx, id uuid.UUID) (string, erro
 	if err != nil {
 		return "", err
 	}
-	parts, err := records.All[fulfillmentData](ctx, a.Records, a.RC, entities.Fulfillments, "",
-		[2]string{entities.OrderField, id.String()})
+	parts, err := partsOf(ctx, a, id)
 	if err != nil {
 		return "", err
 	}
@@ -90,11 +95,16 @@ func followOrder(ctx context.Context, a *action.Ctx, id uuid.UUID) (string, erro
 	type followed struct {
 		Status string `json:"status"`
 		Margin amount `json:"margin"`
+		Refund amount `json:"refund"`
 	}
-	before := followed{order.Data.Status, amountOf(order.Data.Margin.in(currency))}
+	before := followed{
+		order.Data.Status, amountOf(order.Data.Margin.in(currency)), amountOf(order.Data.Refund.in(currency)),
+	}
+	shipping, tax := order.Data.ShippingCharged.in(currency), order.Data.Tax.in(currency)
 	after := followed{
 		orders.OrderStatus(work),
-		amountOf(orders.OrderMargin(order.Data.ShippingCharged.in(currency), work)),
+		amountOf(orders.OrderMargin(shipping, work)),
+		amountOf(orders.OrderRefund(shipping, tax, work)),
 	}
 	return after.Status, update(
 		ctx,
@@ -162,7 +172,7 @@ func ship(_ context.Context, _ *action.Ctx, work *work, in struct {
 	return work.Ship(orders.Shipment{
 		Status: in.ShipmentStatus, Carrier: in.Carrier, TrackingNumber: in.TrackingNumber,
 		TrackingURL: in.TrackingURL, Notes: in.ShipmentNotes,
-	}, time.Now().UTC().Truncate(time.Second))
+	}, now())
 }
 
 func settle(_ context.Context, _ *action.Ctx, work *work, in struct {
@@ -184,7 +194,20 @@ func plan(_ context.Context, _ *action.Ctx, work *work, in struct {
 	ResolveIssueBy *time.Time `json:"resolveIssueBy"`
 },
 ) error {
+	if work.IsCancelled() {
+		return &orders.RefusedError{Message: "the work was cancelled"}
+	}
 	work.data.Assignee = optional(strings.TrimSpace(in.Assignee))
 	work.data.ShipBy, work.data.ResolveIssueBy = in.ShipBy, in.ResolveIssueBy
 	return nil
 }
+
+func cancel(_ context.Context, _ *action.Ctx, work *work, in struct {
+	CancelReason    string `json:"cancelReason"`
+	FulfillmentCost amount `json:"fulfillmentCost"`
+},
+) error {
+	return work.Cancel(in.CancelReason, string(in.FulfillmentCost), now())
+}
+
+func now() time.Time { return time.Now().UTC().Truncate(time.Second) }

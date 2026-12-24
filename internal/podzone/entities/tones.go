@@ -20,10 +20,10 @@ var tones = map[string]map[string]map[string]string{
 	Revisions: {Status: {RevisionApproved: good, RevisionReplaced: quiet}},
 	Images:    {Status: {"done": good, "failed": bad, "queued": quiet}},
 	Orders: {
-		Status: {"needs_attention": bad, "queued": quiet, "partially_shipped": caution, "shipped": good},
+		Status: {"needs_attention": bad, "queued": quiet, "partially_shipped": caution, "shipped": good, "cancelled": quiet},
 	},
 	Fulfillments: {
-		Status:             {"routing_blocked": bad, "queued": quiet, "shipped": good},
+		Status:             {"routing_blocked": bad, "queued": quiet, "shipped": good, "cancelled": quiet},
 		"issueStatus":      {"open": caution, "escalated": bad, "resolved": good},
 		"shipmentStatus":   {"awaiting_label": quiet, "delivered": good, "delivery_issue": bad},
 		"settlementStatus": {"pending": quiet, "paid": good, "disputed": bad},

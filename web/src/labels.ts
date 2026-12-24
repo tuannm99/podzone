@@ -14,6 +14,7 @@ const workStatus: Values = {
   routing_blocked: ["No partner", "Chưa có đối tác"],
   in_production: ["In production", "Đang sản xuất"],
   shipped: ["Shipped", "Đã gửi"],
+  cancelled: ["Cancelled", "Đã huỷ"],
 };
 
 /** Values by entity and field, in both languages. */
@@ -42,6 +43,7 @@ export const values: Record<string, Record<string, Values>> = {
       in_production: ["In production", "Đang sản xuất"],
       partially_shipped: ["Partially shipped", "Gửi một phần"],
       shipped: ["Shipped", "Đã gửi"],
+      cancelled: ["Cancelled", "Đã huỷ"],
     },
   },
   "pod.fulfillments": {
@@ -174,6 +176,7 @@ const vi: Record<string, EntityLabelOverrides> = {
       tax: "Thuế",
       total: "Tổng tiền",
       margin: "Lãi",
+      refund: "Cần trả lại người mua",
       requestId: "Mã yêu cầu",
     },
   },
@@ -204,6 +207,10 @@ const vi: Record<string, EntityLabelOverrides> = {
       discount: "Giảm giá",
     },
   },
+  "pod.order_notes": {
+    entity: "Ghi chú",
+    fields: { orderId: "Đơn hàng", text: "Ghi chú" },
+  },
   "pod.fulfillments": {
     entity: "Phần việc",
     fields: {
@@ -217,6 +224,8 @@ const vi: Record<string, EntityLabelOverrides> = {
       summary: "Vì sao chọn đối tác này",
       blockCode: "Mã vướng",
       blockReason: "Vì sao bị vướng",
+      cancelReason: "Lý do huỷ",
+      cancelledAt: "Ngày huỷ",
       assignee: "Người phụ trách",
       shipBy: "Hạn gửi hàng",
       resolveIssueBy: "Hạn xử lý sự cố",
@@ -248,6 +257,7 @@ const vi: Record<string, EntityLabelOverrides> = {
       handleIssue: "Ghi cách xử lý",
       ship: "Cập nhật giao hàng",
       settle: "Ghi chi phí",
+      cancel: "Huỷ phần việc",
     },
   },
 };
@@ -285,6 +295,7 @@ const en: Record<string, EntityLabelOverrides> = {
       handleIssue: "Record what is done",
       ship: "Update the shipment",
       settle: "Record the costs",
+      cancel: "Cancel this part",
     },
   },
 };

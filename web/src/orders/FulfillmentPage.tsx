@@ -37,6 +37,7 @@ type Data = {
   currency: string;
   status: string;
   blockCode?: string | null;
+  cancelReason?: string | null;
   issueType?: string | null;
   issueStatus?: string | null;
   shipmentStatus: string;
@@ -52,8 +53,11 @@ const FORMS = {
   handleIssue: ["issueCost", "issueResolution", "issueNotes"],
   ship: ["shipmentStatus", "carrier", "trackingNumber", "trackingUrl", "shipmentNotes"],
   settle: ["fulfillmentCost", "shippingCost", "settlementStatus", "settlementNotes"],
+  cancel: ["cancelReason", "fulfillmentCost"],
 };
 type Form = keyof typeof FORMS;
+/** These start empty. The others start with what the record holds. */
+const AFRESH: Form[] = ["openIssue", "setIssueStatus", "cancel"];
 
 /** The choices that the server would take now. */
 function choicesOf(data: Data): Record<string, string[]> {
@@ -78,6 +82,8 @@ export function FulfillmentPage({ id }: { id: string }) {
 
   const data = record.data;
   const mayWork = record.capabilities.canUpdate;
+  const cancelled = data.status === "cancelled";
+  const mayCancel = mayWork && !cancelled && data.status !== "shipped";
   const blocked = data.status === "routing_blocked";
   const hasOpenIssue = data.issueStatus === "open" || data.issueStatus === "escalated";
   const hasIssue = Boolean(data.issueType) || data.shipmentStatus === "delivery_issue";
@@ -104,6 +110,7 @@ export function FulfillmentPage({ id }: { id: string }) {
         actions={
           <>
             <Value entity={WORK} record={record} field="status" />
+            {mayCancel ? button("cancel") : null}
             {mayWork && !hasOpenIssue && data.status === "queued" ? (
               <Button size="sm" loading={busy} onClick={() => void advance()}>
                 {text("startWork")}
@@ -129,15 +136,23 @@ export function FulfillmentPage({ id }: { id: string }) {
           ) : null}
         </Alert>
       ) : null}
+      {cancelled ? (
+        <Alert>
+          {text("cancelled")}: {data.cancelReason}
+        </Alert>
+      ) : null}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <SectionCard title={text("work")} actions={button("plan")}>
+        <SectionCard title={text("work")} actions={cancelled ? null : button("plan")}>
           <Facts
             entity={WORK}
             record={record}
             fields={["partnerId", "assignee", "shipBy", "resolveIssueBy", "summary"]}
           />
         </SectionCard>
-        <SectionCard title={text("shipment")} actions={blocked ? null : button("ship")}>
+        <SectionCard
+          title={text("shipment")}
+          actions={blocked || cancelled ? null : button("ship")}
+        >
           <Facts
             entity={WORK}
             record={record}
@@ -171,10 +186,12 @@ export function FulfillmentPage({ id }: { id: string }) {
         <SectionCard
           title={text("issue")}
           actions={
-            <>
-              {hasOpenIssue ? button("setIssueStatus") : button("openIssue")}
-              {hasIssue ? button("handleIssue") : null}
-            </>
+            cancelled ? null : (
+              <>
+                {hasOpenIssue ? button("setIssueStatus") : button("openIssue")}
+                {hasIssue ? button("handleIssue") : null}
+              </>
+            )
           }
         >
           {hasIssue ? (
@@ -203,8 +220,7 @@ export function FulfillmentPage({ id }: { id: string }) {
           action={open}
           title={actionLabel(open, open)}
           fields={FORMS[open]}
-          // A new issue and a new status are chosen, not taken from the last one.
-          values={open === "openIssue" || open === "setIssueStatus" ? {} : data}
+          values={AFRESH.includes(open) ? {} : data}
           choices={choicesOf(data)}
           onClose={() => setOpen(null)}
         />

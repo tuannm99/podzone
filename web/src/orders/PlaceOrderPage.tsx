@@ -35,6 +35,7 @@ import {
   countryName,
   EMPTY_BUYER,
   linesOf,
+  REQUIRED_BUYER_FIELDS,
   toCompare,
   toPlace,
   totalOf,
@@ -45,7 +46,6 @@ import { formatMoney, type Amount } from "./money";
 import { BackLink, PartnerOptions, type PartnerOption } from "./parts";
 
 const ORDERS = "pod.orders";
-const REQUIRED = new Set<BuyerField>(["customerName", "addressLine1", "city", "country"]);
 
 type Product = { title: string; currency: string };
 
@@ -86,7 +86,7 @@ export function PlaceOrderPage() {
   );
   const labelOf = (field: BuyerField) =>
     (field === "customerName" || field === "country" ? order : contact).fieldLabel(field, field) +
-    (REQUIRED.has(field) ? " *" : "");
+    (REQUIRED_BUYER_FIELDS.has(field) ? " *" : "");
   const setBuyer = (field: BuyerField, value: string) =>
     setDraft((before) => ({ ...before, buyer: { ...before.buyer, [field]: value } }));
 
@@ -182,7 +182,7 @@ export function PlaceOrderPage() {
                   key={field}
                   label={labelOf(field)}
                   type={field === "email" ? "email" : "text"}
-                  required={REQUIRED.has(field)}
+                  required={REQUIRED_BUYER_FIELDS.has(field)}
                   value={draft.buyer[field]}
                   onChange={(event) => setBuyer(field, event.currentTarget.value)}
                   error={fieldErrors[field]?.join(", ")}

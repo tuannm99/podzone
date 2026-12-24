@@ -16,7 +16,8 @@ import {
 } from "@metap/platform-ui";
 import { Alert, EmptyState, Spinner } from "@metap/ui";
 import { useQuery } from "@tanstack/react-query";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
+import { OverviewPage } from "./overview/OverviewPage";
 import { LoginPage } from "./pages/LoginPage";
 import { OpenWorkspacePage } from "./pages/OpenWorkspacePage";
 import { EditRecordPage, NewRecordPage, RecordListPage, RecordPage } from "./pages/RecordPages";
@@ -91,7 +92,7 @@ function WorkspacePages() {
       <Route path="/accept-invite" element={<AcceptInvitePage />} />
       <Route path="/auth/oidc/callback" element={<OidcCallbackPage />} />
       <Route element={<Shell />}>
-        <Route index element={<Navigate to="/records/pod.stores" replace />} />
+        <Route index element={<OverviewPage />} />
         <Route path="/records/:entity" element={<RecordListPage />} />
         <Route path="/records/:entity/new" element={<NewRecordPage />} />
         <Route path="/records/:entity/:id" element={<RecordPage />} />

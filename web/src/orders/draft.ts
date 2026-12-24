@@ -24,6 +24,13 @@ export const BUYER_FIELDS = [
 ] as const;
 
 export type BuyerField = (typeof BUYER_FIELDS)[number];
+/** What the server refuses to be without. */
+export const REQUIRED_BUYER_FIELDS = new Set<BuyerField>([
+  "customerName",
+  "addressLine1",
+  "city",
+  "country",
+]);
 export type Buyer = Record<BuyerField, string>;
 
 export const EMPTY_BUYER = Object.fromEntries(BUYER_FIELDS.map((field) => [field, ""])) as Buyer;

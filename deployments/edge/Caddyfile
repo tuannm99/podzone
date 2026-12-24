@@ -39,7 +39,7 @@
 	root * /srv
 	encode zstd gzip
 
-	@api path /api/* /metadata /metadata/* /me/* /preferences /public/* /auth/* /tenant/resolve
+	@api path /api/* /metadata /metadata/* /me/* /preferences /public/* /auth/* /tenant/resolve /tenant-users
 	# The answer of single sign-on is a page.
 	@sso path /auth/oidc/callback
 	# Pages and API share some paths, such as /admin/users. A browser that opens a page asks for HTML.

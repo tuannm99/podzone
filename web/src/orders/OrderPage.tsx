@@ -2,11 +2,11 @@ import {
   ApiErrorMessage,
   AuditTrail,
   formatDateTime,
-  useCanAccessEntity,
   useLocale,
   useNavigationAdapter,
   useRecord,
   useRecords,
+  type ApiRecord,
 } from "@metap/platform-ui";
 import {
   PageHeader,
@@ -23,21 +23,28 @@ import {
 import { useText } from "../useText";
 import { countryName } from "./draft";
 import { formatMoney, type Amount } from "./money";
+import { CancelOrder } from "./CancelOrder";
+import { Contact } from "./Contact";
+import { Notes } from "./Notes";
 import { BackLink, Facts, Lines, Value } from "./parts";
 
 const ORDERS = "pod.orders";
 const WORK = "pod.fulfillments";
-const CONTACTS = "pod.order_contacts";
 
 export function OrderPage({ id }: { id: string }) {
   const text = useText();
   const { locale } = useLocale();
   const nav = useNavigationAdapter();
   const { data: order, error } = useRecord(ORDERS, id);
+  const { data: parts = [] } = useRecords(WORK, { orderId: id }, 100);
   if (error) return <ApiErrorMessage error={error} />;
   if (!order) return <Spinner />;
 
   const currency = String(order.data.currency);
+  const mayCancel =
+    order.capabilities.canUpdate &&
+    parts.some((part) => part.data.status !== "cancelled") &&
+    parts.every((part) => !["in_production", "shipped"].includes(String(part.data.status)));
   const money = (name: string) => formatMoney(order.data[name] as Amount, currency, locale);
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4 py-4">
@@ -50,7 +57,12 @@ export function OrderPage({ id }: { id: string }) {
           countryName(String(order.data.country), locale),
           formatDateTime(order.createdAt, locale),
         ].join(" · ")}
-        actions={<Value entity={ORDERS} record={order} field="status" />}
+        actions={
+          <>
+            <Value entity={ORDERS} record={order} field="status" />
+            {mayCancel ? <CancelOrder id={id} /> : null}
+          </>
+        }
       />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatTile label={text("total")} value={money("total")} />
@@ -62,7 +74,7 @@ export function OrderPage({ id }: { id: string }) {
         />
         <StatTile label={text("pieces")} value={String(order.data.pieces)} />
       </div>
-      <Work order={id} currency={currency} />
+      <Work parts={parts} currency={currency} />
       <SectionCard title={text("lines")}>
         <Lines by="orderId" id={id} currency={currency} />
       </SectionCard>
@@ -71,11 +83,20 @@ export function OrderPage({ id }: { id: string }) {
           <Facts
             entity={ORDERS}
             record={order}
-            fields={["subtotal", "discount", "shippingCharged", "tax", "total", "storeId"]}
+            fields={[
+              "subtotal",
+              "discount",
+              "shippingCharged",
+              "tax",
+              "total",
+              ...(Number(order.data.refund ?? 0) > 0 ? ["refund"] : []),
+              "storeId",
+            ]}
           />
         </SectionCard>
-        <Contact order={id} />
+        <Contact order={order} />
       </div>
+      <Notes order={order} />
       <SectionCard title={text("history")}>
         <AuditTrail entityName={ORDERS} recordId={id} />
       </SectionCard>
@@ -84,11 +105,10 @@ export function OrderPage({ id }: { id: string }) {
 }
 
 /** What each partner does for the order. */
-function Work({ order, currency }: { order: string; currency: string }) {
+function Work({ parts, currency }: { parts: ApiRecord[]; currency: string }) {
   const text = useText();
   const { locale } = useLocale();
   const nav = useNavigationAdapter();
-  const { data: parts = [] } = useRecords(WORK, { orderId: order }, 100);
   return (
     <SectionCard title={text("fulfillments")}>
       <div className="overflow-x-auto">
@@ -132,32 +152,6 @@ function Work({ order, currency }: { order: string; currency: string }) {
           </TableBody>
         </Table>
       </div>
-    </SectionCard>
-  );
-}
-
-/** Only those who work on orders may read how to reach the buyer. */
-function Contact({ order }: { order: string }) {
-  const text = useText();
-  const allowed = useCanAccessEntity(CONTACTS);
-  const { data } = useRecords(CONTACTS, { orderId: order }, 1, allowed);
-  const contact = data?.[0];
-  if (!contact) return null;
-  return (
-    <SectionCard title={text("contact")}>
-      <Facts
-        entity={CONTACTS}
-        record={contact}
-        fields={[
-          "email",
-          "phone",
-          "addressLine1",
-          "addressLine2",
-          "city",
-          "region",
-          "postalCode",
-        ].filter((field) => contact.data[field])}
-      />
     </SectionCard>
   );
 }

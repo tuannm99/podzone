@@ -83,6 +83,7 @@ type orderData struct {
 	Tax             amount    `json:"tax"`
 	Total           amount    `json:"total"`
 	Margin          amount    `json:"margin"`
+	Refund          amount    `json:"refund"`
 	RequestID       string    `json:"requestId"`
 }
 
@@ -145,6 +146,9 @@ type fulfillmentData struct {
 	BlockCode    optional  `json:"blockCode"`
 	BlockReason  optional  `json:"blockReason"`
 
+	CancelReason optional   `json:"cancelReason"`
+	CancelledAt  *time.Time `json:"cancelledAt"`
+
 	Assignee       optional   `json:"assignee"`
 	ShipBy         *time.Time `json:"shipBy"`
 	ResolveIssueBy *time.Time `json:"resolveIssueBy"`
@@ -180,6 +184,8 @@ func (d fulfillmentData) fulfillment() *orders.Fulfillment {
 		Summary:          d.Summary,
 		BlockCode:        string(d.BlockCode),
 		BlockReason:      string(d.BlockReason),
+		CancelReason:     string(d.CancelReason),
+		CancelledAt:      d.CancelledAt,
 		Total:            d.Total.in(d.Currency),
 		FulfillmentCost:  d.FulfillmentCost.in(d.Currency),
 		ShippingCost:     d.ShippingCost.in(d.Currency),
@@ -208,6 +214,8 @@ func (d fulfillmentData) with(f *orders.Fulfillment) fulfillmentData {
 	d.Summary = f.Summary
 	d.BlockCode = optional(f.BlockCode)
 	d.BlockReason = optional(f.BlockReason)
+	d.CancelReason = optional(f.CancelReason)
+	d.CancelledAt = f.CancelledAt
 	d.Total = amountOf(f.Total)
 	d.FulfillmentCost = amountOf(f.FulfillmentCost)
 	d.ShippingCost = amountOf(f.ShippingCost)
