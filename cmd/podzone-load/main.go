@@ -61,7 +61,7 @@ func main() {
 	flag.StringVar(&tenants, "tenants", "http://tenant-manager:4001", "tenant-manager")
 	flag.StringVar(&mail, "mail", "http://mailpit:8025", "Mailpit")
 	flag.StringVar(&postgres, "postgres", "postgres://postgres:postgres@postgres:5432/postgres", "counts connections")
-	flag.StringVar(&bouncer, "pgbouncer", "postgres://postgres:postgres@pgbouncer:6432/pgbouncer", "counts SQL")
+	flag.StringVar(&bouncer, "pgbouncer", "postgres://podzone_app:podzone_app@pgbouncer:6432/pgbouncer", "counts SQL")
 	flag.StringVar(&state, "state", "/state", "folder for the workspaces and the last result")
 	flag.Parse()
 	if s.Callers < 1 || s.Workspaces < 1 || s.Seconds < 1 {

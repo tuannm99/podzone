@@ -11,6 +11,11 @@ resources:
   - valkey.yml
   - storefront.yml
   - podzone-edge.yml
+# docker compose uses the same file.
+configMapGenerator:
+  - name: podzone-scripts
+    files: [roles.sh]
+    options: { disableNameSuffixHash: true, labels: { step: config } }
 # `make k8s` applies the settings, then the job, and the rest when the job is done.
 patches:
   - target: { kind: ConfigMap, name: podzone-metap }

@@ -15,16 +15,23 @@ spec:
   bootstrap:
     initdb:
       database: podzone
-      owner: podzone
-      secret: { name: postgres-credentials }
+      owner: podzone_owner
+      secret: { name: postgres-owner }
   managed:
     roles:
-      # tenant-manager makes a database for each workspace. It needs no more rights than that.
-      - name: podzone
+      # tenant-manager makes a database for each workspace. It needs no more rights than that, and ends the connections of
+      # podzone when it drops or moves one.
+      - name: podzone_owner
         ensure: present
         login: true
         createdb: true
-        passwordSecret: { name: postgres-credentials }
+        inRoles: [podzone_app]
+        passwordSecret: { name: postgres-owner }
+      # podzone reads and writes rows, and can change no table.
+      - name: podzone_app
+        ensure: present
+        login: true
+        passwordSecret: { name: postgres-app }
   postgresql:
     synchronous:
       method: any

@@ -31,15 +31,17 @@ spec:
             - configMapRef: { name: podzone-metap }
           env:
             - name: POSTGRES_USER
-              valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_USER } }
+              valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_USER } }
             - name: POSTGRES_PASSWORD
-              valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_PASSWORD } }
+              valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_PASSWORD } }
             - name: DATABASE_URL
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/tenant_manager?$(POSTGRES_OPTIONS)
             - name: TENANT_ADMIN_DATABASE_URL
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/postgres?$(POSTGRES_OPTIONS)
             - name: TENANT_DSN_TEMPLATE
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/{database}?$(POSTGRES_OPTIONS)
+            - name: TENANT_APP_ROLE
+              valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_USER } }
             - name: TENANT_CELLS
               value: b
             - name: TENANT_ADMIN_DATABASE_URL_B

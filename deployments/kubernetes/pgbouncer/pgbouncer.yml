@@ -14,7 +14,7 @@ data:
     listen_port = 6432
     auth_type = scram-sha-256
     auth_file = /etc/pgbouncer/userlist.txt
-    admin_users = postgres, podzone
+    stats_users = podzone_app
     ; A connection to Postgres is taken for one transaction only. So nothing that lasts longer works here, such as
     ; the lock of a migration.
     pool_mode = transaction
@@ -84,9 +84,9 @@ spec:
             - name: AUTH_TYPE
               value: scram-sha-256
             - name: DB_USER
-              valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_USER } }
+              valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_USER } }
             - name: DB_PASSWORD
-              valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_PASSWORD } }
+              valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_PASSWORD } }
           volumeMounts:
             - name: config
               mountPath: /etc/pgbouncer/pgbouncer.ini

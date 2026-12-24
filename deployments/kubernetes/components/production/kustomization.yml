@@ -60,7 +60,7 @@ patches:
       - { op: add, path: /spec/template/spec/containers/0/volumeMounts/-, value: { name: postgres-ca, mountPath: /postgres-ca, readOnly: true } }
   - target: { kind: Job, name: podzone-setup }
     patch: |
-      - { op: add, path: /spec/template/spec/volumes, value: [{ name: postgres-ca, secret: { secretName: postgres-ca, items: [{ key: ca.crt, path: ca.crt }] } }] }
+      - { op: add, path: /spec/template/spec/volumes/-, value: { name: postgres-ca, secret: { secretName: postgres-ca, items: [{ key: ca.crt, path: ca.crt }] } } }
       - { op: add, path: /spec/template/spec/containers/0/volumeMounts, value: [{ name: postgres-ca, mountPath: /postgres-ca, readOnly: true }] }
-      - { op: add, path: /spec/template/spec/initContainers/0/volumeMounts, value: [{ name: postgres-ca, mountPath: /postgres-ca, readOnly: true }] }
+      - { op: add, path: /spec/template/spec/initContainers/0/volumeMounts/-, value: { name: postgres-ca, mountPath: /postgres-ca, readOnly: true } }
       - { op: add, path: /spec/template/spec/initContainers/1/volumeMounts, value: [{ name: postgres-ca, mountPath: /postgres-ca, readOnly: true }] }
