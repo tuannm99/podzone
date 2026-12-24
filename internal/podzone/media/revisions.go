@@ -117,8 +117,15 @@ func picturesOf(placements []design.Placement) []string {
 
 type imagesOutput struct {
 	Images []imageLinks `json:"images"`
-	// Problems are what an approval still needs.
+	// Problems are what an approval still needs, in English.
 	Problems []string `json:"problems"`
+	// Needs are the same for a page that has words of its own.
+	Needs []need `json:"needs"`
+}
+
+type need struct {
+	Code   string `json:"code"`
+	Detail string `json:"detail"`
 }
 
 type imageLinks struct {
@@ -135,7 +142,7 @@ type imageLinks struct {
 }
 
 func (s *Service) images(ctx context.Context, a *action.Ctx, data revisionData, _ empty) (imagesOutput, error) {
-	out := imagesOutput{Images: []imageLinks{}, Problems: []string{}}
+	out := imagesOutput{Images: []imageLinks{}, Problems: []string{}, Needs: []need{}}
 	have, err := imagesOf(ctx, a, a.ID)
 	if err != nil {
 		return out, err
@@ -144,7 +151,10 @@ func (s *Service) images(ctx context.Context, a *action.Ctx, data revisionData, 
 	if err != nil {
 		return out, err
 	}
-	out.Problems = append(out.Problems, problems...)
+	for _, problem := range problems {
+		out.Problems = append(out.Problems, problem.Message)
+		out.Needs = append(out.Needs, need{Code: problem.Code, Detail: problem.Detail})
+	}
 	for _, image := range have {
 		d := image.Data
 		links := imageLinks{
@@ -176,7 +186,7 @@ func fileName(title string, d imageData) string {
 // problems say why the revision cannot be approved. It must fit the colors that the product is sold in.
 func (s *Service) problems(
 	ctx context.Context, a *action.Ctx, data revisionData, have []records.Stored[imageData],
-) ([]string, error) {
+) ([]design.Problem, error) {
 	template, err := s.Templates.Get(ctx, data.TemplateID)
 	if err != nil {
 		return nil, asError("templateId", err)
@@ -224,7 +234,11 @@ func (s *Service) approve(ctx context.Context, a *action.Ctx, data revisionData,
 					return err
 				}
 				if len(problems) > 0 {
-					return action.Conflict("rule_refused", strings.Join(problems, "; "))
+					messages := make([]string, 0, len(problems))
+					for _, problem := range problems {
+						messages = append(messages, problem.Message)
+					}
+					return action.Conflict("rule_refused", strings.Join(messages, "; "))
 				}
 				return replace(ctx, a, data)
 			})

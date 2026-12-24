@@ -8,6 +8,7 @@ import {
 } from "@metap/platform-ui";
 import { EmptyState } from "@metap/ui";
 import { Route, Routes } from "react-router-dom";
+import { ApproveDesignsPage } from "./designs/ApproveDesignsPage";
 import { ImportOrdersPage } from "./orders/ImportOrdersPage";
 import { OverviewPage } from "./overview/OverviewPage";
 import { EditRecordPage, NewRecordPage, RecordListPage, RecordPage } from "./pages/RecordPages";
@@ -35,6 +36,7 @@ export default function Backoffice() {
     <Routes>
       <Route element={<Shell />}>
         <Route index element={<OverviewPage />} />
+        <Route path="/approve-designs" element={<ApproveDesignsPage />} />
         <Route path="/import-orders" element={<ImportOrdersPage />} />
         <Route path="/import-products" element={<ImportProductsPage />} />
         <Route path="/settle" element={<SettlePage />} />

@@ -294,6 +294,9 @@ export const vi = {
   Type: "Gõ chữ",
 
   // Problems of the print.
+  "The product template does not have the color {colors}.": "Phôi không có màu {colors}.",
+  "The print file is missing: {side}.": "Thiếu tệp in: {side}.",
+  "Photos are missing in {colors}.": "Thiếu ảnh màu {colors}.",
   "{name} (older version)": "{name} (bản cũ)",
   "Choose a product template first.": "Hãy chọn phôi trước.",
   "Add a picture, a text or a shape first.": "Hãy thêm hình, chữ hoặc hình khối trước.",
