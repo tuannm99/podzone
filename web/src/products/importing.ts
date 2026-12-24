@@ -1,5 +1,5 @@
 import { plain, readAmount, readTable, type Row } from "../csv";
-import { MOST_VARIANTS, newVariants, plainSku, type Pair } from "./variants";
+import { freeSku, MOST_VARIANTS, type Pair } from "./variants";
 
 /** Reads products from a file of another shop. The rules of a product are on the server. */
 
@@ -212,12 +212,8 @@ export function missingVariants(product: FileProduct, existing: Existing[]): Fil
     }
     let { sku } = variant;
     if (!sku) {
-      const others = taken.map((one) => ({ sku: one.sku, color: "\0", size: "\0" }));
-      const { color, size } = variant;
-      sku =
-        color || size
-          ? newVariants(product.title, color ? [color] : [], size ? [size] : [], others)[0]!.sku
-          : plainSku(product.title).slice(0, LONGEST.sku) || "SKU";
+      const names = [product.title, variant.color, variant.size];
+      sku = freeSku(names, new Set(taken.map((one) => one.sku)));
       taken.push({ ...variant, sku });
     }
     found.push({ ...variant, sku });

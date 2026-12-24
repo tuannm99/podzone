@@ -16,6 +16,7 @@ import { FulfillmentPage } from "../orders/FulfillmentPage";
 import { OrderAgain } from "../orders/OrderAgain";
 import { OrderPage } from "../orders/OrderPage";
 import { PlaceOrderPage } from "../orders/PlaceOrderPage";
+import { SimilarProducts } from "../products/SimilarProducts";
 import { VariantTable } from "../products/VariantTable";
 import { ShopLink } from "../shop/ShopLink";
 import { useText } from "../useText";
@@ -100,6 +101,7 @@ function OrderLinks() {
 export function RecordPage() {
   const { entity, id } = useRecordParams();
   const text = useText();
+  const mayMakeProducts = useCanAccessEntity("pod.products", "create");
   const Page = BY_ACTIONS[entity];
   if (Page) return <Page key={id} id={id} />;
   const extraTabs =
@@ -107,6 +109,15 @@ export function RecordPage() {
       ? [
           { key: "prices", label: text("prices"), content: <VariantTable product={id} /> },
           { key: "design", label: text("design"), content: <ProductDesign product={id} /> },
+          ...(mayMakeProducts
+            ? [
+                {
+                  key: "similar",
+                  label: text("similarProducts"),
+                  content: <SimilarProducts product={id} />,
+                },
+              ]
+            : []),
         ]
       : undefined;
   return (
