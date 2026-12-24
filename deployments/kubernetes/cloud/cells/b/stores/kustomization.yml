@@ -1,19 +1,17 @@
-# The programs of the first cell.
+# The PgBouncer of this cell. Its Postgres is another server of the cloud. Not used yet.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+nameSuffix: -b
 resources:
-  - ../../../programs
-components:
-  - ../../../components/cell
+  - ../../../../pgbouncer
 labels:
-  # So that no service, disruption budget or scaling counts the pods of another cell.
-  - pairs: { cell: default }
+  # So that a service does not send anybody to the PgBouncer of another cell.
+  - pairs: { cell: b }
     includeSelectors: false
     fields:
       - { kind: Service, path: spec/selector, create: true }
       - { kind: Deployment, path: spec/selector/matchLabels, create: true }
       - { kind: Deployment, path: spec/template/metadata/labels, create: true }
-      - { kind: Deployment, path: 'spec/template/spec/topologySpreadConstraints[]/labelSelector/matchLabels', create: true }
       - { kind: PodDisruptionBudget, path: spec/selector/matchLabels, create: true }
 patches:
-  - path: config.yml
+  - path: pgbouncer.yml

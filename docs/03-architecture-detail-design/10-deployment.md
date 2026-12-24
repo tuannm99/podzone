@@ -244,7 +244,7 @@ moment of the last two weeks makes a new cluster next to the old one, see
 [Recovery](https://cloudnative-pg.io/documentation/current/recovery/). For one workspace, take its database from there with
 `pg_dump` and restore it as below. Try this once before you need it.
 
-**A second cell** (`onprem`). `onprem/cells/b` is a whole cell: `stores` has its Postgres and PgBouncer, `programs` its podzone,
+**A second cell.** `onprem/cells/b` is a whole cell: `stores` has its Postgres and PgBouncer, `programs` its podzone,
 worker, storefront, Valkey and scaling. `cellproxy` then sends each request to the cell of its workspace.
 
 1. Set the archive in `onprem/cells/b/stores/kustomization.yml`, and use the line `../cells/b/stores` in
@@ -254,16 +254,17 @@ worker, storefront, Valkey and scaling. `cellproxy` then sends each request to t
 3. Use the lines `../components/cellproxy` and `cells/b` in `onprem/kustomization.yml`, and `TENANT_CELLS` and
    `TENANT_NEW_CELLS` in `onprem/config.yml`. Run `make k8s ENV=onprem`. New workspaces then go to the cell that has fewer. For a
    cell of one customer, leave it out of `TENANT_NEW_CELLS`.
-4. To move a workspace, set its id in `postgres/move-workspace.yml` and `kubectl create -f` it. Its waiting jobs go along.
+4. To move a workspace, set its id in `postgres/move-workspace.yml` (`cloud/move-workspace.yml` in a cloud) and `kubectl create -f` it. Its waiting jobs go along.
 
 A third cell is a copy of the folder with another letter. Then do the same steps for it, and in step 3 name both cells:
 
 ```bash
-cd deployments/kubernetes/onprem/cells && cp -r b c && find c -type f | xargs sed -i -E \
+cd deployments/kubernetes/onprem/cells &&     # or cloud/cells
+  cp -r b c && find c -type f | xargs sed -i -E \
   's/-b\b/-c/g; s/_B\b/_C/g; s/\bb\.shop/c.shop/g; s/(cell|CELL): b\b/\1: c/; s/"b"/"c"/'
 ```
 
-To move a workspace there, `postgres/move-workspace.yml` needs the addresses and the certificate of `c` too.
+To move a workspace there, that file needs the addresses and the certificate of `c` too.
 
 - **Connections:** the programs of a new cell use their own Postgres. They read the list of workspaces through the PgBouncer of
   the first cell, so it needs no more connections for them.
@@ -271,8 +272,15 @@ To move a workspace there, `postgres/move-workspace.yml` needs the addresses and
   what it knows.
 - `checkout` is not part of a cell in Kubernetes, as `onprem` and `cloud` do not have it.
 
-In `cloud`, a cell is another server of the cloud, another PgBouncer, and a copy of `cloud/cells/default` as in `onprem/cells/b`.
-There are no files for it yet.
+In `cloud`, the steps are the same with `cloud` in place of `onprem`, but the Postgres of the cell is another server that you
+make in the cloud:
+
+- Write its address in place of `CHANGE-ME-b.rds.amazonaws.com` in `cloud/cells/b` and `cloud/move-workspace.yml`. It needs
+  `max_connections` 360, and no archive of ours. Use the line `../cells/b/stores` in `cloud/stores/kustomization.yml` for the
+  PgBouncer of the cell.
+- Make the secret `postgres-credentials-b` with its administrator. Only the job `podzone-cell-setup-b` uses it, to make our logins
+  there. The certificate `postgres-ca` is that of the first server, as a cloud has one for all of a region. For a server in another
+  region, put both certificates into its `ca.crt`.
 
 ### When a part is away
 

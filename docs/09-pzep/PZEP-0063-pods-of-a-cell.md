@@ -81,7 +81,7 @@ Shared by all cells: `tenant-manager` and its list, `cellproxy`, the pages, the 
 | `components/cell` | Copies that grow with the load of this cell alone |
 | `components/new-cell` | The job that makes the queue of each cell after the first |
 | `components/cellproxy` | The proxy, for environments with several cells |
-| `onprem/cells/b` | A whole cell. A copy of it with another letter is the next one, see [10-deployment.md](../03-architecture-detail-design/10-deployment.md) |
+| `onprem/cells/b`, `cloud/cells/b` | A whole cell. In a cloud its Postgres is another server of it. A copy of it with another letter is the next one, see [10-deployment.md](../03-architecture-detail-design/10-deployment.md) |
 
 All cells are in one namespace, so they share the secrets, and their names end with the cell. Every selector has the label `cell`.
 The list of workspaces is read through the PgBouncer of the first cell. Straight to its Postgres, each new cell would take up to 60 of

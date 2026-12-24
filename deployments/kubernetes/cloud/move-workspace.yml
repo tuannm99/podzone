@@ -1,0 +1,56 @@
+# Moves one workspace to another cell. It answers 503 for about half a minute and as long as the copy takes. Set the id and the
+# cell, then `kubectl create -n podzone -f` and look at the logs. When it breaks off, create it again with the same values, or
+# with --cancel in place of the cell. For the environment "cloud" with the cell "b".
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: move-tenant-
+spec:
+  # A move that failed changed nothing, but a person should read why.
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 604800
+  template:
+    metadata:
+      labels:
+        app: move-tenant
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      # A move that is told to stop opens the workspace again first.
+      terminationGracePeriodSeconds: 90
+      securityContext:
+        runAsUser: 65532
+        runAsNonRoot: true
+      containers:
+        - name: move
+          image: tuannm99/podzone-move:cloud
+          imagePullPolicy: Always
+          args: ['00000000-0000-0000-0000-000000000000', 'b']
+          envFrom:
+            - configMapRef: { name: podzone-metap }
+          env:
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_PASSWORD } }
+            - name: DATABASE_URL
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/tenant_manager?$(POSTGRES_OPTIONS)
+            - name: TENANT_ADMIN_DATABASE_URL
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/postgres?$(POSTGRES_OPTIONS)
+            - name: TENANT_DSN_TEMPLATE
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/{database}?$(POSTGRES_OPTIONS)
+            - name: TENANT_APP_ROLE
+              valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_USER } }
+            - name: TENANT_ADMIN_DATABASE_URL_B
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@CHANGE-ME-b.rds.amazonaws.com:5432/postgres?sslmode=verify-full&sslrootcert=/postgres-ca/ca.crt
+            - name: TENANT_DSN_TEMPLATE_B
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@CHANGE-ME-b.rds.amazonaws.com:5432/{database}?sslmode=verify-full&sslrootcert=/postgres-ca/ca.crt
+          volumeMounts:
+            - { name: postgres-ca, mountPath: /postgres-ca, readOnly: true }
+          resources:
+            requests: { cpu: 200m, memory: 128Mi }
+            limits: { cpu: '2', memory: 512Mi }
+      volumes:
+        - name: postgres-ca
+          secret: { secretName: postgres-ca, items: [{ key: ca.crt, path: ca.crt }] }

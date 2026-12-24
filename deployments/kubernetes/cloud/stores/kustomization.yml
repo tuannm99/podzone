@@ -4,8 +4,8 @@ kind: Kustomization
 namespace: podzone
 resources:
   - namespace.yml
-  - ../../pgbouncer
+  - ../cells/default/stores
+  # A second cell: also the lines for it in ../kustomization.yml.
+  # - ../cells/b/stores
   - ../../kafka
   - network.yml
-patches:
-  - path: pgbouncer.yml
