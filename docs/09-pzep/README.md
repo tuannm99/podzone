@@ -50,6 +50,7 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0029](./PZEP-0029-staging-manifests-for-all-services.md) | Staging manifests for all services, workers and setup jobs | Implemented (not yet applied to a cluster) | 2026-12-23 |
 | [PZEP-0030](./PZEP-0030-move-to-metap.md) | Comparison with metap, and the steps to move onto it | Approved | 2026-12-23 |
 | [PZEP-0031](./PZEP-0031-full-move-to-metap-and-stores.md) | Workspaces, stores and the full move to metap | Implemented (not yet applied to a cluster) | 2026-12-23 |
+| [PZEP-0032](./PZEP-0032-cancel-change-and-note-orders.md) | Cancel an order, correct its address, and write notes | Implemented | 2026-12-24 |
 
 ## Links Back To Delivery
 

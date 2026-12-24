@@ -6,7 +6,7 @@ The web app for the service on metap, see [ADR-0011](../docs/08-adr/ADR-0011-web
 
 Until `@metap/ui` and `@metap/platform-ui` are on npm, check out `metap-org/design-system` and `metap-org/platform-ui`
 next to this repository, on the branches `claude/inspiring-goldberg-eo7zya-clear` and
-`claude/inspiring-goldberg-eo7zya-actions` until their pull requests are merged. Then:
+`claude/inspiring-goldberg-eo7zya-records` until their pull requests are merged. Then:
 
 ```bash
 (cd ../../design-system && pnpm install && pnpm build)
@@ -28,6 +28,8 @@ Before a commit: `pnpm format:check && pnpm lint && pnpm test && pnpm build`.
 - Texts are in `src/texts.ts`, in English and Vietnamese. Names of entities, fields and values are in `src/labels.ts`.
 - Products, stores and partners have the screens that `platform-ui` makes from metadata. Orders and fulfillments change
   through actions only, so they have pages of their own in `src/orders`.
+- The first page, `src/overview`, counts nothing itself. It asks metap for grouped numbers, which respect the rights of
+  the reader.
 - The design editor is a project of its own in [`editor/`](../editor/README.md). `pnpm dev` passes `/editor` on to its
   server, `EDITOR_URL`, or port 5181.
 - `/admin/*` and `/signup/*` are pages and API at the same time. A browser that asks for HTML gets the page.

@@ -178,6 +178,7 @@ func create(ctx context.Context, a *action.Ctx, store uuid.UUID, request orders.
 		Tax:             amountOf(order.Tax),
 		Total:           amountOf(order.Total()),
 		Margin:          amountOf(orders.OrderMargin(order.ShippingCharged, work)),
+		Refund:          amountOf(orders.OrderRefund(order.ShippingCharged, order.Tax, work)),
 		RequestID:       order.RequestID,
 	}
 	record, err := a.Records.Create(ctx, entities.Orders, records.Object(data), a.RC, nil)

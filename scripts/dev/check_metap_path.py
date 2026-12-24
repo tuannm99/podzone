@@ -260,6 +260,23 @@ status, got = call("GET", f"{WORK}?orderId={placed}", token=token)
 need("the partner has work", status == 200 and len(got["data"]) == 1, (status, got))
 work = got["data"][0]
 check("with a margin", float(work["data"]["margin"]) == 40 - 16 - 3.5, work)
+path = ORDERS + "/" + placed
+contact = {"customerName": "Alex", "addressLine1": "2 Main St", "city": "Austin"}
+check("correct the address", act(path, "changeContact", contact)[0] == 200)
+status, got = call("GET", f"/api/pod.order_contacts?orderId={placed}", token=token)
+check("the partner gets the new one", status == 200 and got["data"][0]["data"]["addressLine1"] == "2 Main St", (status, got))
+note = {"data": {"storeId": store["id"], "orderId": placed, "text": "The buyer called."}}
+status, got = call("POST", "/api/pod.order_notes", note, token)
+check("write a note", status in (200, 201) and got["data"].get("createdBy"), (status, got))
+check("B cannot", call("POST", "/api/pod.order_notes", note, token_b)[0] >= 400)
+status, got = act(ORDERS, "place", {**order, "requestId": uuid.uuid4().hex})
+need("place another order", status == 200, (status, got))
+path = ORDERS + "/" + got["data"]["id"]
+check("cancelling needs a reason", act(path, "cancel")[0] == 422)
+status, got = act(path, "cancel", {"cancelReason": "The buyer asked"})
+check("cancel it", status == 200 and got["data"]["status"] == "cancelled", (status, got))
+status, got = call("GET", path, token=token)
+check("the money goes back", status == 200 and float(got["data"]["data"]["refund"]) == 40, (status, got))
 path = WORK + "/" + work["id"]
 status, got = call("PATCH", path, {"version": work["version"], "data": {"status": "shipped"}}, token_a)
 check("nobody writes the status past the rules", status == 403, (status, got))

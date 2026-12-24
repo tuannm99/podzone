@@ -1,6 +1,7 @@
 package orders
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -109,6 +110,82 @@ func TestRerouteIsForBlockedWorkOnly(t *testing.T) {
 	require.Equal(t, "$-5.00", f.Margin.Format(), "a person may accept a loss")
 }
 
+func TestCancel(t *testing.T) {
+	t.Parallel()
+
+	f := queued()
+	requireInvalid(t, f.Cancel("  ", "", now), "cancelReason")
+	requireInvalid(t, f.Cancel(strings.Repeat("x", 2_001), "", now), "cancelReason")
+	requireInvalid(t, f.Cancel("late", "-1", now), "fulfillmentCost")
+	require.Equal(t, StatusQueued, f.Status, "a refused change changes nothing")
+	require.NoError(t, f.OpenIssue("partner_delay"))
+	require.NoError(t, f.Cancel(" The buyer changed their mind ", "", now))
+	require.Equal(t, StatusCancelled, f.Status)
+	require.Equal(t, "The buyer changed their mind", f.CancelReason)
+	require.Equal(t, now, *f.CancelledAt)
+	require.Equal(t, "$0.00", f.Margin.Format())
+	require.Equal(t, "$49.50", f.Total.Format(), "what was ordered stays")
+	require.Equal(t, IssueResolved, f.IssueStatus)
+	require.Equal(t, SettlementReconciled, f.SettlementStatus)
+
+	requireRefused(t, f.Cancel("again", "", now))
+	requireRefused(t, f.Advance())
+	requireRefused(t, f.Reroute(Option{}))
+	requireRefused(t, f.OpenIssue("partner_delay"))
+	requireRefused(t, f.SetIssueStatus(IssueResolved))
+	requireRefused(t, f.HandleIssue("1", "refund", ""))
+	requireRefused(t, f.Ship(Shipment{Status: ShipmentInTransit, Carrier: "DHL"}, now))
+	require.NoError(t, f.Settle("3", "0", "disputed", ""), "a partner can send a bill later")
+	require.Equal(t, "$-3.00", f.Margin.Format())
+
+	made := queued()
+	require.NoError(t, made.Advance())
+	require.NoError(t, made.Cancel("wrong size", "12.50", now))
+	require.Equal(t, "$-12.50", made.Margin.Format())
+	require.Equal(t, SettlementPending, made.SettlementStatus)
+
+	nobody := blocked()
+	requireInvalid(t, nobody.Cancel("nobody makes it", "5", now), "fulfillmentCost")
+	require.NoError(t, nobody.Cancel("nobody makes it", "0", now))
+	require.Empty(t, nobody.BlockCode+nobody.BlockReason)
+
+	gone := queued()
+	require.NoError(t, gone.Ship(Shipment{Status: ShipmentInTransit, Carrier: "DHL"}, now))
+	requireRefused(t, gone.Cancel("late", "", now))
+
+	require.Equal(t, "$-15.50", OrderMargin(usd("6"), []*Fulfillment{f, made, nobody}).Format(),
+		"all cancelled: the shipping goes back too")
+	require.Equal(t, "$32.50", OrderMargin(usd("6"), []*Fulfillment{nobody, queued()}).Format())
+}
+
+func TestCancelAll(t *testing.T) {
+	t.Parallel()
+
+	first, second, third := queued(), blocked(), queued()
+	require.NoError(t, third.Cancel("sold out", "4", now))
+	parts := []*Fulfillment{first, second, third}
+	requireInvalid(t, CancelAll(parts, "", now), "cancelReason")
+	require.NoError(t, first.Advance())
+	requireRefused(t, CancelAll(parts, "late", now))
+	require.Equal(t, StatusRoutingBlocked, second.Status, "all or none")
+
+	first.Status = StatusQueued
+	require.NoError(t, CancelAll(parts, "late", now))
+	require.Equal(t, OrderCancelled, OrderStatus(parts))
+	require.Equal(t, "sold out", third.CancelReason)
+	require.Equal(t, "$-4.00", OrderMargin(usd("6"), parts).Format())
+	require.Equal(t, "$117.00", OrderRefund(usd("6"), usd("2"), parts).Format(), "2 * 49.50 + 10 + 6 + 2")
+	require.Equal(t, "$49.50", OrderRefund(usd("6"), usd("2"), []*Fulfillment{first, queued()}).Format())
+	requireRefused(t, CancelAll(parts, "late", now))
+	requireRefused(t, MayCorrectBuyer(parts))
+
+	delivered := queued()
+	require.NoError(t, delivered.Ship(Shipment{Status: ShipmentInTransit, Carrier: "DHL"}, now))
+	require.NoError(t, MayCorrectBuyer(append(parts, delivered)), "a parcel can come back and go again")
+	require.NoError(t, delivered.Ship(Shipment{Status: ShipmentDelivered, Carrier: "DHL"}, now))
+	requireRefused(t, MayCorrectBuyer(append(parts, delivered)))
+}
+
 func TestIssue(t *testing.T) {
 	t.Parallel()
 
@@ -205,6 +282,11 @@ func TestOrderStatus(t *testing.T) {
 		{[]string{"shipped", "shipped"}, OrderShipped},
 		{[]string{"shipped", "routing_blocked"}, OrderNeedsAttention},
 		{[]string{"shipped", "open_issue"}, OrderNeedsAttention},
+		{[]string{"cancelled", "cancelled"}, OrderCancelled},
+		{[]string{"cancelled", "queued"}, OrderQueued},
+		{[]string{"cancelled", "shipped"}, OrderShipped},
+		{[]string{"cancelled", "shipped", "queued"}, OrderPartiallyShipped},
+		{[]string{"cancelled", "routing_blocked"}, OrderNeedsAttention},
 	} {
 		var parts []*Fulfillment
 		for _, status := range tt.parts {

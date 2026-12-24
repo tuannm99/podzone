@@ -63,7 +63,11 @@ func Declaration() bootstrap.Bootstrap {
 			},
 			// How to reach a buyer is only for those who work on orders.
 			bootstrap.Grant{
-				Role: role, Entities: []string{entities.OrderContacts}, Actions: []string{"read", "create"},
+				Role: role, Entities: []string{entities.OrderContacts}, Actions: []string{"read", "create", "update"},
+			},
+			// People write the same into notes.
+			bootstrap.Grant{
+				Role: role, Entities: []string{entities.OrderNotes}, Actions: []string{"read", "create"},
 			},
 		)
 	}

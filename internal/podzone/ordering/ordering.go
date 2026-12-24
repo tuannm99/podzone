@@ -46,6 +46,9 @@ func (s service) actions() []action.Action {
 		change(s, entities.ActionShip, ship),
 		change(s, entities.ActionSettle, settle),
 		change(s, entities.ActionPlan, plan),
+		change(s, entities.ActionCancel, cancel),
+		action.OnRecord(entities.Orders, entities.ActionCancel, s.cancelOrder),
+		action.OnRecord(entities.Orders, entities.ActionChangeContact, s.changeContact),
 	}
 }
 

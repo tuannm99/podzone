@@ -15,6 +15,7 @@ const (
 	maxLineQuantity   = 10_000
 	maxShortTextChars = 200
 	maxRequestIDChars = 100
+	maxReasonChars    = 2_000
 )
 
 // Order is what one buyer ordered. The partners' work on it is in its fulfillments.
@@ -96,49 +97,65 @@ type Request struct {
 // Normalize trims the request and checks what can be checked without the products.
 func (c Request) Normalize() (Request, error) {
 	c.ID = strings.TrimSpace(c.ID)
-	c.Buyer.Name = strings.TrimSpace(c.Buyer.Name)
-	c.Buyer.Email = strings.TrimSpace(c.Buyer.Email)
-	c.Buyer.Phone = strings.TrimSpace(c.Buyer.Phone)
-	c.Address = c.Address.trimmed()
-
 	if c.ID == "" || len(c.ID) > maxRequestIDChars {
 		return c, wrong("requestId", "request id is required and takes at most 100 characters")
 	}
+	var err error
+	if c.Buyer, c.Address, err = CheckBuyer(c.Buyer, c.Address); err != nil {
+		return c, err
+	}
+	c.Lines, err = CheckLines(c.Lines)
+	return c, err
+}
+
+// CheckBuyer trims who ordered and where it goes, and checks both.
+func CheckBuyer(buyer Buyer, address Address) (Buyer, Address, error) {
+	buyer.Name = strings.TrimSpace(buyer.Name)
+	buyer.Email = strings.TrimSpace(buyer.Email)
+	buyer.Phone = strings.TrimSpace(buyer.Phone)
+	address = address.trimmed()
 	for _, field := range []struct {
 		name, label, value string
 		required           bool
 	}{
-		{"customerName", "buyer name", c.Buyer.Name, true},
-		{"email", "email", c.Buyer.Email, false},
-		{"phone", "phone", c.Buyer.Phone, false},
-		{"addressLine1", "address", c.Address.Line1, true},
-		{"addressLine2", "address line 2", c.Address.Line2, false},
-		{"city", "city", c.Address.City, true},
-		{"region", "state or region", c.Address.Region, false},
-		{"postalCode", "postal code", c.Address.PostalCode, false},
+		{"customerName", "buyer name", buyer.Name, true},
+		{"email", "email", buyer.Email, false},
+		{"phone", "phone", buyer.Phone, false},
+		{"addressLine1", "address", address.Line1, true},
+		{"addressLine2", "address line 2", address.Line2, false},
+		{"city", "city", address.City, true},
+		{"region", "state or region", address.Region, false},
+		{"postalCode", "postal code", address.PostalCode, false},
 	} {
 		if field.required && field.value == "" {
-			return c, wrong(field.name, field.label+" is required")
+			return buyer, address, wrong(field.name, field.label+" is required")
 		}
 		if len([]rune(field.value)) > maxShortTextChars {
-			return c, wrong(
+			return buyer, address, wrong(
 				field.name,
 				fmt.Sprintf("%s takes at most %d characters", field.label, maxShortTextChars),
 			)
 		}
 	}
-	if c.Buyer.Email != "" {
-		if parsed, err := mail.ParseAddress(c.Buyer.Email); err != nil || parsed.Address != c.Buyer.Email {
-			return c, wrong("email", "email is not valid")
+	if buyer.Email != "" {
+		if parsed, err := mail.ParseAddress(buyer.Email); err != nil || parsed.Address != buyer.Email {
+			return buyer, address, wrong("email", "email is not valid")
 		}
 	}
-	if !IsCountryCode(c.Address.Country) {
-		return c, wrong("country", "country must be a two-letter code such as US")
+	if !IsCountryCode(address.Country) {
+		return buyer, address, wrong("country", "country must be a two-letter code such as US")
 	}
+	return buyer, address, nil
+}
 
-	lines, err := CheckLines(c.Lines)
-	c.Lines = lines
-	return c, err
+// MayCorrectBuyer refuses a new address when nothing goes there any more.
+func MayCorrectBuyer(parts []*Fulfillment) error {
+	for _, part := range parts {
+		if !part.IsCancelled() && part.ShipmentStatus != ShipmentDelivered {
+			return nil
+		}
+	}
+	return refuse("everything was delivered or cancelled already")
 }
 
 // CheckLines trims the lines and checks what can be checked without the products.

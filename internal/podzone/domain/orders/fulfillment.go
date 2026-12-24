@@ -1,6 +1,7 @@
 package orders
 
 import (
+	"fmt"
 	"net/url"
 	"slices"
 	"strings"
@@ -15,6 +16,7 @@ const (
 	StatusRoutingBlocked = "routing_blocked"
 	StatusInProduction   = "in_production"
 	StatusShipped        = "shipped"
+	StatusCancelled      = "cancelled"
 )
 
 // States of an issue.
@@ -33,19 +35,22 @@ const (
 	ShipmentDeliveryIssue = "delivery_issue"
 )
 
-// SettlementPending is where a settlement starts.
-const SettlementPending = "pending"
+// A settlement starts as pending. It is reconciled when both sides agree on what is asked for.
+const (
+	SettlementPending    = "pending"
+	SettlementReconciled = "reconciled"
+)
 
 // ResolutionMonitor is where the handling of an issue starts.
 const ResolutionMonitor = "monitor"
 
 // The values that a person can choose.
 var (
-	Statuses           = []string{StatusQueued, StatusRoutingBlocked, StatusInProduction, StatusShipped}
+	Statuses           = []string{StatusQueued, StatusRoutingBlocked, StatusInProduction, StatusShipped, StatusCancelled}
 	IssueTypes         = []string{"artwork_issue", "partner_delay", "address_hold", "reprint_request"}
 	IssueStatuses      = []string{IssueOpen, IssueEscalated, IssueResolved}
 	IssueResolutions   = []string{ResolutionMonitor, "reprint", "refund", "carrier_claim", "address_retry"}
-	SettlementStatuses = []string{SettlementPending, "reconciled", "paid", "disputed"}
+	SettlementStatuses = []string{SettlementPending, SettlementReconciled, "paid", "disputed"}
 	ShipmentStatuses   = []string{
 		ShipmentAwaitingLabel, ShipmentLabelReady, ShipmentInTransit, ShipmentDelivered, ShipmentDeliveryIssue,
 	}
@@ -59,7 +64,10 @@ type Fulfillment struct {
 	BlockReason string
 	Summary     string
 
-	// Total is what the buyer paid for its lines, after the discount.
+	CancelReason string
+	CancelledAt  *time.Time
+
+	// Total is the price of its lines after the discount. The buyer does not pay it for cancelled work.
 	Total           money.Money
 	FulfillmentCost money.Money
 	ShippingCost    money.Money
@@ -111,6 +119,9 @@ func NewFulfillment(order *Order, part RoutingPart) *Fulfillment {
 
 // Advance moves the work one step on: into production, then shipped.
 func (f *Fulfillment) Advance() error {
+	if f.IsCancelled() {
+		return refuseCancelled()
+	}
 	if f.hasOpenIssue() {
 		return refuse("resolve the issue first")
 	}
@@ -126,6 +137,76 @@ func (f *Fulfillment) Advance() error {
 	}
 	return nil
 }
+
+// Cancel ends the work. cost is what the partner still asks for, and empty means nothing.
+func (f *Fulfillment) Cancel(reason, cost string, now time.Time) error {
+	switch {
+	case f.IsCancelled():
+		return refuseCancelled()
+	case f.Status == StatusShipped:
+		return refuse("the order was shipped already; report an issue instead")
+	}
+	reason, err := cancelReason(reason)
+	if err != nil {
+		return err
+	}
+	asked, err := amountOrZero("fulfillmentCost", cost, f.Total.Currency())
+	if err != nil {
+		return err
+	}
+	if f.PartnerID == "" && asked != money.Zero(f.Total.Currency()) {
+		return wrong("fulfillmentCost", "no partner works on this, so there is no cost")
+	}
+	f.Status, f.BlockCode, f.BlockReason = StatusCancelled, "", ""
+	f.CancelReason, f.CancelledAt = reason, &now
+	f.FulfillmentCost, f.ShippingCost = asked, money.Zero(f.Total.Currency())
+	if f.hasOpenIssue() {
+		f.IssueStatus = IssueResolved
+	}
+	if asked == money.Zero(f.Total.Currency()) {
+		f.SettlementStatus = SettlementReconciled
+	}
+	f.countMargin()
+	return nil
+}
+
+func cancelReason(raw string) (string, error) {
+	reason := strings.TrimSpace(raw)
+	switch {
+	case reason == "":
+		return "", wrong("cancelReason", "say why it is cancelled")
+	case len([]rune(reason)) > maxReasonChars:
+		return "", wrong("cancelReason", fmt.Sprintf("the reason takes at most %d characters", maxReasonChars))
+	}
+	return reason, nil
+}
+
+// CancelAll ends the work of an order that no partner has started. With work in production each partner has
+// a cost of its own, so a person cancels these one by one.
+func CancelAll(parts []*Fulfillment, reason string, now time.Time) error {
+	if OrderStatus(parts) == OrderCancelled {
+		return refuse("the order was cancelled already")
+	}
+	for _, part := range parts {
+		if part.Status == StatusInProduction || part.Status == StatusShipped {
+			return refuse("a partner works on it already; cancel the parts one by one")
+		}
+	}
+	for _, part := range parts {
+		if part.IsCancelled() {
+			continue
+		}
+		if err := part.Cancel(reason, "", now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// IsCancelled tells whether the work was ended before it was shipped.
+func (f *Fulfillment) IsCancelled() bool { return f.Status == StatusCancelled }
+
+func refuseCancelled() error { return refuse("the work was cancelled") }
 
 // Reroute gives blocked work to a partner that a person chose.
 func (f *Fulfillment) Reroute(option Option) error {
@@ -144,6 +225,9 @@ func (f *Fulfillment) Reroute(option Option) error {
 
 // OpenIssue reports a problem. The work stops until it is resolved.
 func (f *Fulfillment) OpenIssue(issueType string) error {
+	if f.IsCancelled() {
+		return refuseCancelled()
+	}
 	if !slices.Contains(IssueTypes, issueType) {
 		return wrong("issueType", "this is not a type of issue")
 	}
@@ -159,6 +243,8 @@ func (f *Fulfillment) SetIssueStatus(status string) error {
 	switch {
 	case !slices.Contains(IssueStatuses, status):
 		return wrong("issueStatus", "this is not a status of an issue")
+	case f.IsCancelled():
+		return refuseCancelled()
 	case f.IssueType == "":
 		return refuse("the order has no issue")
 	case f.IssueStatus == IssueResolved && status != IssueResolved:
@@ -170,6 +256,9 @@ func (f *Fulfillment) SetIssueStatus(status string) error {
 
 // HandleIssue records what an issue costs and what is done about it.
 func (f *Fulfillment) HandleIssue(cost, resolution, notes string) error {
+	if f.IsCancelled() {
+		return refuseCancelled()
+	}
 	if f.IssueType == "" && f.ShipmentStatus != ShipmentDeliveryIssue {
 		return refuse("the order has no issue")
 	}
@@ -201,6 +290,8 @@ func (f *Fulfillment) Ship(shipment Shipment, now time.Time) error {
 	moving := shipment.Status == ShipmentInTransit || shipment.Status == ShipmentDelivered
 	beforeLabel := shipment.Status == ShipmentAwaitingLabel || shipment.Status == ShipmentLabelReady
 	switch {
+	case f.IsCancelled():
+		return refuseCancelled()
 	case !slices.Contains(ShipmentStatuses, shipment.Status):
 		return wrong("shipmentStatus", "this is not a status of a shipment")
 	case f.PartnerID == "" && (moving || shipment.Status == ShipmentLabelReady):
@@ -256,7 +347,11 @@ func (f *Fulfillment) hasOpenIssue() bool {
 }
 
 func (f *Fulfillment) countMargin() {
-	f.Margin = f.Total.Sub(f.FulfillmentCost).Sub(f.ShippingCost).Sub(f.IssueCost)
+	income := f.Total
+	if f.IsCancelled() {
+		income = money.Zero(f.Total.Currency())
+	}
+	f.Margin = income.Sub(f.FulfillmentCost).Sub(f.ShippingCost).Sub(f.IssueCost)
 }
 
 // States of an order. They follow from its fulfillments.
@@ -266,20 +361,24 @@ const (
 	OrderInProduction     = "in_production"
 	OrderPartiallyShipped = "partially_shipped"
 	OrderShipped          = "shipped"
+	OrderCancelled        = "cancelled"
 )
 
 // OrderStatuses lists the states of an order.
 var OrderStatuses = []string{
-	OrderNeedsAttention, OrderQueued, OrderInProduction, OrderPartiallyShipped, OrderShipped,
+	OrderNeedsAttention, OrderQueued, OrderInProduction, OrderPartiallyShipped, OrderShipped, OrderCancelled,
 }
 
-// OrderStatus is the status of an order with these fulfillments.
+// OrderStatus is the status of an order with these fulfillments. Cancelled ones do not count while there
+// are others.
 func OrderStatus(parts []*Fulfillment) string {
-	shipped, inProduction := 0, 0
+	shipped, inProduction, cancelled := 0, 0, 0
 	for _, part := range parts {
 		switch {
 		case part.Status == StatusRoutingBlocked || part.hasOpenIssue():
 			return OrderNeedsAttention
+		case part.IsCancelled():
+			cancelled++
 		case part.Status == StatusShipped:
 			shipped++
 		case part.Status == StatusInProduction:
@@ -287,7 +386,9 @@ func OrderStatus(parts []*Fulfillment) string {
 		}
 	}
 	switch {
-	case shipped > 0 && shipped == len(parts):
+	case cancelled > 0 && cancelled == len(parts):
+		return OrderCancelled
+	case shipped > 0 && shipped+cancelled == len(parts):
 		return OrderShipped
 	case shipped > 0:
 		return OrderPartiallyShipped
@@ -299,13 +400,31 @@ func OrderStatus(parts []*Fulfillment) string {
 }
 
 // OrderMargin adds the shipping the buyer paid to the margins of the fulfillments. Tax is not revenue.
-// One unknown margin makes it unknown.
+// The shipping of a cancelled order goes back to the buyer. One unknown margin makes it unknown.
 func OrderMargin(shippingCharged money.Money, parts []*Fulfillment) money.Money {
 	margin := shippingCharged
+	if OrderStatus(parts) == OrderCancelled {
+		margin = money.Zero(shippingCharged.Currency())
+	}
 	for _, part := range parts {
 		margin = margin.Add(part.Margin)
 	}
 	return margin
+}
+
+// OrderRefund is what goes back to the buyer: the price of the cancelled lines, and the shipping and the
+// tax when nothing is left. The tax of single lines is not known.
+func OrderRefund(shippingCharged, tax money.Money, parts []*Fulfillment) money.Money {
+	refund := money.Zero(shippingCharged.Currency())
+	for _, part := range parts {
+		if part.IsCancelled() {
+			refund = refund.Add(part.Total)
+		}
+	}
+	if OrderStatus(parts) == OrderCancelled {
+		refund = refund.Add(shippingCharged).Add(tax)
+	}
+	return refund
 }
 
 func knownAmount(field, raw, currency string) (money.Money, error) {

@@ -12,6 +12,7 @@ export function Shell() {
 
   const group = text("settings");
   const items: ShellNavItem[] = [
+    { to: "/", label: text("overview") },
     { to: "/records/pod.orders", label: text("orders"), entity: "pod.orders" },
     { to: "/records/pod.fulfillments", label: text("fulfillments"), entity: "pod.fulfillments" },
     { to: "/records/pod.products", label: text("products"), entity: "pod.products" },

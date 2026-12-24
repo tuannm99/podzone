@@ -24,6 +24,7 @@ const BY_ACTIONS: Record<string, ComponentType<{ id: string }> | null> = {
   "pod.fulfillments": FulfillmentPage,
   "pod.order_lines": null,
   "pod.order_contacts": null,
+  "pod.order_notes": null,
 };
 
 function useRecordParams() {
