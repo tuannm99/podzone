@@ -53,19 +53,19 @@ func (c *changes) after(workspace string, page time.Time) bool {
 }
 
 // Connect uses Kafka: every copy of the storefront hears of all changes in shops, and views go there. The service
-// works without it. end sends the views that still wait.
-func (s *Service) Connect(brokers string) (end func(context.Context), err error) {
+// works without it. cell is whose shops it has, see stream.In. end sends the views that still wait.
+func (s *Service) Connect(brokers, cell string) (end func(context.Context), err error) {
 	views, err := stream.Open(brokers, kgo.MaxBufferedRecords(waitingViews), kgo.ProducerLinger(50*time.Millisecond))
 	if err != nil {
 		return nil, err
 	}
 	catalog, err := stream.Open(brokers,
-		kgo.ConsumeTopics(stream.Catalog), kgo.ConsumeResetOffset(kgo.NewOffset().AtEnd()))
+		kgo.ConsumeTopics(stream.In(cell, stream.Catalog)), kgo.ConsumeResetOffset(kgo.NewOffset().AtEnd()))
 	if err != nil {
 		views.Close()
 		return nil, err
 	}
-	s.views = views
+	s.views, s.viewsTopic = views, stream.In(cell, stream.Views)
 	ctx, stop := context.WithCancel(context.Background())
 	go func() {
 		defer catalog.Close()
@@ -96,6 +96,9 @@ func (s *Service) serveView(w http.ResponseWriter, r *http.Request) {
 	page, err := s.answer(r.Context(), question{
 		kind: kind{shared: true}, host: hostOf(r), path: product, caller: callerOf(r),
 	})
+	if misdirected(w, err) {
+		return
+	}
 	if err != nil {
 		httpx.ServiceErrorResponse(w, http.StatusServiceUnavailable, "unavailable", "Retry later.", nil)
 		return
@@ -122,7 +125,7 @@ func (s *Service) serveView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.views.TryProduce(context.WithoutCancel(r.Context()),
-		&kgo.Record{Topic: stream.Views, Key: []byte(page.Workspace), Value: value},
+		&kgo.Record{Topic: s.viewsTopic, Key: []byte(page.Workspace), Value: value},
 		func(_ *kgo.Record, err error) {
 			if err != nil {
 				s.viewsLost.Add(1)

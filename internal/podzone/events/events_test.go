@@ -21,10 +21,10 @@ func TestOnlyIDsOfTheCatalogLeave(t *testing.T) {
 	s := shoptest.New(t, "events")
 	shirt, _ := s.Product("Secret shirt", "t-shirt", "8", "20", nil)
 	brokers, broker := testkit.Kafka(t)
-	client, err := stream.Open(brokers, kgo.ConsumeTopics(stream.Catalog))
+	client, err := stream.Open(brokers, kgo.ConsumeTopics("b."+stream.Catalog))
 	require.NoError(t, err)
 	defer client.Close()
-	sender, err := events.New(brokers)
+	sender, err := events.New(brokers, "b")
 	require.NoError(t, err)
 	sender.MakeTopics(t.Context(), 1)
 

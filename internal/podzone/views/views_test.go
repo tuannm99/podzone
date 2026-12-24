@@ -58,8 +58,8 @@ func TestEachViewCountsOnce(t *testing.T) {
 	client, err := stream.Open(brokers)
 	require.NoError(t, err)
 	defer client.Close()
-	stream.MakeTopics(t.Context(), client, 1)
-	stream.MakeTopics(t.Context(), client, 1)
+	stream.MakeTopics(t.Context(), client, "", 1)
+	stream.MakeTopics(t.Context(), client, "", 1)
 
 	open := &databases{
 		pools: map[uuid.UUID]*pgxpool.Pool{good.Tenant: good.Pool, bad.Tenant: bad.Pool},

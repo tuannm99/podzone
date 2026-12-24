@@ -2,7 +2,8 @@
 
 ## Status
 
-Proposed, 2026-12-24. Nothing of it is built. It waits for the approval of the owner.
+Implemented for steps 1 to 3, 2026-12-24, and tried with two cells in [Docker](../../deployments/docker/metap/cells.yml).
+Open are step 4, so Kubernetes still shares its pods between cells, and step 5.
 
 ## Requirement sources
 
@@ -11,8 +12,8 @@ Proposed, 2026-12-24. Nothing of it is built. It waits for the approval of the o
 
 ## Answer
 
-**It is right for one or two cells, and wrong for 100,000 workspaces.** Cells divide the databases today. The pods, the workers
-and the queue are still shared by all, and these stop first:
+**It is right for one or two cells, and wrong for 100,000 workspaces.** [PZEP-0051](./PZEP-0051-cells.md) divided only the
+databases. With pods, workers and a queue for all, these stop first:
 
 | What | With 100,000 workspaces |
 |---|---|
@@ -46,6 +47,9 @@ flowchart LR
 - **More workspaces are more cells**, and no cell gets bigger. What was tested with one is true for the hundredth.
 - A big customer gets a cell alone. A new version goes to one cell first.
 
+Which cell? The list of workspaces says it, in the column `cell`. It is no calculation from the id, so a workspace can move and
+a new cell changes nothing for the others. A new workspace goes to the open cell with the fewest.
+
 | Step | What | When |
 |---|---|---|
 | 1 | A process can be told its cells. It lists only their workspaces, and refuses others with 421 | With the second cell. Small: the registry of `tenant-manager` gets a filter, and then the look into idle databases, the schedules and the caches are small too |
@@ -53,6 +57,36 @@ flowchart LR
 | 3 | The database `podzone`, with the queue, for each cell | With step 1 |
 | 4 | Kustomize makes a whole cell from one folder. HPA and KEDA count for each cell | With step 1 |
 | 5 | Workspaces that nobody used for months go to the object storage, and come back with the first request | When idle ones cost more than busy ones |
+
+## How steps 1 to 3 work
+
+| Part | What it does |
+|---|---|
+| `CELL=b` | Tells `podzone`, its workers and `storefront` their cell. `DATABASE_URL` and `TENANT_DSN_TEMPLATE` are then those of the cell. Without `CELL` a process has all cells, as before |
+| Another cell's workspace | `podzone` answers 421 with `X-Tenant-Elsewhere: <id>`. The storefront passes this on and does not keep it |
+| `cmd/cellproxy` | Stands between the edge and the cells. It finds the workspace by the session, `X-Tenant-ID` or the address, and remembers its cell for 30 seconds. After a 421 it asks again and sends the request once more, if the body has at most 1 MB. If the list is away, old answers are good for an hour |
+| Queue | In the database `podzone` of each cell. `move-tenant` takes the waiting jobs along, with `TENANT_JOBS_DATABASE=podzone` |
+| Kafka | One for all. The topics of the cell `b` begin with `b.`, those of the first cell have the names they had |
+| Photos of blank products | Each cell has its own rows. A new version has the same id in every cell, and is also written to the storage, where a cell finds one that it does not have. So a design still opens after its workspace moved |
+
+Shared by all cells: `tenant-manager` and its list, `cellproxy`, the pages, the storage, Kafka and the keys for sessions.
+`cellproxy` checks no permission. A wrong answer sends a request to a cell that refuses it.
+
+## Measured
+
+Two cells on one machine, with a write and a page of the shop 5 times a second for one workspace in each:
+
+| What | Cell `default` | Cell `b` |
+|---|---|---|
+| All 153 steps of `make dev-check` | one of its two workspaces is here | and one here |
+| All programs of `b` killed, started again after 9 s | no request failed | 503 for 10 s |
+| Postgres of `b` hangs for 12 s | no request failed | requests wait |
+| A workspace moves to `b` while it is used | 503 for its writes for 30 s, its pages stay. All 249 writes that were answered with 201 are there, and so are its 3 waiting jobs | no request of the other workspace failed |
+
+`cellproxy` adds 0.2 ms to a request, and at most 1 ms to 99 of 100. It uses 8 MB of memory. The programs of `b` have no
+connection to the workspaces of `default`, only one or two to the list of workspaces.
+
+Not measured: many cells, and `cellproxy` under heavy load.
 
 ## What a database for each workspace costs
 
@@ -77,7 +111,7 @@ would need a workspace in each row, which metap does not have by design, and one
 
 | # | Criterion |
 |---|---|
-| 1 | A process of one cell opens no database of another, and refuses its workspaces |
-| 2 | A cell without any pod or without Postgres stops only its own workspaces |
-| 3 | A workspace moves to another cell, and its next request arrives there |
-| 4 | A process with one of ten cells looks into a tenth of the idle databases |
+| 1 | A process of one cell opens no database of another, and refuses its workspaces. Done |
+| 2 | A cell without any pod or without Postgres stops only its own workspaces. Done |
+| 3 | A workspace moves to another cell, and its next request arrives there. Done |
+| 4 | A process with one of ten cells looks into a tenth of the idle databases. It lists only its own workspaces, tested with two cells |

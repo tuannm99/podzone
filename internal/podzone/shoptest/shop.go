@@ -91,9 +91,10 @@ func New(t *testing.T, database string) *Shop {
 	service := action.WithAudit(router, &current,
 		permission.NewPermissionService(policypg.NewPostgresPolicyStore(router)), audit.NewPostgresStore(pool))
 
+	files := &mediatest.Files{}
 	s := &Shop{
 		T: t, Tenant: uuid.New(), Actions: action.NewRegistry(),
-		Files: &mediatest.Files{}, Catalog: &templates.Catalog{Pool: pool}, Pool: pool,
+		Files: files, Catalog: &templates.Catalog{Pool: pool, Files: files}, Pool: pool,
 	}
 	s.Records = guard.All(service, own{router, s})
 	deps := action.Deps{Records: service, Sink: action.NewSink(router)}

@@ -10,3 +10,4 @@ spec:
       from:
         - podSelector: { matchLabels: { app: podzone } }
         - podSelector: { matchLabels: { app: podzone-worker } }
+        - podSelector: { matchLabels: { app: podzone-orders } }

@@ -4,6 +4,7 @@
 //	VALKEY_URL              keeps pages for all copies, such as redis://valkey:6379. Without it each has its own
 //	KAFKA_BROKERS           tells of changes in shops, and takes views of products, such as kafka:9092. Without it a
 //	                        change shows within a minute, and nobody counts views
+//	CELL                    the cell whose shops it has, as podzone at PODZONE_URL has it. Empty when all share it
 //	PORT                    4002 if it is not set
 //	MEMORY_MB               for pages and photos in this process, 64 if it is not set
 //	SHUTDOWN_DELAY_SECONDS  how long it still answers after it was told to stop
@@ -56,7 +57,7 @@ func run() error {
 		return err
 	}
 	if brokers := os.Getenv("KAFKA_BROKERS"); brokers != "" {
-		end, err := service.Connect(brokers)
+		end, err := service.Connect(brokers, os.Getenv("CELL"))
 		if err != nil {
 			return err
 		}

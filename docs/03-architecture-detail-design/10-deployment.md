@@ -10,10 +10,11 @@ Parent index: [03 Architecture Detail Design](./README.md). The programs are des
 `web/` and `editor/` outside of Docker.
 Ports, databases and keys are for this computer only.
 
-### A second server for workspaces
+### A second cell
 
-`deployments/docker/metap/cells.yml` adds the cell `b`, a second PostgreSQL with its PgBouncer. New workspaces then go to the
-server that has fewer. Give both files to every command, or the services forget the cell:
+`deployments/docker/metap/cells.yml` adds the cell `b`: a second PostgreSQL with its PgBouncer, and its own `podzone`, workers,
+`storefront`, `checkout` and queue. `cellproxy` sends each request to the cell of its workspace. New workspaces go to the cell
+that has fewer. Give both files to every command, or the services forget the cell:
 
 ```bash
 C="docker compose -f deployments/docker/metap.yml -f deployments/docker/metap/cells.yml"
@@ -21,7 +22,8 @@ $C up -d --build --wait
 $C run --rm --build move <id of the workspace> b          # or: default, to take it back
 ```
 
-[PZEP-0051](../09-pzep/PZEP-0051-cells.md) says what a cell is, and the README of `tenant-manager` what to do when a move breaks
+[PZEP-0051](../09-pzep/PZEP-0051-cells.md) says what a cell is, [PZEP-0063](../09-pzep/PZEP-0063-pods-of-a-cell.md) how the
+programs are divided, and the README of `tenant-manager` what to do when a move breaks
 off.
 
 ### Load
@@ -248,6 +250,9 @@ moment of the last two weeks makes a new cluster next to the old one, see
 2. Use the line `../components/cell-b` in `onprem/kustomization.yml`, and run `make k8s ENV=onprem`. New workspaces then go to
    the cell that has fewer. For a cell of one customer, set `TENANT_NEW_CELLS` to `default` in `components/cell-b`.
 3. To move a workspace, set its id in `postgres/move-workspace.yml` and `kubectl create -f` it.
+
+The pods and the queue are still shared between cells in Kubernetes, see step 4 of
+[PZEP-0063](../09-pzep/PZEP-0063-pods-of-a-cell.md). Do not set `CELL` or `TENANT_JOBS_DATABASE` there yet.
 
 In `cloud`, a cell is another server of the cloud and another PgBouncer. There are no files for it yet.
 

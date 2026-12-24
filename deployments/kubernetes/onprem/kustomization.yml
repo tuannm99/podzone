@@ -11,7 +11,7 @@ components:
 patches:
   - path: config.yml
   # CloudNativePG makes the certificate of a cell. Its secret also has the key, which no pod gets.
-  - target: { kind: Deployment, name: podzone|podzone-worker|tenant-manager }
+  - target: { kind: Deployment, name: podzone|podzone-worker|podzone-orders|tenant-manager }
     patch: |
       apiVersion: apps/v1
       kind: Deployment
