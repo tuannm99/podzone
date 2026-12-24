@@ -20,6 +20,7 @@ import { StoreChoice, useStores } from "../stores";
 import { useText } from "../useText";
 import { countOf, daysOf, incomeOf, lateWork, startOf } from "./figures";
 import { FirstSteps } from "./FirstSteps";
+import { PartnersToAsk } from "./PartnersToAsk";
 
 const ORDERS = "pod.orders";
 const WORK = "pod.fulfillments";
@@ -134,6 +135,7 @@ export function OverviewPage() {
               when={(record) => formatDateTime(String(record.data.shipBy), locale)}
             />
           </div>
+          <PartnersToAsk store={store} now={now} />
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <SectionCard title={text("ordersPerDay")}>
               {perDay.data ? (

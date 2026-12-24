@@ -46,3 +46,24 @@ export function lateWork(store: string | undefined, now: Date): string {
   const late = `shipBy < "${now.toISOString()}" AND status != "shipped" AND status != "cancelled"`;
   return store ? `storeId = "${store}" AND ${late}` : late;
 }
+
+export type Trouble = { id: string; late: number; issues: number };
+
+/** Partners with late work or open issues, the most first. A partner may be in several rows. */
+export function inTrouble(late: AggregateRow[], issues: AggregateRow[]): Trouble[] {
+  const found = new Map<string, Trouble>();
+  const add = (rows: AggregateRow[], what: "late" | "issues") => {
+    for (const { group, count } of rows) {
+      // Blocked work has no partner.
+      if (!group) continue;
+      const one = found.get(group) ?? { id: group, late: 0, issues: 0 };
+      one[what] += Number(count ?? 0);
+      found.set(group, one);
+    }
+  };
+  add(late, "late");
+  add(issues, "issues");
+  return [...found.values()].sort(
+    (a, b) => b.late + b.issues - (a.late + a.issues) || a.id.localeCompare(b.id),
+  );
+}
