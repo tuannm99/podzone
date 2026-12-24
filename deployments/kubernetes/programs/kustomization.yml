@@ -1,0 +1,9 @@
+# What serves workspaces. An environment has it once, and with cells once for each cell: ../onprem/cells.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - cell.yml
+  - podzone.yml
+  - podzone-worker.yml
+  - valkey.yml
+  - storefront.yml

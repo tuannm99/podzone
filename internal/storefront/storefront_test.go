@@ -237,3 +237,20 @@ func TestNewRefusesNoAddress(t *testing.T) {
 	_, err = OpenValkey("valkey:6379")
 	require.Error(t, err)
 }
+
+func TestAShopOfAnotherCell(t *testing.T) {
+	p, s := start(t, nil, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("X-Tenant-Elsewhere", "its-workspace")
+		w.WriteHeader(http.StatusMisdirectedRequest)
+	})
+	for range 2 {
+		got := get(s, shop)
+		require.Equal(t, http.StatusMisdirectedRequest, got.Code)
+		require.Equal(t, "its-workspace", got.Header().Get("X-Tenant-Elsewhere"), "for cellproxy")
+		require.Equal(t, "no-store", got.Header().Get("Cache-Control"))
+	}
+	require.EqualValues(t, 2, p.asked.Load(), "nobody remembers it")
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodPost, shop+"/products/x/views", nil))
+	require.Equal(t, http.StatusMisdirectedRequest, w.Code)
+}

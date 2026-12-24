@@ -6,6 +6,8 @@
 //	TENANT_MANAGER_DATABASE_URL  the database of tenant-manager
 //	TENANT_DSN_TEMPLATE          connection string of a workspace, with {database}
 //	TENANT_CELLS                 more servers with workspaces, such as b, each with its TENANT_DSN_TEMPLATE_B
+//	CELL                         this process serves only the workspaces of this cell, with TENANT_DSN_TEMPLATE for it.
+//	                             DATABASE_URL is a database of the cell then, and TENANT_CELLS is not read. See PZEP-0063
 //	S3_BUCKET, S3_ENDPOINT, S3_ACCESS_KEY, S3_SECRET_KEY
 //	                             the storage of pictures and images. Only the bucket is needed on AWS, where a pod
 //	                             has an identity
@@ -33,6 +35,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"slices"
 	"strconv"
 	"syscall"
 	"time"
@@ -113,7 +116,7 @@ func main() {
 		},
 		Configure: func(state *web.State) error {
 			if brokers := os.Getenv("KAFKA_BROKERS"); brokers != "" && countsViews() {
-				reader := &views.Reader{Brokers: brokers, Databases: state.Router}
+				reader := &views.Reader{Brokers: brokers, Cell: os.Getenv("CELL"), Databases: state.Router}
 				counted := make(chan struct{})
 				go func() {
 					defer close(counted)
@@ -127,7 +130,7 @@ func main() {
 			}
 			state.ObjectStore = files
 			removeFiles(told, state.Lifecycle, files)
-			designs.Files, designs.Templates = files, &templates.Catalog{Pool: state.Pool}
+			designs.Files, designs.Templates = files, &templates.Catalog{Pool: state.Pool, Files: files}
 			designs.Locker, designs.Records = state.Router, state.Crud.Trusted()
 			designs.Limits = state.Router
 			checkouts.Records, checkouts.Sink = state.Crud.Trusted(), action.NewSink(state.Router)
@@ -166,12 +169,16 @@ func countsViews() bool {
 	return os.Getenv("JOBS_SLOTS") != "0" && os.Getenv("COUNT_VIEWS") != "false"
 }
 
+// firstCell is whether this process does what is for all cells. They share the storage and the list of deleted
+// workspaces.
+func firstCell() bool { return slices.Contains([]string{"", dsn.DefaultCell}, os.Getenv("CELL")) }
+
 // removeFiles removes the files of deleted workspaces every hour, as long after the deletion as tenant-manager
 // drops their databases. It is off when TENANT_DROP_AFTER_SECONDS is 0, as it is there. See PZEP-0058.
 func removeFiles(ctx context.Context, workspaces tenancy.WorkspaceLifecycle, files lifecycle.Files) {
 	after := env.Seconds("TENANT_DROP_AFTER_SECONDS", 0)
 	manager, ok := workspaces.(*lifecycle.Service)
-	if ok && after > 0 && os.Getenv("JOBS_SLOTS") != "0" {
+	if ok && after > 0 && os.Getenv("JOBS_SLOTS") != "0" && firstCell() {
 		go manager.RunRemoveFiles(ctx, files, after, time.Hour)
 	}
 }
@@ -203,7 +210,7 @@ func openEvents(brokers string) (outbox.Sender, error) {
 	if err != nil {
 		return nil, fmt.Errorf("KAFKA_REPLICAS: %w", err)
 	}
-	sender, err := events.New(brokers)
+	sender, err := events.New(brokers, os.Getenv("CELL"))
 	if err != nil {
 		return nil, err
 	}
@@ -245,15 +252,15 @@ func importTemplates(ctx context.Context, folders []string) error {
 	if err != nil {
 		return err
 	}
-	catalog := &templates.Catalog{Pool: pool}
+	catalog := &templates.Catalog{Pool: pool, Files: files}
 	for _, folder := range folders {
-		created, err := catalog.Import(ctx, files, folder)
+		created, err := catalog.Import(ctx, folder)
 		if err != nil {
 			return fmt.Errorf("%s: %w", folder, err)
 		}
 		slog.Info("podzone: product template", "folder", folder, "new", created)
 	}
-	return nil
+	return catalog.Publish(ctx)
 }
 
 // useWorkspaces serves the workspaces of tenant-manager, each from its own database.
@@ -266,10 +273,15 @@ func useWorkspaces(ctx context.Context, options *app.Options) error {
 	if err != nil {
 		return err
 	}
-	options.Registry = registry.New(pool)
-	options.TenantSecrets = func(next secrets.Store) (secrets.Store, error) {
-		return dsn.FromEnv(next)
+	workspaces := registry.New(pool)
+	options.TenantSecrets = func(next secrets.Store) (secrets.Store, error) { return dsn.FromEnv(next) }
+	if cell := os.Getenv("CELL"); cell != "" {
+		workspaces = workspaces.InCell(cell)
+		options.TenantSecrets = func(next secrets.Store) (secrets.Store, error) {
+			return dsn.NewOneCellStore(cell, os.Getenv("TENANT_DSN_TEMPLATE"), next)
+		}
 	}
+	options.Registry = workspaces
 	options.Lifecycle = &lifecycle.Service{Pool: pool}
 	return nil
 }

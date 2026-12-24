@@ -3,11 +3,9 @@ kind: ConfigMap
 metadata:
   name: podzone-metap
 data:
-  # For migrations, new databases and the services' own databases.
+  # For migrations, new databases and the database of tenant-manager.
   POSTGRES_ADDRESS: postgres.default.svc.cluster.local:5432
   POSTGRES_OPTIONS: sslmode=disable
-  # For podzone and its worker in the databases of workspaces.
-  PGBOUNCER_ADDRESS: pgbouncer.default.svc.cluster.local:6432
   # A workspace "acme" is at acme.podzone.tuannm.uk. web/ is built with the same VITE_BASE_DOMAIN.
   TENANT_BASE_DOMAIN: podzone.tuannm.uk
   PUBLIC_APP_URL: http://podzone.tuannm.uk
@@ -27,3 +25,14 @@ data:
   SMTP_HOST: ''
   SMTP_PORT: '587'
   SMTP_FROM: ''
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: podzone-cell
+data:
+  CELL_POSTGRES_ADDRESS: postgres.default.svc.cluster.local:5432
+  CELL_POSTGRES_OPTIONS: sslmode=disable
+  PGBOUNCER_ADDRESS: pgbouncer.default.svc.cluster.local:6432
+  TENANT_LIST_ADDRESS: postgres.default.svc.cluster.local:5432
+  TENANT_LIST_OPTIONS: sslmode=disable

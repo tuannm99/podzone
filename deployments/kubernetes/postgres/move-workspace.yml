@@ -42,8 +42,6 @@ spec:
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/{database}?$(POSTGRES_OPTIONS)
             - name: TENANT_APP_ROLE
               valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_USER } }
-            - name: TENANT_CELLS
-              value: b
             - name: TENANT_ADMIN_DATABASE_URL_B
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@pg-b-rw:5432/postgres?sslmode=verify-full&sslrootcert=/postgres-ca-b/ca.crt
             - name: TENANT_DSN_TEMPLATE_B

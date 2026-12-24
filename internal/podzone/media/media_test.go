@@ -43,7 +43,7 @@ type studio struct {
 func newStudio(t *testing.T, database string, sides ...string) *studio {
 	t.Helper()
 	s := &studio{Shop: shoptest.New(t, database)}
-	created, err := s.Catalog.Import(t.Context(), s.Files, mediatest.Shirt(t, templatesFolder, sides))
+	created, err := s.Catalog.Import(t.Context(), mediatest.Shirt(t, templatesFolder, sides))
 	require.NoError(t, err)
 	require.True(t, created)
 	latest, err := s.Catalog.Latest(t.Context())

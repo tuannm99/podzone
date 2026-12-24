@@ -32,6 +32,7 @@ spec:
               name: http
           envFrom:
             - configMapRef: { name: podzone-metap }
+            - configMapRef: { name: podzone-cell }
           env:
             - name: POSTGRES_USER
               valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_USER } }
@@ -39,9 +40,9 @@ spec:
               valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_PASSWORD } }
             # Past PgBouncer, so each copy of the program adds these: see "Connections to Postgres" in 10-deployment.md.
             - name: DATABASE_URL
-              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/podzone?$(POSTGRES_OPTIONS)&pool_max_conns=4
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(CELL_POSTGRES_ADDRESS)/podzone?$(CELL_POSTGRES_OPTIONS)&pool_max_conns=4
             - name: TENANT_MANAGER_DATABASE_URL
-              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/tenant_manager?$(POSTGRES_OPTIONS)&pool_max_conns=2
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(TENANT_LIST_ADDRESS)/tenant_manager?$(TENANT_LIST_OPTIONS)&pool_max_conns=2
             - name: TENANT_DSN_TEMPLATE
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(PGBOUNCER_ADDRESS)/{database}?sslmode=disable&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
             - name: SMTP_USER

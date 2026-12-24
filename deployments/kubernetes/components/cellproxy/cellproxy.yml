@@ -1,0 +1,116 @@
+# Sends each request to the cell of its workspace. Each cell adds its addresses here. See docs/09-pzep/PZEP-0063-pods-of-a-cell.md.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cellproxy
+  labels:
+    app: cellproxy
+spec:
+  selector:
+    matchLabels:
+      app: cellproxy
+  template:
+    metadata:
+      labels:
+        app: cellproxy
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 65532
+        runAsNonRoot: true
+      topologySpreadConstraints:
+        - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: cellproxy } } }
+        - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: cellproxy } } }
+      containers:
+        - name: cellproxy
+          image: tuannm99/podzone-cellproxy
+          imagePullPolicy: Always
+          ports:
+            - { containerPort: 4001, name: podzone }
+            - { containerPort: 4002, name: storefront }
+            - { containerPort: 4005, name: health }
+          env:
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_PASSWORD } }
+            - name: TENANT_MANAGER_DATABASE_URL
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@pgbouncer:6432/tenant_manager?sslmode=disable&pool_max_conns=2
+            - name: TENANT_CELLS
+              valueFrom: { configMapKeyRef: { name: podzone-metap, key: TENANT_CELLS } }
+            - name: PODZONE_URL
+              value: http://podzone:4001
+            - name: STOREFRONT_URL
+              value: http://storefront:4002
+            - name: GOMEMLIMIT
+              value: '220MiB'
+            - name: SHUTDOWN_DELAY_SECONDS
+              value: '5'
+          resources:
+            requests:
+              cpu: '200m'
+              memory: '64Mi'
+            limits:
+              cpu: '1'
+              memory: '256Mi'
+          readinessProbe:
+            httpGet: { path: /ready, port: health }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: health }
+            initialDelaySeconds: 15
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cellproxy
+spec:
+  selector:
+    app: cellproxy
+  ports:
+    - { port: 4001, name: podzone, targetPort: podzone }
+    - { port: 4002, name: storefront, targetPort: storefront }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: cellproxy
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: cellproxy
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: cellproxy
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: cellproxy }
+  minReplicas: 3
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+    scaleDown:
+      # Load comes in waves, and a new copy starts without its memory of cells.
+      stabilizationWindowSeconds: 600
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cellproxy
+spec:
+  podSelector: { matchLabels: { app: cellproxy } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 4001 }, { port: 4002 }]
+      from:
+        - podSelector: { matchLabels: { app: podzone-edge } }

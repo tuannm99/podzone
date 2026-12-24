@@ -10,10 +10,11 @@ Parent index: [03 Architecture Detail Design](./README.md). The programs are des
 `web/` and `editor/` outside of Docker.
 Ports, databases and keys are for this computer only.
 
-### A second server for workspaces
+### A second cell
 
-`deployments/docker/metap/cells.yml` adds the cell `b`, a second PostgreSQL with its PgBouncer. New workspaces then go to the
-server that has fewer. Give both files to every command, or the services forget the cell:
+`deployments/docker/metap/cells.yml` adds the cell `b`: a second PostgreSQL with its PgBouncer, and its own `podzone`, workers,
+`storefront`, `checkout` and queue. `cellproxy` sends each request to the cell of its workspace. New workspaces go to the cell
+that has fewer. Give both files to every command, or the services forget the cell:
 
 ```bash
 C="docker compose -f deployments/docker/metap.yml -f deployments/docker/metap/cells.yml"
@@ -21,7 +22,8 @@ $C up -d --build --wait
 $C run --rm --build move <id of the workspace> b          # or: default, to take it back
 ```
 
-[PZEP-0051](../09-pzep/PZEP-0051-cells.md) says what a cell is, and the README of `tenant-manager` what to do when a move breaks
+[PZEP-0051](../09-pzep/PZEP-0051-cells.md) says what a cell is, [PZEP-0063](../09-pzep/PZEP-0063-pods-of-a-cell.md) how the
+programs are divided, and the README of `tenant-manager` what to do when a move breaks
 off.
 
 ### Load
@@ -68,7 +70,7 @@ Each copy sees the same queue, and may see the same outboxes. So take `max` and 
 
 ## Kubernetes staging
 
-`deployments/kubernetes` has our services once, in `base`, and a folder for each environment:
+`deployments/kubernetes` has our services once, in `base` and `programs`, and a folder for each environment:
 
 | Folder | For |
 |---|---|
@@ -85,7 +87,8 @@ Each copy sees the same queue, and may see the same outboxes. So take `max` and 
 | `../offsite.example.env` | the storage outside of the cluster, secret `offsite-backup` |
 
 `base/` has `setup.yml`, a job for databases, migrations, also of each workspace, and the blank products, and one file for
-each service: `tenant-manager`, `podzone` (2), `podzone-worker`, `storefront` (2), `valkey`, `podzone-edge` (2). Staging adds
+each service that is there once: `tenant-manager` and `podzone-edge` (2). `programs/` has what serves workspaces: `podzone` (2),
+`podzone-worker`, `storefront` (2) and `valkey`. With [several cells](#several-nodes), each has its own. Staging adds
 `checkout` (2) and `podzone-orders` (2), which only places orders, from `components/checkout`, with a
 [mock for payments](../09-pzep/PZEP-0053-checkout.md): everybody can order there without money. `onprem` and `cloud` have no payments yet, so their shops only show products. See what comes
 out with `kubectl kustomize deployments/kubernetes/staging`.
@@ -241,15 +244,35 @@ moment of the last two weeks makes a new cluster next to the old one, see
 [Recovery](https://cloudnative-pg.io/documentation/current/recovery/). For one workspace, take its database from there with
 `pg_dump` and restore it as below. Try this once before you need it.
 
-**A second cell** (`onprem`):
+**A second cell** (`onprem`). `onprem/cells/b` is a whole cell: `stores` has its Postgres and PgBouncer, `programs` its podzone,
+worker, storefront, Valkey and scaling. `cellproxy` then sends each request to the cell of its workspace.
 
-1. Set the archive in `onprem/cells/b/kustomization.yml`, and use the line `../cells/b` in `onprem/stores/kustomization.yml`.
-   Apply `onprem/stores`, and wait until `pg-b` is ready.
-2. Use the line `../components/cell-b` in `onprem/kustomization.yml`, and run `make k8s ENV=onprem`. New workspaces then go to
-   the cell that has fewer. For a cell of one customer, set `TENANT_NEW_CELLS` to `default` in `components/cell-b`.
-3. To move a workspace, set its id in `postgres/move-workspace.yml` and `kubectl create -f` it.
+1. Set the archive in `onprem/cells/b/stores/kustomization.yml`, and use the line `../cells/b/stores` in
+   `onprem/stores/kustomization.yml`. Apply `onprem/stores`, and wait until `pg-b` is ready.
+2. Make the secret `podzone-queue-b`, as `podzone-queue` above but with the host `pg-b-rw.podzone.svc`. KEDA counts the jobs of
+   the cell with it.
+3. Use the lines `../components/cellproxy` and `cells/b` in `onprem/kustomization.yml`, and `TENANT_CELLS` and
+   `TENANT_NEW_CELLS` in `onprem/config.yml`. Run `make k8s ENV=onprem`. New workspaces then go to the cell that has fewer. For a
+   cell of one customer, leave it out of `TENANT_NEW_CELLS`.
+4. To move a workspace, set its id in `postgres/move-workspace.yml` and `kubectl create -f` it. Its waiting jobs go along.
 
-In `cloud`, a cell is another server of the cloud and another PgBouncer. There are no files for it yet.
+A third cell is a copy of the folder with another letter. Then do the same steps for it, and in step 3 name both cells:
+
+```bash
+cd deployments/kubernetes/onprem/cells && cp -r b c && find c -type f | xargs sed -i -E \
+  's/-b\b/-c/g; s/_B\b/_C/g; s/\bb\.shop/c.shop/g; s/(cell|CELL): b\b/\1: c/; s/"b"/"c"/'
+```
+
+To move a workspace there, `postgres/move-workspace.yml` needs the addresses and the certificate of `c` too.
+
+- **Connections:** the programs of a new cell use their own Postgres. They read the list of workspaces through the PgBouncer of
+  the first cell, so it needs no more connections for them.
+- **Without `cellproxy` nobody gets in**, so it has at least 3 copies. When the list of workspaces is away, it goes on for an hour with
+  what it knows.
+- `checkout` is not part of a cell in Kubernetes, as `onprem` and `cloud` do not have it.
+
+In `cloud`, a cell is another server of the cloud, another PgBouncer, and a copy of `cloud/cells/default` as in `onprem/cells/b`.
+There are no files for it yet.
 
 ### When a part is away
 

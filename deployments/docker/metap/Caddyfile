@@ -1,4 +1,4 @@
-# The ingress of the development stack: it only routes by path.
+# The ingress of the development stack: it only routes by path. With cells.yml the three names are cellproxy.
 {
 	auto_https off
 	admin off
@@ -9,16 +9,16 @@
 		reverse_proxy tenant-manager:4001
 	}
 	handle /public/shops/* {
-		reverse_proxy storefront:4002
+		reverse_proxy {$STOREFRONT:storefront:4002}
 	}
 	handle /public/photos/* {
-		reverse_proxy storefront:4002
+		reverse_proxy {$STOREFRONT:storefront:4002}
 	}
 	@checkout path /public/checkouts /public/checkouts/* /public/payments/*
 	handle @checkout {
-		reverse_proxy checkout:4004
+		reverse_proxy {$CHECKOUT:checkout:4004}
 	}
 	handle {
-		reverse_proxy podzone:4001
+		reverse_proxy {$PODZONE:podzone:4001}
 	}
 }

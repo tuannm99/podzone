@@ -49,6 +49,8 @@ flowchart LR
 
 All data is in PostgreSQL, and files are in S3-compatible storage. Valkey only has copies
 of public pages. The databases of workspaces can be on several servers, see [PZEP-0051](../09-pzep/PZEP-0051-cells.md).
+A cell can also have its own programs and queue. `cellproxy` then stands behind the edge and sends each request to the cell
+of its workspace, see [PZEP-0063](../09-pzep/PZEP-0063-pods-of-a-cell.md).
 Kafka has events with ids and times for a week, see [PZEP-0050](../09-pzep/PZEP-0050-events-through-kafka.md).
 Everything besides views works without it.
 

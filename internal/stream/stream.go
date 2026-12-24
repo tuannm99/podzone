@@ -27,6 +27,16 @@ const (
 	ViewsRetry = "shop.views.retry"
 )
 
+// In is the name of a topic in a cell whose programs are its own, such as b.shop.views. A program of another cell could
+// do nothing with its messages. cell is "" when all cells share the programs. The first one
+// goes on with the same names.
+func In(cell, topic string) string {
+	if cell == "" || cell == "default" {
+		return topic
+	}
+	return cell + "." + topic
+}
+
 // Headers with which podzone tells the storefront whose page it is. The storefront keeps them for itself.
 const (
 	WorkspaceHeader = "X-Podzone-Workspace"
@@ -72,9 +82,9 @@ func Record(topic string, workspace uuid.UUID, message any) (*kgo.Record, error)
 
 // MakeTopics makes the topics that are missing. It tries until Kafka answers or ctx ends, so a program can start
 // before Kafka.
-func MakeTopics(ctx context.Context, client *kgo.Client, replicas int16) {
+func MakeTopics(ctx context.Context, client *kgo.Client, cell string, replicas int16) {
 	for pause := time.Second; ; pause = min(2*pause, time.Minute) {
-		err := makeTopics(ctx, client, replicas)
+		err := makeTopics(ctx, client, cell, replicas)
 		if err == nil || ctx.Err() != nil {
 			return
 		}
@@ -87,10 +97,11 @@ func MakeTopics(ctx context.Context, client *kgo.Client, replicas int16) {
 	}
 }
 
-func makeTopics(ctx context.Context, client *kgo.Client, replicas int16) error {
+func makeTopics(ctx context.Context, client *kgo.Client, cell string, replicas int16) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	made, err := kadm.NewClient(client).CreateTopics(ctx, partitions, replicas, nil, Catalog, Views, ViewsRetry)
+	made, err := kadm.NewClient(client).CreateTopics(ctx, partitions, replicas, nil,
+		In(cell, Catalog), In(cell, Views), In(cell, ViewsRetry))
 	if err != nil {
 		return err
 	}

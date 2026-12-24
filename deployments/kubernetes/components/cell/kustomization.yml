@@ -1,0 +1,40 @@
+# Lets the programs of one cell grow with their load, and keeps their copies apart.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - scaling.yml
+configurations:
+  - names.yml
+patches:
+  # Their number is in scaling.yml. With one here as well, each deployment would go back to it.
+  - target: { kind: Deployment, name: podzone|storefront|podzone-worker }
+    patch: |
+      - { op: remove, path: /spec/replicas }
+  # What a copy gets for sure. scaling.yml adds copies at 70 % of it.
+  - target: { kind: Deployment, name: podzone|storefront }
+    patch: |
+      - { op: replace, path: /spec/template/spec/containers/0/resources/requests/cpu, value: 500m }
+      - { op: replace, path: /spec/template/spec/containers/0/resources/limits/cpu, value: '2' }
+  # Copies on different nodes, and in different zones if there are some. Not a must, so one node left still runs all.
+  - target: { kind: Deployment, name: podzone }
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: podzone }
+      spec:
+        template:
+          spec:
+            topologySpreadConstraints:
+              - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: podzone } } }
+              - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: podzone } } }
+  - target: { kind: Deployment, name: storefront }
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: storefront }
+      spec:
+        template:
+          spec:
+            topologySpreadConstraints:
+              - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: storefront } } }
+              - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: storefront } } }

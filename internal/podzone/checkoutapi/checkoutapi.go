@@ -118,6 +118,10 @@ func asStatus(ctx context.Context, method string, err error) error {
 	}
 	refused, ok := action.AsError(err)
 	if !ok {
+		// The workspace moves, or another cell has it.
+		refused, ok = action.RouterUnavailable(err)
+	}
+	if !ok {
 		if ctx.Err() != nil {
 			return status.FromContextError(ctx.Err()).Err()
 		}

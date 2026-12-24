@@ -10,6 +10,7 @@ spec:
       from:
         - podSelector: { matchLabels: { app: podzone } }
         - podSelector: { matchLabels: { app: podzone-worker } }
+        - podSelector: { matchLabels: { app: podzone-orders } }
         - podSelector: { matchLabels: { app: podzone-setup } }
         - podSelector: { matchLabels: { app: offsite-backup } }
         # Browsers, with signed links.

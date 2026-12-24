@@ -33,6 +33,16 @@ COPY --from=build-checkout /out-checkout/ /usr/local/bin/
 USER 65532
 ENTRYPOINT ["checkout"]
 
+FROM build AS build-cellproxy
+COPY cmd/cellproxy cmd/cellproxy
+RUN CGO_ENABLED=0 go build -o /out-cellproxy/ ./cmd/cellproxy
+
+# Sends each request to the cell of its workspace, see cells.yml.
+FROM alpine:3.22 AS cellproxy
+COPY --from=build-cellproxy /out-cellproxy/ /usr/local/bin/
+USER 65532
+ENTRYPOINT ["cellproxy"]
+
 # Only for `make load`, so it is not in the image of the services.
 FROM build AS build-load
 COPY cmd/podzone-load cmd/podzone-load

@@ -29,9 +29,11 @@ spec:
               name: http
           env:
             - name: PODZONE_URL
-              value: http://podzone:4001
+              valueFrom: { configMapKeyRef: { name: podzone-cell, key: PODZONE_URL } }
             - name: VALKEY_URL
-              value: redis://valkey:6379
+              valueFrom: { configMapKeyRef: { name: podzone-cell, key: VALKEY_URL } }
+            - name: CELL
+              valueFrom: { configMapKeyRef: { name: podzone-cell, key: CELL } }
             - name: KAFKA_BROKERS
               valueFrom: { configMapKeyRef: { name: podzone-metap, key: KAFKA_BROKERS } }
             # For pages and photos.

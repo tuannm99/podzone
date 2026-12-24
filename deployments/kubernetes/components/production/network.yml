@@ -33,6 +33,10 @@ spec:
     - ports: [{ port: 4002 }]
       to:
         - podSelector: { matchLabels: { app: storefront } }
+    # With several cells it only calls this.
+    - ports: [{ port: 4001 }, { port: 4002 }]
+      to:
+        - podSelector: { matchLabels: { app: cellproxy } }
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -45,6 +49,7 @@ spec:
     - ports: [{ port: 4002 }]
       from:
         - podSelector: { matchLabels: { app: podzone-edge } }
+        - podSelector: { matchLabels: { app: cellproxy } }
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
   egress:
     - ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
@@ -69,6 +74,7 @@ spec:
     - ports: [{ port: 4001 }]
       from:
         - podSelector: { matchLabels: { app: podzone-edge } }
+        - podSelector: { matchLabels: { app: cellproxy } }
         - podSelector: { matchLabels: { app: storefront } }
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
 ---

@@ -60,7 +60,8 @@ type Service struct {
 	asking  singleflight.Group
 	changed changes
 	// views takes the views of products. Without it nobody counts them.
-	views *kgo.Client
+	views      *kgo.Client
+	viewsTopic string
 	// Stopping makes /ready say no.
 	Stopping atomic.Bool
 
@@ -90,6 +91,26 @@ func New(podzone string, memoryBytes int, shared *Valkey) (*Service, error) {
 		memory: newMemory(memoryBytes),
 		shared: shared,
 	}, nil
+}
+
+// elsewhereHeader is that of metap (web.HeaderTenantElsewhere), which would bring all of metap in here.
+const elsewhereHeader = "X-Tenant-Elsewhere"
+
+// elsewhere is a workspace that podzone does not serve, as it is in another cell. cellproxy sends the request there.
+type elsewhere string
+
+func (e elsewhere) Error() string { return "the workspace " + string(e) + " is in another cell" }
+
+func misdirected(w http.ResponseWriter, err error) bool {
+	var other elsewhere
+	if !errors.As(err, &other) {
+		return false
+	}
+	w.Header().Set(elsewhereHeader, string(other))
+	w.Header().Set("Cache-Control", "no-store")
+	httpx.ServiceErrorResponse(w, http.StatusMisdirectedRequest, errcode.TenantElsewhere,
+		"The shop is in another cell.", nil)
+	return true
 }
 
 // Handler has the routes. They are those of podzone, so the web app does not know who answers.
@@ -154,6 +175,9 @@ func (s *Service) serve(w http.ResponseWriter, r *http.Request, query url.Values
 		return
 	}
 	a, err := s.answer(r.Context(), q)
+	if misdirected(w, err) {
+		return
+	}
 	if err != nil {
 		s.failed.Add(1)
 		slog.Error("storefront: podzone did not answer", "path", r.URL.Path, "error", err)
@@ -305,6 +329,9 @@ func (s *Service) podzoneSays(ctx context.Context, q question) (answer, error) {
 	}
 	if len(body) > maxBody {
 		return answer{}, errors.New("the answer is too long")
+	}
+	if response.StatusCode == http.StatusMisdirectedRequest {
+		return answer{}, elsewhere(response.Header.Get(elsewhereHeader))
 	}
 	if response.StatusCode >= http.StatusInternalServerError || response.StatusCode < http.StatusOK ||
 		(response.StatusCode >= http.StatusMultipleChoices && response.StatusCode < http.StatusBadRequest) {

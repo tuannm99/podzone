@@ -1,19 +1,19 @@
-# Stores, products, orders and designs.
+# The same program, only for long jobs. More copies share the work.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: podzone
+  name: podzone-worker
   labels:
-    app: podzone
+    app: podzone-worker
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
-      app: podzone
+      app: podzone-worker
   template:
     metadata:
       labels:
-        app: podzone
+        app: podzone-worker
     spec:
       # Kubernetes would add variables such as PODZONE_PORT.
       enableServiceLinks: false
@@ -22,7 +22,7 @@ spec:
         runAsNonRoot: true
         fsGroup: 65532
       containers:
-        - name: podzone
+        - name: podzone-worker
           image: tuannm99/podzone-metap
           imagePullPolicy: Always
           command: ['podzone']
@@ -31,6 +31,7 @@ spec:
               name: http
           envFrom:
             - configMapRef: { name: podzone-metap }
+            - configMapRef: { name: podzone-cell }
           env:
             - name: POSTGRES_USER
               valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_USER } }
@@ -38,9 +39,9 @@ spec:
               valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_PASSWORD } }
             # Past PgBouncer, so each copy of the program adds these: see "Connections to Postgres" in 10-deployment.md.
             - name: DATABASE_URL
-              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/podzone?$(POSTGRES_OPTIONS)&pool_max_conns=4
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(CELL_POSTGRES_ADDRESS)/podzone?$(CELL_POSTGRES_OPTIONS)&pool_max_conns=2
             - name: TENANT_MANAGER_DATABASE_URL
-              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/tenant_manager?$(POSTGRES_OPTIONS)&pool_max_conns=2
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(TENANT_LIST_ADDRESS)/tenant_manager?$(TENANT_LIST_OPTIONS)&pool_max_conns=2
             - name: TENANT_DSN_TEMPLATE
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(PGBOUNCER_ADDRESS)/{database}?sslmode=disable&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
             - name: SMTP_USER
@@ -53,12 +54,11 @@ spec:
               valueFrom: { secretKeyRef: { name: global-secrets, key: S3_ACCESS_KEY } }
             - name: S3_SECRET_KEY
               valueFrom: { secretKeyRef: { name: global-secrets, key: S3_SECRET_KEY } }
-            # The worker below makes the images, so that a request never waits for one.
             - name: JOBS_SLOTS
-              value: '0'
-            # The worker looks into the databases that nobody uses, every 5 minutes.
-            - name: AUDIT_DRAIN_SWEEP_SECONDS
-              value: '0'
+              value: '1'
+            # One mockup needs about 200 MB.
+            - name: GOMEMLIMIT
+              value: '600MiB'
           volumeMounts:
             - name: keys
               mountPath: /keys
@@ -66,10 +66,10 @@ spec:
           resources:
             requests:
               cpu: '100m'
-              memory: '128Mi'
+              memory: '256Mi'
             limits:
               cpu: '1'
-              memory: '512Mi'
+              memory: '768Mi'
           readinessProbe:
             httpGet: { path: /ready, port: http }
             periodSeconds: 5
@@ -82,25 +82,3 @@ spec:
           secret:
             secretName: podzone-keys
             defaultMode: 0440
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: podzone
-spec:
-  selector:
-    app: podzone
-  ports:
-    - port: 4001
-      name: http
-      targetPort: http
----
-apiVersion: policy/v1
-kind: PodDisruptionBudget
-metadata:
-  name: podzone
-spec:
-  minAvailable: 1
-  selector:
-    matchLabels:
-      app: podzone

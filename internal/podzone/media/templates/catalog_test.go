@@ -35,7 +35,7 @@ func TestImportTemplate(t *testing.T) {
 		encoded, err := json.Marshal(manifest)
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(path, encoded, 0o600))
-		return shop.Catalog.Import(t.Context(), shop.Files, folder)
+		return shop.Catalog.Import(t.Context(), folder)
 	}
 
 	latest := func() design.Template {
@@ -58,11 +58,33 @@ func TestImportTemplate(t *testing.T) {
 	created, err = change(func(m *templates.Manifest) { m.Colors[2].Hex = "#aaaaaa" })
 	require.NoError(t, err)
 	assert.True(t, created)
-	assert.NotEqual(t, first.ID, latest().ID)
+	second := latest()
+	assert.NotEqual(t, first.ID, second.ID)
 	old, err := shop.Catalog.Get(t.Context(), first.ID)
 	require.NoError(t, err)
 	assert.Equal(t, first, old)
 	_, err = shop.Catalog.Get(t.Context(), uuid.New())
+	require.ErrorIs(t, err, templates.ErrNotFound)
+
+	created, err = change(func(*templates.Manifest) {})
+	require.NoError(t, err)
+	assert.True(t, created)
+	assert.Equal(t, first.ID, latest().ID, "the folder is what it was")
+
+	// Another cell with its own database gets the same ids, and older versions when somebody asks.
+	require.NoError(t, shop.Catalog.Publish(t.Context()))
+	other := &templates.Catalog{Pool: shoptest.New(t, "templates_other_cell").Pool, Files: shop.Files}
+	created, err = other.Import(t.Context(), folder)
+	require.NoError(t, err)
+	assert.True(t, created)
+	all, err := other.Latest(t.Context())
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	assert.Equal(t, first, all[0])
+	got, err := other.Get(t.Context(), second.ID)
+	require.NoError(t, err)
+	assert.Equal(t, second, got)
+	_, err = other.Get(t.Context(), uuid.New())
 	require.ErrorIs(t, err, templates.ErrNotFound)
 
 	file, _, err := shop.Files.Get(t.Context(), templates.Owner, first.Views[0].Mask)

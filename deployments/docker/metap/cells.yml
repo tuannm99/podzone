@@ -1,4 +1,5 @@
-# A second server for workspaces, the cell "b", on top of metap.yml. See PZEP-0051.
+# A second cell "b" with its own Postgres, its own programs and its own queue, on top of metap.yml. See PZEP-0051 and
+# PZEP-0063. Shared are the list of workspaces, mail, the storage, Kafka and the ingress.
 #
 #   docker compose -f deployments/docker/metap.yml -f deployments/docker/metap/cells.yml up -d --wait
 #
@@ -35,7 +36,7 @@ services:
       - -ec
       - |
         sh /roles.sh tenant_manager podzone
-        SERVER='postgres://postgres-b:5432/{database}?sslmode=disable' sh /roles.sh
+        SERVER='postgres://postgres-b:5432/{database}?sslmode=disable' sh /roles.sh podzone
 
   pgbouncer-b:
     image: edoburu/pgbouncer:v1.25.1-p0
@@ -79,17 +80,112 @@ services:
       DATABASE_URL: postgres://podzone_owner:podzone_owner@postgres:5432/tenant_manager?sslmode=disable
       TENANT_ADMIN_DATABASE_URL: postgres://podzone_owner:podzone_owner@postgres:5432/postgres?sslmode=disable
       TENANT_DSN_TEMPLATE: postgres://podzone_owner:podzone_owner@postgres:5432/{database}?sslmode=disable
+      # Each cell has a queue in its own database podzone.
+      TENANT_JOBS_DATABASE: podzone
 
+  # The programs of metap.yml have only the first cell.
   podzone:
-    environment: &podzone-cells
-      TENANT_CELLS: b
-      TENANT_DSN_TEMPLATE_B: *bouncer
+    environment: &first
+      CELL: default
 
   podzone-worker:
-    environment: *podzone-cells
+    environment: *first
 
   podzone-orders:
-    environment: *podzone-cells
+    environment: *first
+
+  storefront:
+    environment: *first
+
+  # And these the second one. They know nothing of the server of the first.
+  # They also start without it, hence !override.
+  podzone-b:
+    extends: { file: metap.yml, service: podzone }
+    environment: &second
+      CELL: b
+      # Through the PgBouncer of the first cell, so that no cell takes connections of that Postgres.
+      TENANT_MANAGER_DATABASE_URL: postgres://podzone_app:podzone_app@pgbouncer:6432/tenant_manager?sslmode=disable&pool_max_conns=2
+      DATABASE_URL: postgres://podzone_app:podzone_app@postgres-b:5432/podzone?sslmode=disable&pool_max_conns=4
+      TENANT_DSN_TEMPLATE: *bouncer
+      MIGRATE_DATABASE_URL: postgres://podzone_owner:podzone_owner@postgres-b:5432/podzone?sslmode=disable
+    depends_on: !override
+      tenant-manager:
+        condition: service_healthy
+      pgbouncer-b:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+
+  podzone-worker-b:
+    extends: { file: metap.yml, service: podzone-worker }
+    environment: *second
+    depends_on: !override
+      podzone-b:
+        condition: service_healthy
+
+  podzone-orders-b:
+    extends: { file: metap.yml, service: podzone-orders }
+    environment: *second
+    depends_on: !override
+      podzone-b:
+        condition: service_healthy
+
+  storefront-b:
+    extends: { file: metap.yml, service: storefront }
+    environment:
+      CELL: b
+      PODZONE_URL: http://podzone-b:4001
+      VALKEY_URL: redis://valkey:6379/1
+    depends_on: !override
+      podzone-b:
+        condition: service_healthy
+
+  checkout-b:
+    extends: { file: metap.yml, service: checkout }
+    environment:
+      PODZONE_GRPC: dns:///podzone-b:4003
+      VALKEY_URL: redis://valkey:6379/1
+    depends_on: !override
+      podzone-b:
+        condition: service_healthy
+
+  # Knows the cell of each workspace. It needs none of the cells to start.
+  cellproxy:
+    image: podzone-cellproxy-dev:latest
+    build:
+      context: ../..
+      dockerfile: deployments/docker/metap/Dockerfile
+      target: cellproxy
+    depends_on:
+      tenant-manager:
+        condition: service_healthy
+    environment:
+      TENANT_MANAGER_DATABASE_URL: postgres://podzone_app:podzone_app@pgbouncer:6432/tenant_manager?sslmode=disable&pool_max_conns=2
+      TENANT_CELLS: b
+      PODZONE_URL: http://podzone:4001
+      PODZONE_URL_B: http://podzone-b:4001
+      STOREFRONT_URL: http://storefront:4002
+      STOREFRONT_URL_B: http://storefront-b:4002
+      CHECKOUT_URL: http://checkout:4004
+      CHECKOUT_URL_B: http://checkout-b:4004
+      GOMEMLIMIT: 80MiB
+    healthcheck:
+      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:4005/health']
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    mem_limit: 96m
+    cpus: 1.0
+    restart: unless-stopped
+
+  ingress:
+    environment:
+      PODZONE: cellproxy:4001
+      STOREFRONT: cellproxy:4002
+      CHECKOUT: cellproxy:4004
+    depends_on:
+      cellproxy:
+        condition: service_healthy
 
 volumes:
   postgres_b_data:

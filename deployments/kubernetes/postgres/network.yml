@@ -11,6 +11,7 @@ spec:
         - podSelector: { matchLabels: { app: pgbouncer } }
         - podSelector: { matchLabels: { app: podzone } }
         - podSelector: { matchLabels: { app: podzone-worker } }
+        - podSelector: { matchLabels: { app: podzone-orders } }
         - podSelector: { matchLabels: { app: tenant-manager } }
         - podSelector: { matchLabels: { app: podzone-setup } }
         - podSelector: { matchLabels: { app: move-tenant } }
@@ -34,3 +35,6 @@ spec:
       from:
         - podSelector: { matchLabels: { app: podzone } }
         - podSelector: { matchLabels: { app: podzone-worker } }
+        # The list of workspaces.
+        - podSelector: { matchLabels: { app: cellproxy } }
+        - podSelector: { matchLabels: { app: podzone-orders } }

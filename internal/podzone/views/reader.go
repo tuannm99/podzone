@@ -36,7 +36,9 @@ const (
 //
 // One case is left: a database that breaks during a commit, and does not come back within the tries of count.
 type Reader struct {
-	Brokers   string
+	Brokers string
+	// Cell is whose views it reads, see stream.In.
+	Cell      string
 	Databases Databases
 	// Pause is how long a workspace gets nothing after its database failed. A minute if it is 0.
 	Pause time.Duration
@@ -52,7 +54,7 @@ func (r *Reader) Run(ctx context.Context) {
 	}
 	r.away = map[uuid.UUID]time.Time{}
 	var both sync.WaitGroup
-	for _, topic := range []string{stream.Views, stream.ViewsRetry} {
+	for _, topic := range []string{stream.In(r.Cell, stream.Views), stream.In(r.Cell, stream.ViewsRetry)} {
 		both.Go(func() {
 			for ctx.Err() == nil {
 				if err := r.read(ctx, topic); err != nil && ctx.Err() == nil {
@@ -88,6 +90,7 @@ func (r *Reader) read(ctx context.Context, topic string) error {
 		return err
 	}
 	id := topics[topic].ID.String()
+	retry := stream.In(r.Cell, stream.ViewsRetry)
 	for {
 		fetched := session.PollRecords(ctx, batch)
 		if ctx.Err() != nil {
@@ -108,7 +111,7 @@ func (r *Reader) read(ctx context.Context, topic string) error {
 			for _, record := range failed {
 				// These are few and go together, also when ctx ends now.
 				session.Produce(context.WithoutCancel(ctx),
-					&kgo.Record{Topic: stream.ViewsRetry, Key: record.Key, Value: record.Value}, moved.Promise())
+					&kgo.Record{Topic: retry, Key: record.Key, Value: record.Value}, moved.Promise())
 			}
 		}
 		// Without a commit this round comes again, and the databases know what they counted.
@@ -116,7 +119,7 @@ func (r *Reader) read(ctx context.Context, topic string) error {
 		if ended := end(ctx, session, err == nil); ended != nil || err != nil {
 			return errors.Join(err, ended)
 		}
-		if topic == stream.ViewsRetry && len(failed) > 0 {
+		if topic == retry && len(failed) > 0 {
 			rest(ctx, r.Pause)
 		}
 	}

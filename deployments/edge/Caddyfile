@@ -29,14 +29,15 @@
 	file_server
 }
 
+# With programs of their own for each cell, all three are cellproxy: PODZONE=cellproxy:4001 and so on.
 (services) {
 	reverse_proxy /signup/* tenant-manager:4001
 	@shops path /public/shops/* /public/photos/*
-	reverse_proxy @shops storefront:4002
+	reverse_proxy @shops {$STOREFRONT:storefront:4002}
 	# An environment without this service answers 502 here. Its shops say that they do not sell, so nobody asks.
 	@checkout path /public/checkouts /public/checkouts/* /public/payments/*
-	reverse_proxy @checkout checkout:4004
-	reverse_proxy podzone:4001
+	reverse_proxy @checkout {$CHECKOUT:checkout:4004}
+	reverse_proxy {$PODZONE:podzone:4001}
 }
 
 :8080 {

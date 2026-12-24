@@ -15,6 +15,7 @@ spec:
         networkPolicyPeers:
           - podSelector: { matchLabels: { app: podzone } }
           - podSelector: { matchLabels: { app: podzone-worker } }
+          - podSelector: { matchLabels: { app: podzone-orders } }
           - podSelector: { matchLabels: { app: storefront } }
           - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: keda } }
     config:

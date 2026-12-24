@@ -77,12 +77,12 @@ func TestKafkaTellsAndTakes(t *testing.T) {
 	var version atomic.Int64
 	workspace, store, product := uuid.New(), uuid.New(), uuid.New()
 	p, s := start(t, nil, of(workspace, store, &version))
-	end, err := s.Connect(brokers) // Before there are topics, as programs start in any order.
+	end, err := s.Connect(brokers, "") // Before there are topics, as programs start in any order.
 	require.NoError(t, err)
 	client, err := stream.Open(brokers, kgo.ConsumeTopics(stream.Views))
 	require.NoError(t, err)
 	defer client.Close()
-	stream.MakeTopics(t.Context(), client, 1)
+	stream.MakeTopics(t.Context(), client, "", 1)
 
 	get(s, shop)
 	version.Store(1)

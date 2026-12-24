@@ -27,6 +27,7 @@ func Wanted(topic string) bool { return inCatalog[events.ParseTopic(topic).Entit
 // asks podzone for more, which checks what it may see.
 type Sender struct {
 	client *kgo.Client
+	cell   string
 }
 
 var _ outbox.Sender = (*Sender)(nil)
@@ -34,17 +35,17 @@ var _ outbox.Sender = (*Sender)(nil)
 // wait is how long Kafka has for some events. metap holds a transaction for that time, and then asks again later.
 const wait = 10 * time.Second
 
-// New makes a sender. It does not connect yet.
-func New(brokers string) (*Sender, error) {
+// New makes a sender for the workspaces of a cell, see stream.In. It does not connect yet.
+func New(brokers, cell string) (*Sender, error) {
 	// Without this option nothing ends the wait for a broker that went away in the middle. An event may then come
 	// twice, which readers have to bear anyway.
 	client, err := stream.Open(brokers, kgo.AllowIdempotentProduceCancellation())
-	return &Sender{client}, err
+	return &Sender{client: client, cell: cell}, err
 }
 
 // MakeTopics makes the topics that are missing, each with so many copies.
 func (s *Sender) MakeTopics(ctx context.Context, replicas int16) {
-	stream.MakeTopics(ctx, s.client, replicas)
+	stream.MakeTopics(ctx, s.client, s.cell, replicas)
 }
 
 // Send leaves out what no program reads, which an older copy of podzone may have written.
@@ -62,7 +63,7 @@ func (s *Sender) Send(ctx context.Context, messages []outbox.Message) error {
 			slog.Error("an event that nobody can read", "id", m.ID, "topic", m.Topic, "error", err)
 			continue
 		}
-		record, err := stream.Record(stream.Catalog, about.TenantID, stream.Change{
+		record, err := stream.Record(stream.In(s.cell, stream.Catalog), about.TenantID, stream.Change{
 			ID: m.ID, Workspace: about.TenantID, Topic: m.Topic, Record: about.RecordID, At: m.CreatedAt,
 		})
 		if err != nil {

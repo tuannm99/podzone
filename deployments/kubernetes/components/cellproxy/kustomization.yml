@@ -1,0 +1,11 @@
+# For an environment with several cells: ../../onprem/cells.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - cellproxy.yml
+patches:
+  - target: { kind: Deployment, name: podzone-edge }
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/env
+        value: [{ name: PODZONE, value: 'cellproxy:4001' }, { name: STOREFRONT, value: 'cellproxy:4002' }]
