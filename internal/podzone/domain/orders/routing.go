@@ -180,7 +180,9 @@ func evaluatePartner(
 	destination Destination,
 ) Option {
 	option := Option{Partner: partner}
-	option.Eligible, option.Reason = partnerEligibility(partner, lines, destination)
+	option.Problem, option.Detail = partnerProblem(partner, lines, destination)
+	option.Eligible = option.Problem == ""
+	option.Reason = reasonOf(option)
 	option.ShippingCost = shippingCost(partner, destination)
 	if len(lines) == 0 {
 		return option
@@ -215,33 +217,42 @@ func evaluatePartner(
 	return option
 }
 
-const (
-	reasonInactive      = "partner is inactive"
-	reasonNoProduct     = "does not support "
-	reasonNoDestination = "does not ship to "
-)
+func reasonOf(option Option) string {
+	switch option.Problem {
+	case BlockCodeInactivePartner:
+		return "partner is inactive"
+	case BlockCodeUnsupportedProduct:
+		return "does not support " + option.Detail
+	case BlockCodeUnsupportedRegion:
+		return "does not ship to " + option.Detail
+	default:
+		return fmt.Sprintf(
+			"eligible with priority %d and %d-day SLA", option.Partner.RoutingPriority, option.Partner.SLADays)
+	}
+}
 
-func partnerEligibility(
+// partnerProblem is the code and the detail of what keeps the partner from making the lines.
+func partnerProblem(
 	partner Partner,
 	lines []RoutingLine,
 	destination Destination,
-) (bool, string) {
+) (code, detail string) {
 	if partner.Status != "active" {
-		return false, reasonInactive
+		return BlockCodeInactivePartner, ""
 	}
 	if len(partner.SupportedProductTypes) > 0 {
 		for _, productType := range productTypes(lines) {
 			if !slices.ContainsFunc(partner.SupportedProductTypes, func(supported string) bool {
 				return sameProductType(supported, productType)
 			}) {
-				return false, reasonNoProduct + productType
+				return BlockCodeUnsupportedProduct, productType
 			}
 		}
 	}
 	if !destination.coveredBy(partner.SupportedRegions) {
-		return false, reasonNoDestination + destination.label
+		return BlockCodeUnsupportedRegion, destination.label
 	}
-	return true, fmt.Sprintf("eligible with priority %d and %d-day SLA", partner.RoutingPriority, partner.SLADays)
+	return "", ""
 }
 
 const (
@@ -295,13 +306,13 @@ func blockReason(options []Option) (string, string) {
 	if options[0].Eligible {
 		return BlockCodeNegativeMargin, "all eligible partners have negative expected margin"
 	}
-	for _, cause := range []struct{ prefix, code, reason string }{
-		{reasonNoProduct, BlockCodeUnsupportedProduct, "no partner supports the requested product type"},
-		{reasonNoDestination, BlockCodeUnsupportedRegion, "no partner serves the requested shipping region"},
-		{reasonInactive, BlockCodeInactivePartner, "matching partners are inactive"},
+	for _, cause := range []struct{ code, reason string }{
+		{BlockCodeUnsupportedProduct, "no partner supports the requested product type"},
+		{BlockCodeUnsupportedRegion, "no partner serves the requested shipping region"},
+		{BlockCodeInactivePartner, "matching partners are inactive"},
 	} {
 		for _, option := range options {
-			if strings.HasPrefix(option.Reason, cause.prefix) {
+			if option.Problem == cause.code {
 				return cause.code, cause.reason
 			}
 		}

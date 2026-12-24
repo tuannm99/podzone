@@ -198,10 +198,20 @@ export type PartnerOption = {
   partnerId: string;
   partner: string;
   eligible: boolean;
-  reason: string;
+  /** A block code, and what it is about. Both are null when the partner can do it. */
+  problem: string | null;
+  detail: string | null;
+  slaDays: number;
+  routingPriority: number;
   fulfillmentCost: Amount;
   shippingCost: Amount;
   margin: Amount;
+};
+
+const PROBLEMS: Record<string, "makesNo" | "shipsNotTo" | "isInactive"> = {
+  unsupported_product: "makesNo",
+  unsupported_region: "shipsNotTo",
+  inactive_partner: "isInactive",
 };
 
 /** Partners side by side: what each costs, and why one cannot do it. */
@@ -226,7 +236,14 @@ export function PartnerOptions({
         <li key={option.partnerId} className="flex items-start justify-between gap-3 py-3 text-sm">
           <div className={option.eligible ? "" : "text-muted-foreground"}>
             <p className="font-medium">{option.partner}</p>
-            <p className="text-xs text-muted-foreground">{option.reason}</p>
+            <p className="text-xs text-muted-foreground">
+              {option.problem
+                ? text(PROBLEMS[option.problem] ?? "cannotMake", { detail: option.detail ?? "" })
+                : text("promises", {
+                    days: String(option.slaDays),
+                    priority: String(option.routingPriority),
+                  })}
+            </p>
             {option.eligible ? (
               <p className="mt-1 text-xs">
                 {fieldLabel("fulfillmentCost", "Fulfillment cost")}{" "}

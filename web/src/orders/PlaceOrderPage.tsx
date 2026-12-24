@@ -64,6 +64,7 @@ export function PlaceOrderPage({ start }: { start?: Start }) {
   const invalidateRecords = useInvalidateRecords();
   const order = useEntityLabels(ORDERS);
   const contact = useEntityLabels("pod.order_contacts");
+  const work = useEntityLabels("pod.fulfillments");
   // The same id for each try, so a second one after a lost answer makes no second order.
   const [requestId] = useState(() => crypto.randomUUID());
   const [products, setProducts] = useState(start?.products ?? []);
@@ -87,6 +88,7 @@ export function PlaceOrderPage({ start }: { start?: Start }) {
   const current = { ...draft, storeId };
   const currency = products[0]?.data.currency ?? "USD";
   const comparison = useComparison(current);
+  const allLines = comparison.data?.parts.reduce((sum, part) => sum + part.lines.length, 0) ?? 0;
 
   const fieldErrors = (error instanceof ApiError && error.fieldErrors) || {};
   const elsewhere = Object.entries(fieldErrors).filter(
@@ -267,7 +269,13 @@ export function PlaceOrderPage({ start }: { start?: Start }) {
                     <li key={part.partnerId ?? "nobody"}>
                       <strong>{part.partner ?? text("nobodyYet")}</strong>
                       <span className="block text-xs text-muted-foreground">
-                        {part.blockReason ?? part.summary}
+                        {part.blockCode
+                          ? work.valueLabel("blockCode", part.blockCode)
+                          : text("makesLines", {
+                              some: String(part.lines.length),
+                              all: String(allLines),
+                              margin: formatMoney(part.margin, currency, locale),
+                            })}
                       </span>
                     </li>
                   ))}
@@ -290,8 +298,9 @@ type Comparison = {
   parts: {
     partnerId: string | null;
     partner: string | null;
-    blockReason: string | null;
-    summary: string;
+    lines: number[];
+    margin: Amount;
+    blockCode: string | null;
   }[];
 };
 

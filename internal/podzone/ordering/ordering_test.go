@@ -177,6 +177,12 @@ func TestPlaceSplitsAndBlocksOnlyWhatNobodyMakes(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, preview["parts"], 3)
 	require.Len(t, preview["options"], 2)
+	for _, one := range preview["options"].([]any) {
+		require.Equal(t, "unsupported_product", one.(object)["problem"])
+		require.Contains(t, []any{"mug", "hoodie", "poster"}, one.(object)["detail"])
+		require.EqualValues(t, 3, one.(object)["slaDays"])
+	}
+	require.Equal(t, "unsupported_product", preview["parts"].([]any)[2].(object)["blockCode"])
 
 	id := s.Place(in)
 	order := s.Get(entities.Orders, id)

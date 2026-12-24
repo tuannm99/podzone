@@ -25,9 +25,13 @@ type ShippingCost struct {
 
 // Option is one partner with what it would cost for all the lines.
 type Option struct {
-	Partner         Partner
-	Eligible        bool
-	Reason          string
+	Partner  Partner
+	Eligible bool
+	Reason   string
+	// Problem is a block code that says why the partner cannot make the lines, and Detail is the product
+	// type or the place it is about. Both are empty for one that can.
+	Problem         string
+	Detail          string
 	FulfillmentCost money.Money
 	ShippingCost    money.Money
 	Margin          money.Money
