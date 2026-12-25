@@ -6,8 +6,8 @@ metadata:
   name: podzone-edge
   annotations:
     nginx.ingress.kubernetes.io/ssl-redirect: 'false'
-    # A design has up to 900 KB of settings.
-    nginx.ingress.kubernetes.io/proxy-body-size: 2m
+    # A design has up to 900 KB of settings, and a photo of a blank product some megabytes. The services take less where they can.
+    nginx.ingress.kubernetes.io/proxy-body-size: 8m
 spec:
   ingressClassName: nginx
   rules:

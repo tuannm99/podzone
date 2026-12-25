@@ -5,6 +5,14 @@
 }
 
 :8080 {
+	# The page for blank products has an address of its own, and accounts of its own.
+	@blanks {
+		header_regexp Host ^platform\.
+		not path /public/product-templates*
+	}
+	handle @blanks {
+		reverse_proxy catalog-page:4007
+	}
 	handle /signup/* {
 		reverse_proxy tenant-manager:4001
 	}

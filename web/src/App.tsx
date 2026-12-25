@@ -26,6 +26,7 @@ import { ShopPage, ShopProductPage } from "./shop/ShopPages";
 import { useText } from "./useText";
 
 const Backoffice = lazy(() => import("./Backoffice"));
+const BlankProducts = lazy(() => import("./blanks/BlankProducts"));
 
 export function App() {
   return (
@@ -39,17 +40,19 @@ export function App() {
   );
 }
 
-/** Whether the address of this page is one of a workspace. */
-function useIsWorkspace() {
+type Place = "workspace" | "blank products" | "outside";
+
+/** What the address of this page belongs to. */
+function usePlace() {
   return useQuery({
     queryKey: ["is-workspace", window.location.hostname],
     staleTime: Infinity,
-    queryFn: async () => {
+    queryFn: async (): Promise<Place> => {
       try {
-        await apiFetch("/public/workspace");
-        return true;
+        const { data } = await apiFetch<{ data: { blankProducts?: boolean } }>("/public/workspace");
+        return data.blankProducts ? "blank products" : "workspace";
       } catch (error) {
-        if (error instanceof ApiError && error.status === 404) return false;
+        if (error instanceof ApiError && error.status === 404) return "outside";
         throw error;
       }
     },
@@ -58,10 +61,15 @@ function useIsWorkspace() {
 
 function Pages() {
   const text = useText();
-  const { data: isWorkspace, error } = useIsWorkspace();
+  const { data: place, error } = usePlace();
   if (error) return <Alert variant="destructive">{text("failed")}</Alert>;
-  if (isWorkspace === undefined) return <Loading />;
-  return isWorkspace ? <WorkspacePages /> : <PublicPages />;
+  if (place === undefined) return <Loading />;
+  if (place === "outside") return <PublicPages />;
+  return (
+    <Suspense fallback={<Loading />}>
+      {place === "workspace" ? <WorkspacePages /> : <PlatformPages />}
+    </Suspense>
+  );
 }
 
 /** Outside of a workspace: make one, or go to one. */
@@ -78,27 +86,39 @@ function PublicPages() {
   );
 }
 
+/** The shell of the other pages shows its own messages. Two would show each one twice. */
+const accountPages = (
+  <Route element={<WithMessages />}>
+    <Route path="/login" element={<LoginPage />} />
+    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+    <Route path="/reset-password" element={<ResetPasswordPage />} />
+    <Route path="/accept-invite" element={<AcceptInvitePage />} />
+    <Route path="/auth/oidc/callback" element={<OidcCallbackPage />} />
+  </Route>
+);
+
+/** For the people of the platform. Their accounts are none of a workspace. */
+function PlatformPages() {
+  return (
+    <Routes>
+      {accountPages}
+      <Route path="*" element={<BlankProducts />} />
+    </Routes>
+  );
+}
+
 function WorkspacePages() {
   return (
-    <Suspense fallback={<Loading />}>
-      <Routes>
-        <Route path="/shop/:shop" element={<ShopPage />} />
-        <Route path="/shop/:shop/cart" element={<CartPage />} />
-        <Route path="/shop/:shop/:product" element={<ShopProductPage />} />
-        <Route path="/checkout/:key" element={<CheckoutPage />} />
-        <Route path="/order/:key" element={<OrderStatusPage />} />
-        {/* The shell of the backoffice shows its own messages. Two would show each one twice. */}
-        <Route element={<WithMessages />}>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
-          <Route path="/accept-invite" element={<AcceptInvitePage />} />
-          <Route path="/cancel-deletion" element={<CancelDeletionPage />} />
-          <Route path="/auth/oidc/callback" element={<OidcCallbackPage />} />
-        </Route>
-        <Route path="*" element={<Backoffice />} />
-      </Routes>
-    </Suspense>
+    <Routes>
+      <Route path="/shop/:shop" element={<ShopPage />} />
+      <Route path="/shop/:shop/cart" element={<CartPage />} />
+      <Route path="/shop/:shop/:product" element={<ShopProductPage />} />
+      <Route path="/checkout/:key" element={<CheckoutPage />} />
+      <Route path="/order/:key" element={<OrderStatusPage />} />
+      {accountPages}
+      <Route path="/cancel-deletion" element={<CancelDeletionPage />} />
+      <Route path="*" element={<Backoffice />} />
+    </Routes>
   );
 }
 

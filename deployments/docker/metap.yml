@@ -92,13 +92,13 @@ services:
     cpus: 1.0
     restart: unless-stopped
 
-  # Makes the logins of our programs and the first two databases, and ends.
+  # Makes the logins of our programs and the databases that are there once, and ends.
   postgres-roles:
     image: postgres:16-alpine
     depends_on:
       postgres:
         condition: service_healthy
-    command: ['sh', '/roles.sh', 'tenant_manager', 'podzone']
+    command: ['sh', '/roles.sh', 'tenant_manager', 'podzone', 'catalog']
     environment:
       SERVER: postgres://postgres:5432/{database}?sslmode=disable
       PGUSER: postgres
@@ -314,6 +314,52 @@ services:
     cpus: 1.0
     restart: unless-stopped
 
+  # The page where people of the platform add blank products: http://platform.localhost:8090, with the account below. It
+  # has its own keys, so no account of a workspace is one here.
+  catalog-page:
+    image: podzone-catalog-dev:latest
+    entrypoint: ['sh', '-ec', 'DATABASE_URL="$$MIGRATE_DATABASE_URL" catalog migrate up && exec catalog manage']
+    depends_on:
+      catalog-keys:
+        condition: service_completed_successfully
+      # It builds the image, and makes the bucket.
+      catalog:
+        condition: service_healthy
+    environment:
+      <<: *env
+      PORT: '4007'
+      MIGRATE_DATABASE_URL: postgres://podzone_owner:podzone_owner@postgres:5432/catalog?sslmode=disable
+      DATABASE_URL: postgres://podzone_app:podzone_app@postgres:5432/catalog?sslmode=disable&pool_max_conns=4
+      CATALOG_ADMIN_EMAIL: admin@podzone.dev
+      CATALOG_ADMIN_PASSWORD: podzone-dev-admin
+      PUBLIC_APP_URL: http://platform.localhost:5180
+      # Nobody reads its events.
+      OUTBOX_EVENTS_UNUSED: 'true'
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_PUBLIC_ENDPOINT: http://localhost:8334
+      S3_BUCKET: podzone
+      S3_ACCESS_KEY: podzone-dev
+      S3_SECRET_KEY: podzone-dev-secret
+    volumes:
+      - catalog_keys:/keys:ro
+    healthcheck:
+      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:4007/ready']
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    # Drawing a test print takes 200 MB for a moment.
+    mem_limit: 512m
+    cpus: 1.0
+    restart: unless-stopped
+
+  # Makes the key that signs the sessions of that page, once.
+  catalog-keys:
+    <<: *service
+    entrypoint: ['sh', '-ec', '[ -f /keys/signing-kid ] || dev-tools gen-jwks-key /keys dev; chown -R 65532 /keys']
+    restart: 'no'
+    volumes:
+      - catalog_keys:/keys
+
   # Answers buyers. It asks podzone for the pages of shops and keeps them.
   storefront:
     image: podzone-storefront-dev:latest
@@ -478,6 +524,7 @@ volumes:
   postgres_data:
   tenant_manager_keys:
   podzone_keys:
+  catalog_keys:
   seaweedfs_data:
   kafka_data:
   load_state:

@@ -39,6 +39,14 @@
 
 # With programs of their own for each cell, all three are cellproxy: PODZONE=cellproxy:4001 and so on.
 (services) {
+	# The page for blank products has an address of its own, and accounts of its own. An environment without it answers 502.
+	@blanks {
+		header_regexp Host ^platform\.
+		not path /public/product-templates*
+	}
+	reverse_proxy @blanks catalog-page:4007 {
+		import keep
+	}
 	reverse_proxy /signup/* tenant-manager:4001 {
 		import keep
 	}

@@ -10,6 +10,8 @@ Parent index: [03 Architecture Detail Design](./README.md). The programs are des
 `web/` and `editor/` outside of Docker.
 Ports, databases and keys are for this computer only.
 
+`http://platform.localhost:5180` is the page for blank products. Sign in with `admin@podzone.dev` and `podzone-dev-admin`.
+
 ### A second cell
 
 `deployments/docker/metap/cells.yml` adds the cell `b`: a second PostgreSQL with its PgBouncer, and its own `podzone`, workers,
@@ -142,6 +144,10 @@ each service that is there once: `tenant-manager`, `catalog` (2) and `podzone-ed
 [mock for payments](../09-pzep/PZEP-0053-checkout.md): everybody can order there without money. `onprem` and `cloud` have no payments yet, so their shops only show products. See what comes
 out with `kubectl kustomize deployments/kubernetes/staging`.
 
+`components/catalog-page` is the page for [blank products](../09-pzep/PZEP-0071-page-for-blank-products.md) at
+`platform.<base domain>`. It is off everywhere: make its two secrets, which the file names, then take the `#` away in the
+`kustomization.yml` of the environment.
+
 ```mermaid
 flowchart LR
     B["Browser"] --> I["Ingress"] --> E["podzone-edge: Caddy with web/ and editor/"]
@@ -197,7 +203,7 @@ more copies of podzone do not need more connections. Straight to Postgres go `te
 the copies, as a migration holds a lock for longer than a transaction.
 
 **The databases `podzone` and `tenant_manager` are reached past PgBouncer too**, so there each copy of a program counts:
-`pool_max_conns` in its address, times the copies in `production/scaling.yml`. That is 190 at most, with 150 from PgBouncer.
+`pool_max_conns` in its address, times the copies in `production/scaling.yml`. That is 190 at most, with 150 from PgBouncer, and 4 more with the page for blank products.
 `max_connections` of the cluster is 360. Count again before you raise the number of copies, see
 [PZEP-0062](../09-pzep/PZEP-0062-jobs-at-a-time-for-all-workspaces.md#connections-past-pgbouncer).
 

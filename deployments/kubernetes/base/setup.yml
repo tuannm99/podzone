@@ -20,8 +20,8 @@ spec:
       initContainers:
         - name: databases
           image: postgres:15
-          # The two logins of our programs, and the first two databases.
-          command: ['sh', '/scripts/roles.sh', 'tenant_manager', 'podzone']
+          # The two logins of our programs, and the databases that are there once.
+          command: ['sh', '/scripts/roles.sh', 'tenant_manager', 'podzone', 'catalog']
           envFrom:
             - configMapRef: { name: podzone-metap }
           env:

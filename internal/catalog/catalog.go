@@ -1,6 +1,6 @@
 // Package catalog is the program of the same name: the blank products that designs are printed on, such as a T-shirt.
-// They are the same for all workspaces, so it knows none of them. It has no database: a product is a file in the
-// storage. See docs/09-pzep/PZEP-0064-catalog.md.
+// They are the same for all workspaces, so it knows none of them. It needs no database: a product is a file in the
+// storage. Package manage is the page to add one. See docs/09-pzep/PZEP-0064-catalog.md.
 package catalog
 
 import (

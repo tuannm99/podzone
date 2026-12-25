@@ -350,7 +350,7 @@ def public_photo(path, host):
 # The member designs the shirt, and the next order prints it.
 PICTURES, DESIGNS, REVISIONS = "/api/pod.pictures", "/api/pod.designs", "/api/pod.revisions"
 status, got = call("GET", "/public/product-templates")
-need("anybody sees the blank products", status == 200 and len(got["data"]) == 6, (status, got))
+need("anybody sees the blank products", status == 200 and len([one for one in got["data"] if one["key"].startswith("sample-")]) == 6, (status, got))
 template = next(one["id"] for one in got["data"] if one["key"] == "sample-t-shirt")
 status, got = call("GET", "/public/product-templates/" + template)
 need("and one of them with its photos", status == 200, (status, got))
@@ -509,6 +509,62 @@ check("B cannot remove a buyer", act(share, "forgetBuyer", {}, token_b)[0] in (4
 
 check("sign out", call("POST", "/auth/logout", token=token_a)[0] == 204)
 check("the token no longer works", call("GET", STORES, token=token_a)[0] == 401)
+
+# People of the platform add a blank product. PZEP-0071.
+PLATFORM, BLANKS = "platform.localhost", "/api/cat.products"
+status, got = call("GET", "/public/workspace", host=PLATFORM)
+check("the page for blank products has its address", status == 200 and got["data"].get("blankProducts"), (status, got))
+check("an owner of a workspace is nobody there", sign_in(None, email, "correct horse b", PLATFORM)[0] == 401)
+check("nor with a token", call("GET", BLANKS, token=token_b, host=PLATFORM)[0] == 401)
+status, got = sign_in(None, "admin@podzone.dev", "podzone-dev-admin", PLATFORM)
+need("sign in at the platform", status == 200, (status, got))
+platform = got["data"]["token"]
+check("its token opens no workspace", call("GET", STORES, token=platform, host=host_b)[0] == 401)
+
+
+def upload_photo(kind, data, token):
+    ask = urllib.request.Request(f"{BASE}/blank-products/files?kind={kind}", data, method="POST")
+    ask.add_header("Host", PLATFORM)
+    ask.add_header("Content-Type", "image/png")
+    if token:
+        ask.add_header("Authorization", "Bearer " + token)
+    try:
+        with urllib.request.urlopen(ask, timeout=60) as response:
+            return response.status, json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        return error.code, error.read()
+
+
+check("a photo needs a login", upload_photo("photo", png(2000), None)[0] in (401, 403))
+check("a photo has one size", 400 <= upload_photo("photo", png(1000), platform)[0] < 500)
+status, got = upload_photo("photo", png(2000), platform)
+need("add a photo", status == 201, (status, got))
+layers, key = got["data"], f"check-{uuid.uuid4().hex[:8]}"
+corners = [{"x": x, "y": y} for x, y in ((600, 600), (1400, 600), (1400, 1400), (600, 1400))]
+surface = {"side": "front", "corners": corners, "mask": "", "displacement": layers["displacement"], "displacementPx": 6}
+blank = {
+    "key": key, "name": "Check", "productType": "t-shirt", "source": "a test", "license": "a test",
+    "colors": [{"name": "White", "hex": "#ffffff"}],
+    "sides": [{"name": "front", "widthMm": 300, "heightMm": 300, "view": "front"}],
+    "views": [{"name": "front", "kind": "angle", "base": layers["file"], "mask": "", "shading": layers["shading"],
+               "surfaces": [surface]}],
+}
+status, got = call("POST", BLANKS, {"data": blank}, platform, host=PLATFORM)
+need("add a blank product", status in (200, 201), (status, got))
+blank_path = f'{BLANKS}/{got["data"]["id"]}/actions/'
+
+
+def blank_keys():
+    return [one["key"] for one in call("GET", "/public/product-templates")[1]["data"]]
+
+
+check("nobody sees it yet", key not in blank_keys())
+status, got = call("POST", blank_path + "publish", {"input": {}}, platform, host=PLATFORM)
+check("publish it", status == 200, (status, got))
+check("everybody sees it within a minute", key in soon(blank_keys, lambda keys: key in keys, 60))
+status, got = call("POST", blank_path + "withdraw", {"input": {}}, platform, host=PLATFORM)
+check("withdraw it", status == 200, (status, got))
+check("it is gone within a minute", key not in soon(blank_keys, lambda keys: key not in keys, 60))
 
 # The owner deletes the second workspace and comes back with the link of the mail. PZEP-0058.
 name = call("GET", "/admin/owner", token=token_b)[1]["workspaceName"]

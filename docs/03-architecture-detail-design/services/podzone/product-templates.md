@@ -4,6 +4,10 @@ Parent: [The podzone service](./README.md#product-templates). A template is a bl
 print, and its colors. Each is a folder in `deployments/mockup-templates`, and `catalog import <folder>...` publishes
 them. Docker dev and the setup job in Kubernetes do that.
 
+A product can also be made on the page at `platform.<base domain>`, without a folder. The rules below are the same there, but the
+page cuts a photo to its size, makes `shading` and `displacement` from it, and needs no masks. See
+[PZEP-0071](../../../09-pzep/PZEP-0071-page-for-blank-products.md).
+
 `manifest.json` in the folder:
 
 ```json

@@ -25,7 +25,7 @@ func TestPublishGivesTheOldTemplatesToCatalog(t *testing.T) {
 	}
 	first, second, mug := add("shirt", 1), add("shirt", 2), add("mug", 1)
 	imported := uuid.New()
-	require.NoError(t, blanks.SetLatest(t.Context(), shop.Files, map[string]uuid.UUID{"mug": imported}))
+	require.NoError(t, blanks.FromFolders.Write(t.Context(), shop.Files, map[string]uuid.UUID{"mug": imported}))
 
 	for range 2 { // The setup job runs it each time.
 		require.NoError(t, templates.Publish(t.Context(), shop.Pool, shop.Files))

@@ -34,12 +34,12 @@ func Import(ctx context.Context, files storage.ObjectStore, folder string) (chan
 	if err != nil {
 		return false, err
 	}
-	latest, err := blanks.Latest(ctx, files)
+	latest, err := blanks.FromFolders.Read(ctx, files)
 	if err != nil || latest[template.Key] == template.ID {
 		return false, err
 	}
 	latest[template.Key] = template.ID
-	return true, blanks.SetLatest(ctx, files, latest)
+	return true, blanks.FromFolders.Write(ctx, files, latest)
 }
 
 func publish(ctx context.Context, files storage.ObjectStore, folder, source string) (design.Template, error) {

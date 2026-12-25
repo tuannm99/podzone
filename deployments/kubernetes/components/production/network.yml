@@ -36,6 +36,9 @@ spec:
     - ports: [{ port: 4006 }]
       to:
         - podSelector: { matchLabels: { app: catalog } }
+    - ports: [{ port: 4007 }]
+      to:
+        - podSelector: { matchLabels: { app: catalog-page } }
     # With several cells it only calls this.
     - ports: [{ port: 4001 }, { port: 4002 }]
       to:

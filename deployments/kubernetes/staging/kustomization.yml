@@ -8,6 +8,8 @@ resources:
   - ingress.yml
 components:
   - ../components/checkout
+  # The page for blank products. It needs secrets of its own, see there.
+  # - ../components/catalog-page
 patches:
   - path: config.yml
 images:

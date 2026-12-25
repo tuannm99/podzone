@@ -44,7 +44,7 @@ FROM build AS build-catalog
 COPY cmd/catalog cmd/catalog
 RUN CGO_ENABLED=0 go build -o /out-catalog/ ./cmd/catalog
 
-# The blank products, and the folders that `catalog import` publishes. It has no database.
+# The blank products, and the folders that `catalog import` publishes. `catalog manage` is the page to add more.
 FROM alpine:3.22 AS catalog
 COPY --from=build-catalog /out-catalog/ /usr/local/bin/
 COPY deployments/mockup-templates /mockup-templates

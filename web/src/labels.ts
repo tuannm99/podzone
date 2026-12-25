@@ -36,6 +36,13 @@ export const values: Record<string, Record<string, Values>> = {
   },
   "pod.products": { status: productStatus },
   "pod.variants": { status: productStatus },
+  "cat.products": {
+    status: {
+      draft: ["Draft", "Nháp"],
+      published: ["Published", "Đã xuất bản"],
+      withdrawn: ["Withdrawn", "Đã gỡ"],
+    },
+  },
   "pod.orders": {
     status: {
       needs_attention: ["Needs attention", "Cần xử lý"],
@@ -179,6 +186,19 @@ const vi: Record<string, EntityLabelOverrides> = {
       status: "Trạng thái",
     },
     transitions: { archive: "Lưu trữ", restore: "Khôi phục" },
+  },
+  "cat.products": {
+    entity: "Sản phẩm trắng",
+    list: "Sản phẩm trắng",
+    fields: {
+      key: "Mã",
+      name: "Tên",
+      productType: "Loại sản phẩm",
+      source: "Người làm ảnh",
+      license: "Vì sao được dùng ảnh",
+      status: "Trạng thái",
+      publishedAt: "Xuất bản lúc",
+    },
   },
   "pod.orders": {
     entity: "Đơn hàng",
