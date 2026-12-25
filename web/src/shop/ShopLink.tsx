@@ -1,5 +1,5 @@
 import { useRecord } from "@metap/platform-ui";
-import { Alert } from "@metap/ui";
+import { buttonVariants, SectionCard } from "@metap/ui";
 import { Link } from "react-router-dom";
 import { useText } from "../useText";
 
@@ -9,14 +9,22 @@ export function ShopLink({ store }: { store: string }) {
   const { data } = useRecord<{ shopAddress?: string | null; status: string }>("pod.stores", store);
   if (!data) return null;
   const { shopAddress, status } = data.data;
-  if (!shopAddress) return <Alert className="mb-4">{text("shopClosed")}</Alert>;
-  if (status !== "active") return <Alert className="mb-4">{text("shopWaits")}</Alert>;
+  const open = shopAddress && status === "active";
   return (
-    <Alert className="mb-4">
-      {text("shopOpen")}{" "}
-      <Link to={`/shop/${shopAddress}`} target="_blank" className="font-medium underline">
-        {`${window.location.origin}/shop/${shopAddress}`}
-      </Link>
-    </Alert>
+    <SectionCard title={text("publicShop")}>
+      <p className="text-sm text-muted-foreground">
+        {text(open ? "shopOpen" : shopAddress ? "shopWaits" : "shopClosed")}
+      </p>
+      {open ? (
+        <Link
+          to={`/shop/${shopAddress}`}
+          target="_blank"
+          title={`${window.location.origin}/shop/${shopAddress}`}
+          className={buttonVariants({ variant: "outline", size: "sm", className: "mt-3" })}
+        >
+          {text("openShop")}
+        </Link>
+      ) : null}
+    </SectionCard>
   );
 }

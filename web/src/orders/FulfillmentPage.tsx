@@ -1,4 +1,5 @@
 import {
+  BackLink,
   ActionDialog,
   ApiErrorMessage,
   AuditTrail,
@@ -25,7 +26,7 @@ import { useState } from "react";
 import { Loading } from "../Loading";
 import { useText } from "../useText";
 import { countryName } from "./draft";
-import { BackLink, Facts, Lines, PartnerOptions, Value, type PartnerOption } from "./parts";
+import { Facts, Lines, PartnerOptions, Value, type PartnerOption } from "./parts";
 
 const WORK = "pod.fulfillments";
 
@@ -101,23 +102,25 @@ export function FulfillmentPage({ id }: { id: string }) {
     });
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-4 py-4">
-      <BackLink to={nav.toRecordDetail("pod.orders", data.orderId)}>{text("order")}</BackLink>
+    <div className="flex flex-col gap-4">
       <PageHeader
+        back={
+          <BackLink to={nav.toRecordDetail("pod.orders", data.orderId)}>{text("order")}</BackLink>
+        }
         className="mb-0"
         title={data.title}
         description={[data.customerName, countryName(data.country, locale)].join(" · ")}
+        status={<Value entity={WORK} record={record} field="status" />}
         actions={
           <>
-            <Value entity={WORK} record={record} field="status" />
             {mayCancel ? button("cancel") : null}
             {mayWork && !hasOpenIssue && data.status === "queued" ? (
-              <Button size="sm" loading={busy} onClick={() => void advance()}>
+              <Button loading={busy} onClick={() => void advance()}>
                 {text("startWork")}
               </Button>
             ) : null}
             {mayWork && !hasOpenIssue && data.status === "in_production" ? (
-              <Button size="sm" loading={busy} onClick={() => void advance()}>
+              <Button loading={busy} onClick={() => void advance()}>
                 {text("markShipped")}
               </Button>
             ) : null}

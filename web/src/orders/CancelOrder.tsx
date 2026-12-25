@@ -35,7 +35,7 @@ export function CancelOrder({ id }: { id: string }) {
 
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+      <Button variant="outline" onClick={() => setOpen(true)}>
         {text("cancelOrder")}
       </Button>
       <Dialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>

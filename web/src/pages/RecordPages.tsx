@@ -152,23 +152,23 @@ export function RecordPage() {
             : []),
         ]
       : undefined;
+  const isStore = entity === "pod.stores";
   return (
-    <>
-      {entity === "pod.stores" ? (
-        <>
+    <RecordWorkspace
+      key={id}
+      entityName={entity}
+      id={id}
+      extraTabs={extraTabs}
+      hiddenFields={HIDDEN[entity]}
+      overview={isStore ? <ShippingPrices store={id} /> : undefined}
+      aside={
+        isStore ? (
           <ShopLink store={id} />
-          <ShippingPrices store={id} />
-        </>
-      ) : null}
-      {entity === "pod.products" ? <Views product={id} /> : null}
-      <RecordWorkspace
-        key={id}
-        entityName={entity}
-        id={id}
-        extraTabs={extraTabs}
-        hiddenFields={HIDDEN[entity]}
-      />
-    </>
+        ) : entity === "pod.products" ? (
+          <Views product={id} />
+        ) : undefined
+      }
+    />
   );
 }
 

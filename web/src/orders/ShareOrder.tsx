@@ -45,7 +45,7 @@ export function ShareOrder({ id, shareKey }: { id: string; shareKey: string }) {
 
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+      <Button variant="outline" onClick={() => setOpen(true)}>
         {text("buyerPage")}
       </Button>
       <Dialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>

@@ -173,7 +173,7 @@ export function SettlePage() {
   const pay = (one: Work) => settle(one, costsOf(one.data), "paid", payment.trim() || text("paid"));
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-4 py-4">
+    <div className="flex flex-col gap-4">
       <PageHeader
         className="mb-0"
         title={text("payPartners")}

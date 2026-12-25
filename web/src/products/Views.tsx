@@ -1,4 +1,5 @@
 import { invokeAction, useLocale } from "@metap/platform-ui";
+import { SectionCard } from "@metap/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useText } from "../useText";
 
@@ -19,13 +20,17 @@ export function Views({ product }: { product: string }) {
     ["viewsMonth", data.month],
   ] as const;
   return (
-    <p className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-sm" title={text("viewsHint")}>
-      <span className="text-muted-foreground">{text("views")}</span>
-      {counts.map(([label, count]) => (
-        <span key={label}>
-          {text(label)} <strong>{count.toLocaleString(locale)}</strong>
-        </span>
-      ))}
-    </p>
+    <SectionCard title={text("views")} description={text("viewsHint")}>
+      <dl className="grid grid-cols-3 gap-4">
+        {counts.map(([label, count]) => (
+          <div key={label}>
+            <dt className="text-xs text-muted-foreground">{text(label)}</dt>
+            <dd className="mt-0.5 text-lg font-semibold tabular-nums">
+              {count.toLocaleString(locale)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </SectionCard>
   );
 }

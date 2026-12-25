@@ -1,4 +1,5 @@
 import {
+  BackLink,
   ApiErrorMessage,
   AuditTrail,
   formatDateTime,
@@ -30,7 +31,7 @@ import { CancelOrder } from "./CancelOrder";
 import { Contact } from "./Contact";
 import { Notes } from "./Notes";
 import { ShareOrder } from "./ShareOrder";
-import { BackLink, Facts, Lines, Value } from "./parts";
+import { Facts, Lines, Value } from "./parts";
 
 const ORDERS = "pod.orders";
 const WORK = "pod.fulfillments";
@@ -52,9 +53,9 @@ export function OrderPage({ id }: { id: string }) {
     parts.every((part) => !["in_production", "shipped"].includes(String(part.data.status)));
   const money = (name: string) => formatMoney(order.data[name] as Amount, currency, locale);
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-4 py-4">
-      <BackLink to={nav.toRecordList(ORDERS)}>{text("orders")}</BackLink>
+    <div className="flex flex-col gap-4">
       <PageHeader
+        back={<BackLink to={nav.toRecordList(ORDERS)}>{text("orders")}</BackLink>}
         className="mb-0"
         title={String(order.data.title)}
         description={[
@@ -65,12 +66,16 @@ export function OrderPage({ id }: { id: string }) {
         ]
           .filter(Boolean)
           .join(" · ")}
-        actions={
+        status={
           <>
             <Value entity={ORDERS} record={order} field="status" />
             {order.data.paidWith === "mock" ? (
               <Badge variant="warning-soft">{text("mockPayment")}</Badge>
             ) : null}
+          </>
+        }
+        actions={
+          <>
             {mayOrder ? (
               <nav.Link
                 to={`${nav.toNewRecord(ORDERS)}?again=${id}`}
@@ -86,7 +91,7 @@ export function OrderPage({ id }: { id: string }) {
           </>
         }
       />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         <StatTile label={text("total")} value={money("total")} />
         <StatTile
           label={text("margin")}
@@ -96,32 +101,36 @@ export function OrderPage({ id }: { id: string }) {
         />
         <StatTile label={text("pieces")} value={String(order.data.pieces)} />
       </div>
-      <Work parts={parts} currency={currency} />
-      <SectionCard title={text("lines")}>
-        <Lines by="orderId" id={id} currency={currency} />
-      </SectionCard>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <SectionCard title={text("amounts")}>
-          <Facts
-            entity={ORDERS}
-            record={order}
-            fields={[
-              "subtotal",
-              "discount",
-              "shippingCharged",
-              "tax",
-              "total",
-              ...(Number(order.data.refund ?? 0) > 0 ? ["refund"] : []),
-              "storeId",
-            ]}
-          />
-        </SectionCard>
-        <Contact order={order} parts={parts} />
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+          <SectionCard title={text("lines")}>
+            <Lines by="orderId" id={id} currency={currency} />
+          </SectionCard>
+          <Work parts={parts} currency={currency} />
+          <Notes order={order} />
+          <SectionCard title={text("history")}>
+            <AuditTrail entityName={ORDERS} recordId={id} />
+          </SectionCard>
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <SectionCard title={text("amounts")}>
+            <Facts
+              entity={ORDERS}
+              record={order}
+              fields={[
+                "subtotal",
+                "discount",
+                "shippingCharged",
+                "tax",
+                "total",
+                ...(Number(order.data.refund ?? 0) > 0 ? ["refund"] : []),
+                "storeId",
+              ]}
+            />
+          </SectionCard>
+          <Contact order={order} parts={parts} />
+        </div>
       </div>
-      <Notes order={order} />
-      <SectionCard title={text("history")}>
-        <AuditTrail entityName={ORDERS} recordId={id} />
-      </SectionCard>
     </div>
   );
 }

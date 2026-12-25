@@ -24,6 +24,7 @@ Before a commit: `pnpm format:check && pnpm lint && pnpm test && pnpm build`.
 ## Rules
 
 - A page puts parts of `platform-ui` together. A button or an input comes from `@metap/ui`.
+- A page starts with `PageHeader` and follows the principles of [PZEP-0070](../docs/09-pzep/PZEP-0070-one-design-for-all-pages.md).
 - Calls go through `apiFetch` or the hooks of `platform-ui`.
 - Texts are in `src/texts.ts`, in English and Vietnamese. Names of entities, fields and values are in `src/labels.ts`.
 - Products, stores and partners have the screens that `platform-ui` makes from metadata. Orders and fulfillments change

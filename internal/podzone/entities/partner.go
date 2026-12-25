@@ -43,7 +43,7 @@ func PartnerEntity() metadata.EntityDefinition {
 				Index(),
 			metadata.NewField("contactName", "Contact", metadata.KindString),
 			metadata.NewField(PartnerEmail, "Contact email", metadata.KindString),
-			metadata.NewField("notes", "Notes", metadata.KindString),
+			metadata.NewField("notes", "Notes", metadata.KindString).WithWidget(metadata.WidgetTextarea),
 			metadata.NewField(PartnerProductTypes, "Product types", metadata.KindJSON).
 				WithWidget(metadata.WidgetTags),
 			metadata.NewField(PartnerRegions, "Regions", metadata.KindJSON).

@@ -10,7 +10,20 @@ import {
   useRecords,
   type ApiRecord,
 } from "@metap/platform-ui";
-import { Alert, buttonVariants, EmptyState, PageHeader, SectionCard, StatTile } from "@metap/ui";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Alert,
+  buttonVariants,
+  EmptyState,
+  PageHeader,
+  SectionCard,
+  StatTile,
+} from "@metap/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Columns } from "../Columns";
@@ -86,7 +99,7 @@ export function OverviewPage() {
   const lateCount = late.data?.page?.total ?? 0;
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-4 py-4">
+    <div className="flex flex-col gap-4">
       <PageHeader
         className="mb-0"
         title={text("overview")}
@@ -167,38 +180,40 @@ export function OverviewPage() {
                       timeZone: "UTC",
                     }),
                     value: orders,
-                    shown: String(orders),
+                    shown: orders.toLocaleString(locale),
                   }))}
                   label={text("ordersPerDay")}
-                  format={String}
+                  format={(value) => value.toLocaleString(locale)}
                 />
               ) : null}
             </SectionCard>
             <SectionCard title={text("income")}>
-              <table className="w-full text-sm">
-                <thead className="text-xs text-muted-foreground">
-                  <tr>
-                    <th className="py-2 text-left font-normal">{text("currency")}</th>
-                    <th className="py-2 text-right font-normal">{text("orders")}</th>
-                    <th className="py-2 text-right font-normal">{text("total")}</th>
-                    <th className="py-2 text-right font-normal">{text("margin")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border tabular-nums">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{text("currency")}</TableHead>
+                    <TableHead className="text-right">{text("orders")}</TableHead>
+                    <TableHead className="text-right">{text("total")}</TableHead>
+                    <TableHead className="text-right">{text("margin")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {incomeOf(income.data ?? []).map((row) => (
-                    <tr key={row.currency}>
-                      <td className="py-2">{row.currency}</td>
-                      <td className="py-2 text-right">{row.orders}</td>
-                      <td className="py-2 text-right font-medium">
+                    <TableRow key={row.currency}>
+                      <TableCell>{row.currency}</TableCell>
+                      <TableCell className="text-right">
+                        {row.orders.toLocaleString(locale)}
+                      </TableCell>
+                      <TableCell className="text-right font-medium">
                         {formatMoney(row.income, row.currency, locale)}
-                      </td>
-                      <td className="py-2 text-right">
+                      </TableCell>
+                      <TableCell className="text-right">
                         {formatMoney(row.margin, row.currency, locale)}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
               <p className="mt-3 text-xs text-muted-foreground">{text("incomeHint")}</p>
             </SectionCard>
           </div>
@@ -222,10 +237,11 @@ function Tile({
   loading?: boolean;
 }) {
   const { Link } = useNavigationAdapter();
+  const { locale } = useLocale();
   const tile = (
     <StatTile
       label={label}
-      value={value}
+      value={value.toLocaleString(locale)}
       tone={value > 0 ? tone : undefined}
       loading={loading}
       className={to ? "h-full transition-colors hover:bg-muted" : "h-full"}

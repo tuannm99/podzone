@@ -1,4 +1,5 @@
 import {
+  BackLink,
   ApiErrorMessage,
   invokeAction,
   useAsyncAction,
@@ -27,7 +28,6 @@ import { download } from "../csv";
 import { everyRecord } from "../everyRecord";
 import { all, chunks, oneOf, quoted } from "../jql";
 import { Loading } from "../Loading";
-import { BackLink } from "../orders/parts";
 import { useStores } from "../stores";
 import { useText } from "../useText";
 import { MOST_EXPORTED, shopifyFile, type Listing } from "./exporting";
@@ -101,9 +101,9 @@ export function ExportProductsPage() {
     });
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-4 py-4">
-      <BackLink to={nav.toRecordList(PRODUCTS)}>{text("products")}</BackLink>
+    <div className="flex flex-col gap-4">
       <PageHeader
+        back={<BackLink to={nav.toRecordList(PRODUCTS)}>{text("products")}</BackLink>}
         className="mb-0"
         title={text("exportProducts")}
         description={text("exportProductsHint")}

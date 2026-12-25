@@ -1,4 +1,5 @@
 import {
+  BackLink,
   ApiErrorMessage,
   invokeAction,
   useCanAccessEntity,
@@ -20,7 +21,6 @@ import { Loading } from "../Loading";
 import { everyRecord } from "../everyRecord";
 import { all, chunks, oneOf } from "../jql";
 import { Results, useMany } from "../many";
-import { BackLink } from "../orders/parts";
 import { useText } from "../useText";
 import { DesignImages, imagesOf, Needs } from "./images";
 import { waitingRevisions } from "./waiting";
@@ -74,9 +74,9 @@ export function ApproveDesignsPage() {
     );
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-4 py-4">
-      <BackLink to={nav.toRecordList(PRODUCTS)}>{text("products")}</BackLink>
+    <div className="flex flex-col gap-4">
       <PageHeader
+        back={<BackLink to={nav.toRecordList(PRODUCTS)}>{text("products")}</BackLink>}
         className="mb-0"
         title={text("approveDesigns")}
         description={text("approveDesignsHint")}

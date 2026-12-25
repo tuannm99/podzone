@@ -1,4 +1,5 @@
 import {
+  BackLink,
   ApiError,
   ApiErrorMessage,
   invokeAction,
@@ -42,7 +43,7 @@ import {
   type OrderDraft,
 } from "./draft";
 import { formatMoney, type Amount } from "./money";
-import { BackLink, PartnerOptions, type PartnerOption } from "./parts";
+import { PartnerOptions, type PartnerOption } from "./parts";
 
 const ORDERS = "pod.orders";
 
@@ -139,14 +140,17 @@ export function PlaceOrderPage({ start }: { start?: Start }) {
 
   return (
     <form
-      className="mx-auto flex max-w-6xl flex-col gap-4 py-4"
+      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         void place();
       }}
     >
-      <BackLink to={nav.toRecordList(ORDERS)}>{text("orders")}</BackLink>
-      <PageHeader className="mb-0" title={text("newOrder")} />
+      <PageHeader
+        back={<BackLink to={nav.toRecordList(ORDERS)}>{text("orders")}</BackLink>}
+        className="mb-0"
+        title={text("newOrder")}
+      />
       {start?.gone.length ? (
         <Alert>{text("notOnSaleNow", { names: start.gone.join(", ") })}</Alert>
       ) : null}

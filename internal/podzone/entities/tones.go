@@ -8,6 +8,7 @@ const (
 	caution = "warning"
 	bad     = "destructive"
 	quiet   = "outline"
+	doing   = "info"
 )
 
 // tones says which values a list should make easy to see. Any other value has a neutral color.
@@ -28,13 +29,16 @@ var tones = map[string]map[string]map[string]string{
 		Status: {
 			"needs_attention":   bad,
 			"queued":            quiet,
+			"in_production":     doing,
 			"partially_shipped": caution,
 			"shipped":           good,
 			"cancelled":         quiet,
 		},
 	},
 	Fulfillments: {
-		Status:             {"routing_blocked": bad, "queued": quiet, "shipped": good, "cancelled": quiet},
+		Status: {
+			"routing_blocked": bad, "queued": quiet, "in_production": doing, "shipped": good, "cancelled": quiet,
+		},
 		"issueStatus":      {"open": caution, "escalated": bad, "resolved": good},
 		"shipmentStatus":   {"awaiting_label": quiet, "delivered": good, "delivery_issue": bad},
 		"settlementStatus": {"pending": quiet, "paid": good, "disputed": bad},

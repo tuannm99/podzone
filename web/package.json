@@ -16,6 +16,7 @@
     "@metap/platform-ui": "^0.1.0",
     "@metap/ui": "^0.1.0",
     "@tanstack/react-query": "^5.101.4",
+    "lucide-react": "^1.96.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-i18next": "^17.0.11",

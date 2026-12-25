@@ -1,4 +1,5 @@
 import {
+  BackLink,
   ApiError,
   ApiErrorMessage,
   invokeAction,
@@ -45,7 +46,6 @@ import {
   type Sold,
 } from "./importing";
 import { formatMoney } from "./money";
-import { BackLink } from "./parts";
 
 const ORDERS = "pod.orders";
 /** How many SKUs one question names, so that its address stays short. */
@@ -123,9 +123,9 @@ export function ImportOrdersPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-4 py-4">
-      <BackLink to={nav.toRecordList(ORDERS)}>{text("orders")}</BackLink>
+    <div className="flex flex-col gap-4">
       <PageHeader
+        back={<BackLink to={nav.toRecordList(ORDERS)}>{text("orders")}</BackLink>}
         className="mb-0"
         title={text("importOrders")}
         description={text("importHint")}
