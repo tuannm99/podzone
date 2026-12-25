@@ -21,7 +21,7 @@ type object = shoptest.Object
 
 func TestShowcase(t *testing.T) {
 	s := shoptest.New(t, "showcase")
-	service := &showcase.Service{Records: s.Designs.Records, Photos: s.Designs}
+	service := &showcase.Service{Records: s.Designs.Records, Databases: s.Router, Photos: s.Designs}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /public/shops/{shop}", service.ServeShop)
 	mux.HandleFunc("GET /public/shops/{shop}/products/{id}", service.ServeProduct)
@@ -112,7 +112,7 @@ func TestShowcase(t *testing.T) {
 
 func TestThePageOfAnOrder(t *testing.T) {
 	s := shoptest.New(t, "showcase_order")
-	service := &showcase.Service{Records: s.Designs.Records, Photos: s.Designs}
+	service := &showcase.Service{Records: s.Designs.Records, Databases: s.Router, Photos: s.Designs}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /public/orders/{key}", service.ServeOrder)
 	get := func(tenant uuid.UUID, key string) (int, string, object) {

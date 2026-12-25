@@ -24,6 +24,7 @@ import (
 	"github.com/twmb/franz-go/pkg/kgo"
 	"golang.org/x/sync/singleflight"
 
+	"github.com/tuannm99/podzone/internal/packed"
 	"github.com/tuannm99/podzone/internal/stream"
 )
 
@@ -191,14 +192,23 @@ func (s *Service) serve(w http.ResponseWriter, r *http.Request, query url.Values
 	header.Set("Content-Type", a.Type)
 	header.Set("X-Content-Type-Options", "nosniff")
 	header.Set("Cache-Control", cacheControl(q, a))
-	header.Set("Etag", a.Tag)
+	tag := a.Tag
+	if a.Packed != nil {
+		// The same tag for both forms of the page makes it a weak one.
+		tag = "W/" + tag
+	}
+	header.Set("Etag", tag)
 	if a.good() && matches(r.Header.Get("If-None-Match"), a.Tag) {
+		if a.Packed != nil {
+			header.Set("Vary", "Accept-Encoding")
+		}
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
-	header.Set("Content-Length", strconv.Itoa(len(a.Body)))
+	body := packed.Choose(header, r, a.Body, a.Packed)
+	header.Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(a.Status)
-	_, _ = w.Write(a.Body)
+	_, _ = w.Write(body)
 }
 
 // cacheControl is for browsers and a CDN. A browser asks each time whether its page is still right, which a CDN can
@@ -345,7 +355,13 @@ func (s *Service) podzoneSays(ctx context.Context, q question) (answer, error) {
 
 func newAnswer(status int, contentType string, body []byte, at time.Time) answer {
 	sum := sha256.Sum256(body)
-	return answer{Status: status, Type: contentType, Body: body, Tag: `"` + hex.EncodeToString(sum[:12]) + `"`, At: at}
+	out := answer{
+		Status: status, Type: contentType, Body: body, Tag: `"` + hex.EncodeToString(sum[:12]) + `"`, At: at,
+	}
+	if strings.HasPrefix(contentType, jsonType) {
+		out.Packed = packed.JSON(body)
+	}
+	return out
 }
 
 func hostOf(r *http.Request) string {

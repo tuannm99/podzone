@@ -47,3 +47,10 @@ func StoreRecord(entity metadata.EntityDefinition) metadata.EntityDefinition {
 func SameStoreRef(name, label, entity, displayField string) metadata.EntityField {
 	return metadata.RefField(name, label, entity, displayField).SameScope(ScopeStore)
 }
+
+// newestFirst is for lists that grow with every order and start with the newest. Without it each page reads and sorts
+// all records. It has no store: a list may be over all of them, and Postgres takes the index of storeId for a store
+// with few records.
+func newestFirst() []metadata.EntityIndex {
+	return []metadata.EntityIndex{{Fields: []string{"-createdAt"}}}
+}

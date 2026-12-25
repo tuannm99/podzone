@@ -10,6 +10,9 @@ data:
   JWKS_KEYS_DIR: /keys
   # The accounts of a workspace are in its own database.
   IDENTITY_IN_TENANT_DATABASE: 'true'
+  # Holds roles and policies in memory. The check of the session, which each request does, reads whether they changed.
+  POLICY_CACHE_SNAPSHOTS: 'true'
+  PERMISSION_CHANGES_AT_ONCE: 'true'
   PRODUCT_NAME: podzone
   PRODUCT_MIGRATIONS_DIR: /product-migrations
   # Per address: 20 requests a second, and 600 at once. A page needs about 10, and an office shares an address.

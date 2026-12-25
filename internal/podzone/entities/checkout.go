@@ -40,6 +40,7 @@ func CheckoutEntity() metadata.EntityDefinition {
 		Name:      Checkouts,
 		Label:     "Checkout",
 		TableName: reconciler.QualifiedTableNameIn(Checkouts, Schema),
+		Indexes:   newestFirst(),
 		Fields: []metadata.EntityField{
 			metadata.EnumField(Status, "Status",
 				CheckoutOpen, CheckoutPaid, CheckoutPlaced, CheckoutStuck, CheckoutEnded).Require().Index(),

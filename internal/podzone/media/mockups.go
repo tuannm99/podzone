@@ -24,14 +24,47 @@ type Mockup struct {
 	SmallURL string `json:"smallUrl"`
 }
 
-// Mockups finds the photos of products, by product. Those that show the first side come first. A product
-// without an approved design has none.
-func (s *Service) Mockups(
-	ctx context.Context, backend action.Backend, rc *permission.RequestContext, products []uuid.UUID,
-) (map[uuid.UUID][]Mockup, error) {
-	return s.mockups(ctx, backend, rc, products, func(key string) (string, error) { return publicPhoto(key), nil })
+// Approved is an approved design of a product with its mockups, the newest first.
+type Approved struct {
+	TemplateID uuid.UUID `json:"templateId"`
+	Photos     []struct {
+		View  string `json:"view"`
+		Color string `json:"color"`
+		Hash  string `json:"hash"`
+	} `json:"photos"`
 }
 
+// Public is the photos of a product for people without an account. Those that show the first side come first.
+func (s *Service) Public(ctx context.Context, store uuid.UUID, designs []Approved) ([]Mockup, error) {
+	out := []Mockup{}
+	for _, approved := range designs {
+		for _, one := range approved.Photos {
+			image := imageData{StoreID: store, Kind: design.KindMockup, Hash: one.Hash}
+			out = append(out, Mockup{
+				Color: one.Color, View: one.View, URL: publicPhoto(image.key()), SmallURL: publicPhoto(image.smallKey()),
+			})
+		}
+		if err := s.firstSideFirst(ctx, approved.TemplateID, out); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func (s *Service) firstSideFirst(ctx context.Context, templateID uuid.UUID, photos []Mockup) error {
+	if len(photos) < 2 {
+		return nil
+	}
+	template, err := s.Templates.Get(ctx, templateID)
+	if err != nil {
+		return err
+	}
+	slices.SortStableFunc(photos, func(a, b Mockup) int { return place(template, a.View) - place(template, b.View) })
+	return nil
+}
+
+// mockups finds the photos of products, by product, in the order of Public. A product without an approved design has
+// none.
 func (s *Service) mockups(
 	ctx context.Context, backend action.Backend, rc *permission.RequestContext, products []uuid.UUID,
 	link func(key string) (string, error),
@@ -70,13 +103,9 @@ func (s *Service) mockups(
 		})
 	}
 	for _, revision := range revisions {
-		template, err := s.Templates.Get(ctx, revision.TemplateID)
-		if err != nil {
+		if err := s.firstSideFirst(ctx, revision.TemplateID, out[revision.ProductID]); err != nil {
 			return nil, err
 		}
-		slices.SortStableFunc(out[revision.ProductID], func(a, b Mockup) int {
-			return place(template, a.View) - place(template, b.View)
-		})
 	}
 	return out, nil
 }

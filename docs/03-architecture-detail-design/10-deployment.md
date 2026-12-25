@@ -26,6 +26,13 @@ $C run --rm --build move <id of the workspace> b          # or: default, to take
 programs are divided, and the README of `tenant-manager` what to do when a move breaks
 off.
 
+### Rules of access in memory
+
+podzone keeps roles and policies in memory (`POLICY_CACHE_SNAPSHOTS`). Each change of them raises `meta_permission_version` in the
+database of the workspace, also a change with plain SQL. The check of the session reads this number with each request
+(`PERMISSION_CHANGES_AT_ONCE`), so a changed right applies in all pods with the next request. Only requests with an API key can
+have the old one, for up to 45 seconds.
+
 ### Load
 
 `make load` puts load on the running dev and prints how it did. `cmd/podzone-load` signs up 16 workspaces the first time and
