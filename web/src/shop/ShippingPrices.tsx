@@ -59,7 +59,6 @@ function Prices({ store }: { store: ApiRecord<Store> }) {
     setPrices((before) => before?.map((one, at) => (at === index ? { ...one, ...part } : one)));
   return (
     <SectionCard
-      className="mb-4"
       title={text("shippingPrices")}
       description={text("shippingPricesHint")}
       actions={

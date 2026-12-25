@@ -67,8 +67,9 @@ export function ReportsPage() {
   const currencies = currenciesOf(rows);
   const currency = chosen && currencies.includes(chosen) ? chosen : currencies[0];
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <PageHeader
+        className="mb-0"
         title={text("reports")}
         description={text("reportsHint")}
         actions={
@@ -182,7 +183,7 @@ function Income({
             {months.toReversed().map((one) => (
               <TableRow key={one.month}>
                 <TableCell>{nameOf(one.month)}</TableCell>
-                <TableCell className="text-right">{one.orders}</TableCell>
+                <TableCell className="text-right">{one.orders.toLocaleString(locale)}</TableCell>
                 <TableCell className="text-right">{money(one.income)}</TableCell>
                 <TableCell className="text-right">{money(one.margin)}</TableCell>
                 <TableCell className="text-right">{share(one)}</TableCell>
@@ -236,7 +237,7 @@ function PartnersDid({ since, store, locale }: { since: string; store?: string; 
                   {byId.get(one.id)?.name ?? "…"}
                 </nav.Link>
               </TableCell>
-              <TableCell className="text-right">{one.work}</TableCell>
+              <TableCell className="text-right">{one.work.toLocaleString(locale)}</TableCell>
               <TableCell className="text-right">{days(one.daysToShip)}</TableCell>
               <TableCell className="text-right">
                 {days(byId.get(one.id)?.slaDays ?? undefined)}

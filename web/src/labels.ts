@@ -122,6 +122,7 @@ const buyer = { customerName: "Người mua", country: "Quốc gia" };
 const vi: Record<string, EntityLabelOverrides> = {
   "pod.stores": {
     entity: "Store",
+    list: "Store",
     fields: {
       name: "Tên",
       description: "Mô tả",
@@ -133,6 +134,7 @@ const vi: Record<string, EntityLabelOverrides> = {
   },
   "pod.partners": {
     entity: "Đối tác",
+    list: "Đối tác",
     fields: {
       partnerCode: "Mã",
       name: "Tên",
@@ -152,6 +154,7 @@ const vi: Record<string, EntityLabelOverrides> = {
   },
   "pod.products": {
     entity: "Sản phẩm",
+    list: "Sản phẩm",
     fields: product,
     transitions: {
       activate: "Mở bán",
@@ -164,6 +167,7 @@ const vi: Record<string, EntityLabelOverrides> = {
   },
   "pod.variants": {
     entity: "Biến thể",
+    list: "Biến thể",
     fields: {
       storeId: "Store",
       productId: "Sản phẩm",
@@ -178,6 +182,7 @@ const vi: Record<string, EntityLabelOverrides> = {
   },
   "pod.orders": {
     entity: "Đơn hàng",
+    list: "Đơn hàng",
     fields: {
       ...buyer,
       storeId: "Store",
@@ -200,6 +205,7 @@ const vi: Record<string, EntityLabelOverrides> = {
   },
   "pod.checkouts": {
     entity: "Lượt đặt ở shop",
+    list: "Lượt đặt ở shop",
     fields: {
       storeId: "Store",
       title: "Sản phẩm",
@@ -248,6 +254,7 @@ const vi: Record<string, EntityLabelOverrides> = {
   },
   "pod.fulfillments": {
     entity: "Phần việc",
+    list: "Phần việc",
     fields: {
       ...buyer,
       storeId: "Store",

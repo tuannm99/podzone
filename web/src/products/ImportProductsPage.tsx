@@ -1,4 +1,5 @@
 import {
+  BackLink,
   ApiErrorMessage,
   createRecord,
   listRecords,
@@ -28,7 +29,6 @@ import { useMemo, useState } from "react";
 import { download, toCsv } from "../csv";
 import { CsvUpload } from "../CsvUpload";
 import { all, chunks, oneOf, quoted } from "../jql";
-import { BackLink } from "../orders/parts";
 import { reasonOf } from "../reason";
 import { useStores } from "../stores";
 import type { Text } from "../texts";
@@ -171,9 +171,9 @@ export function ImportProductsPage() {
 
   const reset = () => setEnded(new Map());
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-4 py-4">
-      <BackLink to={nav.toRecordList(PRODUCTS)}>{text("products")}</BackLink>
+    <div className="flex flex-col gap-4">
       <PageHeader
+        back={<BackLink to={nav.toRecordList(PRODUCTS)}>{text("products")}</BackLink>}
         className="mb-0"
         title={text("importProducts")}
         description={text("importProductsHint")}

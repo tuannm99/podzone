@@ -1,4 +1,5 @@
 import {
+  BackLink,
   ApiErrorMessage,
   formatDateTime,
   useCanAccessEntity,
@@ -26,7 +27,6 @@ import { everyRecord } from "../everyRecord";
 import { all, chunks, oneOf, quoted } from "../jql";
 import { Loading } from "../Loading";
 import { useMany } from "../many";
-import { BackLink } from "../orders/parts";
 import { StoreChoice, useStores } from "../stores";
 import { useText } from "../useText";
 import { shippedFile, type Shipped, type ShippedLine } from "./shipped";
@@ -66,9 +66,9 @@ export function ShippedPage() {
     });
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-4 py-4">
-      <BackLink to={nav.toRecordList(WORK)}>{text("allWork")}</BackLink>
+    <div className="flex flex-col gap-4">
       <PageHeader
+        back={<BackLink to={nav.toRecordList(WORK)}>{text("allWork")}</BackLink>}
         className="mb-0"
         title={text("trackingFile")}
         description={text("trackingFileHint")}

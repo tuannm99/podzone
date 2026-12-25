@@ -3,7 +3,6 @@ import {
   useEntity,
   useEntityLabels,
   useLocale,
-  useNavigationAdapter,
   useRecords,
   type ApiRecord,
 } from "@metap/platform-ui";
@@ -182,15 +181,6 @@ function LineDesign({ line }: { line: Line }) {
         </DialogContent>
       </Dialog>
     </>
-  );
-}
-
-export function BackLink({ to, children }: { to: string; children: ReactNode }) {
-  const { Link } = useNavigationAdapter();
-  return (
-    <Link to={to} className="text-sm text-muted-foreground hover:text-foreground">
-      ← {children}
-    </Link>
   );
 }
 

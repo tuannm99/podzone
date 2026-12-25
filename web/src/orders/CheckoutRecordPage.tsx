@@ -1,4 +1,5 @@
 import {
+  BackLink,
   ApiErrorMessage,
   formatDateTime,
   invokeAction,
@@ -12,7 +13,7 @@ import { useState } from "react";
 import { Loading } from "../Loading";
 import { reasonOf } from "../reason";
 import { useText } from "../useText";
-import { BackLink, Facts, Value } from "./parts";
+import { Facts, Value } from "./parts";
 
 export const CHECKOUTS = "pod.checkouts";
 
@@ -42,15 +43,15 @@ export function CheckoutRecordPage({ id }: { id: string }) {
 
   const { status, orderId, problem } = checkout.data;
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-4 py-4">
-      <BackLink to={nav.toRecordList(CHECKOUTS)}>{text("checkouts")}</BackLink>
+    <div className="flex flex-col gap-4">
       <PageHeader
+        back={<BackLink to={nav.toRecordList(CHECKOUTS)}>{text("checkouts")}</BackLink>}
         className="mb-0"
         title={String(checkout.data.title)}
         description={formatDateTime(checkout.createdAt, locale)}
+        status={<Value entity={CHECKOUTS} record={checkout} field="status" />}
         actions={
           <>
-            <Value entity={CHECKOUTS} record={checkout} field="status" />
             {orderId ? (
               <nav.Link
                 to={nav.toRecordDetail("pod.orders", String(orderId))}
