@@ -6,6 +6,7 @@
   "packageManager": "pnpm@10.28.0",
   "scripts": {
     "dev": "vite",
+    "dev:alone": "vite --mode alone",
     "build": "tsc -b && vite build",
     "kernels": "cd kernels && cargo build --release --locked && cp target/wasm32-unknown-unknown/release/kernels.wasm ../src/core/",
     "test": "vitest run",
