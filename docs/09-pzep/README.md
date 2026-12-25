@@ -86,6 +86,7 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0065](./PZEP-0065-smooth-operations.md) | Every operation of the editor is smooth | Implemented | 2026-12-25 |
 | [PZEP-0066](./PZEP-0066-ten-phases.md) | Ten phases from what the load showed | Approved | 2026-12-25 |
 | [PZEP-0067](./PZEP-0067-see-what-is-wrong.md) | See what is wrong | Implemented | 2026-12-25 |
+| [PZEP-0068](./PZEP-0068-data-for-years.md) | Data for years | Implemented | 2026-12-25 |
 
 ## Links Back To Delivery
 

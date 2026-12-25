@@ -17,6 +17,8 @@
 //	                             everything else works
 //	TENANT_DROP_AFTER_SECONDS    how long after its deletion the files of a workspace go, as in tenant-manager. 0, the
 //	                             default, keeps them. A process with JOBS_SLOTS=0 never removes any
+//	AUDIT_KEEP_MONTHS            how many full months of history stay in the databases. Older ones go to the storage.
+//	                             0, the default, keeps all. tenant-manager has the same setting
 //	COUNT_VIEWS                  false: this process does not count the views. One with JOBS_SLOTS=0 never does
 //	KAFKA_REPLICAS               copies of a new topic, 1 if it is not set
 //	CHECKOUT_TOKEN               lets the program checkout in, on CHECKOUT_PORT (4003). Without it no shop sells
@@ -24,6 +26,10 @@
 // Commands, besides `podzone migrate`:
 //
 //	podzone publish-templates   gives the blank products of older versions to the program catalog
+//	podzone history restore <workspace> 2026-01
+//	                            brings a month of the history back from the storage for 30 days
+//	podzone history check <workspace>
+//	                            reads all of it in the storage, and whether somebody changed it
 package main
 
 import (
@@ -63,6 +69,7 @@ import (
 	_ "github.com/tuannm99/podzone/internal/podzone/entities"
 	"github.com/tuannm99/podzone/internal/podzone/events"
 	"github.com/tuannm99/podzone/internal/podzone/guard"
+	"github.com/tuannm99/podzone/internal/podzone/history"
 	"github.com/tuannm99/podzone/internal/podzone/media"
 	"github.com/tuannm99/podzone/internal/podzone/media/templates"
 	"github.com/tuannm99/podzone/internal/podzone/migrations"
@@ -81,12 +88,20 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "history" {
+		if err := oldHistory(context.Background(), os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "podzone history:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	// The reader of views says goodbye to Kafka. If not, the next one would wait until Kafka gives up on this one.
 	told, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	var wait []<-chan struct{}
 	designs := &media.Service{}
 	checkouts := &ordering.Checkouts{}
+	old := &history.Service{Months: env.Int("AUDIT_KEEP_MONTHS", 0)}
 	token := os.Getenv("CHECKOUT_TOKEN")
 	options := app.Options{
 		Name:          "podzone",
@@ -109,9 +124,10 @@ func main() {
 		Jobs: func(*web.State) (map[string]queue.Handler, error) {
 			jobs := designs.Jobs()
 			maps.Copy(jobs, checkouts.Jobs())
+			maps.Copy(jobs, old.Jobs())
 			return jobs, nil
 		},
-		Schedules: ordering.Schedules(),
+		Schedules: append(ordering.Schedules(), history.Schedules()...),
 		// Somebody has paid for some of them.
 		KeepJobsOfClosedTenants: true,
 		Routes: func(r *web.Router, state *web.State) {
@@ -138,6 +154,7 @@ func main() {
 			designs.Files, designs.Templates = store, &blanks.Reader{Files: store}
 			designs.Locker, designs.Records = state.Router, state.Crud.Trusted()
 			designs.Limits = state.Router
+			old.Databases, old.Files = state.Router, store
 			checkouts.Records, checkouts.Sink = state.Crud.Trusted(), action.NewSink(state.Router)
 			if token == "" {
 				return nil

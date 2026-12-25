@@ -396,6 +396,20 @@ dropdb --force <database> && pg_restore --create --exit-on-error -d postgres /ba
 `podzone` and `tenant_manager` are the databases of the services, and each `tenant_...` is a workspace. On an empty server
 run `globals.sql` first.
 
+### Old history
+
+The history of records stays in the database of its workspace for 12 full months (`AUDIT_KEEP_MONTHS`, 0 keeps all). Older months are
+in the storage, under `audit/` of the workspace. The page of a record says when some of its history may be there.
+
+```bash
+H="kubectl exec -n $NAMESPACE deploy/podzone-worker -- podzone history"
+$H restore <workspace> 2025-01   # the month is back for 30 days, for everybody who may see the record
+$H check <workspace>             # reads all files, and says whether somebody changed one
+```
+
+If the history of a workspace is broken, its months stay in the database, and the job `history.archive` fails with the reason. Do not
+delete files under `audit/`: nothing else has these months, except the copies of the databases of that time.
+
 ### Limits of a workspace
 
 ```bash
