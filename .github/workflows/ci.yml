@@ -22,7 +22,7 @@ jobs:
       be:  ${{ steps.f.outputs.be }}
       web: ${{ steps.f.outputs.web }}
       kernels: ${{ steps.f.outputs.kernels }}
-      gateway: ${{ steps.f.outputs.gateway }}
+      switchyard: ${{ steps.f.outputs.switchyard }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -45,8 +45,8 @@ jobs:
               - 'editor/kernels/**'
               - 'editor/src/core/kernels.wasm'
               - '.github/workflows/ci.yml'
-            gateway:
-              - 'nextgen-gateway/**'
+            switchyard:
+              - 'switchyard/**'
               - '.github/workflows/ci.yml'
 
   # Tests do not run here: they run locally before every push (`make test`, and
@@ -122,14 +122,14 @@ jobs:
       - run: cargo fmt --check && cargo clippy --release --locked -- -D warnings
       - run: cargo build --release --locked && cmp target/wasm32-unknown-unknown/release/kernels.wasm ../src/core/kernels.wasm
 
-  gateway:
-    name: Gateway — lint
+  switchyard:
+    name: Switchyard — lint
     needs: changes
-    if: needs.changes.outputs.gateway == 'true'
+    if: needs.changes.outputs.switchyard == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: nextgen-gateway
+        working-directory: switchyard
     steps:
       - uses: actions/checkout@v7
       - run: cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings

@@ -2,9 +2,9 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: cellproxy-checkout
+  name: switchyard-checkout
 spec:
-  podSelector: { matchLabels: { app: cellproxy } }
+  podSelector: { matchLabels: { app: switchyard } }
   policyTypes: [Ingress]
   ingress:
     - ports: [{ port: 4004 }]
@@ -21,7 +21,7 @@ spec:
   egress:
     - ports: [{ port: 4004 }]
       to:
-        - podSelector: { matchLabels: { app: cellproxy } }
+        - podSelector: { matchLabels: { app: switchyard } }
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -33,7 +33,7 @@ spec:
   ingress:
     - ports: [{ port: 4004 }]
       from:
-        - podSelector: { matchLabels: { app: cellproxy } }
+        - podSelector: { matchLabels: { app: switchyard } }
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
 ---
 apiVersion: networking.k8s.io/v1

@@ -1,13 +1,15 @@
-# nextgen-gateway
+# switchyard
 
 Stands between the edge and the [cells](../docs/09-pzep/PZEP-0063-pods-of-a-cell.md), and sends each request to the cell of its
-workspace. An environment where all cells share their programs does not need it. In deployments it is called `cellproxy`, after its
-place.
+workspace. An environment where all cells share their programs does not need it.
+
+In a switchyard each wagon goes onto the track of its train. Until 2026-12-25 this program was called `nextgen-gateway`, and
+`cellproxy` in deployments.
 
 ```
-caller -> edge (Caddy) -> nextgen-gateway -> podzone, storefront or checkout of a cell
-                                |
-                                `-> tm.tm_tenants: the cell of each workspace
+caller -> edge (Caddy) -> switchyard -> podzone, storefront or checkout of a cell
+                              |
+                              `-> tm.tm_tenants: the cell of each workspace
 ```
 
 It checks no permission. A wrong answer sends a request to a cell that refuses it. Limits for each caller are the task of the edge.
@@ -17,8 +19,8 @@ It checks no permission. A wrong answer sends a request to a cell that refuses i
 1. **Whose request is it?** The session (cookie `metap_session` or a bearer token) says it, then `X-Tenant-ID`, then the address.
 2. **In which cell?** The list of `tenant-manager` says it. The answer counts for 30 seconds. After that it is still used for up to an
    hour while a new one comes, so a list that hangs or is away stops nobody who was here before.
-3. **The cell says no?** With 421 and `X-Tenant-Elsewhere` it names a workspace that it does not serve. The gateway asks the list again and
-   sends the request once more, if the body has at most 1 MB.
+3. **The cell says no?** With 421 and `X-Tenant-Elsewhere` it names a workspace that it does not serve. `switchyard` asks the list
+   again and sends the request once more, if the body has at most 1 MB.
 4. **A cell hangs?** Each service of each cell has 1,000 places. More requests get a 503 at once, so one cell takes no place of another.
 
 A request without a workspace goes to the cell `default`. WebSockets go through.

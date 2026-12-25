@@ -53,14 +53,14 @@ flowchart LR
     B["Browser"] --> G["Gateway: TLS, limits, size of a body"]
     G -->|"HTTPRoute: *.domain"| E["podzone-edge: pages, paths"]
     G -->|"HTTPRoute: s3.domain"| S[("storage")]
-    E --> C["cellproxy: cell of the workspace"] --> P["services"]
+    E --> C["switchyard: cell of the workspace"] --> P["services"]
 ```
 
 | Choice (agent) | Why |
 |---|---|
 | Envoy Gateway | It has what we use of nginx today: a limit for each address (`BackendTrafficPolicy`), and OpenTelemetry for the first span of a request. It is the same on our own nodes and in a cloud. Gateway API itself has no limit of requests, so each implementation has its own for that |
 | Not Cilium or Traefik as gateway | Good ones, but the first ties it to the network plugin, and with both the limits would be set in another way |
-| `podzone-edge` and `cellproxy` stay | Which cell has a workspace is in our database. No route of Kubernetes knows it. Pages and the paths of services stay testable in Docker |
+| `podzone-edge` and `switchyard` stay | Which cell has a workspace is in our database. No route of Kubernetes knows it. Pages and the paths of services stay testable in Docker |
 | The size of a body moves from annotations into `podzone-edge` | Gateway API has no field for it. The gateway could only do it by keeping whole bodies in memory, which is wrong for files of 200 MB |
 | `Gateway` belongs to the platform, `HTTPRoute` to podzone | Who runs the cluster owns addresses and certificates. metap products next to podzone add only a route |
 

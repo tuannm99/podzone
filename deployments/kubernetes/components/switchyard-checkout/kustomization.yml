@@ -1,16 +1,16 @@
-# After ../cellproxy: it also sends orders to the cell of their shop. Each cell needs ../cell-checkout.
+# After ../switchyard: it also sends orders to the cell of their shop. Each cell needs ../cell-checkout.
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 resources:
   - network.yml
 patches:
-  - target: { kind: Deployment, name: cellproxy }
+  - target: { kind: Deployment, name: switchyard }
     patch: |
       - { op: add, path: /spec/template/spec/containers/0/ports/-, value: { containerPort: 4004, name: checkout } }
       - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: CHECKOUT_URL, value: 'http://checkout:4004' } }
-  - target: { kind: Service, name: cellproxy }
+  - target: { kind: Service, name: switchyard }
     patch: |
       - { op: add, path: /spec/ports/-, value: { port: 4004, name: checkout, targetPort: checkout } }
   - target: { kind: Deployment, name: podzone-edge }
     patch: |
-      - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: CHECKOUT, value: 'cellproxy:4004' } }
+      - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: CHECKOUT, value: 'switchyard:4004' } }

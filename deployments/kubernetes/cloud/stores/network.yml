@@ -13,4 +13,4 @@ spec:
         - podSelector: { matchLabels: { app: podzone-worker } }
         - podSelector: { matchLabels: { app: podzone-orders } }
         # The list of workspaces.
-        - podSelector: { matchLabels: { app: cellproxy } }
+        - podSelector: { matchLabels: { app: switchyard } }

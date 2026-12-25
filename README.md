@@ -62,7 +62,7 @@ says. There is no demo account: sign up at <http://localhost:5180/signup>.
 | `editor/` | the design editor (React), built on its own |
 | `deployments/` | Docker Compose, Kubernetes, the proxy with the web pages (`edge/`), photos of the blank products |
 | `scripts/` | the check of the development stack, and the 3D scenes of the blank products |
-| [`nextgen-gateway/`](nextgen-gateway/README.md) | Rust. Sends each request to the [cell](docs/09-pzep/PZEP-0063-pods-of-a-cell.md) of its workspace, when each cell has its own programs. Deployments call it `cellproxy` |
+| [`switchyard/`](switchyard/README.md) | Rust. Sends each request to the [cell](docs/09-pzep/PZEP-0063-pods-of-a-cell.md) of its workspace, when each cell has its own programs. |
 
 ## Development
 
