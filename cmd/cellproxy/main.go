@@ -6,7 +6,7 @@
 //	4001  podzone, at PODZONE_URL
 //	4002  storefront, at STOREFRONT_URL
 //	4004  checkout, at CHECKOUT_URL. Without that address nobody can order
-//	4005  /health and /ready
+//	4005  /health, /ready and /metrics
 //
 // Environment:
 //
@@ -23,6 +23,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -30,6 +31,7 @@ import (
 	"github.com/metap-org/metap/pkg/kit/env"
 	"github.com/metap-org/metap/pkg/kit/httpx"
 	"github.com/metap-org/metap/pkg/kit/shutdown"
+	"github.com/metap-org/metap/pkg/web/middleware"
 	"github.com/metap-org/tenant-manager/cellproxy"
 	"github.com/metap-org/tenant-manager/dsn"
 	"github.com/metap-org/tenant-manager/lifecycle"
@@ -61,7 +63,8 @@ func run() error {
 
 	finder := cellproxy.NewFinder(registry.New(pool), &lifecycle.Service{Pool: pool})
 	var stopping atomic.Bool
-	servers := map[string]http.Handler{"4005": state(&stopping)}
+	measured := middleware.NewMetricsRegistry()
+	servers := map[string]http.Handler{"4005": state(&stopping, measured)}
 	for port, setting := range map[string]string{"4001": "PODZONE_URL", "4002": "STOREFRONT_URL", "4004": "CHECKOUT_URL"} {
 		if setting == "CHECKOUT_URL" && os.Getenv(setting) == "" {
 			continue
@@ -75,6 +78,7 @@ func run() error {
 		if servers[port], err = cellproxy.New(finder, cells, dsn.DefaultCell); err != nil {
 			return fmt.Errorf("%s: %w", setting, err)
 		}
+		servers[port] = around(servers[port], strings.ToLower(strings.TrimSuffix(setting, "_URL")), measured)
 	}
 
 	told, stop := shutdown.Context(context.Background())
@@ -96,8 +100,17 @@ func run() error {
 	return all.Wait()
 }
 
-func state(stopping *atomic.Bool) http.Handler {
+// around measures the requests to a service, with its name as the route.
+func around(service http.Handler, name string, measured *middleware.MetricsRegistry) http.Handler {
+	return measured.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Pattern = name
+		service.ServeHTTP(w, r)
+	}))
+}
+
+func state(stopping *atomic.Bool, measured *middleware.MetricsRegistry) http.Handler {
 	mux := http.NewServeMux()
+	mux.Handle("GET /metrics", measured.Handler())
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprintln(w, "ok") })
 	mux.HandleFunc("GET /ready", func(w http.ResponseWriter, _ *http.Request) {
 		if stopping.Load() {

@@ -22,6 +22,7 @@ import (
 	"github.com/metap-org/metap/pkg/kit/httpx"
 	"github.com/metap-org/metap/pkg/kit/shutdown"
 
+	"github.com/tuannm99/podzone/internal/measures"
 	"github.com/tuannm99/podzone/internal/storefront"
 )
 
@@ -71,6 +72,9 @@ func run() error {
 	defer stop()
 	serving, end := context.WithCancel(context.Background())
 	defer end()
+	if shared != nil {
+		measures.Watch(serving, service.Metrics, map[string]func(context.Context) error{"valkey": shared.Ping})
+	}
 	go func() {
 		<-told.Done()
 		service.Stopping.Store(true)

@@ -3,6 +3,8 @@ package checkout
 import (
 	"context"
 
+	"github.com/metap-org/metap/pkg/kit/httpx"
+	"github.com/metap-org/metap/pkg/kit/standard"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
@@ -33,8 +35,10 @@ func Dial(address, token string) (*grpc.ClientConn, error) {
 			ctx context.Context, method string, in, out any, conn *grpc.ClientConn, next grpc.UnaryInvoker,
 			options ...grpc.CallOption,
 		) error {
+			ids, _ := httpx.CurrentRequestIDs(ctx)
 			return next(
-				metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+token),
+				metadata.AppendToOutgoingContext(
+					ctx, "authorization", "Bearer "+token, standard.HeaderRequestID, ids.RequestID),
 				method,
 				in,
 				out,

@@ -20,8 +20,12 @@ data:
   RATE_LIMIT_BURST: '600'
   # Per workspace and process: 50 signed-in requests a second. `tenant-manager limit-tenant` gives one more or less.
   TENANT_REQUESTS_PER_SECOND: '50'
-  # Reads the job queue and the outboxes for /metrics, every 15 seconds.
+  # More get a 503 at once. Else they pile up while a database hangs, until there is no memory.
+  REQUESTS_AT_ONCE: '500'
+  # Reads the job queue and the outboxes for /metrics, and asks the database, the storage and Kafka, every 15 seconds.
   METRICS_DATABASE_SECONDS: '15'
+  # Writes each statement to the log that took this long, with the id of its request (X-Request-ID) or job.
+  LOG_SLOW_QUERIES_MS: '500'
   # Workspaces that were used go on for 15 minutes when the list of workspaces is away.
   TENANT_REGISTRY_STALE_SECONDS: '900'
   # Looks for audit entries and jobs right after its own writes, and else once a minute.

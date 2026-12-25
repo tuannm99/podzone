@@ -19,9 +19,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/metap-org/metap/pkg/storage"
+	"github.com/metap-org/metap/pkg/web/middleware"
 	"golang.org/x/sync/singleflight"
 
 	"github.com/tuannm99/podzone/internal/catalog/blanks"
+	"github.com/tuannm99/podzone/internal/measures"
 	"github.com/tuannm99/podzone/internal/packed"
 	"github.com/tuannm99/podzone/internal/podzone/domain/design"
 )
@@ -54,8 +56,9 @@ type Files interface {
 
 // Service answers browsers.
 type Service struct {
-	files  Files
-	blanks blanks.Reader
+	files   Files
+	blanks  blanks.Reader
+	Metrics *middleware.MetricsRegistry
 	// Stopping is set when no new requests should come.
 	Stopping atomic.Bool
 
@@ -80,10 +83,14 @@ type kept struct {
 
 // New makes the service.
 func New(files Files) *Service {
-	return &Service{
-		files: files, blanks: blanks.Reader{Files: files},
+	s := &Service{
+		Metrics: middleware.NewMetricsRegistry(),
+		files:   files, blanks: blanks.Reader{Files: files},
 		kept: map[string]kept{}, searching: make(chan struct{}, mostSearches),
 	}
+	measures.Counts(s.Metrics, "catalog_answers_total", "Answers. Late ones are old, as the storage was away.",
+		"outcome", map[string]*atomic.Int64{"good": &s.answered, "late": &s.late, "failed": &s.failed})
+	return s
 }
 
 // Handler has the public routes, and those for the cluster.
@@ -108,8 +115,7 @@ func (s *Service) Handler() http.Handler {
 		}
 		fmt.Fprintln(w, "ok")
 	})
-	mux.HandleFunc("GET /metrics", s.serveMetrics)
-	return mux
+	return measures.Around(mux, s.Metrics)
 }
 
 type summary struct {
@@ -285,13 +291,4 @@ func refuse(w http.ResponseWriter, r *http.Request, status int, code, message st
 		panic(err) // Texts always work.
 	}
 	send(w, r, status, page{plain: body})
-}
-
-func (s *Service) serveMetrics(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
-	fmt.Fprintln(w, "# HELP catalog_answers_total Answers. Late ones are old, as the storage was away.")
-	fmt.Fprintln(w, "# TYPE catalog_answers_total counter")
-	fmt.Fprintf(w, "catalog_answers_total{outcome=\"good\"} %d\n", s.answered.Load())
-	fmt.Fprintf(w, "catalog_answers_total{outcome=\"late\"} %d\n", s.late.Load())
-	fmt.Fprintf(w, "catalog_answers_total{outcome=\"failed\"} %d\n", s.failed.Load())
 }

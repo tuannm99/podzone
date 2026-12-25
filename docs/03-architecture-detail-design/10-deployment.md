@@ -70,26 +70,52 @@ After that it says how long the history of records needed to be complete, and wh
 works. All of it runs on one computer, also the callers. So compare runs with each
 other, on the same computer, with nothing else running. The difference between two runs of the same code was up to 10 %.
 
-## Metrics
+## Watching it
 
-Each copy of podzone and of its worker answers `GET /metrics` on port 4001 for Prometheus. The edge does not pass this on.
-Nothing collects them yet. No metric names a workspace.
+Each of our programs answers `GET /metrics` for Prometheus. The edge does not pass this on. No measure names a workspace.
 
-| Metric | Look at it when |
+`make watch` starts Prometheus and Grafana beside the running dev: http://localhost:3000 has the dashboard, and
+http://localhost:9090/alerts what is wrong. A cluster gets the same from `deployments/kubernetes/monitoring`, once for all
+environments. Its `kustomization.yml` says how. It finds pods of all namespaces.
+
+| Measure | Look at it when |
 |---|---|
 | `http_request_duration_seconds`, `http_requests_total` | first |
+| `metap_dependency_up` | errors appear. 0 is what the program needs and does not reach: `database`, `workspaces` (their databases through PgBouncer), `storage`, `kafka` or `valkey` |
 | `metap_db_acquire_wait_seconds_total`, `metap_db_acquire_waits_total` | requests are slow. It grows when a pool in podzone is too small. A wait in PgBouncer is not in it: see `cl_waiting` [below](#connections-to-postgres) |
 | `metap_db_pools_open{pool="tenant"}` | you want to know how many workspaces are in use |
-| `metap_jobs_oldest_wait_seconds`, `metap_jobs_open` | images come late. More than a minute needs more workers |
-| `metap_jobs_total{outcome="failed"}` | images are missing |
+| `metap_jobs_oldest_wait_seconds`, `metap_jobs_open` | orders or images come late. More than a minute needs more workers |
+| `metap_jobs_total{outcome="failed"}` | orders or images are missing |
 | `metap_outbox_oldest_seconds` | the history of records is behind, or no job starts. Normal is a few seconds |
-
-The storefront has `storefront_answers_total` and `storefront_views_total` on port 4002, the checkout has `checkout_requests_total` on 4004, and the catalog
-`catalog_answers_total` on 4006.
+| `storefront_answers_total`, `storefront_views_total`, `checkout_requests_total`, `catalog_answers_total` | buyers or guests complain |
 
 Each copy sees the same queue, and may see the same outboxes. So take `max` and not `sum` over the copies for
 `metap_jobs_open`, `metap_jobs_oldest_wait_seconds` and `metap_outbox_*`. podzone reads these every
 `METRICS_DATABASE_SECONDS`, 15, and only looks at outboxes of workspaces in use.
+
+### Alerts
+
+`alerts.yml` has the rules, and `make alerts-check` tests them. **Nobody is told yet**: Prometheus only shows them. Name an
+Alertmanager in `prometheus.yml` for mails or chat.
+
+| Alert | What to do |
+|---|---|
+| `ServiceDown`, `CopyDown` | look why the pods do not run |
+| `DependencyDown` | bring back what `name` says. All goes on by itself after that, see [when a part is away](#when-a-part-is-away) |
+| `RequestsFail`, `RequestsSlow` | look for "internal error" and "slow query" in the log of the service |
+| `OrdersLate` | more copies of `podzone-orders`. If the log says that a database is away, that one first |
+| `OrdersFail` | a buyer has paid and gets no order. The job in `meta_queue_jobs` has the reason in `last_error` |
+| `JobsLate`, `OutboxLate`, `PoolsWait` | more workers, or larger pools |
+| `JobsFail`, `ViewsLost`, `ShopsHearNothing` | the log of the worker, or of the storefront |
+| `NothingMeasured` | Prometheus finds no pods: labels, network or rights |
+
+A service that was taken away on purpose stays in `ServiceDown` for up to 6 hours. Silence it.
+
+### From a complaint to its statement
+
+Each answer has the header `X-Request-ID`. The same id is in the logs of all programs that worked on the request: at
+"internal error", and at "slow query", which is a statement that took longer than `LOG_SLOW_QUERIES_MS`, 500. The log has no values
+of a statement, as they are data of customers. For a job it is the id of its row in `meta_queue_jobs`.
 
 ## Kubernetes staging
 
@@ -340,6 +366,11 @@ make in the cloud:
 again as people do, while it kills one part after the other or lets it hang. It fails when a confirmed payment has no order or two, when
 an order has no history, when a buyer gave up, or when something does not go on by itself. The dev has one copy of each part, so
 buyers see errors there that several copies hide. `make break BREAK="postgres kafka-hangs"` tries only these.
+`make break ALERTS=1`, next to `make watch`, keeps each part away until its [alert](#alerts) fires. That takes 40 minutes.
+
+**A program takes 500 requests at once** (podzone: `REQUESTS_AT_ONCE`; `cellproxy`: 1,000 for each service of each cell, so that one cell takes no place of another), and one more gets a 503 with
+`too_busy`. While a database hangs, each request waits for seconds and takes about 60 KB. Without the limit `checkout` had no memory left after a
+minute, and the edge died with it.
 
 `/ready` asks no database. If it did, one database that is down would take away all pods at once.
 

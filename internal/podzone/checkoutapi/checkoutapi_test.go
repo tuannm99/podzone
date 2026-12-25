@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/metap-org/metap/pkg/action"
 	"github.com/metap-org/metap/pkg/jobs/queue"
+	"github.com/metap-org/metap/pkg/kit/httpx"
 	"github.com/metap-org/metap/pkg/tenancy"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
@@ -32,9 +33,13 @@ type addresses struct {
 	tenancy.NoLifecycle
 	acme uuid.UUID
 	away atomic.Bool
+	// request is the id of the last request.
+	request atomic.Value
 }
 
-func (a *addresses) TenantForHostname(_ context.Context, host string) (uuid.UUID, bool, error) {
+func (a *addresses) TenantForHostname(ctx context.Context, host string) (uuid.UUID, bool, error) {
+	ids, _ := httpx.CurrentRequestIDs(ctx)
+	a.request.Store(ids.RequestID)
 	if a.away.Load() {
 		return uuid.Nil, false, errors.New("away")
 	}
@@ -343,8 +348,10 @@ func TestOnlyCheckoutMayAsk(t *testing.T) {
 	_, err = client.Get(t.Context(), &checkoutpb.GetRequest{Host: "acme.localhost", Key: "x"})
 	require.Equal(t, codes.Unavailable, status.Code(err))
 	known.away.Store(false)
-	_, err = client.Get(t.Context(), &checkoutpb.GetRequest{Host: "acme.localhost", Key: "x"})
+	ids := httpx.WithRequestIDs(t.Context(), httpx.RequestIDs{RequestID: "the-request"})
+	_, err = client.Get(ids, &checkoutpb.GetRequest{Host: "acme.localhost", Key: "x"})
 	refused(t, err, "record_not_found")
+	require.Equal(t, "the-request", known.request.Load(), "the logs of both programs have it")
 
 	// Without its database it says nothing about the reason.
 	s.Pool.Close()

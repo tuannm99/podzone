@@ -108,6 +108,9 @@ func (s *Server) around(
 	if token := sent.Get("authorization"); len(token) != 1 || !httpx.SecretEqual(token[0], "Bearer "+s.token) {
 		return nil, status.Error(codes.Unauthenticated, "the token is wrong")
 	}
+	if id := sent.Get(standard.HeaderRequestID); len(id) == 1 {
+		ctx = httpx.WithRequestIDs(ctx, httpx.RequestIDs{RequestID: id[0]})
+	}
 	out, err = next(ctx, in)
 	return out, asStatus(ctx, info.FullMethod, err)
 }
@@ -125,7 +128,9 @@ func asStatus(ctx context.Context, method string, err error) error {
 		if ctx.Err() != nil {
 			return status.FromContextError(ctx.Err()).Err()
 		}
-		slog.Error("a call of checkout failed", "method", method, standard.LogError, err)
+		ids, _ := httpx.CurrentRequestIDs(ctx)
+		slog.Error("a call of checkout failed", "method", method,
+			standard.LogRequestID, ids.RequestID, standard.LogError, err)
 		return status.Error(codes.Internal, "an internal error occurred")
 	}
 	problem := &checkoutpb.Problem{

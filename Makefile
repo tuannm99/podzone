@@ -1,4 +1,4 @@
-.PHONY: help proto test coverage lint vulncheck fmt sonar dev dev-down dev-check load break edge-image k8s portfw
+.PHONY: help proto test coverage lint vulncheck fmt sonar dev dev-down dev-check load watch alerts-check break edge-image k8s portfw
 .DEFAULT_GOAL := help
 
 GO := go
@@ -68,8 +68,16 @@ load:
 	docker compose -f deployments/docker/metap.yml --profile load up -d --no-deps edge
 	docker compose -f deployments/docker/metap.yml --profile load run --rm --no-deps --build load $(LOAD)
 
+# Prometheus on :9090 and Grafana on :3000, beside a running `make dev`.
+watch:
+	docker compose -f deployments/docker/metap.yml --profile watch up -d --no-deps prometheus grafana
+
+alerts-check:
+	docker run --rm -v $(CURDIR)/deployments/kubernetes/monitoring:/rules:ro --entrypoint promtool \
+	  prom/prometheus:v3.5.0 test rules /rules/alerts_test.yml
+
 break:
-	python3 scripts/dev/break_metap.py $(BREAK)
+	python3 scripts/dev/break_metap.py $(if $(ALERTS),--alerts) $(BREAK)
 
 sonar:
 	$(GO) test ./cmd/... ./internal/... -coverprofile=coverage.out
