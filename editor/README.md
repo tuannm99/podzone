@@ -21,6 +21,17 @@ pnpm dev          # http://localhost:5181/editor/try
 `web/` passes `/editor` on to this server, so `http://localhost:5180/editor/try` works too. Use that one: a sign-in counts
 for one address, and the editor sends people to the sign-in page of `web/`.
 
+### Without a server
+
+```bash
+pnpm dev:alone    # http://localhost:5181/editor/try
+```
+
+It needs no Docker and no login, only the packages. The whole editor works as in a trial: the blank products come from
+`deployments/mockup-templates`, and pictures and designs stay in the browser. What belongs to a store does not work:
+`/editor/products/:id`, "Put it in my store", and the print files and mockups that the server makes. `alone.ts` answers in
+place of the server, so change it with `/public/product-templates`.
+
 Before a commit: `pnpm format:check && pnpm lint && pnpm test && pnpm build`.
 
 ## Where things are
