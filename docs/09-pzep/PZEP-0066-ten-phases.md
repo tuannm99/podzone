@@ -2,7 +2,8 @@
 
 ## Status
 
-Proposed, 2026-12-25. Only the change of `podzone-edge` below is done. The phases wait for the owner.
+Approved by the owner on 2026-12-25, all ten, with a merge of each when its checks are green. The change of `podzone-edge` below
+is done.
 
 ## Requirement sources
 
