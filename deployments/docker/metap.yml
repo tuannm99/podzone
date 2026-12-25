@@ -381,6 +381,18 @@ services:
     cpus: 0.25
     restart: unless-stopped
 
+  # The entrance as in production, only for the load: it has no pages, as those are built elsewhere.
+  edge:
+    image: caddy:2.10-alpine
+    environment:
+      GOGC: '400'
+      GOMEMLIMIT: 200MiB
+    profiles: [load]
+    volumes:
+      - ../edge/Caddyfile:/etc/caddy/Caddyfile:ro
+    mem_limit: 256m
+    cpus: 1.0
+
   # `make load`. It is not a part of the stack, so `make dev` does not start it.
   load:
     image: podzone-load-dev:latest

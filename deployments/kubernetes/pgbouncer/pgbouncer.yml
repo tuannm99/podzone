@@ -20,11 +20,15 @@ data:
     pool_mode = transaction
     max_prepared_statements = 200
     max_client_conn = 5000
-    ; For each workspace, in each of the two copies of PgBouncer. So a workspace has 4 at most.
-    default_pool_size = 2
+    ; For each workspace, in each of the two copies of PgBouncer. Most need one, so many workspaces can be busy with the
+    ; same connections. When somebody waits longer than a second, the workspace gets one more, so 4 at most. A shorter
+    ; time opens connections because Postgres is busy, which makes it busier.
+    default_pool_size = 1
+    reserve_pool_size = 1
+    reserve_pool_timeout = 1
     ; For all workspaces together, in each copy, so 150. Postgres needs 150 MB and 7 MB for each connection, so raise
-    ; its memory first. At the limit, workspaces take connections from each other. That works, but at about half the
-    ; speed.
+    ; its memory first. At the limit, workspaces take connections from each other, and each new one costs Postgres
+    ; 15 ms. With many more busy workspaces than connections that left an eighth of the speed.
     max_user_connections = 75
     server_idle_timeout = 20
     server_lifetime = 600

@@ -35,24 +35,39 @@ have the old one, for up to 45 seconds.
 
 ### Load
 
-`make load` puts load on the running dev and prints how it did. `cmd/podzone-load` signs up 16 workspaces the first time and
-uses them again later. It reads one order, lists orders, places orders and opens the public page of a store, 8 seconds each.
+`make load` puts load on the running dev and prints how it did. The first time, `cmd/podzone-load` signs up 50 workspaces with 20
+shops each and gives the first one 100,000 orders, which takes some minutes and 3 GB. Later runs use them again. Each case takes
+8 seconds:
+
+| Case | Asks | For |
+|---|---|---|
+| `read`, `list`, `place`, `page` | podzone | one order, 20 orders, a new order, a new page of a shop |
+| `large` | podzone | 20 orders of the workspace with 100,000 |
+| `buyer`, `blanks` | the storefront, `catalog` | a page that is kept, the blank products |
+| `checkout` | `checkout` | an order with its payment |
+| `visits` | the edge | pages of 1,000 shops, of which a tenth gets two thirds |
+| `day` | the edge | the same, and in 1,000 requests 50 of teams and 5 orders |
+| `peak` | the edge | one shop that all callers open at once, 1 in 100 orders |
+
+A run fails when a request failed, when a paid checkout is no order or is one twice, or when a case has less than 80 % of its
+best speed or needs clearly more SQL. It tries such a case a second time first. `LOAD=-accept` takes the new numbers when they are
+right. The best ones are kept for each group of settings.
 
 ```bash
 make load                              # 32 callers
-make load LOAD="-callers 96 -only place"
+make load LOAD="-callers 96 -only day,peak"
 docker compose -f deployments/docker/metap.yml up -d --scale podzone=3 podzone      # then it asks all three
 ```
 
 | Column | Meaning |
 |---|---|
-| `before` | requests/s of the last run, if that had the same settings |
+| `best` | requests/s to compare with, from earlier runs with the same settings |
 | `SQL each` | statements through PgBouncer for a request, with what follows from it, such as the audit trail |
 | `wait ms each` | how long a request waited in podzone for a connection |
 | `connections` | the most that Postgres had for databases of workspaces |
 
 After that it says how long the history of records needed to be complete, and what podzone asks the databases while nobody
-works. It ends with an error when a request failed. All of it runs on one computer, also the callers. So compare runs with each
+works. All of it runs on one computer, also the callers. So compare runs with each
 other, on the same computer, with nothing else running. The difference between two runs of the same code was up to 10 %.
 
 ## Metrics
@@ -162,13 +177,17 @@ the copies, as a migration holds a lock for longer than a transaction.
 
 | Setting in `pgbouncer/pgbouncer.yml` | Value | Meaning |
 |---|---|---|
-| `default_pool_size` | 2, so 4 with two copies | the most connections of one workspace |
+| `default_pool_size` | 1, so 2 with two copies | the connections of one workspace |
+| `reserve_pool_size` | 1, so 2 with two copies | those that it gets on top when a request waits longer than a second |
 | `max_user_connections` | 75, so 150 with two copies | the most of all workspaces together |
 
 - **Memory of Postgres:** 150 MB, and 7 MB for each connection, also for those that do not come from PgBouncer. The limit of
   2 GB fits 150 from PgBouncer and about 50 others. Raise the memory before `max_user_connections`.
-- **About 37 workspaces can be busy in the same second.** With more, they take connections from each other. That works, but
-  a test had half the speed. How many workspaces there are does not matter for this.
+- **About 75 workspaces can be busy in the same second.** With more, they take connections from each other. A new connection
+  costs Postgres 15 ms, as it knows no table yet, and a request with a warm one less than 1 ms. A test with 50 busy workspaces
+  and 40 connections had an eighth of the speed. How many workspaces there are does not matter for this.
+- **Visits of shops do not count here** while Kafka works: the storefront hears of each change and keeps a page for 5 minutes.
+  `storefront_hears_changes` is 0 when it does not, and then each page asks podzone again after 10 seconds.
 - **More copies of PgBouncer** need lower limits in each, as each copy counts alone.
 - After a change of the settings: `kubectl apply`, then `kubectl rollout restart deployment pgbouncer`. When a copy stops
   under load, requests that run in that moment get 503. In a test these were 34 of 2,008.

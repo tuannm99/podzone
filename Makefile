@@ -65,6 +65,7 @@ dev-check:
 	python3 scripts/dev/check_metap_path.py
 
 load:
+	docker compose -f deployments/docker/metap.yml --profile load up -d --no-deps edge
 	docker compose -f deployments/docker/metap.yml --profile load run --rm --no-deps --build load $(LOAD)
 
 sonar:
