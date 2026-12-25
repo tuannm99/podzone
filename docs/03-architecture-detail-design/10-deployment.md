@@ -331,9 +331,15 @@ make in the cloud:
 | `checkout` | Nobody orders. All else goes on |
 | A node, with several of them | [PZEP-0052](../09-pzep/PZEP-0052-kubernetes-for-several-nodes.md) has a table |
 | Kafka | Nobody notices. Changes of shops show within a minute, and views count later. Each copy of the storefront keeps 20,000 of them. After more than a week, metap cleans no event that nobody took, so the outboxes grow |
+| The storage | No uploads and new images, and pictures of shops that nobody keeps are missing. Jobs for images wait, for up to a day |
 | The worker | No images, paid orders of buyers wait, and views count later, for up to a week |
 | A pod that stops | `/ready` says no at once, and it still answers for 5 seconds (`SHUTDOWN_DELAY_SECONDS`), so that nobody sends it requests any more when it goes. `/health` stays ok, or Kubernetes would restart it |
 | A pod that crashes | Its last changes may miss in the history, and their images wait. Another pod that uses the workspace finds them within a minute (`OUTBOX_IDLE_POLL_SECONDS`), and else the worker within 5 minutes |
+
+`make break` tries most of these on the running dev, in about 9 minutes. 10 buyers order in each second, with 100 visits, and try
+again as people do, while it kills one part after the other or lets it hang. It fails when a confirmed payment has no order or two, when
+an order has no history, when a buyer gave up, or when something does not go on by itself. The dev has one copy of each part, so
+buyers see errors there that several copies hide. `make break BREAK="postgres kafka-hangs"` tries only these.
 
 `/ready` asks no database. If it did, one database that is down would take away all pods at once.
 

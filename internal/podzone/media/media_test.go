@@ -481,6 +481,29 @@ func TestAnImageThatFailsCanBeMadeAgain(t *testing.T) {
 	require.Equal(t, "done", status()["print"]["status"])
 }
 
+// Nobody has to ask again after an outage, however long it was.
+func TestImagesWaitForTheStorage(t *testing.T) {
+	s := newStudio(t, "media_away", "front")
+	product, _ := s.Product("tee", "t-shirt", "8", "20", nil, "Red")
+	revision, _ := s.publish(product, 0, front(layer("sun", s.upload(square(t, 300, blue), false), "1", 50)))
+	s.must(entities.Revisions, entities.ActionRender, revision, object{"colors": []any{"Red"}})
+	statuses := func() (all []any) {
+		images, _ := s.images(revision)
+		for _, image := range images {
+			all = append(all, image["status"])
+		}
+		return all
+	}
+	s.Files.Away(true)
+	for range 5 {
+		s.later()
+	}
+	require.Equal(t, []any{"queued", "queued"}, statuses())
+	s.Files.Away(false)
+	s.later()
+	require.Equal(t, []any{"done", "done"}, statuses())
+}
+
 func TestSeveralLayersNeedADrawing(t *testing.T) {
 	s := newStudio(t, "media_drawing", "front")
 	product, _ := s.Product("tee", "t-shirt", "8", "20", nil)

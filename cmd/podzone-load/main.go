@@ -24,6 +24,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"text/tabwriter"
 	"time"
 )
@@ -55,6 +56,7 @@ func main() {
 		state, only, storefront, checkout, catalog string
 		entrance                                   string
 		accept                                     bool
+		buyers                                     int
 	)
 	flag.IntVar(&s.Callers, "callers", 32, "requests at the same time")
 	flag.IntVar(&s.Workspaces, "workspaces", 50, "workspaces that share them")
@@ -72,13 +74,14 @@ func main() {
 	flag.StringVar(&postgres, "postgres", "postgres://postgres:postgres@postgres:5432/postgres", "counts connections")
 	flag.StringVar(&bouncer, "pgbouncer", "postgres://podzone_app:podzone_app@pgbouncer:6432/pgbouncer", "counts SQL")
 	flag.StringVar(&state, "state", "/state", "folder for the workspaces and the last result")
+	flag.IntVar(&buyers, "steady", 0, "let so many buyers order in each second until it is stopped, for break_metap.py")
 	flag.BoolVar(&accept, "accept", false, "take the numbers of this run as those to compare with, also lower ones")
 	flag.Parse()
 	if min(s.Callers, s.Workspaces, s.Seconds, s.Stores) < 1 {
 		fatal(errors.New("callers, workspaces, seconds and stores must be at least 1"))
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	pods, err := addresses(ctx, podzone)
 	fatal(err)
@@ -104,6 +107,12 @@ func main() {
 	all, err := watch.gather(ctx, shops, s.Stores, s.Orders)
 	fatal(err)
 	fatal(watch.unlimited(ctx, shops))
+
+	if buyers > 0 {
+		fatal(all.open(ctx, entrances))
+		fatal((&steady{entrance: entrances[0], all: all}).run(ctx, watch, buyers))
+		return
+	}
 
 	sold, err := watch.sales(ctx, shops)
 	fatal(err)

@@ -29,6 +29,7 @@ You need Docker with Compose, Node.js 24, pnpm and `make`.
 ```bash
 make dev         # the services; the first build takes a while
 make dev-check   # in another terminal: checks that workspaces and stores are apart
+make break       # stops one part after the other while buyers order, and counts the orders
 make load        # how many requests it can take, next to the run before
 make dev-down    # stops it
 ```

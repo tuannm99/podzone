@@ -3,7 +3,7 @@
 ## Status
 
 Approved by the owner on 2026-12-25, all ten, with a merge of each when its checks are green. The change of `podzone-edge` below
-and phases 1 to 5 are done, see [Results](#results).
+and phases 1 to 6 are done, see [Results](#results).
 
 ## Requirement sources
 
@@ -139,6 +139,30 @@ text in different ways, so an index of an existing database would be wrong after
 **An order of a buyer costs about 2.5 times as much**, as it is three transactions: the checkout, its payment, and the order that the
 worker makes of it. One core gets about 130 of them a second. Later payments wait and are not lost: of 4,308 paid checkouts in
 the tests each became one order.
+
+### Phase 6
+
+`make break` takes 15 parts away while buyers order: podzone, both workers, `checkout`, the storefront, PgBouncer, Postgres, Kafka,
+Valkey, the storage and `tenant-manager`. In the last run 3,635 payments were confirmed. Each has one order with its history,
+and nobody gave up. All went on by itself. No request failed while Kafka, Valkey, the storage, `tenant-manager` or a worker was away. The buyers of this test load no pictures.
+
+No order was lost before either, but some came late. The longest from a payment to its order, with the outage in it:
+
+| Away | For | Before | After |
+|---|---|---|---|
+| The worker for orders | 10 s | 51 s | 2 s |
+| PgBouncer | 10 s | 91 s | 20 s |
+| PgBouncer, it hangs | 15 s | 67 s | 22 s |
+| Postgres | 10 s, and 9 s to recover | 49 s | 28 s |
+| Postgres, it hangs | 20 s | 22 s | 12 s |
+
+These numbers differ between runs, as they depend on what was under way. What was changed, mostly in metap:
+
+- An outbox that could not be read was looked at again only a minute later. It is at least every 5 seconds now.
+- Jobs of a workspace whose database was away waited 15 seconds each time. It is 1 second at first.
+- The orders of a worker that crashed waited a minute for another one. For this worker it is 15 seconds now.
+- **Images were given up after 15 seconds without the storage**, and somebody had to ask again. Jobs now wait for a database or a
+  storage that is away.
 
 ## Not in here
 

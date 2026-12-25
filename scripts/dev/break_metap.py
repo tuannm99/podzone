@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Takes one part of a running Docker dev away after the other while buyers order, and counts their orders.
+
+    make dev                              in one terminal
+    make break                            in another, about 9 minutes
+    make break BREAK="postgres kafka-hangs"   only these
+
+Buyers order in 1,000 shops all the time, 10 in each second, with 100 visits and 10 lists of a team. They try again
+as people do. A part is killed as by a power cut, or it hangs: it is there and does not answer. Later it comes back.
+At the end every payment that was confirmed must be one order. It fails when an order is lost or there twice, when a
+buyer gave up, or when something did not go on by itself.
+"""
+
+import json
+import subprocess
+import sys
+import threading
+import time
+
+PROJECT = "podzone-metap"
+LOAD = PROJECT + "-break"
+COMPOSE = ["docker", "compose", "-f", "deployments/docker/metap.yml", "--profile", "load"]
+CALM = 6  # seconds without an error, after which all is well again
+LONGEST = 90  # that long it may take
+
+# What is away, its service, how, and for how many seconds.
+PARTS = [
+    ("podzone", "podzone", "kill", 10),
+    ("orders-worker", "podzone-orders", "kill", 10),
+    ("worker", "podzone-worker", "kill", 10),
+    ("checkout", "checkout", "kill", 10),
+    ("storefront", "storefront", "kill", 10),
+    ("pgbouncer", "pgbouncer", "kill", 10),
+    ("pgbouncer-hangs", "pgbouncer", "pause", 15),
+    ("postgres", "postgres", "kill", 10),
+    ("postgres-hangs", "postgres", "pause", 20),
+    ("kafka", "kafka", "kill", 15),
+    ("kafka-hangs", "kafka", "pause", 20),
+    ("valkey", "valkey", "kill", 15),
+    ("valkey-hangs", "valkey", "pause", 20),
+    ("storage", "seaweedfs", "kill", 15),
+    ("tenant-manager", "tenant-manager", "kill", 15),
+]
+KINDS = ("order", "pay", "visit", "list")
+
+
+def docker(*args):
+    return subprocess.run(["docker", *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def container(service):
+    found = docker(
+        "ps", "-aq",
+        "--filter", "label=com.docker.compose.project=" + PROJECT,
+        "--filter", "label=com.docker.compose.service=" + service,
+        "--filter", "label=com.docker.compose.oneoff=False",
+    ).split()
+    if not found:
+        sys.exit(f"there is no container of {service}. Does `make dev` run?")
+    return found
+
+
+class Buyers:
+    """What the load tool tells about each second."""
+
+    def __init__(self):
+        subprocess.run([*COMPOSE, "up", "-d", "--no-deps", "edge"], check=True)
+        subprocess.run([*COMPOSE, "run", "-d", "--no-deps", "--build", "--name", LOAD, "load", "-steady", "10"], check=True)
+        self.seconds, self.outcome = [], None
+        self.lines = subprocess.Popen(["docker", "logs", "-f", LOAD], stdout=subprocess.PIPE, text=True)
+        threading.Thread(target=self.read, daemon=True).start()
+
+    def read(self):
+        for line in self.lines.stdout:
+            said = json.loads(line)
+            if "outcome" in said:
+                self.outcome = said["outcome"]
+            else:
+                self.seconds.append((time.time(), said["asked"]))
+
+    def runs(self):
+        if self.lines.poll() is not None:
+            sys.exit("the load tool ended: " + docker("logs", "--tail", "3", LOAD))
+
+    def calm(self, since, longest):
+        """Waits for some seconds without an error, and tells when the last one was."""
+        while True:
+            self.runs()
+            bad = [at for at, asked in self.seconds if at > since and any(one["failed"] for one in asked.values())]
+            last = max(bad, default=since)
+            if time.time() - max(last, since) > CALM + 1:
+                return last - since
+            if time.time() - since > longest:
+                return None
+            time.sleep(0.5)
+
+    def between(self, start, end):
+        total = {kind: {"ok": 0, "failed": 0, "slow": 0, "why": ""} for kind in KINDS}
+        for at, asked in self.seconds:
+            if start < at <= end:
+                for kind, one in asked.items():
+                    total[kind]["ok"] += one["ok"]
+                    total[kind]["failed"] += one["failed"]
+                    total[kind]["slow"] = max(total[kind]["slow"], one["slowMs"])
+                    total[kind]["why"] = one.get("why") or total[kind]["why"]
+        return total
+
+
+def take_away(buyers, name, service, how, seconds):
+    ids = container(service)
+    started = time.time()
+    docker(how, *ids)
+    try:
+        time.sleep(seconds)
+    finally:
+        docker("start" if how == "kill" else "unpause", *ids)
+    back = time.time()
+    after = buyers.calm(back, LONGEST)
+    seen = buyers.between(started, time.time())
+    cells = [f"{seen[k]['failed']} of {seen[k]['ok'] + seen[k]['failed']}" for k in KINDS]
+    slow = max(one["slow"] for one in seen.values()) / 1000
+    print(f"{name:<16} {seconds:>5} s  " + "".join(f"{c:>14}" for c in cells)
+          + f"{slow:>9.1f} s  " + ("never" if after is None else f"{after:.0f} s after"), flush=True)
+    for kind in KINDS:
+        if seen[kind]["why"]:
+            print(f"    {kind}: {' '.join(seen[kind]['why'].split())}"[:170], file=sys.stderr)
+    return after is not None, name, started
+
+
+def main():
+    wanted = sys.argv[1:]
+    unknown = set(wanted) - {part[0] for part in PARTS}
+    if unknown:
+        sys.exit("unknown: " + ", ".join(sorted(unknown)) + ". There are " + ", ".join(part[0] for part in PARTS))
+    subprocess.run(["docker", "rm", "-f", LOAD], capture_output=True, check=False)
+    buyers = Buyers()
+    good, times = True, []
+    try:
+        while len(buyers.seconds) < 5:
+            buyers.runs()
+            time.sleep(0.5)
+        if buyers.calm(time.time(), 60) is None:
+            sys.exit("requests fail before anything is away")
+        print(f"{'away':<16} {'for':>7}  " + "".join(f"{k + 's' if k != 'pay' else 'payments':>14}" for k in KINDS)
+              + f"{'slowest':>11}  last error")
+        for part in PARTS:
+            if not wanted or part[0] in wanted:
+                fine, name, at = take_away(buyers, *part)
+                good = fine and good
+                times.append((name, at))
+        docker("kill", "-s", "INT", LOAD)
+        code = int(docker("wait", LOAD))
+        buyers.lines.wait()
+        time.sleep(0.5)
+    finally:
+        subprocess.run(["docker", "rm", "-f", LOAD], capture_output=True, check=False)
+    end = buyers.outcome
+    print(f"\n{end['paid']} payments were confirmed. {len(end['lost'])} have no order and {len(end['twice'])} have two."
+          f" {end['gaveUp']} buyers gave up. {end['noHistory']} orders have no history.")
+    print("The longest from a payment to its order:")
+    for i, (name, at) in enumerate(times):
+        until = times[i + 1][1] if i + 1 < len(times) else time.time()
+        print(f"  {name:<16}{max((late for paid, late in end['orders'] if at <= paid < until), default=0):>6.1f} s")
+    if code or not good:
+        sys.exit("something was lost or did not go on")
+
+
+if __name__ == "__main__":
+    main()
