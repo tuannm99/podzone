@@ -1,0 +1,7 @@
+# The way in from outside, without TLS. Apply it once, and again after a change here. DNS, or a local resolver such as dnsmasq,
+# must send *.podzone.tuannm.uk, s3.tuannm.uk and sonarqube.tuannm.uk to its address.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../gateway
+  - gateway.yml

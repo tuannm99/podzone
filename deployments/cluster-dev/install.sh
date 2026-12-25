@@ -23,10 +23,9 @@ kubectl apply -f ./metallb
 # longhorn storageclass
 kubectl apply -f https://raw.githubusercontent.com/longhorn/longhorn/v1.7.0/deploy/longhorn.yaml
 
-# ingress (we using nginx-ingress)
-helm upgrade --install ingress-nginx ingress-nginx \
-  --repo https://kubernetes.github.io/ingress-nginx \
-  --namespace ingress-nginx --create-namespace
+# Gateway API and Envoy Gateway
+kubectl apply --server-side -f https://github.com/envoyproxy/gateway/releases/download/v1.10.1/install.yaml
+kubectl wait --timeout=5m -n envoy-gateway-system deployment/envoy-gateway --for=condition=Available
 
 # rancher --> just dont need for dev, disable if we want to save resources
 helm repo add rancher-latest https://releases.rancher.com/server-charts/latest
@@ -37,9 +36,8 @@ helm upgrade --install rancher rancher-latest/rancher \
   --set hostname=rancher.local.com \
   --set replicas=1 \
   --set bootstrapPassword=pwd \
-  --set ingress.tls.source=letsEncrypt \
-  --set letsEncrypt.email=tesmail.gmail.com \
-  --set letsEncrypt.ingress.class=nginx
+  --set ingress.enabled=false \
+  --set tls=external
 
 # mongodb helm
 helm repo add bitnami https://charts.bitnami.com/bitnami
@@ -58,5 +56,5 @@ kubectl apply -f ./persistant-single-yaml
 
 #  -----------------
 
-# applying ingress
-kubectl apply -f ./ingress-local.yaml
+# the names of the tools
+kubectl apply -f ./gateway-local.yaml

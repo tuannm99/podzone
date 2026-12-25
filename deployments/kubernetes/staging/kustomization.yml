@@ -5,7 +5,7 @@ namespace: default
 resources:
   - ../base
   - ../programs
-  - ingress.yml
+  - route.yml
 components:
   - ../components/checkout
   # The page for blank products. It needs secrets of its own, see there.

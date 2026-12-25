@@ -1,0 +1,58 @@
+# The base domain has sign-up and the trial of the design editor, and each workspace has a name below it. The gateway is in
+# gateway/. A body for the services has 8 MB at most: deployments/edge/Caddyfile.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: podzone-edge
+spec:
+  parentRefs:
+    - { name: podzone, namespace: gateway, sectionName: http }
+  hostnames: [podzone.tuannm.uk, '*.podzone.tuannm.uk']
+  rules:
+    - backendRefs: [{ name: podzone-edge, port: 80 }]
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: podzone-edge
+spec:
+  targetRefs:
+    - { group: gateway.networking.k8s.io, kind: HTTPRoute, name: podzone-edge }
+  timeout:
+    http:
+      # How long an answer or a body may stand still. There is no limit for all of it.
+      requestTimeout: 0s
+      streamIdleTimeout: 60s
+  # Envoy sends 1,024 requests at once to a service if nothing else is said, and answers 503 to the others.
+  circuitBreaker:
+    maxConnections: 10000
+    maxParallelRequests: 10000
+    maxPendingRequests: 10000
+---
+# Files of designs go straight from the browser to the storage. A signed link is for one size, so there is no limit here.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: s3
+spec:
+  parentRefs:
+    - { name: podzone, namespace: gateway, sectionName: http }
+  hostnames: [s3.tuannm.uk]
+  rules:
+    - backendRefs: [{ name: seaweedfs, port: 8333 }]
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: s3
+spec:
+  targetRefs:
+    - { group: gateway.networking.k8s.io, kind: HTTPRoute, name: s3 }
+  timeout:
+    http:
+      requestTimeout: 0s
+      streamIdleTimeout: 60s
+  circuitBreaker:
+    maxConnections: 10000
+    maxParallelRequests: 10000
+    maxPendingRequests: 10000

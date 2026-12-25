@@ -1,4 +1,4 @@
-# What an environment has once, also when it has several cells: ../programs has the rest. An environment (../staging, ../onprem, ../cloud) adds addresses, an ingress and the versions of the images.
+# What an environment has once, also when it has several cells: ../programs has the rest. An environment (../staging, ../onprem, ../cloud) adds addresses, routes and the versions of the images.
 # Postgres, Kafka and the storage are not here: those of an environment are applied by hand.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization

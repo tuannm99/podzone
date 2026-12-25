@@ -1,0 +1,37 @@
+# TLS ends here. The certificate for *.podzone.example.com needs an issuer that proves the domain by DNS: "letsencrypt" is
+# yours to make, see https://cert-manager.io/docs/configuration/acme/dns01/.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: podzone
+  namespace: gateway
+spec:
+  secretName: podzone-tls
+  issuerRef: { kind: ClusterIssuer, name: letsencrypt }
+  dnsNames:
+    - podzone.example.com
+    - '*.podzone.example.com'
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: podzone
+  namespace: gateway
+spec:
+  gatewayClassName: envoy
+  infrastructure:
+    parametersRef: { group: gateway.envoyproxy.io, kind: EnvoyProxy, name: podzone }
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes: { namespaces: { from: Same } }
+    # One for all names of the certificate. A browser uses its connection for each name that the certificate has, and with a
+    # listener for each name some requests would come to the wrong one.
+    - name: https
+      port: 443
+      protocol: HTTPS
+      tls:
+        certificateRefs: [{ name: podzone-tls }]
+      allowedRoutes:
+        namespaces: { from: Selector, selector: { matchLabels: { kubernetes.io/metadata.name: podzone } } }

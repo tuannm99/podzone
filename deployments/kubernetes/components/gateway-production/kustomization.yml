@@ -1,0 +1,30 @@
+# For a gateway on several nodes with TLS: more copies under load, on different nodes, and http goes to https.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - redirect.yml
+patches:
+  - patch: |
+      apiVersion: gateway.envoyproxy.io/v1alpha1
+      kind: EnvoyProxy
+      metadata: { name: podzone, namespace: gateway }
+      spec:
+        provider:
+          type: Kubernetes
+          kubernetes:
+            envoyDeployment:
+              container:
+                resources:
+                  requests: { cpu: 200m, memory: 256Mi }
+                  limits: { cpu: '2', memory: 1Gi }
+              pod:
+                topologySpreadConstraints:
+                  - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { gateway.envoyproxy.io/owning-gateway-name: podzone } } }
+                  - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { gateway.envoyproxy.io/owning-gateway-name: podzone } } }
+            envoyPDB: { minAvailable: 1 }
+            envoyHpa:
+              minReplicas: 2
+              maxReplicas: 8
+              metrics:
+                - type: Resource
+                  resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }

@@ -5,7 +5,7 @@ namespace: podzone
 resources:
   - ../base
   - cells/default/programs
-  - ingress.yml
+  - route.yml
 components:
   - ../components/production
   # The page for blank products. It needs secrets of its own, see there.

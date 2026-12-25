@@ -7,10 +7,10 @@ data:
   # For migrations, new databases and the database of tenant-manager.
   POSTGRES_ADDRESS: pg-rw:5432
   POSTGRES_OPTIONS: sslmode=verify-full&sslrootcert=/postgres-ca/ca.crt
-  # A workspace "acme" is at acme.podzone.example.com. web/ is built with the same VITE_BASE_DOMAIN. ingress.yml has it too.
+  # A workspace "acme" is at acme.podzone.example.com. web/ is built with the same VITE_BASE_DOMAIN. route.yml and gateway/ have it too.
   TENANT_BASE_DOMAIN: podzone.example.com
   PUBLIC_APP_URL: https://podzone.example.com
-  # The pods of the cluster, so the edge and the ingress. The address of a caller comes from them.
+  # The pods of the cluster, so the edge and the gateway. The address of a caller comes from them.
   TRUSTED_PROXIES: 10.0.0.0/8
   KAFKA_BROKERS: kafka-kafka-bootstrap:9092
   KAFKA_REPLICAS: '3'

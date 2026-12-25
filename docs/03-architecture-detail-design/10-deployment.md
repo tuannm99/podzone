@@ -150,7 +150,8 @@ of a statement, as they are data of customers. For a job it is the id of its row
 | Path in `staging/` | Content |
 |---|---|
 | `config.yml` | addresses, domain, storage, mail. What all environments share is in `base/config.yml` |
-| `ingress.yml` | `podzone.tuannm.uk` and `*.podzone.tuannm.uk`, both to the edge, and `s3.tuannm.uk` to SeaweedFS |
+| `gateway/` | [the way in](#the-gateway) from outside, applied by hand |
+| `route.yml` | `podzone.tuannm.uk` and `*.podzone.tuannm.uk`, both to the edge, and `s3.tuannm.uk` to SeaweedFS |
 | `persistent/` | Postgres with PgBouncer and a copy each night, SeaweedFS, Kafka, and a copy of the first two outside of the cluster |
 | `cert.yml`, `devops/` | an issuer for certificates, and SonarQube |
 | `../secrets.example.env` | every key of the secret `global-secrets` |
@@ -169,7 +170,7 @@ out with `kubectl kustomize deployments/kubernetes/staging`.
 
 ```mermaid
 flowchart LR
-    B["Browser"] --> I["Ingress"] --> E["podzone-edge: Caddy with web/ and editor/"]
+    B["Browser"] --> I["Gateway: Envoy"] --> E["podzone-edge: Caddy with web/ and editor/"]
     E --> SF["storefront"] --> P["podzone"]
     E --> CA["catalog"] --> S3[("storage")]
     SF --> V[("Valkey")]
@@ -191,6 +192,38 @@ flowchart LR
 
 The edge, `deployments/edge/Caddyfile`, serves the pages and sends the rest to the services by path. Limits, sign-in
 and permissions are in the services.
+
+### The gateway
+
+[Gateway API](../09-pzep/PZEP-0075-monitoring-and-gateway.md#gateway-api) with Envoy Gateway. The folder `gateway/` of an environment has the
+address, certificates and who may add routes. It goes into a namespace of its own, `gateway`, and is no part of `make k8s`. Its `route.yml` has the names of
+podzone, limits and time-outs, and `make k8s` applies it.
+
+```bash
+kubectl apply --server-side -f https://github.com/envoyproxy/gateway/releases/download/v1.10.1/install.yaml
+kubectl wait -n envoy-gateway-system --timeout=5m --for=condition=Available deployment/envoy-gateway
+kubectl apply -k deployments/kubernetes/staging/gateway
+kubectl get gateway -n gateway     # its address, for DNS
+```
+
+| Limit | Where | Value |
+|---|---|---|
+| Requests of one address | `route.yml`, not in staging | 500 in a second and 3,000 in a minute, for each copy of Envoy. More get 429 |
+| Size of a body | `deployments/edge/Caddyfile` | 8 MB. Uploads to the storage are signed for one size |
+| An answer or body that stands still | `route.yml` | 60 seconds |
+
+**From ingress-nginx to it, without a break:**
+
+1. Install Envoy Gateway and the folder `gateway/`. The gateway has an address of its own, and nginx goes on.
+2. Allow both for some time: put the namespace `ingress-nginx` back beside that of the gateway in `production/network.yml` and `stores/network.yml`.
+3. `make k8s`. It does not remove the old `Ingress`.
+4. Ask the new address: `curl --resolve podzone.example.com:443:<address> https://podzone.example.com/`.
+5. Change DNS, and wait for a day.
+6. `kubectl delete ingress podzone-edge s3-ingress`, in staging also `sonarqube-ingress` in `devops`. On several nodes also the certificate and the secret `podzone-tls` in the
+   namespace `podzone`. Remove ingress-nginx, and undo step 2.
+
+Tried in k3s in Docker with the files of `onprem`, a certificate of our own and stand-ins for the services: names, redirect, limits, network policies, an upload
+of 150 MB with a signed link, and a new version of Envoy under load, where none of 944 requests failed.
 
 ### Logins of Postgres
 
@@ -303,7 +336,9 @@ The cluster needs:
 
 | Operator | For | `onprem` | `cloud` |
 |---|---|---|---|
-| ingress-nginx, cert-manager with an issuer `letsencrypt` for DNS | pages, TLS | yes | yes |
+| Envoy Gateway v1.10, which brings Gateway API | the [gateway](#the-gateway) | yes | yes |
+| cert-manager with an issuer `letsencrypt` for DNS | TLS | yes | yes |
+| AWS Load Balancer Controller | the address of the gateway, and that of each caller | no, MetalLB or the like | yes |
 | metrics server, KEDA in the namespace `keda` | more copies under load | yes | yes |
 | Strimzi, which must watch the namespace `podzone` | Kafka | yes | yes |
 | CloudNativePG in `cnpg-system`, with its Barman Cloud plugin | Postgres and its archive | yes | no, the Postgres of the cloud |
@@ -312,7 +347,8 @@ The cluster needs:
 2. Make the secrets, below. In `cloud` also `postgres-ca`, whose `ca.crt` is the certificate of the cloud, and
    `postgres-credentials` with `POSTGRES_USER` and `POSTGRES_PASSWORD` of its administrator, but no `postgres-archive`.
 3. `kubectl apply -k deployments/kubernetes/onprem/stores`, and wait until Postgres and Kafka are ready.
-4. `make k8s ENV=onprem BASE_DOMAIN=<your domain>`.
+4. [The gateway](#the-gateway).
+5. `make k8s ENV=onprem BASE_DOMAIN=<your domain>`.
 
 ```bash
 kubectl create namespace podzone
