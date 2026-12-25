@@ -7,7 +7,7 @@ resources:
   - network.yml
 patches:
   # Their number is in scaling.yml. With one here as well, the deployment would go back to it.
-  - target: { kind: Deployment, name: podzone-edge }
+  - target: { kind: Deployment, name: podzone-edge|catalog }
     patch: |
       - { op: remove, path: /spec/replicas }
   # What a copy gets for sure. scaling.yml adds copies at 70 % of it.
@@ -27,6 +27,17 @@ patches:
             topologySpreadConstraints:
               - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: podzone-edge } } }
               - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: podzone-edge } } }
+  - target: { kind: Deployment, name: catalog }
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: catalog }
+      spec:
+        template:
+          spec:
+            topologySpreadConstraints:
+              - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: catalog } } }
+              - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: catalog } } }
   # The certificate that signed those of Postgres, at /postgres-ca/ca.crt. POSTGRES_OPTIONS names it.
   - target: { kind: Deployment, name: podzone|podzone-worker|podzone-orders|tenant-manager }
     patch: |
@@ -35,6 +46,6 @@ patches:
   - target: { kind: Job, name: podzone-setup }
     patch: |
       - { op: add, path: /spec/template/spec/volumes/-, value: { name: postgres-ca, secret: { secretName: postgres-ca, items: [{ key: ca.crt, path: ca.crt }] } } }
-      - { op: add, path: /spec/template/spec/containers/0/volumeMounts, value: [{ name: postgres-ca, mountPath: /postgres-ca, readOnly: true }] }
+      - { op: add, path: /spec/template/spec/initContainers/2/volumeMounts, value: [{ name: postgres-ca, mountPath: /postgres-ca, readOnly: true }] }
       - { op: add, path: /spec/template/spec/initContainers/0/volumeMounts/-, value: { name: postgres-ca, mountPath: /postgres-ca, readOnly: true } }
       - { op: add, path: /spec/template/spec/initContainers/1/volumeMounts, value: [{ name: postgres-ca, mountPath: /postgres-ca, readOnly: true }] }

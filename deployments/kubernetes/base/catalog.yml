@@ -1,0 +1,78 @@
+# The blank products that designs are printed on, for all workspaces and cells. They are files in the storage, which podzone
+# reads itself, so nobody but a browser asks here.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog
+  labels:
+    app: catalog
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: catalog
+  template:
+    metadata:
+      labels:
+        app: catalog
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 65532
+        runAsNonRoot: true
+      containers:
+        - name: catalog
+          image: tuannm99/podzone-catalog
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 4006
+              name: http
+          envFrom:
+            - configMapRef: { name: podzone-metap }
+          env:
+            # That map has the port of podzone.
+            - name: PORT
+              value: '4006'
+            - name: GOMEMLIMIT
+              value: '100MiB'
+            - name: S3_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: global-secrets, key: S3_ACCESS_KEY } }
+            - name: S3_SECRET_KEY
+              valueFrom: { secretKeyRef: { name: global-secrets, key: S3_SECRET_KEY } }
+          resources:
+            requests:
+              cpu: '50m'
+              memory: '32Mi'
+            limits:
+              cpu: '500m'
+              memory: '128Mi'
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog
+spec:
+  selector:
+    app: catalog
+  ports:
+    - port: 4006
+      name: http
+      targetPort: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: catalog
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: catalog

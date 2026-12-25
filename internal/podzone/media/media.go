@@ -16,10 +16,10 @@ import (
 	"github.com/metap-org/metap/pkg/permission"
 	"github.com/metap-org/metap/pkg/storage"
 
+	"github.com/tuannm99/podzone/internal/catalog/blanks"
 	"github.com/tuannm99/podzone/internal/podzone/domain/design"
 	"github.com/tuannm99/podzone/internal/podzone/entities"
 	"github.com/tuannm99/podzone/internal/podzone/limits"
-	"github.com/tuannm99/podzone/internal/podzone/media/templates"
 	"github.com/tuannm99/podzone/internal/podzone/records"
 )
 
@@ -52,7 +52,7 @@ type Locker interface {
 // Service holds what the actions and jobs need.
 type Service struct {
 	Files     Files
-	Templates *templates.Catalog
+	Templates *blanks.Reader
 	Locker    Locker
 	Limits    limits.Source
 	// Records is behind no guard and asks no role, for the jobs.
@@ -167,7 +167,7 @@ func asError(field string, err error) error {
 		return action.Invalid(field, invalid.Message)
 	case errors.As(err, &refused):
 		return action.Conflict("rule_refused", refused.Message)
-	case errors.Is(err, templates.ErrNotFound):
+	case errors.Is(err, blanks.ErrNotFound):
 		return action.Invalid("templateId", "the product template does not exist")
 	default:
 		return err

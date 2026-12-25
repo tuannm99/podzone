@@ -6,7 +6,7 @@ Parent index: [03 Architecture Detail Design](./README.md). The programs are des
 ## Development
 
 `make dev` runs `deployments/docker/metap.yml`: PostgreSQL with PgBouncer, SeaweedFS (S3), Mailpit, `tenant-manager`,
-`podzone` twice, `storefront` and `checkout` with Valkey, Kafka, and Caddy on port 8090, which sends requests to the services by path. Vite serves
+`podzone` twice, `catalog`, `storefront` and `checkout` with Valkey, Kafka, and Caddy on port 8090, which sends requests to the services by path. Vite serves
 `web/` and `editor/` outside of Docker.
 Ports, databases and keys are for this computer only.
 
@@ -62,7 +62,8 @@ Nothing collects them yet. No metric names a workspace.
 | `metap_jobs_total{outcome="failed"}` | images are missing |
 | `metap_outbox_oldest_seconds` | the history of records is behind, or no job starts. Normal is a few seconds |
 
-The storefront has `storefront_answers_total` and `storefront_views_total` on port 4002, and the checkout has `checkout_requests_total` on 4004.
+The storefront has `storefront_answers_total` and `storefront_views_total` on port 4002, the checkout has `checkout_requests_total` on 4004, and the catalog
+`catalog_answers_total` on 4006.
 
 Each copy sees the same queue, and may see the same outboxes. So take `max` and not `sum` over the copies for
 `metap_jobs_open`, `metap_jobs_oldest_wait_seconds` and `metap_outbox_*`. podzone reads these every
@@ -87,7 +88,7 @@ Each copy sees the same queue, and may see the same outboxes. So take `max` and 
 | `../offsite.example.env` | the storage outside of the cluster, secret `offsite-backup` |
 
 `base/` has `setup.yml`, a job for databases, migrations, also of each workspace, and the blank products, and one file for
-each service that is there once: `tenant-manager` and `podzone-edge` (2). `programs/` has what serves workspaces: `podzone` (2),
+each service that is there once: `tenant-manager`, `catalog` (2) and `podzone-edge` (2). `programs/` has what serves workspaces: `podzone` (2),
 `podzone-worker`, `storefront` (2) and `valkey`. With [several cells](#several-nodes), each has its own. Staging adds
 `checkout` (2) and `podzone-orders` (2), which only places orders, from `components/checkout`, with a
 [mock for payments](../09-pzep/PZEP-0053-checkout.md): everybody can order there without money. `onprem` and `cloud` have no payments yet, so their shops only show products. See what comes
@@ -97,6 +98,7 @@ out with `kubectl kustomize deployments/kubernetes/staging`.
 flowchart LR
     B["Browser"] --> I["Ingress"] --> E["podzone-edge: Caddy with web/ and editor/"]
     E --> SF["storefront"] --> P["podzone"]
+    E --> CA["catalog"] --> S3[("storage")]
     SF --> V[("Valkey")]
     P --> K[("Kafka")]
     K <--> SF

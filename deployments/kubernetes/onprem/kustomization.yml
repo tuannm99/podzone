@@ -31,5 +31,6 @@ patches:
 images:
   - { name: tuannm99/podzone-metap, newTag: onprem }
   - { name: tuannm99/podzone-storefront, newTag: onprem }
+  - { name: tuannm99/podzone-catalog, newTag: onprem }
   - { name: tuannm99/podzone-edge, newTag: onprem }
   - { name: tuannm99/podzone-cellproxy, newTag: onprem }

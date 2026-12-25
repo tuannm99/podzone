@@ -43,11 +43,11 @@ import { WarpSection } from "./sections/WarpSection";
 /** Numbers and settings of what is selected, or of the side when nothing is. */
 export function PropertiesPanel() {
   const { editor } = useDesk();
-  const box = editor.box.value;
-  const art = editor.single.value;
+  const box = editor.settledBox.value;
+  const art = editor.settledSingle.value;
   // Opacity and blend mode are settings of the selected layers, not of what is in them.
   const [id] = editor.selection.value;
-  const first = id ? findLayer(editor.place.value.layers, id) : undefined;
+  const first = id ? findLayer(editor.settled.value.layers, id) : undefined;
   return (
     <div className="flex flex-col gap-3">
       {box && <BoxFields box={box} />}
@@ -68,7 +68,7 @@ function BoxFields({ box }: { box: Box }) {
   const { editor } = useDesk();
   const [proportional, setProportional] = useState(true);
   const fixed = useFixed();
-  const single = editor.single.value;
+  const single = editor.settledSingle.value;
   // The position is that of the center, from the top left of the print area.
   const fields: { field: keyof Box; label: string }[] = [
     { field: "x", label: "X (mm)" },
@@ -174,7 +174,7 @@ function Arrange() {
       <ToolButton
         icon={Maximize}
         label={t("Fit to the print area")}
-        disabled={fixed || !editor.single.value}
+        disabled={fixed || !editor.settledSingle.value}
         onClick={() => editor.fit()}
       />
     </div>
@@ -263,7 +263,7 @@ function LayerFields({ layer }: { layer: Layer }) {
 /** What the printer will say about the layer. */
 function Quality() {
   const { editor } = useDesk();
-  const layer = editor.single.value;
+  const layer = editor.settledSingle.value;
   if (!layer) return null;
   const cover = coverOf(layer, editor.area.value);
   // Text and shapes are sharp in every size.
@@ -298,7 +298,7 @@ function SideFields() {
   const { editor } = useDesk();
   const readOnly = editor.readOnly.value;
   const area = editor.area.value;
-  const place = editor.place.value;
+  const place = editor.settled.value;
   const changeGuides = (label: string, guides: Guide[]) =>
     editor.commit(label, { ...place, guides });
   const add = (axis: Guide["axis"]) =>

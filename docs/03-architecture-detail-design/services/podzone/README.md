@@ -16,7 +16,7 @@ designs and orders. Why it is built this way is in [PZEP-0030](../../../09-pzep/
 | `internal/podzone/ordering` | The [actions](#actions) of orders: read, apply the rules, write in one transaction |
 | `internal/podzone/checkoutapi`, `internal/checkoutpb` | The gRPC port for the program `checkout`, and its contract |
 | `internal/podzone/domain/design` | The rules of designs, templates and images, without storage |
-| `internal/podzone/media` | The [actions](#actions) of pictures, designs and revisions, their jobs, the templates and the drawing |
+| `internal/podzone/media` | The [actions](#actions) of pictures, designs and revisions, their jobs, and the drawing |
 | `internal/podzone/roles` | What each role may do |
 | `internal/podzone/migrations` | SQL, written by `go run ./cmd/podzone migrate generate <name>` and reviewed |
 | `deployments/docker/metap.yml` | Docker dev: PostgreSQL, Caddy, `tenant-manager`, `podzone` twice (requests and jobs), SeaweedFS, Mailpit |
@@ -57,7 +57,7 @@ All routes come from metap. A signed-in client sends a bearer token, or the sess
 | `POST /api/<entity>/{id}/transitions/{action}` | Change the status |
 | `GET /api/<entity>/{id}/audit-events` | History |
 | `POST /api/<entity>/actions/{action}`, `POST /api/<entity>/{id}/actions/{action}` | The [actions](#actions) |
-| `GET /public/product-templates`, `GET /public/product-templates/{id}` | The [blank products](#product-templates), without a login |
+| `GET /public/product-templates`, `GET /public/product-templates/{id}` | The [blank products](#product-templates), without a login. From the program `catalog` |
 | `GET /public/workspace` | Whether the address of the request is one of a workspace: its `id`, 404 if not, 503 if nobody can tell now. The web app asks this first |
 | `GET /public/shops/{shopAddress}`, `GET /public/shops/{shopAddress}/products/{id}` | The [public page](../../../09-pzep/PZEP-0041-public-page-of-a-store.md) of an active store, without a login. It has no costs and no SKUs. Buyers reach it through the [storefront](../../../09-pzep/PZEP-0049-storefront.md) |
 | `GET /public/photos/{store}/{name}` | A photo of an approved design for that page. Its name changes with its content |
@@ -288,20 +288,12 @@ none.
 
 ## Product templates
 
-The blank products with their photos, sides and colors are the same for all workspaces. They are in
-`pod.mockup_templates` in the database of the service itself, which also gets the migrations. The table is empty in the
-databases of workspaces.
+The blank products with their photos, sides and colors are the same for all workspaces. The program `catalog` has them, see
+[PZEP-0064](../../../09-pzep/PZEP-0064-catalog.md), and [Product templates](./product-templates.md) explains their folders.
+podzone reads one version by its id from the storage, and keeps it, as it never changes. So it works while `catalog` is away.
 
-| Column | Type | Rule |
-|---|---|---|
-| `id` | uuid | Names one version. It never changes |
-| `key`, `version` | text, integer | Unique together |
-| `content` | jsonb | `design.Template` |
-| `source` | text | Hash of the folder, so that an unchanged one is not read again |
-
-`podzone import-templates <folder>...` stores them. Docker dev does it at each start with
-`deployments/mockup-templates`. [Product templates](./product-templates.md) explains the folders. The public routes give links to the photos that work
-for 30 minutes.
+`pod.mockup_templates` had them before. `podzone publish-templates` hands its rows to `catalog` at each setup, and nothing else
+uses the table.
 
 ## Files
 
@@ -314,7 +306,8 @@ The storage has an S3 API. metap puts the id of the workspace before each key.
 | `pictures/<picture>/preview.png` | A copy with a longest side of 2000 pixels, for the editor and most mockups |
 | `images/<store>/<hash>.jpg`, `.png` | Mockups and print files |
 | `images/<store>/<hash>-small.jpg` | A mockup of 600 pixels for lists. Older mockups have none |
-| `templates/<key>/<hash>` | Photos of the templates, under an id of their own in the place of a workspace |
+| `templates/<key>/<hash>` | Photos of the templates, under an id of their own in the place of a workspace. Written by `catalog` |
+| `catalog/<id>.json`, `catalog/latest.json` | The versions of the templates, and the newest ones. Also there, and by `catalog` |
 
 Browsers read and write with links that end: 6 hours for an upload, one hour for a file, 7 days for a print file in a
 work sheet and for a photo in a file for another shop.

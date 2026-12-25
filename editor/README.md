@@ -24,13 +24,19 @@ for one address, and the editor sends people to the sign-in page of `web/`.
 ### Without a server
 
 ```bash
-pnpm dev:alone    # http://localhost:5181/editor/try
+pnpm dev:alone    # http://localhost:5181
 ```
 
-It needs no Docker and no login, only the packages. The whole editor works as in a trial: the blank products come from
-`deployments/mockup-templates`, and pictures and designs stay in the browser. What belongs to a store does not work:
-`/editor/products/:id`, "Put it in my store", and the print files and mockups that the server makes. `alone.ts` answers in
-place of the server, so change it with `/public/product-templates`.
+It needs no Docker and no login, only the packages. The first page links to the trial and to a product of a store for each
+blank product. All works there: pictures, saving, images, approval, and giving a trial to a store (any address will do).
+
+- `alone.ts` answers for the blank products, out of `deployments/mockup-templates`.
+- `src/alone` is a store in the browser. It answers in place of podzone, and keeps its data in the IndexedDB
+  `podzone-alone`. Delete that to start again. Nothing of it is in a build.
+- The browser draws the images here. In a real store the server does, so look there before you trust a print file.
+- Rights, limits and most refusals of the server are missing.
+
+Change these two with the routes of the server that the editor uses.
 
 Before a commit: `pnpm format:check && pnpm lint && pnpm test && pnpm build`.
 
@@ -45,11 +51,16 @@ Before a commit: `pnpm format:check && pnpm lint && pnpm test && pnpm build`.
 | `src/ui`     | the screen of the editor. A component calls `useSignals()` first                |
 | `src/store`  | a design in a store: requests, images, approval                                 |
 | `src/guest`  | the trial and how it gets into a store                                          |
+| `src/alone`  | a store in the browser, only for `pnpm dev:alone`                               |
 
 - The settings of a design are read by the server too, in `internal/podzone/domain/design`. Change both.
-- Three loops are there twice: `kernels` has them in Rust, and `src/core` in TypeScript for browsers without WebAssembly.
+- The loops over pixels are there twice: `kernels` has them in Rust, and `src/core` in TypeScript for browsers without WebAssembly.
   Change both, run `pnpm kernels`, and commit `src/core/kernels.wasm`. It needs [rustup](https://rustup.rs). CI builds the
   file again and compares it. Nothing else needs Rust.
+- A drag changes `editor.dragged` for each frame. The panels read `settled…`, which waits for its end: drawing them again
+  for each frame takes longer than the picture.
+- With a graphics card `src/core/product-gl.ts` puts the design on the product, and without one `product.ts` does. A change
+  of how folds, light or color look belongs into both.
 - The editor asks for data through `Home` in `src/state/home.ts`. A store and a trial are two of them.
 - The key of a text is the English sentence, `src/vi.ts` has the Vietnamese one. The compiler finds a missing one.
 

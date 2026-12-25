@@ -5,7 +5,9 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/podzone cmd/podzone
 COPY internal/podzone internal/podzone
+COPY internal/catalog internal/catalog
 COPY internal/checkoutpb internal/checkoutpb
+COPY internal/files internal/files
 COPY internal/stream internal/stream
 RUN CGO_ENABLED=0 go build -o /out/ ./cmd/podzone \
 	github.com/metap-org/tenant-manager/cmd/tenant-manager \
@@ -32,6 +34,17 @@ FROM alpine:3.22 AS checkout
 COPY --from=build-checkout /out-checkout/ /usr/local/bin/
 USER 65532
 ENTRYPOINT ["checkout"]
+
+FROM build AS build-catalog
+COPY cmd/catalog cmd/catalog
+RUN CGO_ENABLED=0 go build -o /out-catalog/ ./cmd/catalog
+
+# The blank products, and the folders that `catalog import` publishes. It has no database.
+FROM alpine:3.22 AS catalog
+COPY --from=build-catalog /out-catalog/ /usr/local/bin/
+COPY deployments/mockup-templates /mockup-templates
+USER 65532
+ENTRYPOINT ["catalog"]
 
 FROM build AS build-cellproxy
 COPY cmd/cellproxy cmd/cellproxy
@@ -60,6 +73,5 @@ ENTRYPOINT ["tenant-manager", "move-tenant"]
 FROM alpine:3.22
 COPY --from=build /out/ /usr/local/bin/
 COPY internal/podzone/migrations /product-migrations
-COPY deployments/mockup-templates /mockup-templates
 COPY deployments/docker/metap/start.sh /start.sh
 ENTRYPOINT ["sh", "/start.sh"]

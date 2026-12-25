@@ -1,4 +1,4 @@
-# The ingress of the development stack: it only routes by path. With cells.yml the three names are cellproxy.
+# The ingress of the development stack: it only routes by path. With cells.yml the three names in braces are cellproxy.
 {
 	auto_https off
 	admin off
@@ -13,6 +13,9 @@
 	}
 	handle /public/photos/* {
 		reverse_proxy {$STOREFRONT:storefront:4002}
+	}
+	handle /public/product-templates* {
+		reverse_proxy catalog:4006
 	}
 	@checkout path /public/checkouts /public/checkouts/* /public/payments/*
 	handle @checkout {

@@ -2,6 +2,7 @@
 // the layer: 0, 0 is its top left corner and 1, 1 the bottom right one.
 import { contentMatrix, fullSize, type Art } from "./document";
 import { apply, applyInverse, type Point } from "./geometry";
+import { warpFast } from "./kernels";
 import { sampleInto, type Pixels } from "./pixels";
 import { noCrop, type Warp } from "./settings";
 
@@ -202,6 +203,7 @@ export function warpPixels(
       );
     }
   }
+  if (warpFast(from, nodes, CELLS, into)) return;
   for (let row = 0; row < CELLS; row++) {
     for (let column = 0; column < CELLS; column++) {
       const at = row * size + column;

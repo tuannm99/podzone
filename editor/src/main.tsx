@@ -12,6 +12,9 @@ import { loadKernels } from "./worker/kernels";
 // Shadows are blurred in the page.
 void loadKernels();
 
+// `pnpm dev:alone`: a store in this browser takes the place of the server. No part of a build.
+if (import.meta.env.MODE === "alone") await (await import("./alone/open")).openShop();
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

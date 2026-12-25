@@ -24,11 +24,11 @@ import (
 	"github.com/metap-org/tenant-manager/provision"
 	"github.com/stretchr/testify/require"
 
+	"github.com/tuannm99/podzone/internal/catalog/blanks"
 	"github.com/tuannm99/podzone/internal/podzone/entities"
 	"github.com/tuannm99/podzone/internal/podzone/guard"
 	"github.com/tuannm99/podzone/internal/podzone/media"
 	"github.com/tuannm99/podzone/internal/podzone/media/mediatest"
-	"github.com/tuannm99/podzone/internal/podzone/media/templates"
 	"github.com/tuannm99/podzone/internal/podzone/migrations"
 	"github.com/tuannm99/podzone/internal/podzone/ordering"
 	"github.com/tuannm99/podzone/internal/podzone/roles"
@@ -48,7 +48,7 @@ type Shop struct {
 	Actions *action.Registry
 	Admin   *permission.RequestContext
 	Files   *mediatest.Files
-	Catalog *templates.Catalog
+	Blanks  *blanks.Reader
 	Pool    *pgxpool.Pool
 	Designs *media.Service
 	// Checkouts is how buyers order.
@@ -94,12 +94,12 @@ func New(t *testing.T, database string) *Shop {
 	files := &mediatest.Files{}
 	s := &Shop{
 		T: t, Tenant: uuid.New(), Actions: action.NewRegistry(),
-		Files: files, Catalog: &templates.Catalog{Pool: pool, Files: files}, Pool: pool,
+		Files: files, Blanks: &blanks.Reader{Files: files}, Pool: pool,
 	}
 	s.Records = guard.All(service, own{router, s})
 	deps := action.Deps{Records: service, Sink: action.NewSink(router)}
 	designs := &media.Service{
-		Files: s.Files, Templates: s.Catalog, Locker: router, Limits: own{router, s}, Records: service.Trusted(),
+		Files: s.Files, Templates: s.Blanks, Locker: router, Limits: own{router, s}, Records: service.Trusted(),
 	}
 	require.NoError(t, designs.Register(s.Actions, deps))
 	require.NoError(t, ordering.Register(s.Actions, deps, router, designs))

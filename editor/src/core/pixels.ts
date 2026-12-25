@@ -1,6 +1,14 @@
 // Work on the pixels themselves, without a canvas. Colors are RGBA that is not multiplied with
 // alpha, as in ImageData.
-import { averageFast } from "./kernels";
+import {
+  adjustFast,
+  averageFast,
+  blurPixelsFast,
+  growFast,
+  refineFast,
+  shadeFast,
+  wandFast,
+} from "./kernels";
 import type { Adjust, WandStep } from "./settings";
 
 export type Pixels = { data: Uint8ClampedArray<ArrayBuffer>; width: number; height: number };
@@ -49,11 +57,15 @@ function colorMatrix({ hue, saturation }: Adjust): number[] {
   );
 }
 
-export function adjustPixels({ data }: Pixels, adjust: Adjust) {
+export function adjustPixels(pixels: Pixels, adjust: Adjust) {
+  const { data } = pixels;
   const curve = toneCurve(adjust);
-  const [m0, m1, m2, m3, m4, m5, m6, m7, m8] = colorMatrix(adjust);
+  const matrix = colorMatrix(adjust);
   const amount = adjust.overlay?.amount ?? 0;
-  const [red, green, blue] = channelsOf(adjust.overlay?.color ?? "#000000");
+  const overlay = channelsOf(adjust.overlay?.color ?? "#000000");
+  if (adjustFast(pixels, curve, Float32Array.from(matrix), overlay, amount)) return;
+  const [m0, m1, m2, m3, m4, m5, m6, m7, m8] = matrix;
+  const [red, green, blue] = overlay;
   for (let at = 0; at < data.length; at += 4) {
     if (data[at + 3] === 0) continue;
     const [r, g, b] = [curve[data[at]], curve[data[at + 1]], curve[data[at + 2]]];
@@ -144,6 +156,7 @@ export function alphaOf({ data, width, height }: Pixels): Float32Array {
 }
 
 export function blurPixels(pixels: Pixels, sigma: number) {
+  if (blurPixelsFast(pixels, sigma)) return;
   const { data, width, height } = pixels;
   const alpha = alphaOf(pixels);
   const colors = [0, 1, 2].map((channel) => {
@@ -211,18 +224,24 @@ export function sampleInto(
     share;
 }
 
-// Fills everything with one color that has the given alpha.
-export function tint(
-  { data }: Pixels,
+// Fills everything with one color that has the given alpha, after a blur.
+export function shade(
+  into: Pixels,
   alpha: Float32Array,
-  [red, green, blue]: [number, number, number],
-  opacity: number,
+  color: [number, number, number],
+  settings: { blur: number; strength: number; opacity: number },
 ) {
-  for (let at = 0; at < alpha.length; at++) {
+  if (shadeFast(into, alpha, color, settings)) return;
+  const { data, width, height } = into;
+  const { blur, strength, opacity } = settings;
+  const plane = alpha.slice();
+  blurPlane(plane, width, height, blur);
+  const [red, green, blue] = color;
+  for (let at = 0; at < plane.length; at++) {
     data[at * 4] = red;
     data[at * 4 + 1] = green;
     data[at * 4 + 2] = blue;
-    data[at * 4 + 3] = alpha[at] * opacity;
+    data[at * 4 + 3] = Math.min(255, plane[at] * strength) * opacity;
   }
 }
 
@@ -231,6 +250,8 @@ export function tint(
 // Everything that is at most `radius` away from something that is seen. It measures real distances
 // (Felzenszwalb and Huttenlocher), so that corners are round.
 export function grow(alpha: Float32Array, width: number, height: number, radius: number) {
+  const out = new Float32Array(width * height);
+  if (growFast(alpha, width, height, radius, out)) return out;
   const FAR = 1e10;
   const squares = new Float64Array(width * height);
   for (let x = 0; x < width; x++) {
@@ -245,7 +266,6 @@ export function grow(alpha: Float32Array, width: number, height: number, radius:
       squares[y * width + x] = Math.min(squares[y * width + x], distance) ** 2;
     }
   }
-  const out = new Float32Array(width * height);
   const row = new Float64Array(width);
   // The parabolas that are the lowest somewhere, and where each of them begins to be.
   const lowest = new Int32Array(width);
@@ -307,6 +327,7 @@ export function wandRegion(sample: Pixels, wand: WandStep["wand"]) {
   const { data, width, height } = sample;
   const { start, color } = seedOf(sample, wand);
   const region = new Uint8Array(width * height);
+  if (wandFast(sample, start, wand, region)) return { region, color };
   const alike = (at: number) => difference(data, at * 4, color) <= wand.tolerance;
   if (wand.everywhere) {
     for (let at = 0; at < region.length; at++) region[at] = alike(at) ? 1 : 0;
@@ -334,11 +355,14 @@ const EDGE = 2;
 export function refineRegion(
   picture: Pixels,
   sample: { width: number; height: number },
-  { region, color }: { region: Uint8Array; color: number[] },
+  found: { region: Uint8Array; color: number[] },
   tolerance: number,
 ): { taken: Uint8ClampedArray<ArrayBuffer>; patch: Uint8ClampedArray<ArrayBuffer> } {
   const { data, width, height } = picture;
+  const { region, color } = found;
   const taken = new Uint8ClampedArray(width * height);
+  const patch = new Uint8ClampedArray(data.length);
+  if (refineFast(picture, sample, found, tolerance, taken, patch)) return { taken, patch };
   // Which pixels of the copy have only taken neighbors (2), or at least one (1).
   const near = new Uint8Array(region.length);
   for (let y = 0; y < sample.height; y++) {
@@ -370,7 +394,6 @@ export function refineRegion(
       else if (state === 1 && difference(data, at * 4, color) <= tolerance) taken[at] = 255;
     }
   }
-  const patch = new Uint8ClampedArray(data.length);
   const edges = taken.slice();
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {

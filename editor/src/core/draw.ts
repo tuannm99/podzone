@@ -8,6 +8,7 @@ import {
   type ImageLayer,
   type Layer,
   type ShapeLayer,
+  type Size,
   type TextLayer,
 } from "./document";
 import {
@@ -15,6 +16,7 @@ import {
   cookedPicture,
   drawPicture,
   drawStrokes,
+  paintedStrokes,
   rasterOf,
   type Content,
   type Picture,
@@ -56,6 +58,75 @@ function put(
   context.globalCompositeOperation = operation;
   context.drawImage(layer.canvas, 0, 0);
   context.restore();
+}
+
+// The layers below and above those that change from one drawing to the next, each as one picture. So a
+// drag among many layers costs as much as one among a few.
+export class StillLayers {
+  private last: { layers: Layer[]; key: string; looks: unknown } | undefined;
+  private below: Together | undefined;
+  private above: Together | undefined;
+
+  /** Like drawLayers. `looks` changes when the same layers look different. */
+  draw(context: Context, layers: Layer[], sources: Sources, looks: unknown) {
+    const { a, b, c, d, e, f } = context.getTransform();
+    const key = [a, b, c, d, e, f, context.canvas.width, context.canvas.height].join();
+    const { last } = this;
+    this.last = { layers, key, looks };
+    if (last?.key !== key || last.looks !== looks) this.below = this.above = undefined;
+    const still =
+      last?.key === key && last.looks === looks ? stillParts(last.layers, layers) : undefined;
+    if (!still) {
+      drawLayers(context, layers, sources);
+      return;
+    }
+    const under = layers.slice(0, still.from);
+    const over = layers.slice(still.to);
+    this.below = under.length > 1 ? together(this.below, context, under, sources) : undefined;
+    // Only what is drawn normally looks the same when it is put together first.
+    const plain = over.length > 1 && over.every(({ blend }) => blend === "normal");
+    this.above = plain ? together(this.above, context, over, sources) : undefined;
+    if (this.below) put(context, this.below.context, 1, "source-over");
+    else drawLayers(context, under, sources);
+    drawLayers(context, layers.slice(still.from, still.to), sources);
+    if (this.above) put(context, this.above.context, 1, "source-over");
+    else drawLayers(context, over, sources);
+  }
+}
+
+type Together = { context: Context; layers: Layer[] };
+
+const isClipped = (layer: Layer | undefined) => !!layer && layer.type !== "group" && !!layer.clip;
+
+/** Which layers are not the same as before. Clipped ones stay with the layer below them. */
+export function stillParts(
+  before: Layer[],
+  now: Layer[],
+): { from: number; to: number } | undefined {
+  let from = 0;
+  while (from < now.length && now[from] === before[from]) from++;
+  let same = 0;
+  while (same < now.length - from && now.at(-1 - same) === before.at(-1 - same)) same++;
+  let to = now.length - same;
+  while (from > 0 && isClipped(now[from])) from--;
+  while (to < now.length && isClipped(now[to])) to++;
+  return from === now.length || from >= to ? undefined : { from, to };
+}
+
+function together(
+  kept: Together | undefined,
+  like: Context,
+  layers: Layer[],
+  sources: Sources,
+): Together {
+  const same =
+    kept?.layers.length === layers.length && kept.layers.every((l, at) => l === layers[at]);
+  if (kept && same) return kept;
+  const { width, height } = like.canvas;
+  const context = newContext(width, height, sources.cache.reads);
+  context.setTransform(like.getTransform());
+  drawLayers(context, layers, sources);
+  return { context, layers };
 }
 
 const operationOf = (layer: Layer): GlobalCompositeOperation =>
@@ -150,17 +221,16 @@ function drawInPlace(context: Context, layer: Art, sources: Sources, scale: numb
       if (picture) drawPicture(context, layer, picture);
       return;
     }
-    if (layer.type !== "paint" && !layer.mask && !layer.adjust) {
-      content.draw(context);
+    // On the screen the strokes come as one picture. In a print the eraser would reach the layers below.
+    const plain = layer.type !== "paint" || !cache.exact;
+    if (plain && !layer.mask && !layer.adjust) {
+      content.draw(context, scale);
       return;
     }
   }
-  const { canvas, margin } = rasterOf(layer, content, id, scale, cache);
-  if (layer.pattern) drawPattern(context, layer, canvas, margin);
-  else {
-    const [width, height] = [layer.width + 2 * margin, layer.height + 2 * margin];
-    context.drawImage(canvas, -width / 2, -height / 2, width, height);
-  }
+  const { canvas, outer } = rasterOf(layer, content, id, scale, cache);
+  if (layer.pattern) drawPattern(context, layer, canvas, outer);
+  else context.drawImage(canvas, -outer.width / 2, -outer.height / 2, outer.width, outer.height);
 }
 
 // How to draw what is in the layer, and the object that changes with it.
@@ -180,10 +250,16 @@ function contentOf(layer: Art, sources: Sources): { content: Content; id: object
       return { id: layer.shape, content: { draw: (context) => drawShape(context, layer) } };
     case "paint": {
       const { paint, width, height } = layer;
-      const draw = (context: Context) => {
-        context.scale(width / paint.width, height / paint.height);
-        context.translate(-paint.width / 2, -paint.height / 2);
-        drawStrokes(context, paint.strokes);
+      const draw = (context: Context, scale: number) => {
+        if (sources.cache.exact) {
+          context.scale(width / paint.width, height / paint.height);
+          context.translate(-paint.width / 2, -paint.height / 2);
+          drawStrokes(context, paint.strokes);
+          return;
+        }
+        const fine = (scale * width) / paint.width;
+        const canvas = paintedStrokes(paint, fine, sources.cache);
+        context.drawImage(canvas, -width / 2, -height / 2, width, height);
       };
       return { id: paint, content: { draw } };
     }
@@ -191,7 +267,7 @@ function contentOf(layer: Art, sources: Sources): { content: Content; id: object
 }
 
 // Tiles over everything that can be seen.
-function drawPattern(context: Context, layer: Art, tile: Canvas, margin: number) {
+function drawPattern(context: Context, layer: Art, tile: Canvas, { width, height }: Size) {
   const { gapX, gapY, shift } = layer.pattern!;
   const [stepX, stepY] = [
     Math.max(layer.width + gapX, MIN_STEP_MM),
@@ -208,13 +284,13 @@ function drawPattern(context: Context, layer: Art, tile: Canvas, margin: number)
   ].map(([x, y]) => back.transformPoint({ x, y }));
   const xs = corners.map(({ x }) => x);
   const ys = corners.map(({ y }) => y);
-  const [width, height] = [layer.width + 2 * margin, layer.height + 2 * margin];
   const [firstRow, lastRow] = [
     Math.floor((Math.min(...ys) - height / 2) / stepY),
     Math.ceil((Math.max(...ys) + height / 2) / stepY),
   ];
   // On whole pixels when nothing is turned, or thin lines would show between the tiles.
-  const straight = margin === 0 && matrix.b === 0 && matrix.c === 0;
+  const straight =
+    width === layer.width && height === layer.height && matrix.b === 0 && matrix.c === 0;
   if (straight) context.resetTransform();
   for (let row = firstRow; row <= lastRow; row++) {
     const offset = row % 2 === 0 ? 0 : shift * stepX;

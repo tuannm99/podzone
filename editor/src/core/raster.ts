@@ -6,11 +6,10 @@ import {
   adjustPixels,
   alphaOf,
   blurPixels,
-  blurPlane,
   channelsOf,
   grow,
   refineRegion,
-  tint,
+  shade,
   wandRegion,
   type Pixels,
 } from "./pixels";
@@ -45,6 +44,10 @@ const SAMPLE_SIDE = 1000;
 type FoundStep = WandStep | SubjectStep;
 type Found = { mask: Canvas; patch: Canvas };
 
+// A layer with what is around its box, and the size of all that in millimeters.
+export type Raster = { canvas: Canvas; outer: Size };
+const MAX_STRETCHED = 6;
+
 // Keeps canvases until they have too many pixels together.
 export class RasterCache {
   private readonly kept = new Map<string, Canvas>();
@@ -58,6 +61,10 @@ export class RasterCache {
   readonly exact: boolean;
   // For fewer pixels while a setting changes all the time.
   rough = false;
+  // Whether the pixels are read again and again, so that they should not go to a graphics card.
+  reads = true;
+  // The last canvas of a layer, for when it only changes its size.
+  private readonly stretched = new Map<string, { size: Size; raster: Raster }>();
 
   constructor(maxPixels: number, exact: boolean) {
     this.maxPixels = maxPixels;
@@ -104,6 +111,25 @@ export class RasterCache {
     return canvas;
   }
 
+  // While a layer changes its size, its last canvas is stretched. Its effects are drawn again at the end.
+  stretch(key: string, size: Size): Raster | undefined {
+    const last = this.rough ? this.stretched.get(key) : undefined;
+    if (!last) return undefined;
+    const { canvas, outer } = last.raster;
+    const width = (outer.width * size.width) / last.size.width;
+    const height = (outer.height * size.height) / last.size.height;
+    return { canvas, outer: { width, height } };
+  }
+
+  keep(key: string, size: Size, raster: Raster): Raster {
+    if (this.exact) return raster;
+    this.stretched.delete(key);
+    this.stretched.set(key, { size, raster });
+    const [oldest] = this.stretched.keys();
+    if (this.stretched.size > MAX_STRETCHED) this.stretched.delete(oldest);
+    return raster;
+  }
+
   // It is slow, and steps after it change often.
   find(step: FoundStep, key: string, make: () => Found): Found {
     const kept = this.found.get(step) ?? [];
@@ -122,6 +148,25 @@ export function drawStrokes(context: Context, strokes: Stroke[]) {
     drawLine(context, stroke);
   }
   context.globalCompositeOperation = "source-over";
+}
+
+// All strokes in the given size, for the screen. Goes on from those before the last one, as they are added one by one.
+export function paintedStrokes(
+  { strokes, width, height }: { strokes: Stroke[] } & Size,
+  wanted: number,
+  cache: RasterCache,
+): Canvas {
+  const scale = limited(wanted, Math.max(width, height), SCREEN_SIDE, false);
+  const keyOf = (count: number) =>
+    ["paint", scale, ...strokes.slice(0, count).map((stroke) => cache.idOf(stroke))].join();
+  return cache.get(keyOf(strokes.length), () => {
+    const before = cache.peek(keyOf(strokes.length - 1));
+    const context = newContext(width * scale, height * scale, cache.reads);
+    if (before) context.drawImage(before, 0, 0);
+    context.scale(context.canvas.width / width, context.canvas.height / height);
+    drawStrokes(context, before ? strokes.slice(-1) : strokes);
+    return context.canvas;
+  });
 }
 
 // ---- Masks.
@@ -215,27 +260,54 @@ function applyMask(
   from: Picture,
 ) {
   const size = { width: content.canvas.width, height: content.canvas.height };
-  const mask = newContext(size.width, size.height);
-  mask.fillRect(0, 0, size.width, size.height);
+  const keyOf = (count: number) =>
+    ["mask", key, ...steps.slice(0, count).map((step) => cache.idOf(step))].join();
+  const keep = (count: number, { canvas }: Context) =>
+    cache.exact ? canvas : cache.get(keyOf(count), () => canvas);
   const sample = sampler(from);
-  for (const step of steps) {
-    mask.globalCompositeOperation = operations[step.op];
+
+  // Up to the lines at the end. The steps that look at the picture also change its colors.
+  const start = steps.findLastIndex((step) => step.kind !== "brush") + 1;
+  const known = cache.exact ? undefined : cache.peek(keyOf(start));
+  const first = known ? undefined : newContext(size.width, size.height, cache.reads);
+  first?.fillRect(0, 0, size.width, size.height);
+  for (const step of steps.slice(0, start)) {
+    if (first) first.globalCompositeOperation = operations[step.op];
     if (step.kind === "brush") {
-      drawLine(mask, strokeOf(step, size));
+      if (first) drawLine(first, strokeOf(step, size));
     } else if (step.kind === "wand" || step.kind === "subject") {
       const found = cache.find(step, key, () => find(content, step, sample));
-      mask.drawImage(found.mask, 0, 0);
+      first?.drawImage(found.mask, 0, 0);
       // The edge that stays gets the color of what stays.
       if (step.op !== (step.kind === "wand" ? "cut" : "only")) continue;
       content.globalCompositeOperation = "source-atop";
       content.drawImage(found.patch, 0, 0);
-    } else {
-      pathOfStep(mask, step, size);
-      mask.fill();
+    } else if (first) {
+      pathOfStep(first, step, size);
+      first.fill();
     }
   }
+  let mask = known ?? keep(start, first!);
+
+  // Lines are added one by one, so it goes on from the mask before the last one.
+  let done = start;
+  for (let count = steps.length; count > start && !cache.exact; count--) {
+    const kept = cache.peek(keyOf(count));
+    if (!kept) continue;
+    [mask, done] = [kept, count];
+    break;
+  }
+  for (; done < steps.length; done++) {
+    const step = steps[done];
+    if (step.kind !== "brush") continue;
+    const next = newContext(size.width, size.height, cache.reads);
+    next.drawImage(mask, 0, 0);
+    next.globalCompositeOperation = operations[step.op];
+    drawLine(next, strokeOf(step, size));
+    mask = keep(done + 1, next);
+  }
   content.globalCompositeOperation = "destination-in";
-  content.drawImage(mask.canvas, 0, 0);
+  content.drawImage(mask, 0, 0);
   content.globalCompositeOperation = "source-over";
 }
 
@@ -315,29 +387,22 @@ function drawEffects(content: Context, effects: Effects, scale: number): Canvas 
   if (effects.blur > 0) blurPixels(pixels, effects.blur * scale);
   const out = newContext(width, height, true);
   const part = newContext(width, height, true);
-  const put = (alpha: Float32Array, color: string, opacity: number, x = 0, y = 0) => {
+  const put = (color: string, opacity: number, blur = 0, strength = 1, x = 0, y = 0) => {
     const image = part.createImageData(width, height);
-    tint(image, alpha, channelsOf(color), opacity);
+    shade(image, alpha, channelsOf(color), { blur: blur * scale, strength, opacity });
     part.putImageData(image, 0, 0);
     out.drawImage(part.canvas, x, y);
   };
   let alpha = alphaOf(pixels);
   if (effects.outline) alpha = grow(alpha, width, height, effects.outline.width * scale);
-  const soft = (sigma: number) => {
-    const plane = alpha.slice();
-    blurPlane(plane, width, height, sigma * scale);
-    return plane;
-  };
   const { shadow, glow, outline } = effects;
   if (shadow) {
-    put(soft(shadow.blur), shadow.color, shadow.opacity, shadow.x * scale, shadow.y * scale);
+    const { color, opacity, blur, x, y } = shadow;
+    put(color, opacity, blur, 1, x * scale, y * scale);
   }
-  if (glow) {
-    // Stronger than a plain blur, or little of it would be seen beside the layer.
-    const plane = soft(glow.size).map((value) => Math.min(255, value * 2));
-    put(plane, glow.color, glow.opacity);
-  }
-  if (outline) put(alpha, outline.color, 1);
+  // Stronger than a plain blur, or little of it would be seen beside the layer.
+  if (glow) put(glow.color, glow.opacity, glow.size, 2);
+  if (outline) put(outline.color, 1);
   part.putImageData(pixels, 0, 0);
   out.drawImage(part.canvas, 0, 0);
   return out.canvas;
@@ -363,9 +428,31 @@ export type Content = {
   picture?: Picture;
   // The picture that the wand looks at.
   sample?: Picture;
-  // Draws text, shapes and strokes with their middle at 0, 0.
-  draw(context: Context): void;
+  // Draws text, shapes and strokes with their middle at 0, 0. `scale` is pixels for a millimeter.
+  draw(context: Context, scale: number): void;
 };
+
+// Kept, as each line of the eraser begins with it.
+function sizedCopy(picture: Picture, size: Size, cache: RasterCache): Picture {
+  const { width, height } = size;
+  if (cache.exact || (picture.width === width && picture.height === height)) return picture;
+  return cache.get(["sized", cache.idOf(picture), width, height].join(), () => {
+    const copy = newContext(width, height, cache.reads);
+    copy.drawImage(picture, 0, 0, width, height);
+    return copy.canvas;
+  });
+}
+
+// Half of a picture, or half of that. Drawing all pixels of a large one takes long for each frame.
+function smallerCopy(picture: Picture, needed: number, cache: RasterCache): Picture {
+  if (cache.exact || needed > 0.5 || needed <= 0) return picture;
+  const part = Math.max(2 ** Math.ceil(Math.log2(needed)), 1 / 16);
+  return cache.get(["small", cache.idOf(picture), part].join(), () => {
+    const small = newContext(picture.width * part, picture.height * part, cache.reads);
+    small.drawImage(picture, 0, 0, small.canvas.width, small.canvas.height);
+    return small.canvas;
+  });
+}
 
 // A picture with its mask and colors, before it is cropped. The screen gets one of a few sizes, so
 // that a layer can become larger without a new one each time.
@@ -375,12 +462,13 @@ export function cookedPicture(
   scale: number,
   cache: RasterCache,
 ): Picture | undefined {
-  if (!picture || (!layer.mask && !layer.adjust && !layer.retouch)) return picture;
+  if (!picture) return undefined;
   const full = fullSize(layer);
   const needed = Math.max(
     (full.width * scale) / picture.width,
     (full.height * scale) / picture.height,
   );
+  if (!layer.mask && !layer.adjust && !layer.retouch) return smallerCopy(picture, needed, cache);
   const side = Math.max(picture.width, picture.height);
   const sizeFor = (most: number) => {
     const factor = Math.min(1, cache.exact ? Math.min(needed, most / side) : most / side);
@@ -403,7 +491,8 @@ export function cookedPicture(
   const key = keyOf(size);
   return cache.get(key, () => {
     const content = newContext(width, height, true);
-    content.drawImage(base, 0, 0, content.canvas.width, content.canvas.height);
+    const { canvas } = content;
+    content.drawImage(sizedCopy(base, canvas, cache), 0, 0, canvas.width, canvas.height);
     if (layer.mask) applyMask(content, layer.mask, cache, size, sample ?? picture);
     if (layer.adjust) adjust(content, layer.adjust);
     return content.canvas;
@@ -448,7 +537,7 @@ export function rasterOf(
   contentId: object,
   scale: number,
   cache: RasterCache,
-): { canvas: Canvas; margin: number } {
+): Raster {
   const { width, height, warp } = layer;
   let margin = reachOf(layer.effects);
   if (warp) {
@@ -464,7 +553,10 @@ export function rasterOf(
   const sharp = cache.peek(
     keyOf(limited(scale, longest, cache.exact ? PRINT_SIDE : SCREEN_SIDE, cache.exact)),
   );
-  if (sharp) return { canvas: sharp, margin };
+  if (sharp) return { canvas: sharp, outer: size };
+  const own = [layer.id, ...ids].join();
+  const stretched = cache.stretch(own, layer);
+  if (stretched) return stretched;
   const perMm = limited(scale, longest, cache.side, cache.exact);
   const key = keyOf(perMm);
   const canvas = cache.get(key, () => {
@@ -486,7 +578,7 @@ export function rasterOf(
       // Without the margin, because the mask is measured by the layer.
       const own = draw(0);
       own.save();
-      content.draw(own);
+      content.draw(own, perMm);
       own.restore();
       own.resetTransform();
       if (layer.mask) applyMask(own, layer.mask, cache, key, own.canvas);
@@ -498,5 +590,5 @@ export function rasterOf(
     }
     return layer.effects ? drawEffects(inner, layer.effects, perMm) : inner.canvas;
   });
-  return { canvas, margin };
+  return cache.keep(own, { width, height }, { canvas, outer: size });
 }

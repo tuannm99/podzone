@@ -49,7 +49,6 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 export function ToolBar() {
   const { editor, stage } = useDesk();
   const template = editor.template.value;
-  const zoom = stage.zoom.value;
   return (
     <div
       className="flex items-center gap-2 overflow-x-auto border-b border-border px-3 py-1.5 text-sm"
@@ -136,23 +135,32 @@ export function ToolBar() {
           onClick={() => (stage.snapping.value = !stage.snapping.value)}
         />
       </Group>
-      <Group label={t("Zoom")}>
-        <ToolButton
-          icon={Minus}
-          label={t("Zoom out")}
-          hint={`${t("Zoom out")} (-)`}
-          onClick={() => stage.zoomTo(zoom / 1.25)}
-        />
-        <TextButton title={t("Show everything (Ctrl+0)")} onClick={() => stage.fit()}>
-          {Math.round(zoom * 100)}%
-        </TextButton>
-        <ToolButton
-          icon={Plus}
-          label={t("Zoom in")}
-          hint={`${t("Zoom in")} (+)`}
-          onClick={() => stage.zoomTo(zoom * 1.25)}
-        />
-      </Group>
+      <Zoom />
     </div>
+  );
+}
+
+// Alone, because the number changes with every frame of a zoom.
+function Zoom() {
+  const { stage } = useDesk();
+  const zoom = stage.zoom.value;
+  return (
+    <Group label={t("Zoom")}>
+      <ToolButton
+        icon={Minus}
+        label={t("Zoom out")}
+        hint={`${t("Zoom out")} (-)`}
+        onClick={() => stage.glideBy(1 / 1.25)}
+      />
+      <TextButton title={t("Show everything (Ctrl+0)")} onClick={() => stage.fit()}>
+        {Math.round(zoom * 100)}%
+      </TextButton>
+      <ToolButton
+        icon={Plus}
+        label={t("Zoom in")}
+        hint={`${t("Zoom in")} (+)`}
+        onClick={() => stage.glideBy(1.25)}
+      />
+    </Group>
   );
 }

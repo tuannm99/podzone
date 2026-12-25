@@ -1,7 +1,7 @@
 # Product templates
 
 Parent: [The podzone service](./README.md#product-templates). A template is a blank product: its photos, the places for a
-print, and its colors. Each is a folder in `deployments/mockup-templates`, and `podzone import-templates <folder>...` stores
+print, and its colors. Each is a folder in `deployments/mockup-templates`, and `catalog import <folder>...` publishes
 them. Docker dev and the setup job in Kubernetes do that.
 
 `manifest.json` in the folder:

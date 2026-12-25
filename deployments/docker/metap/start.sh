@@ -11,6 +11,6 @@ DATABASE_URL="${MIGRATE_DATABASE_URL:-$DATABASE_URL}" "$1" migrate up
 unset MIGRATE_DATABASE_URL
 case "$1" in
 tenant-manager) tenant-manager migrate-tenants ;;
-podzone) podzone import-templates /mockup-templates/* ;;
+podzone) podzone publish-templates ;;
 esac
 exec "$1"

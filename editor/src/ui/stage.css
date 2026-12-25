@@ -21,6 +21,10 @@
   cursor: crosshair;
 }
 
+.stage--over {
+  cursor: move;
+}
+
 .stage__layer {
   position: absolute;
   inset: 0;
@@ -70,7 +74,13 @@ svg.stage__layer {
   fill: hsl(var(--background));
   stroke-width: 2;
   pointer-events: all;
-  cursor: nwse-resize;
+}
+
+/* Around a handle, so that a finger finds it. */
+.stage__grip {
+  fill: transparent;
+  stroke: none;
+  pointer-events: all;
 }
 
 .stage__handle-turn {
@@ -78,7 +88,28 @@ svg.stage__layer {
   cursor: grab;
 }
 
+.stage--hand .stage__grip,
 .stage--hand .stage__handle {
+  pointer-events: none;
+}
+
+.stage__hovered {
+  stroke-width: 1.5;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.stage__badge {
+  fill: hsl(var(--info));
+  stroke: none;
+  pointer-events: none;
+}
+
+.stage__badge-text {
+  fill: #fff;
+  stroke: none;
+  font: 11px sans-serif;
+  text-anchor: middle;
   pointer-events: none;
 }
 

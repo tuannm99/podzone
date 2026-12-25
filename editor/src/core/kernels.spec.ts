@@ -1,7 +1,20 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { averageFast, findSubjectFast, paethFast, stopKernels, useKernels } from "./kernels";
 import file from "./kernels.wasm?inline";
-import { averagePlane, blurPlane, type Pixels } from "./pixels";
+import { bend } from "./bend";
+import { healPixels, similarPlace } from "./heal";
+import {
+  adjustPixels,
+  averagePlane,
+  blurPixels,
+  blurPlane,
+  grow,
+  refineRegion,
+  shade,
+  wandRegion,
+  type Pixels,
+} from "./pixels";
+import { warpPixels, readyWarp } from "./warp";
 import { encodePng, type Strip } from "./png";
 import { findSubject, subjectMask } from "./subject";
 
@@ -27,6 +40,19 @@ const farthest = (one: ArrayLike<number>, other: ArrayLike<number>) => {
   for (let at = 0; at < one.length; at++) most = Math.max(most, Math.abs(one[at] - other[at]));
   return most;
 };
+
+// Blots with soft edges on clear ground, with some noise.
+function design(width: number, height: number, seed = 7): Pixels {
+  const next = random(seed);
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let at = 0; at < width * height; at++) {
+    const [x, y] = [at % width, Math.floor(at / width)];
+    const wave = Math.sin(x / 9 + seed) + Math.cos(y / 7);
+    data.set([x * 3 + next() * 20, y * 4, 200 - x, (wave + 0.6) * 300], at * 4);
+  }
+  return { data, width, height };
+}
+const copy = (pixels: Pixels): Pixels => ({ ...pixels, data: pixels.data.slice() });
 
 describe("The loops in Rust", () => {
   afterEach(stopKernels);
@@ -100,6 +126,102 @@ describe("The loops in Rust", () => {
       async () => new Uint8Array(await (await encodePng(width, height, 300, strips)).arrayBuffer()),
     );
     expect(fast).toEqual(slow);
+  });
+
+  it("bend a design onto the fabric", async () => {
+    const [flat, map] = [design(74, 61), design(60, 47, 3)];
+    const [slow, fast] = await both(() => bend(flat, map, 6.5, 7));
+    expect(farthest(slow, fast)).toBeLessThanOrEqual(1);
+    expect(slow.some((value) => value > 0)).toBe(true);
+  });
+
+  it("change colors", async () => {
+    const overlay = { color: "#3366cc", amount: 0.3 };
+    const rest = { black: 10, white: 230, gamma: 1.4, brightness: 12, contrast: 20 };
+    const adjust = { ...rest, invert: false, hue: 40, saturation: 30, overlay };
+    const [slow, fast] = await both(() => {
+      const pixels = design(50, 40);
+      adjustPixels(pixels, adjust);
+      return pixels.data;
+    });
+    expect(farthest(slow, fast)).toBeLessThanOrEqual(1);
+    expect(slow).not.toEqual(design(50, 40).data);
+  });
+
+  it("blur a layer and warp it", async () => {
+    const [soft, softFast] = await both(() => {
+      const pixels = design(70, 40);
+      blurPixels(pixels, 2.5);
+      return pixels;
+    });
+    // A color that hardly covers anything is rounded from nearly nothing.
+    const seen = ({ data }: Pixels) => data.map((value, at) => (data[at | 3] > 8 ? value : 0));
+    expect(farthest(seen(soft), seen(softFast))).toBeLessThanOrEqual(1);
+    const [bent, bentFast] = await both(() => {
+      const into = { data: new Uint8ClampedArray(90 * 60 * 4), width: 90, height: 60 };
+      warpPixels(design(70, 40), readyWarp("arc", 0.5), into, { left: 10, top: 10 });
+      return into.data;
+    });
+    expect(farthest(bent, bentFast)).toBeLessThanOrEqual(1);
+    expect(bent.some((value) => value > 0)).toBe(true);
+  });
+
+  it("make outlines and shadows", async () => {
+    const { data, width, height } = design(80, 50);
+    const alpha = Float32Array.from({ length: width * height }, (_, at) => data[at * 4 + 3]);
+    const [line, lineFast] = await both(() => grow(alpha, width, height, 4.3));
+    expect(farthest(line, lineFast)).toBeLessThan(0.01);
+    const [empty, emptyFast] = await both(() => grow(new Float32Array(20), 5, 4, 2));
+    expect(emptyFast).toEqual(empty);
+    const [shadow, shadowFast] = await both(() => {
+      const into = { data: new Uint8ClampedArray(data.length), width, height };
+      shade(into, alpha, [10, 200, 30], { blur: 3, strength: 2, opacity: 0.6 });
+      return into.data;
+    });
+    expect(farthest(shadow, shadowFast)).toBeLessThanOrEqual(1);
+  });
+
+  it("take the same with the wand", async () => {
+    const [sample, picture] = [design(40, 30), design(80, 60)];
+    for (const everywhere of [false, true]) {
+      const wand = { x: 0.3, y: 0.4, tolerance: 25, everywhere };
+      const [slow, fast] = await both(() => {
+        const found = wandRegion(sample, wand);
+        return { found, ...refineRegion(picture, sample, found, 25) };
+      });
+      expect(fast).toEqual(slow);
+      expect(slow.found.region.some((value) => value === 1)).toBe(true);
+    }
+  });
+
+  it("heal the same", async () => {
+    const solid = design(120, 90);
+    for (let at = 3; at < solid.data.length; at += 4) solid.data[at] = 255;
+    const mask = Float32Array.from({ length: 120 * 90 }, (_, at) => {
+      const away = Math.hypot((at % 120) - 60, Math.floor(at / 120) - 45);
+      return Math.min(255, Math.max(0, (9 - away) * 100));
+    });
+    const [place, placeFast] = await both(() => similarPlace(solid, mask, 12));
+    expect(place).toBeDefined();
+    expect(placeFast).toEqual(place);
+    expect(
+      (
+        await both(() =>
+          similarPlace(
+            solid,
+            mask.map(() => 0),
+            12,
+          ),
+        )
+      )[1],
+    ).toBeUndefined();
+    const [slow, fast] = await both(() => {
+      const target = copy(solid);
+      healPixels(target, design(120, 90, 2), mask);
+      return target.data;
+    });
+    expect(farthest(slow, fast)).toBeLessThanOrEqual(1);
+    expect(slow).not.toEqual(solid.data);
   });
 
   it("give the work back when memory is full", async () => {

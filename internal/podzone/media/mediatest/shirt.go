@@ -9,8 +9,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/tuannm99/podzone/internal/catalog"
 	"github.com/tuannm99/podzone/internal/podzone/domain/design"
-	"github.com/tuannm99/podzone/internal/podzone/media/templates"
 )
 
 // Shirt is a copy of the T-shirt in folder that a test may change. It has only the given places for a
@@ -19,7 +19,7 @@ func Shirt(t *testing.T, folder string, sides []string, views ...string) string 
 	t.Helper()
 	shirt := t.TempDir()
 	require.NoError(t, os.CopyFS(shirt, os.DirFS(filepath.Join(folder, "t-shirt"))))
-	Change(t, shirt, func(manifest *templates.Manifest) {
+	Change(t, shirt, func(manifest *catalog.Manifest) {
 		manifest.Sides = slices.DeleteFunc(manifest.Sides, func(side design.TemplateSide) bool {
 			if slices.Contains(sides, side.Name) {
 				views = append(views, side.View)
@@ -41,12 +41,12 @@ func Shirt(t *testing.T, folder string, sides []string, views ...string) string 
 }
 
 // Change edits the manifest of a template folder.
-func Change(t *testing.T, folder string, edit func(*templates.Manifest)) {
+func Change(t *testing.T, folder string, edit func(*catalog.Manifest)) {
 	t.Helper()
-	path := filepath.Join(folder, templates.ManifestName)
+	path := filepath.Join(folder, catalog.ManifestName)
 	data, err := os.ReadFile(path)
 	require.NoError(t, err)
-	var manifest templates.Manifest
+	var manifest catalog.Manifest
 	require.NoError(t, json.Unmarshal(data, &manifest))
 	edit(&manifest)
 	data, err = json.Marshal(manifest)

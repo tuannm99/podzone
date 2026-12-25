@@ -22,6 +22,8 @@ import (
 	"github.com/metap-org/metap/pkg/tenancy/tenantctx"
 	"github.com/stretchr/testify/require"
 
+	"github.com/tuannm99/podzone/internal/catalog"
+	"github.com/tuannm99/podzone/internal/catalog/blanks"
 	"github.com/tuannm99/podzone/internal/podzone/entities"
 	"github.com/tuannm99/podzone/internal/podzone/limits"
 	"github.com/tuannm99/podzone/internal/podzone/media/mediatest"
@@ -43,12 +45,16 @@ type studio struct {
 func newStudio(t *testing.T, database string, sides ...string) *studio {
 	t.Helper()
 	s := &studio{Shop: shoptest.New(t, database)}
-	created, err := s.Catalog.Import(t.Context(), mediatest.Shirt(t, templatesFolder, sides))
+	created, err := catalog.Import(t.Context(), s.Files, mediatest.Shirt(t, templatesFolder, sides))
 	require.NoError(t, err)
 	require.True(t, created)
-	latest, err := s.Catalog.Latest(t.Context())
+	latest, err := blanks.Latest(t.Context(), s.Files)
 	require.NoError(t, err)
-	s.template, s.designer = latest[0].ID, s.As(roles.Designer)
+	require.Len(t, latest, 1)
+	for _, id := range latest {
+		s.template = id
+	}
+	s.designer = s.As(roles.Designer)
 	return s
 }
 

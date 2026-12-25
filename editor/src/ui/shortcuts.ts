@@ -96,9 +96,9 @@ function alone(desk: Desk, event: KeyboardEvent, closePanel: () => boolean): Act
       return () => pixels.resize(1.2);
     case "+":
     case "=":
-      return () => stage.zoomTo(stage.zoom.value * 1.25);
+      return () => stage.glideBy(1.25);
     case "-":
-      return () => stage.zoomTo(stage.zoom.value / 1.25);
+      return () => stage.glideBy(1 / 1.25);
     default:
       return undefined;
   }

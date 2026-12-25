@@ -1,11 +1,10 @@
 // Puts prints on a photo of the product, like internal/podzone/media/render.
 import type { Point, TemplateColor, TemplateView } from "./template";
-import { bend, readShifts, type Shifts } from "./bend";
+import { bend, fabricOf, type Fabric } from "./bend";
 import { newContext, readAll, type Canvas, type Context } from "./canvas";
 import type { Layer, Size } from "./document";
-import { drawLayers, type Sources } from "./draw";
+import { StillLayers, type Sources } from "./draw";
 import { toPhoto } from "./geometry";
-import type { Pixels } from "./pixels";
 
 type Picture = CanvasImageSource;
 
@@ -62,11 +61,26 @@ function combine(context: Context, layer: Context, mode: GlobalCompositeOperatio
   context.restore();
 }
 
+/**
+ * `stamp` changes when the same layers look different, such as when a picture has arrived. Before the camera
+ * `rests`, what was drawn for another place of it is good enough.
+ */
+export type Moment = { stamp: unknown; rests: boolean };
+
+// What the canvas shows.
+type Shown = { camera: Camera; size: Size; color: string; prints: unknown[]; glides: boolean };
+
+const sameList = (one: unknown[], other: unknown[]) =>
+  one.length === other.length && one.every((item, index) => item === other[index]);
+
+// The longest side of the product that is seen beside the last picture while the camera moves.
+const BACKDROP = 700;
+
 // Whole pixels of the canvas.
 type Part = { x: number; y: number; width: number; height: number };
 
 // What a print meets on its part of the photo.
-type Folds = { part: Part; shading: Pixels; shifts: Shifts; mask: Canvas };
+type Folds = { part: Part; fabric: Fabric };
 
 // The part of the canvas where a print can be. It moves by `reach` at most.
 export function partOf(corners: Point[], size: Size, camera: Camera, reach: number): Part {
@@ -99,8 +113,13 @@ export class ProductPainter {
   private folds: { key: string; bySurface: Map<number, Folds> } | undefined;
 
   private last: { camera: Camera; size: Size } | undefined;
+  private shown: Shown | undefined;
+  private readonly stills = new Map<number, StillLayers>();
+  // The last picture that was drawn for its camera.
+  private readonly still = newContext(1, 1, false);
+  private backdrop: { color: string; canvas: Canvas } | undefined;
 
-  private readonly photo: Photo;
+  readonly photo: Photo;
 
   constructor(photo: Photo) {
     this.photo = photo;
@@ -116,10 +135,30 @@ export class ProductPainter {
     color: TemplateColor,
     printOf: (side: string) => Print | undefined,
     sources: Sources,
+    { stamp, rests }: Moment = { stamp: undefined, rests: true },
   ) {
     const { view } = this.photo;
     const size = { width: canvas.width, height: canvas.height };
     const context = canvas.getContext("2d") as Context;
+    const prints = view.surfaces.map((surface) => printOf(surface.side)?.layers);
+    const now = { camera, size, color: color.hex, prints: [...prints, stamp], glides: false };
+    const { shown } = this;
+    const same =
+      stamp !== undefined &&
+      shown?.color === now.color &&
+      sameList(shown.prints, now.prints) &&
+      shown.size.width === size.width &&
+      shown.size.height === size.height;
+    if (same) {
+      const { scale, x, y } = shown.camera;
+      if (scale === camera.scale && x === camera.x && y === camera.y) {
+        if (!shown.glides) return;
+      } else if (!rests) {
+        this.glide(context, camera, color, shown);
+        return;
+      }
+    }
+    this.shown = now;
     context.resetTransform();
     context.clearRect(0, 0, size.width, size.height);
     const key = [camera.scale, camera.x, camera.y, size.width, size.height].join();
@@ -128,15 +167,57 @@ export class ProductPainter {
     if (this.folds?.key !== key) this.folds = { key, bySurface: new Map() };
     view.surfaces.forEach((surface, index) => {
       const print = printOf(surface.side);
-      if (print && print.layers.length > 0) this.ink(context, camera, index, print, sources);
+      if (print && print.layers.length > 0) this.ink(context, camera, index, print, sources, stamp);
     });
+  }
+
+  /** Something else was drawn into the canvas. */
+  forget() {
+    this.shown = undefined;
+  }
+
+  // The last picture where the camera is now. It is a little soft, and the product beside it has no print,
+  // until the camera rests.
+  private glide(context: Context, camera: Camera, color: TemplateColor, shown: Shown) {
+    const { still } = this;
+    const { width, height } = shown.size;
+    if (!shown.glides) {
+      if (still.canvas.width !== width) still.canvas.width = width;
+      if (still.canvas.height !== height) still.canvas.height = height;
+      still.globalCompositeOperation = "copy";
+      still.drawImage(context.canvas, 0, 0);
+      this.last = { camera: shown.camera, size: shown.size };
+    }
+    const from = this.last!.camera;
+    this.shown = { ...shown, camera, glides: true };
+    context.resetTransform();
+    context.clearRect(0, 0, width, height);
+    context.imageSmoothingQuality = "low";
+    context.setTransform(camera.scale, 0, 0, camera.scale, camera.x, camera.y);
+    const { view } = this.photo;
+    context.drawImage(this.backdropFor(color), 0, 0, view.width, view.height);
+    const zoom = camera.scale / from.scale;
+    context.setTransform(zoom, 0, 0, zoom, camera.x - from.x * zoom, camera.y - from.y * zoom);
+    // Where the picture is clear, there is no product.
+    context.drawImage(still.canvas, 0, 0);
+    context.resetTransform();
+  }
+
+  private backdropFor(color: TemplateColor): Canvas {
+    if (this.backdrop?.color === color.hex) return this.backdrop.canvas;
+    const { view } = this.photo;
+    const scale = Math.min(1, BACKDROP / Math.max(view.width, view.height));
+    const size = { width: view.width * scale, height: view.height * scale };
+    const canvas = this.tinted(size, { scale, x: 0, y: 0 }, color);
+    this.backdrop = { color: color.hex, canvas };
+    return canvas;
   }
 
   // Computes what the first print on a side needs, for the last camera. Without it that print would stop
   // the page for longer.
   prepare(side: string) {
     const { last } = this;
-    if (!last) return;
+    if (!last || !this.folds) return;
     this.photo.view.surfaces.forEach((surface, index) => {
       if (surface.side === side) this.foldsFor(last.camera, last.size, index);
     });
@@ -144,9 +225,15 @@ export class ProductPainter {
 
   // The product in its color, without a print.
   private productFor(at: string, size: Size, camera: Camera, color: TemplateColor) {
+    const key = [at, this.photo.colored ? "" : color.hex].join();
+    if (this.product?.key !== key) {
+      this.product = { key, canvas: this.tinted(size, camera, color) };
+    }
+    return this.product.canvas;
+  }
+
+  private tinted(size: Size, camera: Camera, color: TemplateColor): Canvas {
     const { view, base, mask, colored } = this.photo;
-    const key = [at, colored ? "" : color.hex].join();
-    if (this.product?.key === key) return this.product.canvas;
     const context = newLayer(size, camera, false);
     context.drawImage(base, 0, 0, view.width, view.height);
     if (!colored) {
@@ -157,14 +244,26 @@ export class ProductPainter {
       tint.fillRect(0, 0, view.width, view.height);
       combine(context, tint, "multiply");
     }
-    this.product = { key, canvas: context.canvas };
     return context.canvas;
   }
 
-  private ink(context: Context, camera: Camera, index: number, print: Print, sources: Sources) {
+  private stillOf(index: number): StillLayers {
+    let still = this.stills.get(index);
+    if (!still) this.stills.set(index, (still = new StillLayers()));
+    return still;
+  }
+
+  private ink(
+    context: Context,
+    camera: Camera,
+    index: number,
+    print: Print,
+    sources: Sources,
+    looks: unknown,
+  ) {
     const surface = this.photo.view.surfaces[index];
     const reach = surface.displacementPx * camera.scale;
-    const { part, shading, shifts, mask } = this.foldsFor(camera, context.canvas, index);
+    const { part, fabric } = this.foldsFor(camera, context.canvas, index);
     if (part.width === 0 || part.height === 0) return;
     const margin = Math.ceil(reach);
     const ink = newLayer(
@@ -176,13 +275,11 @@ export class ProductPainter {
     ink.beginPath();
     ink.rect(0, 0, print.area.width, print.area.height);
     ink.clip();
-    drawLayers(ink, print.layers, sources);
+    this.stillOf(index).draw(ink, print.layers, sources, looks);
     const flat = ink.getImageData(0, 0, ink.canvas.width, ink.canvas.height);
-    const printed = bend(flat, shifts, shading, margin);
+    const printed = bend(flat, fabric, reach, margin);
     const layer = newContext(part.width, part.height, true);
     layer.putImageData(new ImageData(printed, part.width, part.height), 0, 0);
-    layer.globalCompositeOperation = "destination-in";
-    layer.drawImage(mask, 0, 0);
     context.drawImage(layer.canvas, part.x, part.y);
   }
 
@@ -197,14 +294,10 @@ export class ProductPainter {
     const draw = (image: Picture) => {
       const layer = newLayer(part, own);
       layer.drawImage(image, 0, 0, view.width, view.height);
-      return layer;
+      return readAll(layer);
     };
-    const folds = {
-      part,
-      shading: readAll(draw(shading)),
-      shifts: readShifts(readAll(draw(surfaces[index].displacement)), reach),
-      mask: draw(surfaces[index].mask).canvas,
-    };
+    const { displacement, mask } = surfaces[index];
+    const folds = { part, fabric: fabricOf(draw(displacement), draw(shading), draw(mask)) };
     this.folds!.bySurface.set(index, folds);
     return folds;
   }

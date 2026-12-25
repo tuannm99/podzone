@@ -6,6 +6,7 @@ resources:
   - config.yml
   - setup.yml
   - tenant-manager.yml
+  - catalog.yml
   - podzone-edge.yml
 # docker compose uses the same file.
 configMapGenerator:
