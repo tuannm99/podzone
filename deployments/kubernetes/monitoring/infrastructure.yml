@@ -151,3 +151,10 @@ groups:
         for: 10m
         labels: { severity: warning }
         annotations: { summary: 'Prometheus gets no measures of {{ $labels.job }}{{ with $labels.instance }} ({{ . }}){{ end }}.' }
+      # Loki was away for too long, or a program writes more than it may. Lines that Loki refuses for a while are sent again,
+      # so only what Alloy gave up counts.
+      - alert: LogsLost
+        expr: sum by (job) (increase(loki_write_dropped_entries_total[15m])) > 100
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $value | humanize }} lines of logs were lost in 15 minutes.' }

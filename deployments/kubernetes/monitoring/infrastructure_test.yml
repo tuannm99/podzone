@@ -204,3 +204,16 @@ tests:
             exp_annotations: { summary: 'Prometheus gets no measures of kafka (k).' }
           - exp_labels: { severity: warning, job: nodes }
             exp_annotations: { summary: 'Prometheus gets no measures of nodes.' }
+
+  - name: a program that writes more lines than Loki takes
+    interval: 1m
+    input_series:
+      - { series: 'loki_discarded_samples_total{job="logs",instance="loki-0",reason="rate_limited"}', values: '0+1000x40' }
+      - { series: 'loki_write_dropped_entries_total{job="logs",instance="alloy-a",reason="ingester_error"}', values: '0+10x40' }
+    alert_rule_test:
+      - { eval_time: 5m, alertname: LogsLost, exp_alerts: [] }
+      - eval_time: 30m
+        alertname: LogsLost
+        exp_alerts:
+          - exp_labels: { severity: warning, job: logs }
+            exp_annotations: { summary: '150 lines of logs were lost in 15 minutes.' }

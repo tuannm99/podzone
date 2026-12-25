@@ -83,7 +83,7 @@ orders-target:
 # Prometheus on :9090 and Grafana on :3000, beside a running `make dev`.
 watch:
 	docker compose -f deployments/docker/metap.yml --profile watch up -d --no-deps prometheus alertmanager grafana \
-	  postgres-exporter pgbouncer-exporter kafka-exporter valkey-exporter
+	  postgres-exporter pgbouncer-exporter kafka-exporter valkey-exporter loki alloy
 
 alerts-check:
 	docker run --rm -v $(CURDIR)/deployments/kubernetes/monitoring:/rules:ro --entrypoint promtool \

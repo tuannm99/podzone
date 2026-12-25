@@ -88,6 +88,7 @@ spec:
             - { name: config, mountPath: /etc/grafana/dashboards/podzone.json, subPath: podzone.json }
             - { name: config, mountPath: /etc/grafana/dashboards/metap.json, subPath: metap.json }
             - { name: config, mountPath: /etc/grafana/dashboards/infrastructure.json, subPath: infrastructure.json }
+            - { name: config, mountPath: /etc/grafana/dashboards/logs.json, subPath: logs.json }
       volumes:
         - { name: config, configMap: { name: grafana } }
 ---

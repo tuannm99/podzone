@@ -96,7 +96,7 @@ All runs on one computer, so the network between nodes and the second copy of ea
 Each of our programs answers `GET /metrics` for Prometheus. The edge does not pass this on. No measure names a workspace.
 
 `make watch` starts Prometheus and Grafana beside the running dev: http://localhost:9090/alerts shows what is wrong, and http://localhost:3000 has
-three dashboards: one for any program on metap, one for shops and orders, and one for what they run on. A cluster gets the same from
+four dashboards: one for any program on metap, one for shops and orders, one for what they run on, and the logs. A cluster gets the same from
 `deployments/kubernetes/monitoring`, once for all environments. Its `kustomization.yml` says how. It finds pods of all namespaces.
 
 | Measure | Look at it when |
@@ -136,6 +136,21 @@ Each copy sees the same queue, and may see the same outboxes. So take `max` and 
 - `kubectl apply -k` of the stores starts PgBouncer again, one copy after the other, and in staging and `onprem` also the storage, which has one copy.
   Nobody can upload for some seconds then.
 
+### Logs
+
+The dashboard "Logs" has the lines of all programs and of what they run on, for 14 days. It filters by environment, cell, program, level and text.
+Click an alert in it for the lines of that program. A message about an alert has a link that does the same, if `GRAFANA_URL` is in the secret
+`alertmanager`.
+
+- Alloy runs on each node, reads the files of its pods and sends them to Loki. A line has the same `namespace`, `cell` and `service` as the measures of its
+  program. In Docker dev it reads from Docker instead.
+- Good answers to `/health`, `/ready` and `/metrics` are left out, as they are most of the lines of a quiet program.
+- When Loki is away, Alloy waits for it and sends the lines later. After some minutes it gives up, and `LogsLost` tells it. No program waits for Loki.
+- Loki takes 4 MB of lines a second at most, so that one broken program cannot fill the disk in a night. Its volume has 50 GB. An order made 17 lines
+  in dev, about 5 KB, which Loki packs to an eighth. So **500 orders a second all day would fill it in two days**. Then give it more, or keep lines for fewer days
+  (`retention_period`). Loki does not delete sooner when the disk is full, but `DiskFills` tells it before.
+- Loki asks for no password. Only Grafana, Alloy and Prometheus reach it, and the lines have ids of customers, so be careful who gets the password of Grafana.
+
 ### Alerts
 
 `alerts.yml` has the rules about shops and orders, and `infrastructure.yml` those about what it runs on. Those that every program needs are in metap, and `metap/` has a copy: after a change of
@@ -151,6 +166,7 @@ again after 2 hours for a critical one and 12 for a warning, and when it is over
 | Telegram | `TELEGRAM_BOT_TOKEN` from @BotFather, `TELEGRAM_CHAT_ID` of the person or group. The bot must be in the group |
 | Slack | `SLACK_WEBHOOK_URL`, an "incoming webhook" of a channel |
 | Mail | `MAIL_TO`, `MAIL_FROM`, `SMTP_ADDRESS` as `host:port`, `SMTP_USER`, `SMTP_PASSWORD` |
+| Link to the logs | `GRAFANA_URL`, such as `https://grafana.example.com`. Without it the messages have no link |
 | SMS | `SMS_URL`, `SMS_TO`, `SMS_PAYLOAD` such as `{"to": "TO", "body": "TEXT"}`, and `SMS_TOKEN` or `SMS_USER` with `SMS_PASSWORD`. The provider must take JSON, as Alertmanager cannot send forms, which Twilio wants |
 
 ```bash
@@ -183,6 +199,7 @@ Without `make alerts-try` before it, mockhub is not there, and `make watch` only
 | `PostgresTransactionIds` | a transaction that never ends, or a slot that nobody reads, stops vacuum. There are weeks left |
 | `CopyOld` | the log of the last job, or the status of the archive (`kubectl describe objectstore`). A run by hand counts too |
 | `KafkaCopiesMissing`, `KafkaReaderBehind` | a broker is away, or the worker is too slow or down |
+| `LogsLost` | see whether Loki runs and has room. Else the dashboard "Logs" shows which program writes so much |
 | `GatewayDown`, `GatewayFails` | the pods in `envoy-gateway-system`, then those of `podzone-edge`, which has no measures of its own |
 | `CertificateEnds` | `kubectl describe certificate -n gateway`. cert-manager should have made a new one two weeks ago |
 
@@ -191,8 +208,10 @@ A service that was taken away on purpose stays in `ServiceDown` for up to 6 hour
 
 ### From a complaint to its statement
 
-Search all logs for the id of the order. That is also the id of its checkout, so the lines go from the first click of the buyer to the job that
+Search the dashboard "Logs" for the id of the order. That is also the id of its checkout, so the lines go from the first click of the buyer to the job that
 placed the order. Each answer also has the header `X-Request-ID`, and a search for that finds one request.
+
+Without Loki:
 
 ```bash
 kubectl logs -l 'app in (checkout, podzone, podzone-orders, podzone-worker)' --tail=-1 --prefix | grep <id>

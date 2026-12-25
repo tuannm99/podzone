@@ -1,0 +1,109 @@
+# The lines of all pods, for 14 days. One Loki, and an Alloy on each node that reads the files of its pods.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: loki }
+spec:
+  serviceName: loki
+  selector: { matchLabels: { app: loki } }
+  template:
+    metadata: { labels: { app: loki } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsUser: 10001, runAsNonRoot: true, fsGroup: 10001 }
+      # It writes what it still has in memory.
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: loki
+          image: grafana/loki:3.6.24
+          args: [-config.file=/etc/loki/loki.yml]
+          ports: [{ name: metrics, containerPort: 3100 }]
+          readinessProbe: { httpGet: { path: /ready, port: metrics } }
+          livenessProbe: { httpGet: { path: /ready, port: metrics }, initialDelaySeconds: 120, periodSeconds: 30, failureThreshold: 10 }
+          resources: { requests: { cpu: 100m, memory: 512Mi }, limits: { memory: 2Gi } }
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: data, mountPath: /loki }
+            - { name: config, mountPath: /etc/loki, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: config, configMap: { name: loki } }
+        - { name: tmp, emptyDir: {} }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 50Gi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: loki }
+spec:
+  selector: { app: loki }
+  ports: [{ name: http, port: 3100 }]
+---
+# It asks nobody for a password, and lines have the ids of customers. People look at them in Grafana.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: loki }
+spec:
+  podSelector: { matchLabels: { app: loki } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 3100 }]
+      from: [{ podSelector: { matchExpressions: [{ key: app, operator: In, values: [alloy, grafana, prometheus] }] } }]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: alloy }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: podzone-alloy }
+rules:
+  - { apiGroups: [''], resources: [pods], verbs: [get, list, watch] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: podzone-alloy }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: podzone-alloy }
+subjects: [{ kind: ServiceAccount, name: alloy, namespace: monitoring }]
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: { name: alloy }
+spec:
+  selector: { matchLabels: { app: alloy } }
+  template:
+    metadata: { labels: { app: alloy } }
+    spec:
+      serviceAccountName: alloy
+      # Also the nodes that take no other pods.
+      tolerations: [{ operator: Exists }]
+      containers:
+        - name: alloy
+          image: grafana/alloy:v1.23.0
+          args: [run, /etc/alloy/alloy.alloy, --storage.path=/data, --server.http.listen-addr=0.0.0.0:12345, --server.http.disable-support-bundle, --disable-reporting]
+          env:
+            - { name: NODE_NAME, valueFrom: { fieldRef: { fieldPath: spec.nodeName } } }
+          ports: [{ name: metrics, containerPort: 12345 }]
+          readinessProbe: { httpGet: { path: /-/ready, port: metrics } }
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
+          # Only root may read the files of the pods. It has no other right of root.
+          securityContext: { runAsUser: 0, readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: pods, mountPath: /var/log/pods, readOnly: true }
+            - { name: data, mountPath: /data }
+            - { name: config, mountPath: /etc/alloy, readOnly: true }
+      volumes:
+        - { name: pods, hostPath: { path: /var/log/pods } }
+        # How far it has read, so that a restart sends nothing twice.
+        - { name: data, hostPath: { path: /var/lib/podzone-alloy, type: DirectoryOrCreate } }
+        - { name: config, configMap: { name: alloy } }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: alloy }
+spec:
+  podSelector: { matchLabels: { app: alloy } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 12345 }]
+      from: [{ podSelector: { matchLabels: { app: prometheus } } }]

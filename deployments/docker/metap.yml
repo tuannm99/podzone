@@ -561,12 +561,37 @@ services:
     mem_limit: 64m
     cpus: 0.1
 
+  # The lines of all containers of this stack, in the dashboard "Logs" of Grafana.
+  loki:
+    image: grafana/loki:3.6.24
+    profiles: [watch]
+    command: ['-config.file=/etc/loki/loki.yml']
+    volumes:
+      - ../kubernetes/monitoring/loki.yml:/etc/loki/loki.yml:ro
+      - loki_data:/loki
+    mem_limit: 512m
+    cpus: 0.5
+
+  alloy:
+    image: grafana/alloy:v1.23.0
+    profiles: [watch]
+    command: [run, /etc/alloy/alloy.alloy, --storage.path=/data, '--server.http.listen-addr=0.0.0.0:12345', --disable-reporting]
+    environment:
+      PROJECT: ${COMPOSE_PROJECT_NAME:-podzone-metap}
+    volumes:
+      - ./metap/alloy.alloy:/etc/alloy/alloy.alloy:ro
+      # Whoever has this can do all with the containers of the computer. So Alloy has no port here, and this is only for dev.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    mem_limit: 256m
+    cpus: 0.25
+
   # As in a cluster, but all that it tells goes to mockhub. Nothing here is a real key.
   alertmanager:
     image: prom/alertmanager:v0.35.0
     profiles: [watch]
     entrypoint: ['sh', '/etc/alertmanager/alertmanager.sh']
     environment:
+      GRAFANA_URL: http://localhost:3000
       TELEGRAM_BOT_TOKEN: 1:mock
       TELEGRAM_CHAT_ID: '1'
       TELEGRAM_API_URL: http://mockhub:8082
@@ -621,6 +646,7 @@ services:
       - ../kubernetes/monitoring/dashboard.json:/etc/grafana/dashboards/podzone.json:ro
       - ../kubernetes/monitoring/metap/dashboard.json:/etc/grafana/dashboards/metap.json:ro
       - ../kubernetes/monitoring/infrastructure.json:/etc/grafana/dashboards/infrastructure.json:ro
+      - ../kubernetes/monitoring/logs.json:/etc/grafana/dashboards/logs.json:ro
     ports:
       - '127.0.0.1:3000:3000'
     mem_limit: 256m
@@ -633,4 +659,5 @@ volumes:
   catalog_keys:
   seaweedfs_data:
   kafka_data:
+  loki_data:
   load_state:
