@@ -368,7 +368,7 @@ an order has no history, when a buyer gave up, or when something does not go on 
 buyers see errors there that several copies hide. `make break BREAK="postgres kafka-hangs"` tries only these.
 `make break ALERTS=1`, next to `make watch`, keeps each part away until its [alert](#alerts) fires. That takes 40 minutes.
 
-**A program takes 500 requests at once** (podzone: `REQUESTS_AT_ONCE`; `cellproxy`: 300 for each service), and one more gets a 503 with
+**A program takes 500 requests at once** (podzone: `REQUESTS_AT_ONCE`; `cellproxy`: 1,000 for each service of each cell, so that one cell takes no place of another), and one more gets a 503 with
 `too_busy`. While a database hangs, each request waits for seconds and takes about 60 KB. Without the limit `checkout` had no memory left after a
 minute, and the edge died with it.
 

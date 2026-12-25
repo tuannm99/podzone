@@ -100,15 +100,11 @@ func run() error {
 	return all.Wait()
 }
 
-// atOnce is how many requests to one service are under way, so that a cell that hangs does not take all memory.
-const atOnce = 300
-
 // around measures the requests to a service, with its name as the route.
 func around(service http.Handler, name string, measured *middleware.MetricsRegistry) http.Handler {
-	limited := httpx.AtOnce(atOnce)(service)
 	return measured.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Pattern = name
-		limited.ServeHTTP(w, r)
+		service.ServeHTTP(w, r)
 	}))
 }
 
