@@ -18,6 +18,8 @@ export function ViewsPanel({ choose }: { choose: boolean }) {
               variant="tile"
               selected={stage.shownView.value === view.name}
               aria-label={t("Show: {name}", { name: label })}
+              onPointerEnter={() => stage.expectView(view)}
+              onPointerLeave={() => stage.expectView(undefined)}
               onClick={() => stage.showView(view)}
             >
               <ViewThumb view={view.name} />

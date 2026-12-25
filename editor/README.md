@@ -61,6 +61,9 @@ Before a commit: `pnpm format:check && pnpm lint && pnpm test && pnpm build`.
   for each frame takes longer than the picture.
 - With a graphics card `src/core/product-gl.ts` puts the design on the product, and without one `product.ts` does. A change
   of how folds, light or color look belongs into both.
+- Another photo of the product shows at once: first the small one that the row of photos has, then the large one.
+  `src/state/photos.ts` keeps the last three large ones, and loads one that the pointer rests on. For a graphics card they are
+  unpacked beside the page and taken in piece by piece, as an `<img>` would stop the page for each of its dozen pictures.
 - The editor asks for data through `Home` in `src/state/home.ts`. A store and a trial are two of them.
 - The key of a text is the English sentence, `src/vi.ts` has the Vietnamese one. The compiler finds a missing one.
 

@@ -47,6 +47,7 @@ import { ChangedElsewhereError } from "./home";
 import type { Blank, Home, Picture, Work } from "./home";
 import { Subjects } from "./subjects";
 import { asPng, importPsd, looksLikePsd } from "./importPicture";
+import { SmallPhotos } from "./photos";
 import { Previews } from "./previews";
 import { Loader, linked, messageOf } from "./signals";
 
@@ -98,6 +99,7 @@ export class Editor {
   readonly previews = new Previews();
   readonly fonts: Fonts;
   readonly subjects = new Subjects();
+  readonly photos = new SmallPhotos((view) => this.photoOf(view));
   private readonly cache = new RasterCache(60_000_000, false);
   // What the layers are drawn with.
   readonly sources: Sources;
