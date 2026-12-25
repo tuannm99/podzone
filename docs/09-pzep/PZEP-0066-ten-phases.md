@@ -3,7 +3,7 @@
 ## Status
 
 Approved by the owner on 2026-12-25, all ten, with a merge of each when its checks are green. The change of `podzone-edge` below
-is done.
+and phases 1 to 3 are done, see [Results](#results).
 
 ## Requirement sources
 
@@ -67,6 +67,28 @@ large and change how data is kept. 10 needs nothing of the others and can move.
 | 2 | Somebody keeps a right that was taken away | It is told to all pods, and ends by time when they do not hear it |
 | 5 | An order without its history | Both are in one transaction as now. Only the chain of hashes comes later, as today |
 | 8, 9 | Data is lost on its way to the storage | It is read back and compared before anything is removed |
+
+## Results
+
+### Phases 1 to 3
+
+| Way | Before | After | Stops at now |
+|---|---|---|---|
+| A team lists 20 of about 5,400 orders | 210 to 230/s, p99 400 ms | 838/s, p99 89 ms | podzone and Postgres alike |
+| podzone makes the page of a shop | 780 to 900/s, 9 statements | 2,200 to 2,470/s, 1 statement | Postgres |
+| The storefront behind `podzone-edge`, 96 callers | 5,900/s | 6,650/s with 0.84 of a core, so 7,900/s for one | the computer |
+| `catalog` behind it, 96 callers | not measured | 6,300/s with 0.76 of a core | the computer |
+
+- **Lists**: orders, fulfillments and checkouts have an index on the time of creation. Lists of a store with few orders use the
+  index of the store, which Postgres chooses itself. Products and designs have none: a store has few of them.
+- **Rules of access**: PZEP-0066 wanted messages between the pods. A number in the database of the workspace does it better.
+  Triggers of metap count each change of a role, a grant or a policy, and the check of the session, which each request does,
+  reads the number too. So a right ends with the next request, and there is no connection that could break. A request with an
+  API key still waits up to 45 seconds.
+- **Pages of shops**: `showcase/shop.sql` and `product.sql` read a page. They have the conditions for what a guest may see, so
+  they change with the rules of `showcase`. The storefront and `catalog` compress an answer when they get it.
+- **Memory of Go**: podzone and the edge used a fifth of their time to clean up 20 MB. `GOGC=400` with a limit gives 20 % more
+  requests.
 
 ## Not in here
 

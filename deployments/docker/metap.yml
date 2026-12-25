@@ -45,6 +45,9 @@ x-podzone-env: &podzone-env
   # Through PgBouncer, so more copies of podzone do not need more connections to Postgres.
   TENANT_DSN_TEMPLATE: postgres://podzone_app:podzone_app@pgbouncer:6432/{database}?sslmode=disable&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
   IDENTITY_IN_TENANT_DATABASE: 'true'
+  # Holds roles and policies in memory. The check of the session, which each request does, reads whether they changed.
+  POLICY_CACHE_SNAPSHOTS: 'true'
+  PERMISSION_CHANGES_AT_ONCE: 'true'
   # Reads the job queue and the outboxes for /metrics, every 15 seconds.
   METRICS_DATABASE_SECONDS: '15'
   # Workspaces that were used go on for 15 minutes when the list of workspaces is away.
@@ -200,6 +203,9 @@ services:
       MIGRATE_DATABASE_URL: postgres://podzone_owner:podzone_owner@postgres:5432/podzone?sslmode=disable
       # Lets the service checkout in, on port 4003.
       CHECKOUT_TOKEN: checkout-dev-secret
+      # It needs 20 MB between requests. With the usual 100 (%) Go cleans up all the time, which was a fifth of its work.
+      GOGC: '400'
+      GOMEMLIMIT: 200MiB
     volumes:
       - podzone_keys:/keys
     healthcheck: *healthy

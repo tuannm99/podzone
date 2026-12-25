@@ -113,7 +113,9 @@ func main() {
 		// Somebody has paid for some of them.
 		KeepJobsOfClosedTenants: true,
 		Routes: func(r *web.Router, state *web.State) {
-			(&showcase.Service{Records: state.Crud.Trusted(), Photos: designs, Sells: token != ""}).Mount(r, state)
+			(&showcase.Service{
+				Records: state.Crud.Trusted(), Databases: state.Router, Photos: designs, Sells: token != "",
+			}).Mount(r, state)
 		},
 		Configure: func(state *web.State) error {
 			if brokers := os.Getenv("KAFKA_BROKERS"); brokers != "" && countsViews() {

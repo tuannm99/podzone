@@ -11,6 +11,8 @@ type answer struct {
 	Status int
 	Type   string
 	Body   []byte
+	// Packed is Body in gzip, or nil when that is no use, as for photos.
+	Packed []byte
 	Tag    string
 	// Workspace and Store are whose page it is, if podzone said so.
 	Workspace, Store string
@@ -44,7 +46,7 @@ func newMemory(limit int) *memory {
 // overhead is about what an answer needs besides its key and body.
 const overhead = 512
 
-func (r *remembered) size() int { return len(r.key) + len(r.Body) + overhead }
+func (r *remembered) size() int { return len(r.key) + len(r.Body) + len(r.Packed) + overhead }
 
 func (m *memory) get(key string) (answer, bool) {
 	m.mutex.Lock()

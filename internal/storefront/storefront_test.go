@@ -254,3 +254,19 @@ func TestAShopOfAnotherCell(t *testing.T) {
 	s.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodPost, shop+"/products/x/views", nil))
 	require.Equal(t, http.StatusMisdirectedRequest, w.Code)
 }
+
+func TestAPageIsCompressedOnce(t *testing.T) {
+	long := `{"v":"` + strings.Repeat("shirt ", 500) + `"}`
+	_, s := start(t, nil, reply(200, long))
+	plain, small := get(s, shop), get(s, shop, "Accept-Encoding", "gzip")
+	require.Equal(t, long, plain.Body.String())
+	require.Equal(t, "gzip", small.Header().Get("Content-Encoding"))
+	require.Less(t, small.Body.Len(), len(long)/10)
+	require.Equal(t, fmt.Sprint(small.Body.Len()), small.Header().Get("Content-Length"))
+	tag := small.Header().Get("Etag")
+	require.Equal(t, tag, plain.Header().Get("Etag"))
+	require.True(t, strings.HasPrefix(tag, `W/"`), "it stands for both forms")
+	same := get(s, shop, "Accept-Encoding", "gzip", "If-None-Match", tag)
+	require.Equal(t, 304, same.Code)
+	require.Equal(t, "Accept-Encoding", same.Header().Get("Vary"))
+}

@@ -98,7 +98,7 @@ func (s *Service) orderPage(ctx context.Context, key string) (orderOutput, error
 		return orderOutput{}, unknown
 	}
 	order := found[0]
-	store, err := records.One[storeData](ctx, s.Records, rc, entities.Stores, order.Data.StoreID)
+	store, err := records.One[storeRow](ctx, s.Records, rc, entities.Stores, order.Data.StoreID)
 	if err != nil {
 		return orderOutput{}, err
 	}

@@ -60,6 +60,11 @@ spec:
             # The worker looks into the databases that nobody uses, every 5 minutes.
             - name: AUDIT_DRAIN_SWEEP_SECONDS
               value: '0'
+            # It needs 20 MB between requests. With the usual 100 (%) Go cleans up all the time, a fifth of its work.
+            - name: GOGC
+              value: '400'
+            - name: GOMEMLIMIT
+              value: '400MiB'
           volumeMounts:
             - name: keys
               mountPath: /keys

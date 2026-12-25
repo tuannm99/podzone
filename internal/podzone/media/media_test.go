@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
@@ -26,9 +27,11 @@ import (
 	"github.com/tuannm99/podzone/internal/catalog/blanks"
 	"github.com/tuannm99/podzone/internal/podzone/entities"
 	"github.com/tuannm99/podzone/internal/podzone/limits"
+	"github.com/tuannm99/podzone/internal/podzone/media"
 	"github.com/tuannm99/podzone/internal/podzone/media/mediatest"
 	"github.com/tuannm99/podzone/internal/podzone/roles"
 	"github.com/tuannm99/podzone/internal/podzone/shoptest"
+	"github.com/tuannm99/podzone/internal/podzone/showcase"
 )
 
 const templatesFolder = "../../../deployments/mockup-templates"
@@ -324,11 +327,9 @@ func TestFromADesignToAnOrder(t *testing.T) {
 	}
 	s.must(entities.Revisions, entities.ActionApprove, revision, nil)
 	s.must(entities.Revisions, entities.ActionApprove, revision, nil)
-	found, err := s.Designs.Mockups(t.Context(), s.Designs.Records, s.Admin, []uuid.UUID{product, uuid.New()})
-	require.NoError(t, err)
-	require.Len(t, found, 1)
-	require.Len(t, found[product], 2, "a photo in each color, and no print file")
-	for _, photo := range found[product] {
+	public := s.onItsPage(product)
+	require.Len(t, public, 2, "a photo in each color, and no print file")
+	for _, photo := range public {
 		require.Contains(t, urls(images), strings.Replace(photo.URL, "/public/photos/", "images/", 1))
 		require.Equal(t, 404, s.guest(uuid.New(), photo.URL).Code, "another workspace")
 		require.Equal(t, 404, s.guest(uuid.Nil, photo.URL).Code, "no workspace")
@@ -348,7 +349,7 @@ func TestFromADesignToAnOrder(t *testing.T) {
 			require.Equal(t, 404, s.guest(s.Tenant, file).Code, "a print file is for the store")
 		}
 	}
-	require.Equal(t, 404, s.guest(s.Tenant, found[product][0].URL+"x").Code)
+	require.Equal(t, 404, s.guest(s.Tenant, public[0].URL+"x").Code)
 	require.Equal(t, 404, s.guest(s.Tenant, "/public/photos/x/"+strings.Repeat("a", 64)+".jpg").Code)
 	require.Equal(t, 404, s.guest(s.Tenant,
 		"/public/photos/"+s.Store.String()+"/"+strings.Repeat("a", 64)+".jpg").Code)
@@ -638,4 +639,43 @@ func TestSavingADesign(t *testing.T) {
 	_, _, err = s.save(product, next, front(layer("a", theirs, "1", 5)))
 	shoptest.RequireError(t, err, 422, "document")
 	s.Store = main
+}
+
+// onItsPage is the photos of a product as buyers see them. Its shop opens with the first call.
+func (s *studio) onItsPage(product uuid.UUID) []media.Mockup {
+	s.T.Helper()
+	if s.Get(entities.Stores, s.Store)["shopAddress"] == nil {
+		require.NoError(s.T, s.Set(entities.Stores, s.Store, object{"shopAddress": "studio"}))
+		require.NoError(s.T, s.Move(entities.Stores, s.Store, "activate"))
+	}
+	if s.Get(entities.Products, product)["status"] == entities.Draft {
+		require.NoError(s.T, s.Move(entities.Products, product, entities.ActivateProduct))
+	}
+	page := &showcase.Service{Databases: s.Router, Photos: s.Designs}
+	r := httptest.NewRequestWithContext(tenantctx.With(s.T.Context(), s.Tenant), http.MethodGet, "/", nil)
+	r.SetPathValue("shop", "studio")
+	r.SetPathValue("id", product.String())
+	list, one := httptest.NewRecorder(), httptest.NewRecorder()
+	page.ServeShop(list, r)
+	page.ServeProduct(one, r)
+	var shop struct {
+		Data struct {
+			Products []struct {
+				ID    uuid.UUID
+				Photo *media.Mockup
+			}
+		}
+	}
+	var out struct {
+		Data struct{ Photos []media.Mockup }
+	}
+	require.NoError(s.T, json.Unmarshal(list.Body.Bytes(), &shop))
+	require.NoError(s.T, json.Unmarshal(one.Body.Bytes(), &out))
+	require.Equal(s.T, 200, one.Code, one.Body.String())
+	for _, listed := range shop.Data.Products {
+		if listed.ID == product {
+			require.Equal(s.T, &out.Data.Photos[0], listed.Photo, "the list shows the first photo")
+		}
+	}
+	return out.Data.Photos
 }

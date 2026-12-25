@@ -4,6 +4,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/podzone cmd/podzone
+COPY internal/packed internal/packed
 COPY internal/podzone internal/podzone
 COPY internal/catalog internal/catalog
 COPY internal/checkoutpb internal/checkoutpb

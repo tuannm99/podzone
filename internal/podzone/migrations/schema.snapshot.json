@@ -200,6 +200,13 @@
         }
       },
       "Indexes": {
+        "idx_pod_checkouts_createdAt": {
+          "Expression": "created_at DESC, id",
+          "Unique": false,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": ""
+        },
         "idx_pod_checkouts_key": {
           "Expression": "\"key\"",
           "Unique": false,
@@ -804,6 +811,13 @@
         }
       },
       "Indexes": {
+        "idx_pod_fulfillments_createdAt": {
+          "Expression": "created_at DESC, id",
+          "Unique": false,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": ""
+        },
         "idx_pod_fulfillments_issueStatus": {
           "Expression": "\"issueStatus\"",
           "Unique": false,
@@ -1963,6 +1977,13 @@
         }
       },
       "Indexes": {
+        "idx_pod_orders_createdAt": {
+          "Expression": "created_at DESC, id",
+          "Unique": false,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": ""
+        },
         "idx_pod_orders_customerName": {
           "Expression": "\"customerName\"",
           "Unique": false,

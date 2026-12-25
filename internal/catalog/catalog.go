@@ -4,7 +4,6 @@
 package catalog
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -13,6 +12,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -22,6 +22,7 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	"github.com/tuannm99/podzone/internal/catalog/blanks"
+	"github.com/tuannm99/podzone/internal/packed"
 	"github.com/tuannm99/podzone/internal/podzone/domain/design"
 )
 
@@ -68,9 +69,11 @@ type Service struct {
 	answered, late, failed atomic.Int64
 }
 
+type page struct{ plain, packed []byte }
+
 type kept struct {
-	body []byte
-	at   time.Time
+	page
+	at time.Time
 	// failed is when a newer one could not be made.
 	failed time.Time
 }
@@ -92,7 +95,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET /public/product-templates/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id, err := uuid.Parse(r.PathValue("id"))
 		if err != nil {
-			refuse(w, http.StatusBadRequest, "invalid_id", "The id is not a UUID.")
+			refuse(w, r, http.StatusBadRequest, "invalid_id", "The id is not a UUID.")
 			return
 		}
 		s.serve(w, r, id.String(), func(ctx context.Context) (any, error) { return s.one(ctx, id) })
@@ -201,13 +204,13 @@ func (s *Service) serve(
 	s.mu.Unlock()
 	if known && time.Since(old.at) < fresh {
 		s.answered.Add(1)
-		send(w, http.StatusOK, old.body)
+		send(w, r, http.StatusOK, old.page)
 		return
 	}
 	usable := known && time.Since(old.at) < stale
 	if usable && time.Since(old.failed) < pause {
 		s.late.Add(1)
-		send(w, http.StatusOK, old.body)
+		send(w, r, http.StatusOK, old.page)
 		return
 	}
 	// The first one who asks may leave, and the others still want the answer.
@@ -222,29 +225,30 @@ func (s *Service) serve(
 	case <-r.Context().Done():
 		return
 	}
-	switch body, _ := result.Val.([]byte); {
+	switch found, _ := result.Val.(page); {
 	case result.Err == nil:
 		s.answered.Add(1)
-		send(w, http.StatusOK, body)
+		send(w, r, http.StatusOK, found)
 	case errors.Is(result.Err, blanks.ErrNotFound):
-		refuse(w, http.StatusNotFound, "not_found", "The product template does not exist.")
+		refuse(w, r, http.StatusNotFound, "not_found", "The product template does not exist.")
 	case usable:
 		s.late.Add(1)
-		send(w, http.StatusOK, old.body)
+		send(w, r, http.StatusOK, old.page)
 	default:
 		s.failed.Add(1)
-		refuse(w, http.StatusServiceUnavailable, "unavailable", "The blank products cannot be read now. Try again.")
+		refuse(w, r, http.StatusServiceUnavailable, "unavailable", "The blank products cannot be read now. Try again.")
 	}
 }
 
 // make asks for a new answer and keeps it.
-func (s *Service) make(ctx context.Context, key string, find func(ctx context.Context) (any, error)) ([]byte, error) {
+func (s *Service) make(ctx context.Context, key string, find func(ctx context.Context) (any, error)) (page, error) {
 	at := time.Now()
 	found, err := find(ctx)
 	var body []byte
 	if err == nil {
 		body, err = json.Marshal(map[string]any{"data": found})
 	}
+	out := page{plain: body, packed: packed.JSON(body)}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err != nil {
@@ -255,30 +259,32 @@ func (s *Service) make(ctx context.Context, key string, find func(ctx context.Co
 		if !errors.Is(err, blanks.ErrNotFound) && !errors.Is(err, errBusy) {
 			slog.Error("catalog", "template", key, "error", err)
 		}
-		return nil, err
+		return page{}, err
 	}
 	if len(s.kept) >= mostAnswers {
 		clear(s.kept)
 	}
-	s.kept[key] = kept{body: body, at: at}
-	return body, nil
+	s.kept[key] = kept{page: out, at: at}
+	return out, nil
 }
 
-func send(w http.ResponseWriter, status int, body []byte) {
+func send(w http.ResponseWriter, r *http.Request, status int, what page) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	// The links in it end.
 	w.Header().Set("Cache-Control", "no-store")
+	body := packed.Choose(w.Header(), r, what.plain, what.packed)
+	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(status)
-	_, _ = bytes.NewReader(body).WriteTo(w)
+	_, _ = w.Write(body)
 }
 
-func refuse(w http.ResponseWriter, status int, code, message string) {
+func refuse(w http.ResponseWriter, r *http.Request, status int, code, message string) {
 	body, err := json.Marshal(map[string]any{"error": map[string]string{"code": code, "message": message}})
 	if err != nil {
 		panic(err) // Texts always work.
 	}
-	send(w, status, body)
+	send(w, r, status, page{plain: body})
 }
 
 func (s *Service) serveMetrics(w http.ResponseWriter, _ *http.Request) {

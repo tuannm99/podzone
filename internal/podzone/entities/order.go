@@ -55,6 +55,7 @@ func OrderEntity() metadata.EntityDefinition {
 		Name:      Orders,
 		Label:     "Order",
 		TableName: reconciler.QualifiedTableNameIn(Orders, Schema),
+		Indexes:   newestFirst(),
 		Fields: []metadata.EntityField{
 			required("title", "Products", 300).Search(),
 			required("customerName", "Buyer", 200).Sort().Search(),
@@ -177,6 +178,7 @@ func FulfillmentEntity() metadata.EntityDefinition {
 		Name:      Fulfillments,
 		Label:     "Fulfillment",
 		TableName: reconciler.QualifiedTableNameIn(Fulfillments, Schema),
+		Indexes:   newestFirst(),
 		Fields: []metadata.EntityField{
 			SameStoreRef(OrderField, "Order", Orders, "title").Require().Index(),
 			metadata.RefField("partnerId", "Partner", Partners, PartnerName).Index(),
