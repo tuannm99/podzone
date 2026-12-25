@@ -1,4 +1,4 @@
-.PHONY: help proto test coverage lint vulncheck fmt sonar dev dev-down dev-check load watch alerts-check break edge-image k8s portfw
+.PHONY: help proto test coverage lint vulncheck fmt sonar dev dev-down dev-check e2e load watch alerts-check break edge-image k8s portfw
 .DEFAULT_GOAL := help
 
 GO := go
@@ -66,6 +66,10 @@ dev-down:
 
 dev-check:
 	python3 scripts/dev/check_metap_path.py
+
+# The way of an order through the pages, in a browser. CHROMIUM can name one that is there already.
+e2e:
+	cd web && pnpm e2e
 
 load:
 	docker compose -f deployments/docker/metap.yml --profile load up -d --no-deps edge

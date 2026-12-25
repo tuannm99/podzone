@@ -1,12 +1,13 @@
 # Current Status
 
-Updated on 2026-12-24.
+Updated on 2026-12-25.
 
 - The whole product runs on metap: accounts, workspaces, stores, partners, products, orders, the design editor, mockups and
   the trial. The old services, both old web apps and most of `pkg` are gone. What each part does is in the
   [README](../README.md).
-- `go.mod` and CI name commits of metap, `tenant-manager`, `platform-ui` and `design-system` that are not released yet.
-  Do not delete these branches before a release. Then use the releases.
+- `go.mod` and CI name commits on the main branches of metap, `tenant-manager`, `platform-ui` and `design-system`. They are what
+  metap 1.3.0, `tenant-manager` 0.1.0, `@metap/ui` 0.2.0 and `@metap/platform-ui` 0.2.0 will be. When these are tagged and
+  published, name the versions instead.
 - The manifests for Kubernetes were not applied to a cluster yet, see [Deployment](./03-architecture-detail-design/10-deployment.md).
 
 ## Not carried over
@@ -27,4 +28,6 @@ Connections to marketplaces, shipping companies and print partners have no PZEP 
 How the system gets ready for high load is in [PZEP-0048](./09-pzep/PZEP-0048-architecture-for-high-load.md). Steps 1 to 6
 of 8 are done: PgBouncer, `make load` with metrics, podzone goes on when the list of workspaces is away, a storefront answers
 buyers from a cache, Kafka has the changes of shops and the views of products, and workspaces can be on several Postgres
-servers. For step 7 the files for Kubernetes on several nodes are written, and wait for a test on a cluster. Step 8, the checkout, works. Its target of 500 orders a second is not shown yet.
+servers. For step 7 the files for Kubernetes on several nodes are written, and wait for a test on a cluster. Step 8, the checkout, works. It needs half of the CPU for an order that it needed
+before ([PZEP-0073](./09-pzep/PZEP-0073-orders-made-together.md)). Its target of 500 orders a second is not shown yet: it needs a
+larger computer than the one for development.

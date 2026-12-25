@@ -5,8 +5,7 @@ The web app for the service on metap, see [ADR-0011](../docs/08-adr/ADR-0011-web
 ## Run
 
 Until `@metap/ui` and `@metap/platform-ui` are on npm, check out `metap-org/design-system` and `metap-org/platform-ui`
-next to this repository, on the branches `claude/inspiring-goldberg-eo7zya-upload-text` and
-`claude/inspiring-goldberg-eo7zya-busy` until their pull requests are merged. Then:
+next to this repository, both on `main`. Then:
 
 ```bash
 (cd ../../design-system && pnpm install && pnpm build)
@@ -19,7 +18,8 @@ pnpm dev                      # http://localhost:5180
 Sign up there, open the link from the mail on http://localhost:8026, and the workspace opens at
 `http://<address>.localhost:5180`.
 
-Before a commit: `pnpm format:check && pnpm lint && pnpm test && pnpm build`.
+Before a commit: `pnpm format:check && pnpm lint && pnpm test && pnpm build`. With `make dev` running, `make e2e` follows an order
+through the pages in a browser, see [e2e](./e2e/README.md).
 
 ## Rules
 

@@ -42,6 +42,7 @@ go test ./internal/podzone/...     # needs Docker
 make test lint fmt
 go run ./cmd/podzone migrate generate --check
 make dev                           # the whole stack; then `make dev-check` in another terminal
+make e2e                           # an order through the pages in a browser, needs `make dev`
 cd web && pnpm format:check && pnpm lint && pnpm test && pnpm build      # the same in editor/
 ```
 

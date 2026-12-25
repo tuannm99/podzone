@@ -1,0 +1,219 @@
+import { readFile } from "node:fs/promises";
+import { expect, test, type Page } from "@playwright/test";
+import { makeWorkspace, type Workspace } from "./workspace.ts";
+
+test.describe.configure({ mode: "serial" });
+
+let workspace: Workspace;
+/** The team, signed in. */
+let team: Page;
+/** What the partner works on. */
+let references: string[] = [];
+const errors: string[] = [];
+
+/** Everything that breaks in a page is a failure, also when nobody sees it. */
+function watch(page: Page) {
+  page.on("pageerror", (error) => errors.push(`${page.url()}: ${error.message}`));
+}
+
+const csv = (name: string, rows: string[]) => ({
+  name,
+  mimeType: "text/csv",
+  buffer: Buffer.from(rows.join("\n")),
+});
+
+/** The rows of a file that the page writes, with the headings as keys. */
+async function download(page: Page) {
+  const coming = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download the file" }).click();
+  const text = await readFile(await (await coming).path(), "utf8");
+  return text.replace(/^\uFEFF/, "").trimEnd();
+}
+
+test.beforeAll(async ({ browser }) => {
+  workspace = await makeWorkspace();
+  team = await (await browser.newContext({ baseURL: workspace.url })).newPage();
+  watch(team);
+  await team.goto("/login");
+  await team.getByLabel("Email").fill(workspace.email);
+  await team.getByLabel("Password", { exact: true }).fill(workspace.password);
+  await team.keyboard.press("Enter");
+  await expect(team.getByRole("heading", { name: "Overview" })).toBeVisible();
+});
+
+test.afterEach(() => {
+  expect(errors.splice(0)).toEqual([]);
+});
+
+test("the team imports products", async () => {
+  await team.goto("/import-products");
+  await team.getByRole("checkbox", { name: "Put them on sale at once" }).check();
+  await team
+    .locator("input[type=file]")
+    .setInputFiles(
+      csv("products.csv", [
+        "product,product_type,sku,price,cost,color,size",
+        "Sun Tee,t-shirt,SUN-S,20,7,Black,S",
+        "Sun Tee,t-shirt,SUN-M,20,7,Black,M",
+        "Bad Tee,t-shirt,BAD,abc,7,Black,S",
+      ]),
+    );
+  await expect(team.getByRole("row", { name: /Bad Tee.*abc/ })).toBeVisible();
+  await team.getByRole("button", { name: "Add 1 products" }).click();
+  await expect(team.getByRole("row", { name: /Sun Tee.*2 new variants/ })).toBeVisible();
+});
+
+test("a buyer orders and pays", async ({ browser }) => {
+  const buyer = await (await browser.newContext({ baseURL: workspace.url })).newPage();
+  watch(buyer);
+  await buyer.goto(`/shop/${workspace.shop}`);
+  await buyer.getByRole("link", { name: /Sun Tee/ }).click();
+  await buyer.getByRole("button", { name: "S", exact: true }).click();
+  await buyer.getByRole("button", { name: "Add to cart" }).click();
+  await buyer.getByRole("link", { name: "Go to the cart" }).click();
+  await buyer.getByRole("button", { name: "Increase" }).click();
+  await expect(buyer.getByRole("spinbutton", { name: "Quantity: Sun Tee" })).toHaveValue("2");
+  for (const [field, value] of [
+    ["Your name", "Ann Lee"],
+    ["Email", "ann@example.com"],
+    ["Address", "1 Main St"],
+    ["City", "Austin"],
+  ] as const) {
+    await buyer.getByRole("textbox", { name: `${field} *` }).fill(value);
+  }
+  await buyer.getByLabel(/^Country/).fill("United States");
+  await buyer.getByRole("option", { name: "United States (US)" }).click();
+  // Two for 20, and 5 for the shipping.
+  await expect(buyer.getByText("$45.00")).toBeVisible();
+  await buyer.getByRole("button", { name: "Go to the payment" }).click();
+  await buyer.getByRole("button", { name: "Pay", exact: true }).click();
+  await buyer.waitForURL(/\/order\//);
+  await expect(buyer.getByText("Sun Tee")).toBeVisible();
+  await expect(buyer.getByText("Ann Lee")).toHaveCount(0);
+  await buyer.goto(`/shop/${workspace.shop}/cart`);
+  await expect(buyer.getByText("The cart is empty.")).toBeVisible();
+});
+
+test("the team imports orders of another shop", async () => {
+  await team.goto("/import-orders");
+  await team
+    .locator("input[type=file]")
+    .setInputFiles(
+      csv("orders.csv", [
+        "reference,name,email,address1,city,region,postal_code,country,sku,quantity",
+        "A-1,Bob Ray,bob@example.com,2 Main St,Austin,TX,78701,US,SUN-M,1",
+        "A-2,Cy Day,cy@example.com,3 Main St,Austin,TX,78701,US,NOPE,1",
+      ]),
+    );
+  await expect(team.getByRole("row", { name: /A-2.*NOPE/ })).toBeVisible();
+  await team.getByRole("button", { name: "Place 1 orders" }).click();
+  await expect(team.getByRole("row", { name: /A-1.*Placed/ })).toBeVisible();
+  await team.goto("/records/pod.orders");
+  await expect(team.getByRole("row", { name: /Ann Lee/ })).toBeVisible();
+  await expect(team.getByRole("row", { name: /Bob Ray/ })).toBeVisible();
+});
+
+test("the partner gets the work and sends tracking numbers", async () => {
+  await team.goto("/hand-over");
+  await expect(team.getByRole("heading", { name: "Print Fast · 2 chosen" })).toBeVisible();
+  expect(await download(team)).toContain("1 Main St");
+  await team.getByRole("button", { name: "Start production" }).click();
+  await expect(team.getByText("There is nothing to do here.")).toBeVisible();
+
+  await team.getByRole("tab", { name: "In production" }).click();
+  await expect(team.getByRole("heading", { name: "Print Fast · 2 chosen" })).toBeVisible();
+  const [headings = "", ...rows] = (await download(team)).split(/\r?\n/);
+  const at = headings.split(",").indexOf("tracking_number");
+  expect(at).toBeGreaterThan(0);
+  const ids = [...new Set(rows.map((row) => row.split(",")[0]))];
+  expect(ids).toHaveLength(2);
+  await team
+    .locator("input[type=file]")
+    .setInputFiles(
+      csv("tracking.csv", [
+        "reference,carrier,tracking_number",
+        ...ids.map((id, index) => `${id},DHL,TRACK-${index}`),
+      ]),
+    );
+  await expect(team.getByRole("listitem").filter({ hasText: /Sun Tee.*Done/ })).toHaveCount(2);
+  references = ids as string[];
+});
+
+test("the invoice of the partner is checked and paid", async () => {
+  await team.goto("/settle");
+  await expect(team.getByRole("heading", { name: "Print Fast · 2 chosen" })).toBeVisible();
+  const ours = (await download(team)).split(/\r?\n/);
+  expect(ours).toHaveLength(3);
+  // The partner asks for the right amount once, and for too much once.
+  const right = ours.find((row) => row.startsWith(references[0]!))!;
+  const wrong = `${references[1]},999,1`;
+  const [reference, , , , , making, shipping] = right.split(",");
+  await team
+    .locator("input[type=file]")
+    .setInputFiles(
+      csv("invoice.csv", [
+        "reference,fulfillment_cost,shipping_cost",
+        `${reference},${making},${shipping}`,
+        wrong,
+      ]),
+    );
+  await expect(team.getByRole("heading", { name: "Print Fast · 1 chosen" })).toBeVisible();
+  await expect(team.getByRole("row", { name: /Differs by/ })).toHaveCount(1);
+  await team.getByRole("button", { name: "Agree" }).click();
+  await expect(team.getByRole("listitem").filter({ hasText: /Sun Tee.*Done/ })).toBeVisible();
+
+  await team.getByRole("tab", { name: "To pay" }).click();
+  await team.getByRole("textbox", { name: "Number of the payment" }).fill("BANK-7");
+  await team.getByRole("button", { name: "Mark as paid" }).click();
+  await expect(team.getByText("There is nothing in this step.")).toBeVisible();
+  await team.getByRole("tab", { name: "Paid", exact: true }).click();
+  await expect(team.getByRole("row", { name: /BANK-7/ })).toHaveCount(1);
+});
+
+test("the team designs a product", async () => {
+  await team.goto("/records/pod.products");
+  await team.getByRole("link", { name: "Sun Tee" }).first().click();
+  await team.getByRole("tab", { name: "Design" }).click();
+  await team.getByRole("link", { name: "Open the design editor" }).click();
+  await team.getByRole("button", { name: "Text", exact: true }).click();
+  // The canvas lies under what shows the selection, and the pointer goes to its middle.
+  await expect(team.getByRole("img", { name: /^The design on the front/ })).toBeVisible();
+  await team.getByRole("img", { name: /^The design on the front/ }).click({ force: true });
+  const text = team.getByRole("textbox", { name: "Text", exact: true });
+  await expect(text).toBeFocused();
+  await text.fill("Hello");
+  await expect(team.getByRole("region", { name: "Layers" })).toContainText("Hello");
+  await expect(team.getByRole("status").getByText("Saved", { exact: true })).toBeVisible();
+  await team.getByRole("button", { name: "Generate" }).click();
+  // The photo, the worn one, and the file for the printer.
+  const images = team.getByRole("complementary", { name: "Images" });
+  await expect(images.getByRole("link")).toHaveCount(3, { timeout: 30_000 });
+  await images.getByRole("button", { name: "Approve" }).click();
+  await images.getByRole("button", { name: "Yes, approve" }).click();
+  await expect(images.getByText("New orders print this design.")).toBeVisible();
+
+  await team.getByRole("link", { name: "Back to the product" }).click();
+  await expect(team.getByText("New orders print this design.")).toBeVisible();
+});
+
+test("a new order prints the design", async () => {
+  await team.goto("/import-orders");
+  await team
+    .locator("input[type=file]")
+    .setInputFiles(
+      csv("orders.csv", [
+        "reference,name,email,address1,city,region,postal_code,country,sku,quantity",
+        "A-3,Di Fox,di@example.com,4 Main St,Austin,TX,78701,US,SUN-S,1",
+      ]),
+    );
+  await team.getByRole("button", { name: "Place 1 orders" }).click();
+  await expect(team.getByRole("row", { name: /A-3.*Placed/ })).toBeVisible();
+  await team.goto("/hand-over");
+  await expect(team.getByRole("heading", { name: "Print Fast · 1 chosen" })).toBeVisible();
+  // A link to the file, in the column for it.
+  const [headings = "", row = ""] = (await download(team)).split(/\r?\n/);
+  expect(headings.split(",")).toContain("print_files");
+  const link = /front: (http[^,\s"]+)/.exec(row)?.[1];
+  const file = await team.request.get(link!);
+  expect(file.headers()["content-type"]).toBe("image/png");
+});
