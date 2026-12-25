@@ -3,7 +3,7 @@
 ## Status
 
 Approved by the owner on 2026-12-25, all ten, with a merge of each when its checks are green. The change of `podzone-edge` below
-and phases 1 to 6 are done, see [Results](#results).
+and phases 1 to 7 are done, see [Results](#results).
 
 ## Requirement sources
 
@@ -163,6 +163,19 @@ These numbers differ between runs, as they depend on what was under way. What wa
 - The orders of a worker that crashed waited a minute for another one. For this worker it is 15 seconds now.
 - **Images were given up after 15 seconds without the storage**, and somebody had to ask again. Jobs now wait for a database or a
   storage that is away.
+
+### Phase 7
+
+[PZEP-0067](./PZEP-0067-see-what-is-wrong.md). `make break ALERTS=1` kept each of the 15 parts away until its alert fired:
+
+- **Each failure has its alert after 62 to 83 seconds**, and it is gone 7 to 34 seconds after the part is back. An alert waits a
+  minute, so that a restart tells nobody.
+- **One id leads from an answer to its statement.** A page of a shop was slow because its table was locked. The `X-Request-ID` of the answer
+  through the edge was in the log of podzone, at the slow statement of 1,597 ms.
+- **The longer outages found what those of phase 6 did not.** Postgres hung for 75 seconds, and buyers went on trying. 1,600 requests
+  waited in `checkout` until it had no memory left, again and again, and then the edge died too, and nothing went on by itself. Each program now takes
+  500 requests at once and refuses more. After that Postgres hung for 83 seconds, and all went on 10 seconds later.
+- In the run of the last seven parts, 6,350 payments were confirmed, and each has one order with its history.
 
 ## Not in here
 

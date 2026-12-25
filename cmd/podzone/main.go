@@ -37,9 +37,11 @@ import (
 	"os/signal"
 	"slices"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/metap-org/metap/pkg/action"
 	"github.com/metap-org/metap/pkg/app"
@@ -147,9 +149,24 @@ func main() {
 	}
 	// Without Kafka nobody reads any.
 	options.EventsWanted = func(string) bool { return false }
+	var broker *events.Sender
 	if brokers := os.Getenv("KAFKA_BROKERS"); brokers != "" {
-		options.Events = func(*web.State) (outbox.Sender, error) { return openEvents(brokers) }
+		options.Events = func(*web.State) (_ outbox.Sender, err error) {
+			broker, err = openEvents(brokers)
+			return broker, err
+		}
 		options.EventsWanted = events.Wanted
+	}
+	// For the alarms. Buyers and teams notice some of these late or not at all.
+	options.Dependencies = func(state *web.State) (map[string]func(context.Context) error, error) {
+		checks := map[string]func(context.Context) error{"workspaces": reachWorkspaces}
+		if store, ok := state.ObjectStore.(*s3store.S3ObjectStore); ok {
+			checks["storage"] = store.Ping
+		}
+		if broker != nil {
+			checks["kafka"] = broker.Ping
+		}
+		return checks, nil
 	}
 	// Writing and running migrations needs no workspace.
 	if len(os.Args) < 2 {
@@ -208,7 +225,7 @@ func openCheckout(
 	return answered, nil
 }
 
-func openEvents(brokers string) (outbox.Sender, error) {
+func openEvents(brokers string) (*events.Sender, error) {
 	replicas, err := strconv.ParseInt(cmp.Or(os.Getenv("KAFKA_REPLICAS"), "1"), 10, 16)
 	if err != nil {
 		return nil, fmt.Errorf("KAFKA_REPLICAS: %w", err)
@@ -219,6 +236,26 @@ func openEvents(brokers string) (outbox.Sender, error) {
 	}
 	go sender.MakeTopics(context.Background(), int16(replicas))
 	return sender, nil
+}
+
+// reachWorkspaces goes the way of the requests to the database of a workspace, so through PgBouncer, but to that of the
+// service.
+func reachWorkspaces(ctx context.Context) error {
+	own, err := pgx.ParseConfig(os.Getenv("DATABASE_URL"))
+	if err != nil {
+		return err
+	}
+	// It has settings of a pool too.
+	way, err := pgxpool.ParseConfig(strings.ReplaceAll(os.Getenv("TENANT_DSN_TEMPLATE"), "{database}", own.Database))
+	if err != nil {
+		return err
+	}
+	conn, err := pgx.ConnectConfig(ctx, way.ConnConfig)
+	if err != nil {
+		return err
+	}
+	defer conn.Close(ctx) //nolint:errcheck // Only asked.
+	return conn.Ping(ctx)
 }
 
 func publishTemplates(ctx context.Context) error {

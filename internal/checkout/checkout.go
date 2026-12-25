@@ -13,9 +13,11 @@ import (
 	"sync/atomic"
 
 	"github.com/metap-org/metap/pkg/kit/httpx"
+	"github.com/metap-org/metap/pkg/web/middleware"
 	"google.golang.org/grpc/status"
 
 	"github.com/tuannm99/podzone/internal/checkoutpb"
+	"github.com/tuannm99/podzone/internal/measures"
 )
 
 const (
@@ -32,13 +34,14 @@ type Service struct {
 	Limit    *Limit
 	// Trusted proxies say who asks.
 	Trusted []netip.Prefix
+	Metrics *middleware.MetricsRegistry
 	// Stopping makes /ready say no.
 	Stopping atomic.Bool
 
 	started, paid, unpaid, limited, failed atomic.Int64
 }
 
-// Handler has the routes.
+// Handler has the routes. Call it once.
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /public/checkouts/quote", s.limit("quote", quotesPerMinute, s.quote))
@@ -54,8 +57,11 @@ func (s *Service) Handler() http.Handler {
 		}
 		fmt.Fprintln(w, "ok")
 	})
-	mux.HandleFunc("GET /metrics", s.serveMetrics)
-	return httpx.Recover(mux)
+	measures.Counts(s.Metrics, "checkout_requests_total", "What buyers and the provider asked, by what became of it.",
+		"outcome", map[string]*atomic.Int64{
+			"started": &s.started, "paid": &s.paid, "payment_refused": &s.unpaid, "limited": &s.limited, "failed": &s.failed,
+		})
+	return measures.Around(mux, s.Metrics)
 }
 
 func (s *Service) limit(what string, most int64, next http.HandlerFunc) http.HandlerFunc {
@@ -119,7 +125,7 @@ func (s *Service) quote(w http.ResponseWriter, r *http.Request) {
 	}
 	quote, err := s.Podzone.Quote(r.Context(), in.request(r))
 	if err != nil {
-		s.refuse(w, err)
+		s.refuse(w, r, err)
 		return
 	}
 	out := quoteOutput{
@@ -167,7 +173,7 @@ func (s *Service) start(w http.ResponseWriter, r *http.Request) {
 		},
 	})
 	if err != nil {
-		s.refuse(w, err)
+		s.refuse(w, r, err)
 		return
 	}
 	s.started.Add(1)
@@ -178,7 +184,7 @@ func (s *Service) start(w http.ResponseWriter, r *http.Request) {
 func (s *Service) payAgain(w http.ResponseWriter, r *http.Request) {
 	found, err := s.Podzone.Get(r.Context(), &checkoutpb.GetRequest{Host: hostOf(r), Key: r.PathValue("key")})
 	if err != nil {
-		s.refuse(w, err)
+		s.refuse(w, r, err)
 		return
 	}
 	s.sendToPay(w, r, found)
@@ -192,7 +198,7 @@ func (s *Service) sendToPay(w http.ResponseWriter, r *http.Request, checkout *ch
 		if out.PaymentURL, err = s.Provider.Start(r.Context(), Payment{
 			Host: hostOf(r), Key: checkout.GetKey(), Currency: checkout.GetCurrency(), Amount: checkout.GetTotal(),
 		}); err != nil {
-			s.refuse(w, err)
+			s.refuse(w, r, err)
 			return
 		}
 	}
@@ -209,7 +215,7 @@ type checkoutOutput struct {
 func (s *Service) get(w http.ResponseWriter, r *http.Request) {
 	found, err := s.Podzone.Get(r.Context(), &checkoutpb.GetRequest{Host: hostOf(r), Key: r.PathValue("key")})
 	if err != nil {
-		s.refuse(w, err)
+		s.refuse(w, r, err)
 		return
 	}
 	answer(w, http.StatusOK, checkoutOutput{
@@ -231,7 +237,7 @@ func (s *Service) settle(ctx context.Context, notice Notice) error {
 }
 
 // refuse gives the answer of podzone to the buyer.
-func (s *Service) refuse(w http.ResponseWriter, err error) {
+func (s *Service) refuse(w http.ResponseWriter, r *http.Request, err error) {
 	for _, detail := range status.Convert(err).Details() {
 		problem, ok := detail.(*checkoutpb.Problem)
 		if !ok {
@@ -245,7 +251,8 @@ func (s *Service) refuse(w http.ResponseWriter, err error) {
 		return
 	}
 	s.failed.Add(1)
-	slog.Error("checkout: podzone or the provider failed", "error", err)
+	ids, _ := httpx.CurrentRequestIDs(r.Context())
+	slog.Error("checkout: podzone or the provider failed", "request_id", ids.RequestID, "error", err)
 	httpx.ServiceErrorResponse(w, http.StatusServiceUnavailable, "unavailable",
 		"Nobody can order right now. Try again in a moment.", nil)
 }
@@ -259,22 +266,4 @@ func hostOf(r *http.Request) string {
 		return strings.ToLower(name)
 	}
 	return strings.ToLower(r.Host)
-}
-
-func (s *Service) serveMetrics(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
-	fmt.Fprintln(w, "# HELP checkout_requests_total What buyers and the provider asked, by what became of it.")
-	fmt.Fprintln(w, "# TYPE checkout_requests_total counter")
-	for _, one := range []struct {
-		outcome string
-		count   *atomic.Int64
-	}{
-		{"started", &s.started},
-		{"paid", &s.paid},
-		{"payment_refused", &s.unpaid},
-		{"limited", &s.limited},
-		{"failed", &s.failed},
-	} {
-		fmt.Fprintf(w, "checkout_requests_total{outcome=%q} %d\n", one.outcome, one.count.Load())
-	}
 }

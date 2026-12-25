@@ -5,7 +5,7 @@
 Approved on 2026-12-24, with all four proposals under [Choices](#choices-for-the-owner). Steps 1 to 4 are
 done: see [Connections to Postgres](../03-architecture-detail-design/10-deployment.md#connections-to-postgres),
 [Load](../03-architecture-detail-design/10-deployment.md#load) and
-[Metrics](../03-architecture-detail-design/10-deployment.md#metrics) and
+[Metrics](../03-architecture-detail-design/10-deployment.md#watching-it) and
 [When a part is away](../03-architecture-detail-design/10-deployment.md#when-a-part-is-away), and the
 [storefront](./PZEP-0049-storefront.md). Steps 5 to 8 are open.
 

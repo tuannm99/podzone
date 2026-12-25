@@ -1,0 +1,15 @@
+# Prometheus and Grafana for all environments of a cluster, by hand and once:
+#
+#   kubectl create namespace monitoring
+#   kubectl create secret generic grafana -n monitoring --from-literal=password=<yours>
+#   kubectl apply -k deployments/kubernetes/monitoring
+#
+# A cluster with a Prometheus of its own needs only alerts.yml, dashboard.json and the relabeling of prometheus.yml.
+# Docker uses the same files, see ../../docker/metap.yml.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources: [monitoring.yml]
+configMapGenerator:
+  - { name: prometheus, files: [prometheus.yml, alerts.yml] }
+  - { name: grafana, files: [grafana-source.yml, grafana-dashboards.yml, dashboard.json] }

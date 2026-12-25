@@ -38,6 +38,9 @@ func OpenValkey(url string) (*Valkey, error) {
 	return &Valkey{client: redis.NewClient(options)}, nil
 }
 
+// Ping asks whether it answers.
+func (v *Valkey) Ping(ctx context.Context) error { return v.client.Ping(ctx).Err() }
+
 // Close ends the connections.
 func (v *Valkey) Close() error { return v.client.Close() }
 

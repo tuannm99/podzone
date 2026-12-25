@@ -22,9 +22,11 @@ import (
 	"github.com/metap-org/metap/pkg/kit/env"
 	"github.com/metap-org/metap/pkg/kit/httpx"
 	"github.com/metap-org/metap/pkg/kit/shutdown"
+	"github.com/metap-org/metap/pkg/web/middleware"
 
 	"github.com/tuannm99/podzone/internal/checkout"
 	"github.com/tuannm99/podzone/internal/checkoutpb"
+	"github.com/tuannm99/podzone/internal/measures"
 )
 
 func main() {
@@ -72,11 +74,15 @@ func run() error {
 
 	service := &checkout.Service{
 		Podzone: checkoutpb.NewCheckoutsClient(conn), Provider: checkout.NewMock(token), Limit: limit, Trusted: trusted,
+		Metrics: middleware.NewMetricsRegistry(),
 	}
 	told, stop := shutdown.Context(context.Background())
 	defer stop()
 	serving, end := context.WithCancel(context.Background())
 	defer end()
+	if os.Getenv("VALKEY_URL") != "" {
+		measures.Watch(serving, service.Metrics, map[string]func(context.Context) error{"valkey": limit.Ping})
+	}
 	go func() {
 		<-told.Done()
 		service.Stopping.Store(true)

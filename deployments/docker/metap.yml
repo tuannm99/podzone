@@ -28,6 +28,8 @@ x-env: &env
   RATE_LIMIT_BURST: '600'
   # Per workspace and process: 50 signed-in requests a second. `tenant-manager limit-tenant` gives one more or less.
   TENANT_REQUESTS_PER_SECOND: '50'
+  # More get a 503 at once. Else they pile up while a database hangs, until there is no memory.
+  REQUESTS_AT_ONCE: '500'
   # The caller's address comes from Caddy.
   TRUSTED_PROXIES: 172.16.0.0/12,192.168.0.0/16,10.0.0.0/8
   COOKIE_SECURE: 'false'
@@ -48,8 +50,10 @@ x-podzone-env: &podzone-env
   # Holds roles and policies in memory. The check of the session, which each request does, reads whether they changed.
   POLICY_CACHE_SNAPSHOTS: 'true'
   PERMISSION_CHANGES_AT_ONCE: 'true'
-  # Reads the job queue and the outboxes for /metrics, every 15 seconds.
+  # Reads the job queue and the outboxes for /metrics, and asks the database, the storage and Kafka, every 15 seconds.
   METRICS_DATABASE_SECONDS: '15'
+  # Writes each statement to the log that took this long, with the id of its request (X-Request-ID) or job.
+  LOG_SLOW_QUERIES_MS: '500'
   # Workspaces that were used go on for 15 minutes when the list of workspaces is away.
   TENANT_REGISTRY_STALE_SECONDS: '900'
   # Looks for audit entries and jobs right after its own writes, and else once a minute.
@@ -408,6 +412,35 @@ services:
     profiles: [load]
     volumes:
       - load_state:/state
+
+  # `make watch`: http://localhost:3000 shows what happens, and http://localhost:9090/alerts what is wrong.
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [watch]
+    volumes:
+      - ./metap/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../kubernetes/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports:
+      - '127.0.0.1:9090:9090'
+    mem_limit: 256m
+    cpus: 0.5
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    profiles: [watch]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/dashboard.json
+    volumes:
+      - ../kubernetes/monitoring/grafana-source.yml:/etc/grafana/provisioning/datasources/podzone.yml:ro
+      - ../kubernetes/monitoring/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/podzone.yml:ro
+      - ../kubernetes/monitoring/dashboard.json:/etc/grafana/dashboards/dashboard.json:ro
+    ports:
+      - '127.0.0.1:3000:3000'
+    mem_limit: 256m
+    cpus: 0.5
 
 volumes:
   postgres_data:

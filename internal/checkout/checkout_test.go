@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/metap-org/metap/pkg/web/middleware"
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
@@ -32,6 +33,7 @@ type podzone struct {
 	status  string
 	err     error
 	token   string
+	request string
 	started *checkoutpb.StartRequest
 	paid    []*checkoutpb.PaidRequest
 	calls   int
@@ -44,6 +46,7 @@ func (p *podzone) reply() (*checkoutpb.Checkout, error) {
 func (p *podzone) Quote(ctx context.Context, in *checkoutpb.QuoteRequest) (*checkoutpb.QuoteReply, error) {
 	sent, _ := metadata.FromIncomingContext(ctx)
 	p.token = strings.Join(sent.Get("authorization"), "|")
+	p.request = strings.Join(sent.Get("x-request-id"), "|")
 	if p.calls++; p.err != nil {
 		return nil, p.err
 	}
@@ -85,6 +88,7 @@ func serve(t *testing.T) (*podzone, *Service, func(method, path, body string) *h
 	require.NoError(t, err)
 	service := &Service{
 		Podzone: checkoutpb.NewCheckoutsClient(conn), Provider: NewMock("secret"), Limit: limit,
+		Metrics: middleware.NewMetricsRegistry(),
 		Trusted: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")},
 	}
 	handler := service.Handler()
@@ -122,6 +126,7 @@ func TestABuyerPaysWithTheMock(t *testing.T) {
 	require.Equal(t, "45.00", quote["total"])
 	require.Equal(t, "acme.localhost", quote["lines"].([]any)[0].(map[string]any)["title"], "the address of the buyer")
 	require.Equal(t, "Bearer secret", there.token)
+	require.NotEmpty(t, there.request, "to find the request in both logs")
 
 	const order = `{"shop":"tee","country":"US","lines":[{"variantId":"v","quantity":2}],"requestId":"r","total":"45.00",
 		"customerName":"Alex","email":"a@example.com","addressLine1":"1 Main St","city":"Austin"}`

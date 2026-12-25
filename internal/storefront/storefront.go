@@ -21,9 +21,12 @@ import (
 
 	"github.com/metap-org/metap/pkg/kit/errcode"
 	"github.com/metap-org/metap/pkg/kit/httpx"
+	"github.com/metap-org/metap/pkg/web/middleware"
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"golang.org/x/sync/singleflight"
 
+	"github.com/tuannm99/podzone/internal/measures"
 	"github.com/tuannm99/podzone/internal/packed"
 	"github.com/tuannm99/podzone/internal/stream"
 )
@@ -65,6 +68,7 @@ type Service struct {
 	// views takes the views of products. Without it nobody counts them.
 	views      *kgo.Client
 	viewsTopic string
+	Metrics    *middleware.MetricsRegistry
 	// Stopping makes /ready say no.
 	Stopping atomic.Bool
 
@@ -81,7 +85,8 @@ func New(podzone string, memoryBytes int, shared *Valkey) (*Service, error) {
 	if at.Host == "" {
 		return nil, fmt.Errorf("%q is no address of podzone", podzone)
 	}
-	return &Service{
+	s := &Service{
+		Metrics: middleware.NewMetricsRegistry(),
 		podzone: at,
 		client: &http.Client{
 			Timeout: askTimeout,
@@ -93,7 +98,26 @@ func New(podzone string, memoryBytes int, shared *Valkey) (*Service, error) {
 		},
 		memory: newMemory(memoryBytes),
 		shared: shared,
-	}, nil
+	}
+	s.measure()
+	return s, nil
+}
+
+func (s *Service) measure() {
+	measures.Counts(s.Metrics, "storefront_answers_total",
+		"Answers by where they came from. Those of old pages went out late.", "from", map[string]*atomic.Int64{
+			"memory": &s.fromMemory, "valkey": &s.fromShared, "podzone": &s.fromPodzone, "old": &s.old, "nowhere": &s.failed,
+		})
+	measures.Counts(s.Metrics, "storefront_views_total", "Views of products that Kafka has, and that it did not take.",
+		"outcome", map[string]*atomic.Int64{"kept": &s.viewsTaken, "lost": &s.viewsLost})
+	s.Metrics.Registry.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+		Name: "storefront_hears_changes", Help: "1 while it hears of all changes, and pages stay longer.",
+	}, func() float64 {
+		if s.changed.lifetime() == settled {
+			return 1
+		}
+		return 0
+	}))
 }
 
 // elsewhereHeader is that of metap (web.HeaderTenantElsewhere), which would bring all of metap in here.
@@ -146,8 +170,7 @@ func (s *Service) Handler() http.Handler {
 		}
 		fmt.Fprintln(w, "ok")
 	})
-	mux.HandleFunc("GET /metrics", s.serveMetrics)
-	return mux
+	return measures.Around(mux, s.Metrics)
 }
 
 type kind struct {
@@ -183,7 +206,8 @@ func (s *Service) serve(w http.ResponseWriter, r *http.Request, query url.Values
 	}
 	if err != nil {
 		s.failed.Add(1)
-		slog.Error("storefront: podzone did not answer", "path", r.URL.Path, "error", err)
+		ids, _ := httpx.CurrentRequestIDs(r.Context())
+		slog.Error("storefront: podzone did not answer", "path", r.URL.Path, "request_id", ids.RequestID, "error", err)
 		w.Header().Set("Retry-After", strconv.Itoa(int(pause/time.Second)))
 		w.Header().Set("Cache-Control", "no-store")
 		httpx.ServiceErrorResponse(w, http.StatusServiceUnavailable, "unavailable",
@@ -333,6 +357,7 @@ func (s *Service) podzoneSays(ctx context.Context, q question) (answer, error) {
 	}
 	r.Host = q.host
 	r.Header.Set("X-Forwarded-For", q.caller)
+	httpx.AttachRequestIDs(ctx, r)
 	response, err := s.client.Do(r)
 	if err != nil {
 		return answer{}, err
@@ -394,30 +419,4 @@ func matches(ifNoneMatch, tag string) bool {
 		}
 	}
 	return false
-}
-
-func (s *Service) serveMetrics(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
-	fmt.Fprintln(w, "# HELP storefront_views_total Views of products that Kafka has, and that it did not take.")
-	fmt.Fprintln(w, "# TYPE storefront_views_total counter")
-	fmt.Fprintf(w, "storefront_views_total{outcome=\"kept\"} %d\n", s.viewsTaken.Load())
-	fmt.Fprintf(w, "storefront_views_total{outcome=\"lost\"} %d\n", s.viewsLost.Load())
-	fmt.Fprintln(w, "# HELP storefront_hears_changes 1 while it hears of all changes, and pages stay longer.")
-	fmt.Fprintln(w, "# TYPE storefront_hears_changes gauge")
-	hears := 0
-	if s.changed.lifetime() == settled {
-		hears = 1
-	}
-	fmt.Fprintf(w, "storefront_hears_changes %d\n", hears)
-	fmt.Fprintln(w, "# HELP storefront_answers_total Answers by where they came from. Those of old pages went out late.")
-	fmt.Fprintln(w, "# TYPE storefront_answers_total counter")
-	for _, one := range []struct {
-		from  string
-		count *atomic.Int64
-	}{
-		{"memory", &s.fromMemory}, {"valkey", &s.fromShared}, {"podzone", &s.fromPodzone}, {"old", &s.old},
-		{"nowhere", &s.failed},
-	} {
-		fmt.Fprintf(w, "storefront_answers_total{from=%q} %d\n", one.from, one.count.Load())
-	}
 }

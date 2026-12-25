@@ -48,6 +48,9 @@ func (s *Sender) MakeTopics(ctx context.Context, replicas int16) {
 	stream.MakeTopics(ctx, s.client, s.cell, replicas)
 }
 
+// Ping asks Kafka whether it answers.
+func (s *Sender) Ping(ctx context.Context) error { return s.client.Ping(ctx) }
+
 // Send leaves out what no program reads, which an older copy of podzone may have written.
 func (s *Sender) Send(ctx context.Context, messages []outbox.Message) error {
 	ctx, cancel := context.WithTimeout(ctx, wait)

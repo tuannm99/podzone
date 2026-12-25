@@ -114,3 +114,7 @@ spec:
     - ports: [{ port: 4001 }, { port: 4002 }]
       from:
         - podSelector: { matchLabels: { app: podzone-edge } }
+    # /metrics.
+    - ports: [{ port: 4005 }]
+      from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }

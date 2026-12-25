@@ -57,6 +57,9 @@ func (l *Limit) Close() error {
 	return l.client.Close()
 }
 
+// Ping asks Valkey whether it answers.
+func (l *Limit) Ping(ctx context.Context) error { return l.client.Ping(ctx).Err() }
+
 // allow counts this one, and says whether the address had no more than most in this minute.
 func (l *Limit) allow(ctx context.Context, what, address string, most int64) bool {
 	minute := l.now().Unix() / 60

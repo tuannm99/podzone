@@ -22,6 +22,7 @@ import (
 
 	"github.com/tuannm99/podzone/internal/catalog"
 	"github.com/tuannm99/podzone/internal/files"
+	"github.com/tuannm99/podzone/internal/measures"
 )
 
 func main() {
@@ -71,6 +72,7 @@ func serve() error {
 	defer stop()
 	serving, end := context.WithCancel(context.Background())
 	defer end()
+	measures.Watch(serving, service.Metrics, map[string]func(context.Context) error{"storage": store.Ping})
 	go func() {
 		<-told.Done()
 		service.Stopping.Store(true)
