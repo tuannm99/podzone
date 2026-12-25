@@ -2,14 +2,17 @@
 #
 #   kubectl create namespace monitoring
 #   kubectl create secret generic grafana -n monitoring --from-literal=password=<yours>
+#   kubectl create secret generic alertmanager -n monitoring --from-env-file=<yours>     who is told, see alertmanager.sh
 #   kubectl apply -k deployments/kubernetes/monitoring
 #
-# A cluster with a Prometheus of its own needs only alerts.yml, dashboard.json and the relabeling of prometheus.yml.
+# A cluster with a Prometheus of its own needs only the two alerts.yml, the two dashboard.json and the relabeling of
+# prometheus.yml. metap/ is a copy of pkg/observe/rules of metap: `make metap-rules` takes the one that go.mod names.
 # Docker uses the same files, see ../../docker/metap.yml.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: monitoring
 resources: [monitoring.yml]
 configMapGenerator:
-  - { name: prometheus, files: [prometheus.yml, alerts.yml] }
-  - { name: grafana, files: [grafana-source.yml, grafana-dashboards.yml, dashboard.json] }
+  - { name: prometheus, files: [prometheus.yml, alerts.yml, metap-alerts.yml=metap/alerts.yml] }
+  - { name: alertmanager, files: [alertmanager.sh, alertmanager.yml, alertmanager.tmpl] }
+  - { name: grafana, files: [grafana-source.yml, grafana-dashboards.yml, podzone.json=dashboard.json, metap.json=metap/dashboard.json] }

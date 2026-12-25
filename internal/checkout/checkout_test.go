@@ -178,7 +178,7 @@ func TestABuyerPaysWithTheMock(t *testing.T) {
 	count := do("GET", "/metrics", "").Body.String()
 	require.Contains(t, count, `checkout_requests_total{outcome="paid"} 2`)
 	require.Contains(t, count, `checkout_requests_total{outcome="payment_refused"} 1`)
-	require.Contains(t, count, `metap_call_duration_seconds_count{service="podzone",status="Internal"}`)
+	require.Contains(t, count, `metap_call_duration_seconds_count{status="Internal",to="podzone"}`)
 	require.Contains(t, lines.String(), `path="POST /public/payments/mock/{token}" order=the-order`)
 	require.NotContains(t, lines.String(), key, "whoever has the key sees the order")
 	require.NotContains(t, lines.String(), page, "whoever has the page can pay")

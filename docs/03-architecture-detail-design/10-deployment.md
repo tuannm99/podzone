@@ -95,8 +95,8 @@ All runs on one computer, so the network between nodes and the second copy of ea
 
 Each of our programs answers `GET /metrics` for Prometheus. The edge does not pass this on. No measure names a workspace.
 
-`make watch` starts Prometheus and Grafana beside the running dev: http://localhost:3000 has the dashboard, and
-http://localhost:9090/alerts what is wrong. A cluster gets the same from `deployments/kubernetes/monitoring`, once for all
+`make watch` starts Prometheus and Grafana beside the running dev: http://localhost:3000 has two dashboards, one
+for any program on metap and one for shops and orders, and http://localhost:9090/alerts what is wrong. A cluster gets the same from `deployments/kubernetes/monitoring`, once for all
 environments. Its `kustomization.yml` says how. It finds pods of all namespaces.
 
 | Measure | Look at it when |
@@ -105,7 +105,7 @@ environments. Its `kustomization.yml` says how. It finds pods of all namespaces.
 | `metap_dependency_up` | errors appear. 0 is what the program needs and does not reach: `database`, `workspaces` (their databases through PgBouncer), `storage`, `kafka` or `valkey` |
 | `metap_db_acquire_wait_seconds_total`, `metap_db_acquire_waits_total` | requests are slow. It grows when a pool in podzone is too small. A wait in PgBouncer is not in it: see `cl_waiting` [below](#connections-to-postgres) |
 | `metap_db_statement_seconds{pool,does}` | requests are slow and no pool waits. `service` is the database of podzone, `tenant` those of workspaces |
-| `metap_call_duration_seconds{service,status}` | storefront or checkout are slow: how long podzone took for them |
+| `metap_call_duration_seconds{to,status}` | storefront or checkout are slow: how long podzone took for them |
 | `metap_build_info` | something began to fail: did a new version start then? |
 | `metap_db_pools_open{pool="tenant"}` | you want to know how many workspaces are in use |
 | `metap_jobs_oldest_wait_seconds`, `metap_jobs_open` | orders or images come late. More than a minute needs more workers |
@@ -119,8 +119,31 @@ Each copy sees the same queue, and may see the same outboxes. So take `max` and 
 
 ### Alerts
 
-`alerts.yml` has the rules, and `make alerts-check` tests them. **Nobody is told yet**: Prometheus only shows them. Name an
-Alertmanager in `prometheus.yml` for mails or chat.
+`alerts.yml` has the rules about shops and orders. Those that every program needs are in metap, and `metap/` has a copy: after a change of
+metap in `go.mod`, run `make metap-rules`. A test fails without that. `make alerts-check` tests both.
+
+Alertmanager tells Telegram, Slack and a mailbox about all alerts, and sends an SMS for the critical ones. It says it once for an environment,
+again after 2 hours for a critical one and 12 for a warning, and when it is over, but that not by SMS.
+
+**In a cluster nobody is told until the secret `alertmanager` is there.** A channel without its settings is off, so it can begin with one:
+
+| Channel | Settings |
+|---|---|
+| Telegram | `TELEGRAM_BOT_TOKEN` from @BotFather, `TELEGRAM_CHAT_ID` of the person or group. The bot must be in the group |
+| Slack | `SLACK_WEBHOOK_URL`, an "incoming webhook" of a channel |
+| Mail | `MAIL_TO`, `MAIL_FROM`, `SMTP_ADDRESS` as `host:port`, `SMTP_USER`, `SMTP_PASSWORD` |
+| SMS | `SMS_URL`, `SMS_TO`, `SMS_PAYLOAD` such as `{"to": "TO", "body": "TEXT"}`, and `SMS_TOKEN` or `SMS_USER` with `SMS_PASSWORD`. The provider must take JSON, as Alertmanager cannot send forms, which Twilio wants |
+
+```bash
+# alerts.env, which is not for git: one NAME=value in each line, without quotes around the value
+kubectl create secret generic alertmanager -n monitoring --from-env-file=alerts.env
+kubectl rollout restart -n monitoring statefulset/alertmanager
+kubectl logs -n monitoring alertmanager-0 | grep "alerts go to"
+```
+
+In Docker dev all four go to [mockhub](https://github.com/tuannm99/mockhub), with the same files as in a cluster. `make alerts-try` sends a
+critical alert and a warning and checks what arrives, and http://localhost:8686 shows the messages. The first time it builds mockhub, which takes long.
+Without `make alerts-try` before it, mockhub is not there, and `make watch` only shows the alerts.
 
 | Alert | What to do |
 |---|---|
@@ -133,7 +156,8 @@ Alertmanager in `prometheus.yml` for mails or chat.
 | `JobsFail`, `ViewsLost`, `ShopsHearNothing` | the log of the worker, or of the storefront |
 | `NothingMeasured` | Prometheus finds no pods: labels, network or rights |
 
-A service that was taken away on purpose stays in `ServiceDown` for up to 6 hours. Silence it.
+A service that was taken away on purpose stays in `ServiceDown` for up to 6 hours. Silence it at http://localhost:9093, in a cluster with
+`kubectl port-forward -n monitoring svc/alertmanager 9093`.
 
 ### From a complaint to its statement
 

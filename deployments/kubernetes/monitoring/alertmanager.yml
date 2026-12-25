@@ -1,0 +1,26 @@
+# Who is told and when. alertmanager.sh adds the receivers, which are settings of each cluster.
+templates: ['/etc/alertmanager/*.tmpl']
+route:
+  # One message for all that is wrong with one environment in the same way, and not one for each program.
+  group_by: [alertname, namespace, cell]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 12h
+  receiver: warning
+  routes:
+    - matchers: [severity="critical"]
+      receiver: critical
+      group_wait: 10s
+      repeat_interval: 2h
+# What another alert already says.
+inhibit_rules:
+  - source_matchers: [alertname="ServiceDown"]
+    target_matchers: [alertname="CopyDown"]
+    equal: [namespace, cell, service]
+  - source_matchers: [alertname="OrdersLate"]
+    target_matchers: [alertname="JobsLate", kind="checkout.place"]
+    equal: [namespace, cell]
+  - source_matchers: [alertname="OrdersFail"]
+    target_matchers: [alertname="JobsFail", kind="checkout.place"]
+    equal: [namespace, cell]
+receivers: [{ name: warning }, { name: critical }]

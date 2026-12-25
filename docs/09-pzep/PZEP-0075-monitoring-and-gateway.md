@@ -3,8 +3,8 @@
 ## Status
 
 Accepted by the owner, 2026-12-25. Step 1, Gateway API, is built and tried in k3s in Docker, not on the owner's cluster. Step 2, logs with
-ids, is built, see [what came out](#logs-what-came-out). Who gets alerts
-is [still open](#choices-for-the-owner).
+ids, is built, see [what came out](#logs-what-came-out). Step 3, rules and dashboard, is built too, and of step 4
+the part that [tells somebody](#alerts-what-came-out). Measures of the infrastructure are next.
 
 ## Requirement sources
 
@@ -149,6 +149,14 @@ All of it is off or adds only, so that waap changes nothing. metap is tested wit
 - **Cost:** 3 µs of a CPU for each request, 0.5 % of a read of one record, measured alone. In `make load`, old and new in
   turns, nine runs gave 2,145 and 2,162 reads a second on average. Two runs of the same version differ by up to 20 %.
 
+### Alerts: what came out
+
+- **Ten rules are in metap** (`pkg/observe/rules`) and four are left here: `OrdersLate`, `OrdersFail`, `ShopsHearNothing` and `ViewsLost`. podzone
+  has a copy of those of metap, as Docker and Kubernetes need files, and a test compares it.
+- **All four channels**, as the owner wants: Telegram, Slack and mail for all, and SMS for critical ones only. An SMS costs money and wakes people.
+- **SMS needs no program of ours.** Alertmanager can send JSON of any shape since 0.32. A provider that only takes forms, such as Twilio, would need one.
+- **Docker dev uses mockhub** for all four and the same files as a cluster, so what is tried is what runs.
+
 Not in metap: Prometheus, Loki, exporters, `Gateway`. Those belong to a cluster and not to a program. podzone keeps its manifests until a
 second product runs on the cluster, and then they get a repository of their own.
 
@@ -176,7 +184,8 @@ Steps 1 and 4 need a cluster to be really shown. A cluster of kind or k3d in Doc
 
 ## Choices for the owner
 
-1. **Who gets alerts, and where:** Telegram, Slack, mail or several. Alertmanager can do all three. Without an answer step 4 ends at the screen.
+1. **Who gets alerts, and where:** Telegram, Slack, mail and SMS, with mockhub in Docker dev, 2026-12-25. The keys of a cluster and a provider for SMS
+   are still to be chosen.
 2. **Envoy Gateway.** Yes, 2026-12-25.
 3. **Loki, Tempo and Alloy** in the cluster. They need about 2 CPUs and 4 GB of memory, an estimate. Yes, traces last, 2026-12-25.
 4. **No service mesh.** Yes, 2026-12-25.

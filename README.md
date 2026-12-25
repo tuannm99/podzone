@@ -32,6 +32,7 @@ make dev-check   # in another terminal: checks that workspaces and stores are ap
 make e2e         # the same: an order from the shop to the paid invoice, in a browser
 make break       # stops one part after the other while buyers order, and counts the orders
 make watch       # Grafana on http://localhost:3000, and alerts on http://localhost:9090/alerts
+make alerts-try  # what Telegram, Slack, mail and SMS get, in mockhub: http://localhost:8686
 make load        # how many requests it can take, next to the run before
 make dev-down    # stops it
 ```

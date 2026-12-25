@@ -1,0 +1,82 @@
+# What Prometheus tells somebody about any program on metap. alerts_test.yml checks these rules with promtool.
+# critical: users notice it now. warning: they will, or a part of the system hides it.
+#
+# Prometheus has to give each program the label service, and namespace and cell where there are several of them.
+# Each copy sees the same queue and may see the same outboxes, so those take the maximum and not the sum.
+groups:
+  - name: metap
+    rules:
+      # Of all services that ran in the last 6 hours. One that was taken away on purpose is in here for that long.
+      - alert: ServiceDown
+        expr: |
+          group by (namespace, cell, service) (max_over_time(up[6h]) == 1)
+            unless group by (namespace, cell, service) (up == 1)
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: 'No copy of {{ $labels.service }} answers.' }
+
+      - alert: CopyDown
+        expr: up == 0
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: 'A copy of {{ $labels.service }} does not answer: {{ $labels.instance }}.' }
+
+      # Else nobody would hear of anything, as a rule without measures is silent.
+      - alert: NothingMeasured
+        expr: absent(metap_build_info)
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: 'Prometheus finds no program on metap.' }
+
+      # name is what the program calls it: database, or what it gave to app.Options.Dependencies.
+      - alert: DependencyDown
+        expr: min by (namespace, cell, service, name) (metap_dependency_up) == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: '{{ $labels.name }} does not answer {{ $labels.service }}.' }
+
+      - alert: RequestsFail
+        expr: |
+          sum by (namespace, cell, service) (rate(http_requests_total{status=~"5..",route!~".*/(health|ready|metrics)"}[2m]))
+            / sum by (namespace, cell, service) (rate(http_requests_total{route!~".*/(health|ready|metrics)"}[2m]))
+            > 0.02
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: '{{ $value | humanizePercentage }} of the requests to {{ $labels.service }} fail.' }
+
+      - alert: RequestsSlow
+        expr: |
+          histogram_quantile(0.99, sum by (namespace, cell, service, le) (
+            rate(http_request_duration_seconds_bucket{route!~".*/(health|ready|metrics)"}[5m]))) > 2
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'One of 100 requests to {{ $labels.service }} takes longer than {{ $value | humanizeDuration }}.' }
+
+      - alert: JobsLate
+        expr: max by (namespace, cell, kind) (metap_jobs_oldest_wait_seconds) > 300
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'Jobs of the kind {{ $labels.kind }} wait for {{ $value | humanizeDuration }}.' }
+
+      # Nobody tries them again by itself.
+      - alert: JobsFail
+        expr: sum by (namespace, cell, kind) (increase(metap_jobs_total{outcome="failed"}[30m])) > 0
+        labels: { severity: warning }
+        annotations: { summary: 'Jobs of the kind {{ $labels.kind }} failed, and nobody tries them again.' }
+
+      # audit: the history of records. job: jobs that did not reach the queue. event: what Kafka has not got.
+      - alert: OutboxLate
+        expr: max by (namespace, cell, kind) (metap_outbox_oldest_seconds) > 300
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'The outbox ({{ $labels.kind }}) is {{ $value | humanizeDuration }} behind.' }
+
+      # A pool of the program is too small, or its connections are held too long. A pooler such as PgBouncer has a queue of its own.
+      - alert: PoolsWait
+        expr: |
+          sum by (namespace, cell, service, pool) (rate(metap_db_acquire_wait_seconds_total[5m]))
+            / (sum by (namespace, cell, service, pool) (rate(metap_db_acquires_total[5m])) > 1)
+            > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $labels.service }} waits {{ $value | humanizeDuration }} for a connection ({{ $labels.pool }}).' }
