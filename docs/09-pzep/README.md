@@ -91,6 +91,8 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0070](./PZEP-0070-one-design-for-all-pages.md) | One design for all pages | Implemented | 2026-12-25 |
 | [PZEP-0071](./PZEP-0071-page-for-blank-products.md) | A page for blank products | Implemented | 2026-12-25 |
 | [PZEP-0072](./PZEP-0072-shared-parts-in-the-core.md) | What is general belongs to the core of the UI | Implemented | 2026-12-25 |
+| [PZEP-0073](./PZEP-0073-orders-made-together.md) | Orders that wait are made together | Implemented | 2026-12-25 |
+| [PZEP-0074](./PZEP-0074-tests-in-a-browser.md) | The way of an order is tested in a browser | Implemented | 2026-12-25 |
 
 ## Links Back To Delivery
 

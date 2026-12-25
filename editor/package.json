@@ -15,8 +15,8 @@
     "format:check": "prettier . --check"
   },
   "dependencies": {
-    "@metap/platform-ui": "^0.1.0",
-    "@metap/ui": "^0.1.0",
+    "@metap/platform-ui": "^0.2.0",
+    "@metap/ui": "^0.2.0",
     "@preact/signals-react": "^3.13.0",
     "@tanstack/react-query": "^5.101.4",
     "lucide-react": "^1.96.0",

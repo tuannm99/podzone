@@ -330,7 +330,7 @@ skipped. See [PZEP-0062](../../../09-pzep/PZEP-0062-jobs-at-a-time-for-all-works
 | `picture.expire` | A day after an upload was asked for: removes it if it was not finished or was rejected, or is a drawing of no revision. Also removes the files of a deleted picture |
 | `image.render` | Makes one image, or uses an equal one of the store |
 | `store.clean` | 30 days after images were asked for: removes those of revisions that were never approved |
-| `checkout.place` | Places the order of a paid checkout. It is tried five times, and then the checkout is `stuck` |
+| `checkout.place` | Places the order of a paid checkout. Up to 20 of a workspace that wait are done [together](../../../09-pzep/PZEP-0073-orders-made-together.md). It is tried five times, and then the checkout is `stuck` |
 | `checkout.clean` | Ends checkouts that nobody paid for 7 days. Every open workspace gets it each night, by a [schedule](../../../09-pzep/PZEP-0062-jobs-at-a-time-for-all-workspaces.md) |
 | `history.archive` | Puts history older than `AUDIT_KEEP_MONTHS`, 12, into the storage, each night. `tenant-manager` removes it from the database then. See [PZEP-0068](../../../09-pzep/PZEP-0068-data-for-years.md) |
 

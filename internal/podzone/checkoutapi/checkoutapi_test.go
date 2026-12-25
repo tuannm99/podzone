@@ -360,6 +360,58 @@ func TestOnlyCheckoutMayAsk(t *testing.T) {
 	require.NotContains(t, err.Error(), "pool")
 }
 
+func TestManyOrdersAreMadeTogether(t *testing.T) {
+	s := shoptest.New(t, "checkoutapi_many")
+	client := serve(t, s, &addresses{acme: s.Tenant}, token)
+	ctx := t.Context()
+	s.OpenShop("tee-shop")
+	_, mugs := s.Product("mug", "mug", "3", "9", nil)
+	for quantity, total := range map[int32]string{1: "14.00", 2: "23.00", 3: "32.00", 4: "41.00"} {
+		line := &checkoutpb.Line{VariantId: mugs[0].String(), Quantity: quantity}
+		made, err := client.Start(ctx, start(basket(line), total))
+		require.NoError(t, err)
+		_, err = client.Paid(ctx, &checkoutpb.PaidRequest{
+			Host: "acme.localhost", Key: made.GetKey(), Provider: "mock", Payment: made.GetKey(), Currency: "USD", Amount: total,
+		})
+		require.NoError(t, err)
+	}
+	var jobs []queue.Job
+	for _, one := range s.List(entities.Checkouts, entities.StoreField, s.Store) {
+		payload, err := json.Marshal(object{"id": one.ID})
+		require.NoError(t, err)
+		jobs = append(jobs, queue.Job{Tenant: s.Tenant, Payload: payload})
+	}
+	place := s.Checkouts.Jobs()["checkout.place"]
+
+	// The first one is placed already, and somebody asked for the last one twice. One that is gone keeps all back.
+	require.NoError(t, place.Run(ctx, jobs[0]))
+	gone := queue.Job{Tenant: s.Tenant, Payload: json.RawMessage(`{"id":"` + uuid.NewString() + `"}`)}
+	require.Error(t, place.RunMany(ctx, append([]queue.Job{gone}, jobs...)))
+	require.Len(t, s.List(entities.Orders, entities.StoreField, s.Store), 1)
+	require.NoError(t, place.RunMany(ctx, append(jobs, jobs[3])))
+	require.NoError(t, place.RunMany(ctx, jobs))
+
+	// Each has its own lines, and its checkout knows it.
+	found := s.List(entities.Orders, entities.StoreField, s.Store)
+	require.Len(t, found, 4)
+	orderOf := map[any]any{}
+	for _, one := range s.List(entities.Checkouts, entities.StoreField, s.Store) {
+		data := shoptest.Plain(t, one.Data)
+		require.Equal(t, "placed", data["status"])
+		require.Nil(t, data["buyer"])
+		orderOf[data["key"]] = data["orderId"]
+	}
+	for _, order := range found {
+		data := shoptest.Plain(t, order.Data)
+		require.Equal(t, order.ID.String(), orderOf[data["shareKey"]])
+		lines := s.List(entities.OrderLines, entities.OrderField, order.ID)
+		require.Len(t, lines, 1)
+		require.Equal(t, data["pieces"], shoptest.Plain(t, lines[0].Data)["quantity"])
+		require.Len(t, s.List(entities.Fulfillments, entities.OrderField, order.ID), 1)
+		require.Len(t, s.List(entities.OrderContacts, entities.OrderField, order.ID), 1)
+	}
+}
+
 func TestAJobCanRunTwice(t *testing.T) {
 	s := shoptest.New(t, "checkoutapi_twice")
 	client := serve(t, s, &addresses{acme: s.Tenant}, token)

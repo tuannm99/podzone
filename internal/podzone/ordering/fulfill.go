@@ -125,17 +125,23 @@ func followOrder(ctx context.Context, a *action.Ctx, id uuid.UUID) (string, erro
 func update(
 	ctx context.Context, a *action.Ctx, entity string, id uuid.UUID, version int32, before, after action.Object,
 ) error {
+	changes := difference(before, after)
+	if len(changes) == 0 {
+		return nil
+	}
+	_, err := a.Records.Update(ctx, entity, id, version, changes, a.RC, nil)
+	return err
+}
+
+// difference has the fields that are to change.
+func difference(before, after action.Object) action.Object {
 	changes := action.Object{}
 	for field, value := range after {
 		if !bytes.Equal(before[field], value) {
 			changes[field] = value
 		}
 	}
-	if len(changes) == 0 {
-		return nil
-	}
-	_, err := a.Records.Update(ctx, entity, id, version, changes, a.RC, nil)
-	return err
+	return changes
 }
 
 func advance(_ context.Context, _ *action.Ctx, work *work, _ action.None) error {

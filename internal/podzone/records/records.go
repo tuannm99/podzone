@@ -80,11 +80,18 @@ func every[T any](
 func CreateAll(
 	ctx context.Context, backend action.Backend, rc *permission.RequestContext, made []action.New,
 ) error {
-	creator, ok := backend.(action.Creator)
+	return ChangeAll(ctx, backend, rc, made, nil)
+}
+
+// ChangeAll makes records and changes others: all of it, or nothing.
+func ChangeAll(
+	ctx context.Context, backend action.Backend, rc *permission.RequestContext, made []action.New, changed []action.Change,
+) error {
+	changer, ok := backend.(action.Changer)
 	if !ok {
-		return errors.New("these records cannot be created together")
+		return errors.New("these records cannot be written together")
 	}
-	return creator.CreateAll(ctx, made, rc, nil)
+	return changer.ChangeAll(ctx, made, changed, rc, nil)
 }
 
 // ByID leaves out those that do not exist or that the caller may not read.
@@ -95,17 +102,33 @@ func ByID[T any](
 	entity string,
 	ids []uuid.UUID,
 ) (map[uuid.UUID]T, error) {
+	found, err := Some[T](ctx, backend, rc, entity, ids)
+	out := make(map[uuid.UUID]T, len(found))
+	for _, one := range found {
+		out[one.ID] = one.Data
+	}
+	return out, err
+}
+
+// Some is ByID with the versions, in the order of the ids.
+func Some[T any](
+	ctx context.Context,
+	backend action.Backend,
+	rc *permission.RequestContext,
+	entity string,
+	ids []uuid.UUID,
+) ([]Stored[T], error) {
 	got, err := backend.GetMany(ctx, entity, ids, rc)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]T, len(got))
+	out := make([]Stored[T], 0, len(got))
 	for _, one := range got {
 		record, err := Read[T](one.Record)
 		if err != nil {
 			return nil, err
 		}
-		out[one.ID] = record.Data
+		out = append(out, record)
 	}
 	return out, nil
 }
