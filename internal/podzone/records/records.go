@@ -4,6 +4,7 @@ package records
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 
@@ -73,6 +74,17 @@ func every[T any](
 			return out, nil
 		}
 	}
+}
+
+// CreateAll makes records that belong together: all of them, or none.
+func CreateAll(
+	ctx context.Context, backend action.Backend, rc *permission.RequestContext, made []action.New,
+) error {
+	creator, ok := backend.(action.Creator)
+	if !ok {
+		return errors.New("these records cannot be created together")
+	}
+	return creator.CreateAll(ctx, made, rc, nil)
 }
 
 // ByID leaves out those that do not exist or that the caller may not read.

@@ -23,7 +23,10 @@ spec:
         - name: postgres
           image: postgres:15
           # Most connections come from PgBouncer, which has a limit: pgbouncer.yml.
-          args: ['postgres', '-c', 'max_connections=300', '-c', 'jit=off']
+          # The others are for much writing: fewer checkpoints, and compressed copies of pages after one, and vacuum rests
+          # longer between its steps.
+          args: ['postgres', '-c', 'max_connections=300', '-c', 'jit=off', '-c', 'shared_buffers=256MB', '-c', 'max_wal_size=2GB',
+            '-c', 'wal_compression=lz4', '-c', 'autovacuum_vacuum_cost_delay=10ms']
           ports:
             - containerPort: 5432
           env:

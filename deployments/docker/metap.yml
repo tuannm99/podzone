@@ -68,8 +68,11 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_PASSWORD: postgres
-    # Most connections come from PgBouncer, which has a limit.
-    command: ['postgres', '-c', 'max_connections=300', '-c', 'jit=off']
+    # Most connections come from PgBouncer, which has a limit. The others are for much writing: a checkpoint makes the
+    # next change of each page write all of it, so there are fewer of them, and those pages are compressed. Vacuum
+    # rests longer, as three of them at full speed took a third of the CPU.
+    command: ['postgres', '-c', 'max_connections=300', '-c', 'jit=off', '-c', 'shared_buffers=256MB', '-c', 'max_wal_size=2GB',
+      '-c', 'wal_compression=lz4', '-c', 'autovacuum_vacuum_cost_delay=10ms']
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:

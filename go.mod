@@ -20,7 +20,7 @@ require (
 require (
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.11.0
-	github.com/metap-org/metap v1.2.1-0.20261225034146-c5f7ea89887b
+	github.com/metap-org/metap v1.2.1-0.20261225044934-b5db761a075d
 	github.com/metap-org/tenant-manager v0.0.0-20261224183214-3284efe687e0
 	github.com/moby/moby/api v1.56.1
 	github.com/redis/go-redis/v9 v9.23.0

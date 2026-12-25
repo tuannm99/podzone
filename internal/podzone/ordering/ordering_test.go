@@ -250,6 +250,11 @@ func TestARepeatedRequestReturnsTheFirstOrder(t *testing.T) {
 
 	in["shippingCharged"], in["customerName"] = " 5.00", " Alex POD "
 	require.Equal(t, ids[0], s.Place(in).String())
+	// The first answer counts, also when it could not be ordered any more.
+	variant := in["lines"].([]object)[0]["variantId"]
+	require.NoError(t, s.Move(entities.Products,
+		uuid.MustParse(s.Get(entities.Variants, uuid.MustParse(fmt.Sprint(variant)))["productId"].(string)), "withdraw"))
+	require.Equal(t, ids[0], s.Place(in).String())
 	in["phone"] = "556"
 	_, err := s.Run(s.As(roles.Operator), entities.Orders, entities.ActionPlace, uuid.Nil, in)
 	shoptest.RequireError(t, err, 409, "")

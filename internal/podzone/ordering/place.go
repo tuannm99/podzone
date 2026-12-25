@@ -1,14 +1,17 @@
 package ordering
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/metap-org/metap/pkg/action"
+	"github.com/metap-org/metap/pkg/tenancy"
 
 	"github.com/tuannm99/podzone/internal/podzone/domain/orders"
 	"github.com/tuannm99/podzone/internal/podzone/entities"
@@ -89,22 +92,20 @@ func (s service) place(ctx context.Context, a *action.Ctx, in placeInput) (place
 	if err != nil {
 		return placed{}, asError(err)
 	}
-	var out placed
-	key := fmt.Sprintf("podzone:order-request:%s:%s", in.StoreID, request.ID)
-	err = a.Step(ctx, "place the order", func(ctx context.Context) error {
-		return s.locker.WithKeyLock(ctx, a.Tenant, key, func(ctx context.Context) error {
-			found, err := repeated(ctx, a, in.StoreID, request)
-			if err != nil || found != nil {
-				if found != nil {
-					out = *found
-				}
-				return err
-			}
-			out, err = create(ctx, a, in.StoreID, request)
-			return err
-		})
-	})
-	return out, asError(err)
+	out, err := create(ctx, a, in.StoreID, request)
+	refused, ok := action.AsError(asError(err))
+	if !ok {
+		return out, asError(err)
+	}
+	// It may be refused because the first order is there, or because something changed since then.
+	found, err := repeated(ctx, a, in.StoreID, request)
+	if err != nil {
+		return placed{}, err
+	}
+	if found != nil {
+		return *found, nil
+	}
+	return placed{}, refused
 }
 
 // repeated finds the order that the request made before.
@@ -151,7 +152,18 @@ func create(ctx context.Context, a *action.Ctx, store uuid.UUID, request orders.
 	if err != nil {
 		return placed{}, err
 	}
-	return createFrom(ctx, a, store, request, basket{currency, routed, productOf}, nil)
+	order, err := planFrom(ctx, a, store, request, basket{currency, routed, productOf}, nil)
+	if err != nil {
+		return placed{}, err
+	}
+	// Nothing here goes on after a write that was refused, so it needs no savepoint.
+	err = a.Step(tenancy.WithoutSavepoints(ctx), "place the order", func(ctx context.Context) error {
+		return records.CreateAll(ctx, a.Records, a.RC, order.records)
+	})
+	if err != nil {
+		return placed{}, err
+	}
+	return order.placed, nil
 }
 
 // basket is what variantLines copies of the ordered variants.
@@ -161,22 +173,28 @@ type basket struct {
 	productOf map[string]uuid.UUID
 }
 
-// createFrom makes the order of a basket, whose variants may have changed since. more goes into the order too.
-func createFrom(
+// planned is an order with all that belongs to it, before it is written.
+type planned struct {
+	placed
+	records []action.New
+}
+
+// planFrom plans the order of a basket, whose variants may have changed since. more goes into the order too.
+func planFrom(
 	ctx context.Context, a *action.Ctx, store uuid.UUID, request orders.Request, from basket, more action.Object,
-) (placed, error) {
+) (planned, error) {
 	currency, routed, productOf := from.currency, from.routed, from.productOf
 	designs, err := approvedDesigns(ctx, a, productOf)
 	if err != nil {
-		return placed{}, err
+		return planned{}, err
 	}
 	order, err := orders.New(request, currency, plain(routed))
 	if err != nil {
-		return placed{}, err
+		return planned{}, err
 	}
 	partners, err := partners(ctx, a)
 	if err != nil {
-		return placed{}, err
+		return planned{}, err
 	}
 	for i := range routed {
 		routed[i].Line = order.Lines[i]
@@ -207,35 +225,34 @@ func createFrom(
 	}
 	fields := records.Object(data)
 	maps.Copy(fields, more)
-	record, err := a.Records.Create(ctx, entities.Orders, fields, a.RC, nil)
-	if err != nil {
-		return placed{}, err
-	}
-	if _, err := a.Records.Create(ctx, entities.OrderContacts, records.Object(contactData{
-		StoreID: store, OrderID: record.ID, Email: order.Buyer.Email, Phone: order.Buyer.Phone,
-		AddressLine1: order.Address.Line1, AddressLine2: order.Address.Line2, City: order.Address.City,
-		Region: order.Address.Region, PostalCode: order.Address.PostalCode,
-	}), a.RC, nil); err != nil {
-		return placed{}, err
+	id := action.NewID()
+	made := []action.New{
+		{Entity: entities.Orders, ID: id, Data: fields},
+		{Entity: entities.OrderContacts, ID: action.NewID(), Data: records.Object(contactData{
+			StoreID: store, OrderID: id, Email: order.Buyer.Email, Phone: order.Buyer.Phone,
+			AddressLine1: order.Address.Line1, AddressLine2: order.Address.Line2, City: order.Address.City,
+			Region: order.Address.Region, PostalCode: order.Address.PostalCode,
+		})},
 	}
 	for i, part := range parts {
-		if err := createPart(ctx, a, record.ID, data, order, part, work[i], designs); err != nil {
-			return placed{}, err
+		more, err := newPart(id, data, order, part, work[i], designs)
+		if err != nil {
+			return planned{}, err
 		}
+		made = append(made, more...)
 	}
-	return placed{ID: record.ID, Status: data.Status, Created: true}, nil
+	return planned{placed{ID: id, Status: data.Status, Created: true}, made}, nil
 }
 
-func createPart(
-	ctx context.Context,
-	a *action.Ctx,
+// newPart is a fulfillment with its lines.
+func newPart(
 	orderID uuid.UUID,
 	order orderData,
 	placed *orders.Order,
 	part orders.RoutingPart,
 	work *orders.Fulfillment,
 	designs map[string]uuid.UUID,
-) error {
+) ([]action.New, error) {
 	lines := make([]orders.Line, 0, len(part.Lines))
 	for _, index := range part.Lines {
 		lines = append(lines, placed.Lines[index])
@@ -244,34 +261,30 @@ func createPart(
 	if part.Partner != nil {
 		due = orders.DueBy(now(), part.Partner.SLADays)
 	}
-	fulfillment, err := a.Records.Create(ctx, entities.Fulfillments, records.Object(fulfillmentData{
+	id := action.NewID()
+	made := []action.New{{Entity: entities.Fulfillments, ID: id, Data: records.Object(fulfillmentData{
 		StoreID: order.StoreID, OrderID: orderID, Title: orders.SummarizeTitle(lines),
 		CustomerName: order.CustomerName, Country: order.Country, Pieces: pieces(lines), Currency: order.Currency,
 		ShipBy: due,
-	}.with(work)), a.RC, nil)
-	if err != nil {
-		return err
-	}
+	}.with(work))}}
 	for i, line := range lines {
 		variantID, err := uuid.Parse(line.VariantID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		var design *uuid.UUID
 		if id, approved := designs[line.VariantID]; approved {
 			design = &id
 		}
-		if _, err := a.Records.Create(ctx, entities.OrderLines, records.Object(lineData{
-			StoreID: order.StoreID, OrderID: orderID, FulfillmentID: fulfillment.ID, Position: part.Lines[i],
+		made = append(made, action.New{Entity: entities.OrderLines, ID: action.NewID(), Data: records.Object(lineData{
+			StoreID: order.StoreID, OrderID: orderID, FulfillmentID: id, Position: part.Lines[i],
 			VariantID: variantID, Title: line.Title, ProductType: line.ProductType, SKU: line.SKU,
 			Color: line.Color, Size: line.Size, Quantity: line.Quantity, UnitPrice: amountOf(line.UnitPrice),
 			UnitBaseCost: amountOf(line.UnitBaseCost), Discount: amountOf(line.Discount),
 			RevisionID: design,
-		}), a.RC, nil); err != nil {
-			return err
-		}
+		})})
 	}
-	return nil
+	return made, nil
 }
 
 // variantLines copies the ordered variants. It refuses what cannot be ordered now. The map has the
@@ -339,32 +352,27 @@ func routingLine(id uuid.UUID, variant variantData, product productData, quantit
 func approvedDesigns(
 	ctx context.Context, a *action.Ctx, productOf map[string]uuid.UUID,
 ) (map[string]uuid.UUID, error) {
-	byProduct, out := map[uuid.UUID][]uuid.UUID{}, map[string]uuid.UUID{}
-	for variant, product := range productOf {
-		found, known := byProduct[product]
-		if !known {
-			approved, err := records.All[struct{}](
-				ctx,
-				a.Records,
-				a.RC,
-				entities.Revisions,
-				"",
-				[2]string{
-					entities.ProductField,
-					product.String(),
-				},
-				[2]string{entities.Status, entities.RevisionApproved},
-			)
-			if err != nil {
-				return nil, err
-			}
-			for _, revision := range approved {
-				found = append(found, revision.ID)
-			}
-			byProduct[product] = found
+	products := slices.SortedFunc(maps.Values(productOf), func(x, y uuid.UUID) int { return bytes.Compare(x[:], y[:]) })
+	if len(products) == 0 {
+		return nil, nil
+	}
+	approved, err := records.Where[struct {
+		ProductID uuid.UUID `json:"productId"`
+	}](ctx, a.Records, a.RC, entities.Revisions, fmt.Sprintf("%s AND %s = %q",
+		records.OneOf(entities.ProductField, slices.Compact(products)), entities.Status, entities.RevisionApproved))
+	if err != nil {
+		return nil, err
+	}
+	byProduct := make(map[uuid.UUID]uuid.UUID, len(approved))
+	for _, revision := range approved {
+		if _, known := byProduct[revision.Data.ProductID]; !known {
+			byProduct[revision.Data.ProductID] = revision.ID
 		}
-		if len(found) > 0 {
-			out[variant] = found[0]
+	}
+	out := make(map[string]uuid.UUID, len(productOf))
+	for variant, product := range productOf {
+		if revision, known := byProduct[product]; known {
+			out[variant] = revision
 		}
 	}
 	return out, nil

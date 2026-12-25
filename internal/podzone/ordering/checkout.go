@@ -512,25 +512,28 @@ func (c *Checkouts) runPlace(ctx context.Context, asked queue.Job) error {
 	if err != nil {
 		return err
 	}
+	found, err := records.One[checkoutData](ctx, a.Records, a.RC, entities.Checkouts, in.ID)
+	if err != nil {
+		return err
+	}
+	// The job ran before.
+	if found.Data.Status != entities.CheckoutPaid || found.Data.Buyer == nil {
+		return nil
+	}
+	request := found.Data.request(found.ID)
+	order, err := planFrom(ctx, a, found.Data.StoreID, request, found.Data.basket(), action.Object{
+		entities.ShareKey: records.Raw(found.Data.Key),
+		entities.PaidWith: records.Raw(found.Data.PaidWith),
+	})
+	if err != nil {
+		return err
+	}
+	changed := found.Data
+	changed.Status, changed.OrderID, changed.Buyer, changed.Problem = entities.CheckoutPlaced, &order.ID, nil, ""
 	return a.Step(ctx, "place the order", func(ctx context.Context) error {
-		found, err := records.One[checkoutData](ctx, a.Records, a.RC, entities.Checkouts, in.ID)
-		if err != nil {
+		if err := records.CreateAll(ctx, a.Records, a.RC, order.records); err != nil {
 			return err
 		}
-		// The job ran before.
-		if found.Data.Status != entities.CheckoutPaid || found.Data.Buyer == nil {
-			return nil
-		}
-		request := found.Data.request(found.ID)
-		order, err := createFrom(ctx, a, found.Data.StoreID, request, found.Data.basket(), action.Object{
-			entities.ShareKey: records.Raw(found.Data.Key),
-			entities.PaidWith: records.Raw(found.Data.PaidWith),
-		})
-		if err != nil {
-			return err
-		}
-		changed := found.Data
-		changed.Status, changed.OrderID, changed.Buyer, changed.Problem = entities.CheckoutPlaced, &order.ID, nil, ""
 		// Of two workers only one can change this version, and the order of the other goes away.
 		return update(ctx, a, entities.Checkouts, found.ID, found.Version,
 			records.Object(found.Data), records.Object(changed))

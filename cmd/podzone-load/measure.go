@@ -367,7 +367,8 @@ func (w *watch) orders(ctx context.Context, shops []*shop, before sales) error {
 			first = now.paid
 		}
 		if now.paid > 0 && time.Since(started) < 5*time.Minute {
-			time.Sleep(time.Second)
+			// This asks each workspace, which the worker feels.
+			time.Sleep(2 * time.Second)
 			continue
 		}
 		placed, stuck, made := now.placed-before.placed, now.stuck-before.stuck, now.orders-before.orders
