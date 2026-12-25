@@ -96,14 +96,17 @@ define k8s_setup
 endef
 
 # Builds and pushes the images, migrates, then starts the services. The old tenant-manager may have made a workspace with the
-# old tables after the first setup, so the second one comes after it is gone. No other program may be new before that.
+# old tables after the first setup, so the second one comes after it is gone. No other program may be new before that,
+# but for catalog: it has no database, and podzone-edge asks for it.
 k8s: edge-image
 	docker build -t tuannm99/podzone-metap:$(ENV) -f deployments/docker/metap/Dockerfile .
 	docker build -t tuannm99/podzone-storefront:$(ENV) --target storefront -f deployments/docker/metap/Dockerfile .
 	docker build -t tuannm99/podzone-checkout:$(ENV) --target checkout -f deployments/docker/metap/Dockerfile .
 	docker build -t tuannm99/podzone-move:$(ENV) --target move -f deployments/docker/metap/Dockerfile .
 	docker build -t tuannm99/podzone-cellproxy:$(ENV) --target cellproxy -f deployments/docker/metap/Dockerfile .
+	docker build -t tuannm99/podzone-catalog:$(ENV) --target catalog -f deployments/docker/metap/Dockerfile .
 	docker push tuannm99/podzone-metap:$(ENV)
+	docker push tuannm99/podzone-catalog:$(ENV)
 	docker push tuannm99/podzone-storefront:$(ENV)
 	docker push tuannm99/podzone-checkout:$(ENV)
 	docker push tuannm99/podzone-move:$(ENV)
@@ -111,9 +114,9 @@ k8s: edge-image
 	docker push tuannm99/podzone-edge:$(ENV)
 	kubectl apply -k deployments/kubernetes/$(ENV) -l step=config
 	$(k8s_setup)
-	kubectl apply -k deployments/kubernetes/$(ENV) -l app=tenant-manager
-	kubectl rollout restart -n $(NAMESPACE) deployment/tenant-manager
-	kubectl rollout status -n $(NAMESPACE) --timeout=10m deployment/tenant-manager
+	kubectl apply -k deployments/kubernetes/$(ENV) -l 'app in (tenant-manager, catalog)'
+	kubectl rollout restart -n $(NAMESPACE) deployment/tenant-manager deployment/catalog
+	kubectl rollout status -n $(NAMESPACE) --timeout=10m deployment/tenant-manager deployment/catalog
 	$(k8s_setup)
 	kubectl apply -k deployments/kubernetes/$(ENV) -l 'step notin (config, setup)'
 	kubectl rollout restart -n $(NAMESPACE) deployment \

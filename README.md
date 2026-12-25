@@ -48,6 +48,7 @@ says. There is no demo account: sign up at <http://localhost:5180/signup>.
 | Folder | Content |
 |---|---|
 | `cmd/podzone`, `internal/podzone` | [the service](docs/03-architecture-detail-design/services/podzone/README.md): records, rules, actions, jobs |
+| `cmd/catalog`, `internal/catalog` | [blank products](docs/09-pzep/PZEP-0064-catalog.md) that designs are printed on |
 | `cmd/storefront`, `internal/storefront` | [public pages of shops](docs/09-pzep/PZEP-0049-storefront.md) from a cache |
 | `cmd/checkout`, `internal/checkout` | [orders of buyers](docs/09-pzep/PZEP-0053-checkout.md) and their payments, which are a mock |
 | `internal/checkoutpb` | the gRPC contract between it and the service: `make proto` |

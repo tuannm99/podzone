@@ -1,4 +1,4 @@
-# Brings the databases to the version of the image and stores the blank products. Run it before each new
+# Brings the databases to the version of the image and publishes the blank products. Run it before each new
 # version: `make k8s`. It is a job and no part of the services, as two copies would migrate at once.
 apiVersion: batch/v1
 kind: Job
@@ -62,11 +62,10 @@ spec:
               valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_USER } }
             - name: TENANT_DSN_TEMPLATE
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/{database}?$(POSTGRES_OPTIONS)&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
-      containers:
         - name: podzone
           image: tuannm99/podzone-metap
           imagePullPolicy: Always
-          command: ['sh', '-ec', 'podzone migrate up && podzone import-templates /mockup-templates/*']
+          command: ['sh', '-ec', 'podzone migrate up && podzone publish-templates']
           envFrom:
             - configMapRef: { name: podzone-metap }
           env:
@@ -76,6 +75,19 @@ spec:
               valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_PASSWORD } }
             - name: DATABASE_URL
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/podzone?$(POSTGRES_OPTIONS)
+            - name: S3_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: global-secrets, key: S3_ACCESS_KEY } }
+            - name: S3_SECRET_KEY
+              valueFrom: { secretKeyRef: { name: global-secrets, key: S3_SECRET_KEY } }
+      containers:
+        # Last, as podzone publishes the products that were in its database before.
+        - name: catalog
+          image: tuannm99/podzone-catalog
+          imagePullPolicy: Always
+          command: ['sh', '-ec', 'catalog import /mockup-templates/*']
+          envFrom:
+            - configMapRef: { name: podzone-metap }
+          env:
             - name: S3_ACCESS_KEY
               valueFrom: { secretKeyRef: { name: global-secrets, key: S3_ACCESS_KEY } }
             - name: S3_SECRET_KEY

@@ -13,5 +13,6 @@ patches:
 images:
   - { name: tuannm99/podzone-metap, newTag: staging }
   - { name: tuannm99/podzone-storefront, newTag: staging }
+  - { name: tuannm99/podzone-catalog, newTag: staging }
   - { name: tuannm99/podzone-checkout, newTag: staging }
   - { name: tuannm99/podzone-edge, newTag: staging }

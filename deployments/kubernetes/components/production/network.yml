@@ -33,6 +33,9 @@ spec:
     - ports: [{ port: 4002 }]
       to:
         - podSelector: { matchLabels: { app: storefront } }
+    - ports: [{ port: 4006 }]
+      to:
+        - podSelector: { matchLabels: { app: catalog } }
     # With several cells it only calls this.
     - ports: [{ port: 4001 }, { port: 4002 }]
       to:
@@ -114,3 +117,16 @@ spec:
     - ports: [{ port: 6379 }]
       from:
         - podSelector: { matchLabels: { app: storefront } }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: catalog
+spec:
+  podSelector: { matchLabels: { app: catalog } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 4006 }]
+      from:
+        - podSelector: { matchLabels: { app: podzone-edge } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }

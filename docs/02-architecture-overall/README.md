@@ -19,6 +19,7 @@ flowchart LR
     B["Browser"] --> E["edge: Caddy with the pages of web/ and editor/"]
     E -->|"/signup, addresses of workspaces"| T["tenant-manager"]
     E -->|"shops and their photos"| SF["storefront"]
+    E -->|"blank products"| CA["catalog"]
     SF --> V[("Valkey")]
     SF --> P["podzone: requests"]
     E -->|"orders of buyers"| C["checkout"]
@@ -43,6 +44,7 @@ flowchart LR
 |---|---|
 | `edge` | Pages and routing by path. In development, Vite serves the pages and Caddy only routes |
 | `tenant-manager` | Signup, the list of workspaces and their addresses. It makes the database of a workspace |
+| `catalog` | The blank products that designs are printed on, for everybody. Files in the storage, see [PZEP-0064](../09-pzep/PZEP-0064-catalog.md) |
 | `storefront` | The public pages of shops, which it asks from podzone and keeps, see [PZEP-0049](../09-pzep/PZEP-0049-storefront.md) |
 | `checkout` | Takes orders of buyers and their payments, and gives them to podzone, see [PZEP-0053](../09-pzep/PZEP-0053-checkout.md). The payments are a mock, so only development and staging have it |
 | `podzone` | Everything else, see its [design](../03-architecture-detail-design/services/podzone/README.md). It runs twice from one image: for requests, and for jobs such as rendering |

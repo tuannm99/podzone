@@ -1,6 +1,6 @@
 //go:build !race
 
-package templates_test
+package catalog_test
 
 // The race detector needs more than ten minutes for the 400 photos of the templates, so this test
 // runs only without it.
@@ -16,20 +16,20 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/tuannm99/podzone/internal/catalog"
 	"github.com/tuannm99/podzone/internal/podzone/domain/design"
-	"github.com/tuannm99/podzone/internal/podzone/media/templates"
 )
 
 func TestEveryTemplateCanBeImported(t *testing.T) {
 	t.Parallel()
-	manifests, err := filepath.Glob(filepath.Join(templatesFolder, "*", templates.ManifestName))
+	manifests, err := filepath.Glob(filepath.Join(templatesFolder, "*", catalog.ManifestName))
 	require.NoError(t, err)
 	assert.Len(t, manifests, 6)
 	for _, manifest := range manifests {
 		folder := filepath.Dir(manifest)
 		t.Run(filepath.Base(folder), func(t *testing.T) {
 			t.Parallel()
-			template, files, err := templates.Read(folder)
+			template, files, err := catalog.Read(folder)
 			require.NoError(t, err, folder)
 			layers := map[string][]byte{}
 			for _, file := range files {

@@ -1,6 +1,4 @@
-// Package templates holds the blank products that designs are printed on. They are the same for all
-// workspaces, so they live once, in the database of the service and in a part of the storage of their own.
-package templates
+package catalog
 
 import (
 	"bytes"

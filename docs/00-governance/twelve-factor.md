@@ -15,4 +15,4 @@ How the service follows the [twelve-factor app](https://12factor.net).
 | Disposability | On `SIGTERM` a copy finishes its requests, and gives its jobs back to the queue |
 | Dev/prod parity | Docker dev has the same programs and storage as staging. No code asks which environment it is in |
 | Logs | `log/slog` to stdout |
-| Admin processes | Commands of the same program: `podzone migrate`, `podzone import-templates` |
+| Admin processes | Commands of the same program: `podzone migrate`, `catalog import` |

@@ -11,11 +11,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/metap-org/metap/pkg/permission"
 
+	"github.com/tuannm99/podzone/internal/catalog/blanks"
 	"github.com/tuannm99/podzone/internal/podzone/domain/design"
 	"github.com/tuannm99/podzone/internal/podzone/entities"
 	"github.com/tuannm99/podzone/internal/podzone/media/picture"
 	"github.com/tuannm99/podzone/internal/podzone/media/render"
-	"github.com/tuannm99/podzone/internal/podzone/media/templates"
 	"github.com/tuannm99/podzone/internal/podzone/records"
 )
 
@@ -216,7 +216,7 @@ func (d *drawing) layer(ctx context.Context, key string) (image.Image, error) {
 	if known, ok := d.decoded[key]; ok {
 		return known, nil
 	}
-	data, found, err := d.files.Get(ctx, templates.Owner, key)
+	data, found, err := d.files.Get(ctx, blanks.Owner, key)
 	if err != nil {
 		return nil, err
 	}

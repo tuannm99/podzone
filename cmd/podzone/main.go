@@ -23,7 +23,7 @@
 //
 // Commands, besides `podzone migrate`:
 //
-//	podzone import-templates <folder>...   stores the blank products that designs are printed on
+//	podzone publish-templates   gives the blank products of older versions to the program catalog
 package main
 
 import (
@@ -55,6 +55,8 @@ import (
 	"github.com/metap-org/tenant-manager/lifecycle"
 	"github.com/metap-org/tenant-manager/registry"
 
+	"github.com/tuannm99/podzone/internal/catalog/blanks"
+	"github.com/tuannm99/podzone/internal/files"
 	"github.com/tuannm99/podzone/internal/podzone/checkoutapi"
 	_ "github.com/tuannm99/podzone/internal/podzone/entities"
 	"github.com/tuannm99/podzone/internal/podzone/events"
@@ -70,9 +72,9 @@ import (
 
 func main() {
 	config.MustLoadFileFromEnv()
-	if len(os.Args) > 1 && os.Args[1] == "import-templates" {
-		if err := importTemplates(context.Background(), os.Args[2:]); err != nil {
-			slog.Error("podzone: importing the product templates", "error", err)
+	if len(os.Args) > 1 && os.Args[1] == "publish-templates" {
+		if err := publishTemplates(context.Background()); err != nil {
+			slog.Error("podzone: publishing the product templates", "error", err)
 			os.Exit(1)
 		}
 		return
@@ -111,7 +113,6 @@ func main() {
 		// Somebody has paid for some of them.
 		KeepJobsOfClosedTenants: true,
 		Routes: func(r *web.Router, state *web.State) {
-			designs.Mount(r, state)
 			(&showcase.Service{Records: state.Crud.Trusted(), Photos: designs, Sells: token != ""}).Mount(r, state)
 		},
 		Configure: func(state *web.State) error {
@@ -124,13 +125,13 @@ func main() {
 				}()
 				wait = append(wait, counted)
 			}
-			files, err := openStorage(context.Background())
+			store, err := openStorage(context.Background())
 			if err != nil {
 				return err
 			}
-			state.ObjectStore = files
-			removeFiles(told, state.Lifecycle, files)
-			designs.Files, designs.Templates = files, &templates.Catalog{Pool: state.Pool, Files: files}
+			state.ObjectStore = store
+			removeFiles(told, state.Lifecycle, store)
+			designs.Files, designs.Templates = store, &blanks.Reader{Files: store}
 			designs.Locker, designs.Records = state.Router, state.Crud.Trusted()
 			designs.Limits = state.Router
 			checkouts.Records, checkouts.Sink = state.Crud.Trusted(), action.NewSink(state.Router)
@@ -218,27 +219,7 @@ func openEvents(brokers string) (outbox.Sender, error) {
 	return sender, nil
 }
 
-func openStorage(ctx context.Context) (*s3store.S3ObjectStore, error) {
-	settings := s3store.S3ObjectStoreConfig{
-		EndpointURL:       os.Getenv("S3_ENDPOINT"),
-		PublicEndpointURL: os.Getenv("S3_PUBLIC_ENDPOINT"),
-		Region:            cmp.Or(os.Getenv("S3_REGION"), "us-east-1"),
-		AccessKey:         os.Getenv("S3_ACCESS_KEY"),
-		SecretKey:         os.Getenv("S3_SECRET_KEY"),
-		ForcePathStyle:    true,
-	}
-	var err error
-	if settings.Bucket, err = env.Require("S3_BUCKET"); err != nil {
-		return nil, err
-	}
-	files, err := s3store.NewS3ObjectStore(ctx, settings)
-	if err != nil {
-		return nil, err
-	}
-	return files, files.EnsureBucket(ctx)
-}
-
-func importTemplates(ctx context.Context, folders []string) error {
+func publishTemplates(ctx context.Context) error {
 	url, err := env.Require("DATABASE_URL")
 	if err != nil {
 		return err
@@ -248,19 +229,19 @@ func importTemplates(ctx context.Context, folders []string) error {
 		return err
 	}
 	defer pool.Close()
-	files, err := openStorage(ctx)
+	store, err := openStorage(ctx)
 	if err != nil {
 		return err
 	}
-	catalog := &templates.Catalog{Pool: pool, Files: files}
-	for _, folder := range folders {
-		created, err := catalog.Import(ctx, folder)
-		if err != nil {
-			return fmt.Errorf("%s: %w", folder, err)
-		}
-		slog.Info("podzone: product template", "folder", folder, "new", created)
+	return templates.Publish(ctx, pool, store)
+}
+
+func openStorage(ctx context.Context) (*s3store.S3ObjectStore, error) {
+	store, err := files.Open(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return catalog.Publish(ctx)
+	return store, store.EnsureBucket(ctx)
 }
 
 // useWorkspaces serves the workspaces of tenant-manager, each from its own database.

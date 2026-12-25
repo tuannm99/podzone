@@ -82,6 +82,7 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0061](./PZEP-0061-limits-of-a-workspace.md) | Limits of a workspace | Implemented | 2026-12-24 |
 | [PZEP-0062](./PZEP-0062-jobs-at-a-time-for-all-workspaces.md) | Jobs at a time for all workspaces, and a limit for connections | Implemented | 2026-12-24 |
 | [PZEP-0063](./PZEP-0063-pods-of-a-cell.md) | Pods of a cell | Steps 1 to 4 implemented | 2026-12-24 |
+| [PZEP-0064](./PZEP-0064-catalog.md) | The blank products as a program of their own | Implemented | 2026-12-25 |
 
 ## Links Back To Delivery
 
