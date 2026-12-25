@@ -5,6 +5,7 @@ import {
   isLocked,
   pathTo,
   placeOf,
+  selectedArt,
   visibleArt,
   type Art,
   type Box,
@@ -14,8 +15,9 @@ import {
   type ShapeLayer,
 } from "../core/document";
 import type { ShapeKind } from "../core/art";
-import { newContext } from "../core/canvas";
-import { drawLayers } from "../core/draw";
+import { newContext, type Context } from "../core/canvas";
+import { GlPainter } from "../core/product-gl";
+import { StillLayers } from "../core/draw";
 import {
   apply,
   applyInverse,
@@ -66,8 +68,14 @@ const LAYER_TOOLS: StageTool[] = ["crop", "eraser", "wand", "mask", "retouch", "
 
 // Limits the work for one picture on large screens.
 const MAX_PIXELS = 1_400_000;
+// With a graphics card.
+const MOST_PIXELS = 4_200_000;
 // After the last drawing.
-const RESTS_AFTER_MS = 300;
+const RESTS_AFTER_MS = 160;
+// The least that a wheel turns at once, in pixels.
+const WHEEL_STEP = 40;
+// The part of the way that a zoom goes in each frame.
+const GLIDE = 0.35;
 const SNAP_PX = 6;
 // Below this a click does not move anything.
 const DRAG_PX = 3;
@@ -87,14 +95,29 @@ const HANDLES: Handle[] = [
 
 type Drag =
   | { kind: "pan"; from: Point; center: Point }
-  | { kind: "move"; from: Point; start: Place; targets: Targets; moved: boolean }
+  // With `copy` a copy is moved, and the layer stays.
+  | {
+      kind: "move";
+      from: Point;
+      start: Place;
+      targets: Targets;
+      moved: boolean;
+      copy: boolean;
+    }
   | { kind: "resize"; handle: Handle; start: Place; box: Box; targets: Targets; offset: Point }
   | { kind: "turn"; start: Place; box: Box }
   | { kind: "select"; from: Point; to: Point; kept: string[] }
   | { kind: "shape"; from: Point; start: Place; layer: ShapeLayer; drawn: boolean }
   | { kind: "crop"; handle: Handle; start: Place; layer: ImageLayer }
   // Points are millimeters: x, y, x, y.
-  | { kind: "draw"; tool: "brush" | "eraser" | "mask" | "retouch"; points: number[]; back: boolean }
+  | {
+      kind: "draw";
+      tool: "brush" | "eraser" | "mask" | "retouch";
+      points: number[];
+      back: boolean;
+      // The design shows it already.
+      live: boolean;
+    }
   // Pulls the handles out of the point that the pen made.
   | { kind: "pull"; from: Point; at: Point }
   | ({ kind: "node" } & NodeDrag)
@@ -103,6 +126,13 @@ type Drag =
   | { kind: "pinch"; distance: number; zoom: number };
 
 const pathOf = (points: Point[]) => points.map(({ x, y }) => `${x},${y}`).join(" ");
+
+// The arrow that shows where a handle goes, also when the layer is turned.
+function cursorOf({ x, y }: Handle, rotation: number): string {
+  const angle = (Math.atan2(y, x) * 180) / Math.PI + rotation;
+  const turn = ((Math.round(angle / 45) % 4) + 4) % 4;
+  return ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"][turn];
+}
 
 const roundPoint = ({ x, y }: Point): Point => ({ x: round(x), y: round(y) });
 
@@ -189,9 +219,7 @@ export class Stage {
   readonly photo = new Loader(
     () => {
       const view = this.view.value;
-      return this.mode.value === "product" && view
-        ? { view, color: this.editor.colorName.value }
-        : undefined;
+      return view ? { view, color: this.editor.colorName.value } : undefined;
     },
     async ({ view, color }) =>
       new ProductPainter(await loadPhoto(await this.editor.photoOf(view), color, loadImage)),
@@ -276,8 +304,35 @@ export class Stage {
     return 1 / Math.max(Math.sqrt(Math.abs(a * d - b * c)), 1e-6);
   });
 
+  private gliding: { zoom: number; frame: number } | undefined;
+
+  /** Zooms within a few frames, so that the eye can follow. */
+  glideBy(factor: number, at?: Point) {
+    const zoom = (this.gliding?.zoom ?? this.zoom.value) * factor;
+    const goal = Math.min(Math.max(zoom, MIN_ZOOM), MAX_ZOOM);
+    this.stopGliding();
+    const step = () => {
+      const left = goal / this.zoom.value;
+      const near = Math.abs(Math.log(left)) < 0.01;
+      batch(() => this.zoomBy(near ? left : left ** GLIDE, at));
+      this.gliding = near ? undefined : { zoom: goal, frame: requestAnimationFrame(step) };
+    };
+    this.gliding = { zoom: goal, frame: requestAnimationFrame(step) };
+  }
+
+  private stopGliding() {
+    if (this.gliding) cancelAnimationFrame(this.gliding.frame);
+    this.gliding = undefined;
+  }
+
   // `at` stays where it is, on the screen.
   zoomTo(zoom: number, at?: Point) {
+    this.stopGliding();
+    this.zoomBy(zoom / this.zoom.value, at);
+  }
+
+  private zoomBy(factor: number, at?: Point) {
+    const zoom = this.zoom.value * factor;
     const next = Math.min(Math.max(zoom, MIN_ZOOM), MAX_ZOOM);
     const { width, height } = this.size.value;
     const point = at ?? { x: width / 2, y: height / 2 };
@@ -289,6 +344,7 @@ export class Stage {
   }
 
   fit() {
+    this.stopGliding();
     this.zoom.value = 1;
     this.center.value = this.home.value;
   }
@@ -323,9 +379,17 @@ export class Stage {
     return {
       area: pathOf([at(0, 0), at(area.width, 0), at(area.width, area.height), at(0, area.height)]),
       grid: grid.join(""),
-      guides: this.editor.place.value.guides.map((guide) => line(guide.axis, guide.at)),
-      snaps: this.snapLines.value.map((item) => line(item.axis, item.at)),
+      line,
     };
+  });
+  private readonly guides = computed(() => this.editor.place.value.guides);
+  readonly guideLines = computed(() => {
+    const { line } = this.overlay.value;
+    return this.guides.value.map((guide) => line(guide.axis, guide.at));
+  });
+  readonly snapped = computed(() => {
+    const { line } = this.overlay.value;
+    return this.snapLines.value.map((item) => line(item.axis, item.at));
   });
 
   private readonly snapLines = signal<Guide[]>([]);
@@ -359,12 +423,53 @@ export class Stage {
         ? handles.map((handle) => ({
             ...screen(pointOf(box, handle.x, handle.y)),
             name: `${handle.x},${handle.y}`,
+            cursor: cursorOf(handle, box.rotation),
           }))
         : [],
       editable,
       turns: editable && !cropping,
     };
   });
+
+  // Numbers beside the selection, as the panel waits for the end of the drag.
+  readonly badge = computed(() => {
+    const drag = this.drag.value;
+    const box = this.editor.box.value;
+    if (!box || !drag || !this.editor.dragging.value) return undefined;
+    const matrix = this.toScreen.value;
+    const points = corners(box).map((point) => apply(matrix, point));
+    const x = (Math.min(...points.map((p) => p.x)) + Math.max(...points.map((p) => p.x))) / 2;
+    const below = Math.max(...points.map((point) => point.y)) + 24;
+    const y = Math.min(below, this.size.value.height - 12);
+    const mm = (value: number) => value.toFixed(1);
+    switch (drag.kind) {
+      case "move":
+        return { x, y, text: `${mm(box.x)} · ${mm(box.y)} mm` };
+      case "resize":
+      case "crop":
+        return { x, y, text: `${mm(box.width)} × ${mm(box.height)} mm` };
+      case "turn":
+        return { x, y, text: `${mm(box.rotation)}°` };
+      default:
+        return undefined;
+    }
+  });
+
+  // What a click would select.
+  private readonly over = computed(() => {
+    const at = this.pointer.value;
+    if (!at || this.drag.value || this.hand.value || this.tool.value !== "move") return "";
+    return this.layerAt(this.mm(at), false) ?? "";
+  });
+  readonly hovered = computed(() => {
+    const id = this.over.value;
+    if (!id || this.editor.selection.value.includes(id)) return [];
+    const matrix = this.toScreen.value;
+    return selectedArt(this.editor.place.value.layers, [id]).map((layer) =>
+      pathOf(corners(layer).map((point) => apply(matrix, point))),
+    );
+  });
+  readonly overLayer = computed(() => !!this.over.value);
 
   // The whole picture while it is cropped, as a transform of a square with a side of 1.
   readonly cropped = computed(() => {
@@ -387,7 +492,7 @@ export class Stage {
   // What is being drawn. It becomes a part of the design when the pointer is let go.
   readonly line = computed(() => {
     const drag = this.drag.value;
-    if (drag?.kind !== "draw") return undefined;
+    if (drag?.kind !== "draw" || drag.live) return undefined;
     const matrix = this.toScreen.value;
     const screen = (points: number[]) =>
       points.flatMap((x, at) => (at % 2 ? [] : [apply(matrix, { x, y: points[at + 1] })]));
@@ -548,7 +653,11 @@ export class Stage {
   start(frame: HTMLElement, canvas: HTMLCanvasElement): () => void {
     this.frame = frame;
     this.canvas.value = canvas;
+    const card = GlPainter.make(() => (this.card.value = undefined));
+    this.card.value = card;
+    this.editor.sources.cache.reads = !card;
     const observer = new ResizeObserver(([entry]) => {
+      this.bounds = undefined;
       const { width, height } = entry.contentRect;
       this.size.value = { width: Math.round(width), height: Math.round(height) };
     });
@@ -579,37 +688,44 @@ export class Stage {
     return () => {
       observer.disconnect();
       stops.forEach((stop) => stop());
+      this.stopGliding();
+      this.card.value = undefined;
+      card?.close();
     };
   }
+
+  private readonly card = signal<GlPainter | undefined>(undefined);
+  private flat: Context | undefined;
+  private readonly still = new StillLayers();
+  // Another one whenever the same layers may look different.
+  private readonly looks = computed(() => {
+    const { subjects, previews, fonts, adjusting } = this.editor;
+    return [previews.all, fonts.loaded.value, subjects.found.value, adjusting.value];
+  });
 
   // Once for each picture of the screen, however often something changes in between.
   private drawSoon() {
     // What is read here draws again. The drawing itself comes later.
-    const { sources, subjects, previews, fonts } = this.editor;
-    void previews.get("");
-    void fonts.loaded.value;
-    void subjects.found.value;
-    sources.cache.rough = this.editor.adjusting.value;
+    this.editor.sources.cache.rough = this.editor.adjusting.value;
     const draw = this.drawing();
     if (!draw) return;
-    const frame = requestAnimationFrame(draw);
-    const painter = this.mode.value === "product" ? this.photo.value : undefined;
-    const side = this.editor.sideName.value;
-    const rest = setTimeout(() => painter?.prepare(side), RESTS_AFTER_MS);
+    const frame = requestAnimationFrame(() => draw(false));
+    const rest = setTimeout(() => draw(true), RESTS_AFTER_MS);
     return () => {
       cancelAnimationFrame(frame);
       clearTimeout(rest);
     };
   }
 
-  private drawing(): (() => void) | undefined {
+  // Undefined when there is nothing to draw yet.
+  private drawing(): ((rests: boolean) => void) | undefined {
     const { width, height } = this.size.value;
     const canvas = this.canvas.value;
     const color = this.editor.color.value;
     if (!canvas || width === 0 || height === 0 || !color) return;
     const density = Math.min(
       window.devicePixelRatio || 1,
-      Math.sqrt(MAX_PIXELS / (width * height)),
+      Math.sqrt((this.card.value ? MOST_PIXELS : MAX_PIXELS) / (width * height)),
     );
     const size = { width: Math.round(width * density), height: Math.round(height * density) };
     const fit = () => {
@@ -630,19 +746,35 @@ export class Stage {
       };
       // Read now, so that a change of them draws again.
       const prints = new Map(painter.sides.map((name) => [name, printOf(name)]));
-      return () => {
+      const print = (name: string) => prints.get(name);
+      const card = this.card.value;
+      const side = this.editor.sideName.value;
+      const stamp = this.looks.value;
+      return (rests) => {
         fit();
-        painter.paint(canvas, camera, color, (name) => prints.get(name), sources);
+        const moment = { stamp, rests };
+        if (card?.paint(canvas, painter.photo, camera, color, print, sources, moment)) return;
+        painter.paint(canvas, camera, color, print, sources, moment);
+        if (rests) painter.prepare(side);
       };
     }
     const { a, b, c, d, e, f } = this.toScreen.value;
     const area = this.editor.area.value;
     const { layers } = this.editor.place.value;
-    return () => {
+    const painter = this.photo.value;
+    const looks = this.looks.value;
+    return (rests) => {
       fit();
+      painter?.forget();
       const context = canvas.getContext("2d")!;
       // Alone first: layers blend with each other and not with the product, as in the print.
-      const flat = newContext(size.width, size.height);
+      const flat = (this.flat ??= newContext(1, 1));
+      if (flat.canvas.width !== size.width) flat.canvas.width = size.width;
+      if (flat.canvas.height !== size.height) flat.canvas.height = size.height;
+      flat.resetTransform();
+      flat.clearRect(0, 0, size.width, size.height);
+      flat.imageSmoothingQuality = rests ? "high" : "low";
+      flat.save();
       for (const target of [context, flat]) {
         target.setTransform(
           a * density,
@@ -656,7 +788,8 @@ export class Stage {
       flat.beginPath();
       flat.rect(0, 0, area.width, area.height);
       flat.clip();
-      drawLayers(flat, layers, sources);
+      this.still.draw(flat, layers, sources, looks);
+      flat.restore();
       context.save();
       context.resetTransform();
       context.clearRect(0, 0, size.width, size.height);
@@ -684,8 +817,11 @@ export class Stage {
     return true;
   }
 
+  private bounds: DOMRect | undefined;
+
   private at(event: { clientX: number; clientY: number }): Point {
-    const bounds = this.frame!.getBoundingClientRect();
+    // Asking for it each time would stop the page to compute where everything is.
+    const bounds = (this.bounds ??= this.frame!.getBoundingClientRect());
     return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
   }
 
@@ -693,11 +829,17 @@ export class Stage {
 
   private readonly wheel = (event: WheelEvent) => {
     event.preventDefault();
+    // Firefox counts lines.
+    const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 33 : 1;
+    const [deltaX, deltaY] = [event.deltaX * unit, event.deltaY * unit];
     if (event.ctrlKey || event.metaKey) {
-      this.zoomTo(this.zoom.value * Math.exp(-event.deltaY / 300), this.at(event));
+      const factor = Math.exp(-deltaY / 300);
+      // A wheel has steps, and a touchpad sends many small numbers.
+      if (Math.abs(deltaY) < WHEEL_STEP) this.zoomTo(this.zoom.value * factor, this.at(event));
+      else this.glideBy(factor, this.at(event));
       return;
     }
-    const [x, y] = event.shiftKey ? [event.deltaY, 0] : [event.deltaX, event.deltaY];
+    const [x, y] = event.shiftKey ? [deltaY, 0] : [deltaX, deltaY];
     const { x: left, y: top } = this.center.value;
     this.center.value = { x: left + x / this.scale.value, y: top + y / this.scale.value };
   };
@@ -707,6 +849,7 @@ export class Stage {
   private readonly up = (event: PointerEvent) => batch(() => this.onUp(event));
 
   private onDown(event: PointerEvent) {
+    this.bounds = undefined;
     const at = this.at(event);
     this.frame!.setPointerCapture(event.pointerId);
     this.pointers.set(event.pointerId, at);
@@ -823,7 +966,14 @@ export class Stage {
     if (tool !== "brush" && tool !== "eraser" && tool !== "mask" && tool !== "retouch") return;
     if (tool !== "brush" && !this.pixels.target()) return;
     const back = tool === "eraser" && (event.altKey || this.pixels.restore.value);
-    this.drag.value = { kind: "draw", tool, points: [point.x, point.y], back };
+    this.showLine({ kind: "draw", tool, points: [point.x, point.y], back, live: false });
+  }
+
+  private showLine(drag: Extract<Drag, { kind: "draw" }>) {
+    const { tool, points, back } = drag;
+    const place = tool === "mask" ? undefined : this.pixels.liveLine(tool, points, back);
+    this.editor.preview(place);
+    this.drag.value = { ...drag, live: !!place };
   }
 
   private dragCrop({ handle, start, layer }: Extract<Drag, { kind: "crop" }>, at: Point) {
@@ -839,6 +989,7 @@ export class Stage {
   }
 
   private finishLine({ tool, points, back }: Extract<Drag, { kind: "draw" }>) {
+    this.editor.preview(undefined);
     if (tool === "brush") this.pixels.brush(points);
     else if (tool === "eraser") this.pixels.erase(points, back);
     else if (tool === "retouch") this.pixels.retouch(points);
@@ -869,8 +1020,11 @@ export class Stage {
       this.editor.select([hit]);
     }
     if (this.editor.readOnly.value || this.editor.locked.value) return;
-    const start = this.editor.place.value;
-    this.drag.value = { kind: "move", from: at, start, targets: this.targets(), moved: false };
+    this.drag.value = { ...this.toMove(), from: at, moved: false, copy: event.altKey };
+  }
+
+  private toMove() {
+    return { kind: "move", start: this.editor.place.value, targets: this.targets() } as const;
   }
 
   // `inside` takes the picture itself and not its group.
@@ -996,8 +1150,13 @@ export class Stage {
         break;
       }
       case "draw": {
-        const { x, y } = this.mm(at);
-        this.drag.value = { ...drag, points: [...drag.points, x, y] };
+        // The pointer reports more places than the screen has frames.
+        const all = event.getCoalescedEvents?.() ?? [];
+        for (const one of all.length > 0 ? all : [event]) {
+          const { x, y } = this.mm(this.at(one));
+          drag.points.push(x, y);
+        }
+        this.showLine(drag);
         break;
       }
       case "turn": {
@@ -1020,7 +1179,11 @@ export class Stage {
   ) {
     const far = Math.hypot(at.x - drag.from.x, at.y - drag.from.y) >= DRAG_PX;
     if (!drag.moved && !far) return;
-    if (!drag.moved) this.drag.value = { ...drag, moved: true };
+    if (!drag.moved) {
+      if (drag.copy) this.editor.duplicate();
+      drag = { ...drag, ...this.toMove(), moved: true };
+      this.drag.value = drag;
+    }
     const [from, to] = [this.mm(drag.from), this.mm(at)];
     const by = { x: to.x - from.x, y: to.y - from.y };
     if (straight && Math.abs(by.x) >= Math.abs(by.y)) by.y = 0;

@@ -1,39 +1,45 @@
 // Moves the design along the folds of the fabric and puts it in their shadow, like Mockup in
 // internal/podzone/media/render/render.go.
 
+import { bendFast } from "./kernels";
 import { sampleInto, type Pixels } from "./pixels";
 
-// How far to the right and down each pixel looks for its color.
-export type Shifts = { width: number; height: number; x: Float32Array; y: Float32Array };
+/**
+ * What a print meets on the fabric. Red and green are how far to the right and down a pixel looks for its color,
+ * blue is the light, where 255 leaves the color as it is, and alpha is how much is printed.
+ */
+export type Fabric = Pixels;
 
-// `reach` is the longest way that the map can describe, in pixels of the map.
-export function readShifts(map: Pixels, reach: number): Shifts {
-  const { width, height, data } = map;
-  const x = new Float32Array(width * height);
-  const y = new Float32Array(width * height);
-  for (let index = 0; index < x.length; index++) {
-    x[index] = ((data[index * 4] - 128) / 127) * reach;
-    y[index] = ((data[index * 4 + 1] - 128) / 127) * reach;
+export function fabricOf(displacement: Pixels, shading: Pixels, mask: Pixels): Fabric {
+  const { width, height } = displacement;
+  const data = new Uint8ClampedArray(displacement.data);
+  for (let at = 0; at < data.length; at += 4) {
+    data[at + 2] = shading.data[at];
+    data[at + 3] = mask.data[at + 3];
   }
-  return { width, height, x, y };
+  return { data, width, height };
 }
 
-// The shading is gray, and white leaves the color as it is. It has the size of the shifts; the
-// flat design has `margin` more pixels on each side, which may move into the picture.
+// `reach` is the longest way that the fabric can describe, in pixels. The flat design has `margin` more
+// pixels on each side, which may move into the picture.
 export function bend(
   flat: Pixels,
-  shifts: Shifts,
-  shading: Pixels,
+  fabric: Fabric,
+  reach: number,
   margin = 0,
 ): Uint8ClampedArray<ArrayBuffer> {
-  const { width, height } = shifts;
+  const { data, width, height } = fabric;
   const out = new Uint8ClampedArray(width * height * 4);
+  const shifts = Float32Array.from({ length: 256 }, (_, value) => ((value - 128) / 127) * reach);
+  if (bendFast(flat, fabric, shifts, margin, out)) return out;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const at = y * width + x;
-      const fromX = x + shifts.x[at] + margin;
-      const fromY = y + shifts.y[at] + margin;
-      sampleInto(flat, fromX, fromY, shading.data[at * 4] / 255, out, at * 4);
+      const at = (y * width + x) * 4;
+      if (data[at + 3] === 0) continue;
+      const fromX = x + shifts[data[at]] + margin;
+      const fromY = y + shifts[data[at + 1]] + margin;
+      sampleInto(flat, fromX, fromY, data[at + 2] / 255, out, at);
+      out[at + 3] = (out[at + 3] * data[at + 3]) / 255;
     }
   }
   return out;

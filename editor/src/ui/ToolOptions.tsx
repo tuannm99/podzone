@@ -75,7 +75,7 @@ function OptionsOfTool() {
     case "pen":
       return <PenOptions />;
     case "crop":
-      return editor.single.value?.type === "image"
+      return editor.settledSingle.value?.type === "image"
         ? t("Drag the edges of the picture. The rest is hidden and can come back.")
         : t("Click on a picture to crop it.");
     case "brush":
@@ -294,7 +294,7 @@ function RetouchOptions() {
 
 function WarpOptions() {
   const { editor, pixels } = useDesk();
-  const layer = editor.single.value;
+  const layer = editor.settledSingle.value;
   return (
     <>
       <Option label={t("Form")}>

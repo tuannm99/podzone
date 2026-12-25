@@ -64,7 +64,7 @@ export function LayersPanel() {
   const [dragged, setDragged] = useState("");
   const [gap, setGap] = useState<number>();
 
-  const place = editor.place.value;
+  const place = editor.settled.value;
   const rows = rowsOf(place.layers, closed);
   const selection = editor.selection.value;
   const readOnly = editor.readOnly.value;
@@ -196,7 +196,7 @@ function LayerTools() {
   const { editor } = useDesk();
   const fixed = editor.readOnly.value || editor.selection.value.length === 0;
   const shift = (label: string, by: 1 | -1) =>
-    editor.commit(label, reorder(editor.place.value, editor.selection.value, by));
+    editor.commit(label, reorder(editor.settled.value, editor.selection.value, by));
   return (
     <div className="flex flex-wrap" role="toolbar" aria-label={t("Layers")}>
       <ToolButton

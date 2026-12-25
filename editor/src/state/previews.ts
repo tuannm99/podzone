@@ -43,5 +43,10 @@ export class Previews {
     await this.started.get(pictureId);
   }
 
+  /** Another object whenever one has arrived. */
+  get all(): object {
+    return this.loaded.value;
+  }
+
   readonly get = (pictureId: string): HTMLImageElement | undefined => this.loaded.value[pictureId];
 }

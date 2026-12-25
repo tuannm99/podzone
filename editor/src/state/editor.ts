@@ -86,6 +86,12 @@ function samePrint(a: Work, b: Work): boolean {
 
 const nothing: Work = { templateId: "", document: emptyDocument };
 
+function frameOf(art: Art[]) {
+  if (art.length === 1) return art[0];
+  const bounds = boundsOf(art);
+  return bounds && boxOf(bounds);
+}
+
 /** Owns what is drawn for a product (PZEP-0028): its steps, what is selected, and saving. */
 export class Editor {
   private readonly home: Home;
@@ -169,6 +175,7 @@ export class Editor {
     () => this.history.value,
     (): Work | undefined => undefined,
   );
+  readonly dragging = computed(() => !!this.dragged.value);
   readonly committed = computed(() => current(this.history.value));
   readonly work = computed(() => this.dragged.value ?? this.committed.value);
   private lastStep = 0;
@@ -193,6 +200,9 @@ export class Editor {
     return side ? areaOf(side) : { width: 1, height: 1 };
   });
   readonly place = computed(() => placeOf(this.work.value.document, this.sideName.value));
+  // Without what is being dragged. The panels show this, as drawing them again for each frame would take
+  // longer than the picture.
+  readonly settled = computed(() => placeOf(this.committed.value.document, this.sideName.value));
 
   readonly colors = computed(() => {
     const known = this.template.value?.colors ?? [];
@@ -219,6 +229,7 @@ export class Editor {
   // Shows a change without making a step.
   preview(place: Place | undefined) {
     this.dragged.value = place && this.with(place);
+    if (place) this.adjust();
   }
 
   // Makes a step of the place of the shown side. `merge` joins it with an equal one just before.
@@ -278,7 +289,7 @@ export class Editor {
     () => [],
   );
   readonly selection = computed(() =>
-    this.chosen.value.filter((id) => findLayer(this.place.value.layers, id)),
+    this.chosen.value.filter((id) => findLayer(this.settled.value.layers, id)),
   );
   readonly selectedArt = computed(() => selectedArt(this.place.value.layers, this.selection.value));
   // One layer, alone or in a selected group.
@@ -287,15 +298,18 @@ export class Editor {
     return art.length === 1 ? art[0] : undefined;
   });
   readonly locked = computed(() =>
-    this.selection.value.some((id) => isLocked(this.place.value.layers, id)),
+    this.selection.value.some((id) => isLocked(this.settled.value.layers, id)),
   );
   // The frame around the selection. That of a single layer is turned with it.
-  readonly box = computed(() => {
-    const single = this.single.value;
-    if (single) return single;
-    const bounds = boundsOf(this.selectedArt.value);
-    return bounds && boxOf(bounds);
+  readonly box = computed(() => frameOf(this.selectedArt.value));
+  readonly settledArt = computed(() =>
+    selectedArt(this.settled.value.layers, this.selection.value),
+  );
+  readonly settledSingle = computed(() => {
+    const art = this.settledArt.value;
+    return art.length === 1 ? art[0] : undefined;
   });
+  readonly settledBox = computed(() => frameOf(this.settledArt.value));
 
   select(ids: string[]) {
     this.chosen.value = ids;
@@ -609,7 +623,7 @@ export class Editor {
     if (!template) return t("Choose a product template first.");
     let used = false;
     for (const side of template.sides) {
-      const art = visibleArt(placeOf(this.work.value.document, side.name).layers);
+      const art = visibleArt(placeOf(this.committed.value.document, side.name).layers);
       if (art.length === 0) continue;
       used = true;
       if (art.every((layer) => coverOf(layer, areaOf(side)) === "outside")) {
@@ -886,7 +900,7 @@ export class Editor {
       this.opened.start(),
       effect(() => {
         const pictures = this.pictures.value;
-        for (const place of Object.values(this.work.value.document.places)) {
+        for (const place of Object.values(this.committed.value.document.places)) {
           for (const layer of allLayers(place.layers)) {
             untracked(() => {
               // What went wrong is in `fonts.failure`.

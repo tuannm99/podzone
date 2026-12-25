@@ -45,6 +45,25 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   return result;
 }
 
+// One drawing for each picture of the screen, so that all of them together do not stop the page.
+const waiting = new Set<() => void>();
+function drawInTurn(draw: () => void): () => void {
+  if (waiting.size === 0) requestAnimationFrame(next);
+  waiting.add(draw);
+  return () => void waiting.delete(draw);
+}
+
+function next() {
+  const [draw] = waiting;
+  if (!draw) return;
+  try {
+    draw();
+  } finally {
+    waiting.delete(draw);
+    if (waiting.size > 0) requestAnimationFrame(next);
+  }
+}
+
 export type ThumbOptions = { view: string; size: number; mark: string };
 
 /** Another photo of the product with the present design, drawn into the canvas. Returns what stops it. */
@@ -97,13 +116,20 @@ export function showThumb(
       // Drawn again when these change, or when more pictures or fonts have arrived.
       void editor.committed.value;
       void editor.color.value;
-      void editor.previews.get("");
+      void editor.previews.all;
       void editor.fonts.loaded.value;
       void editor.subjects.found.value;
       const loaded = photo.value;
-      if (!loaded) return;
-      const timer = setTimeout(() => draw(loaded.view, loaded.painter), DRAW_AFTER_MS);
-      return () => clearTimeout(timer);
+      // The next drag comes first.
+      if (!loaded || editor.dragging.value) return;
+      let cancel = () => {};
+      const timer = setTimeout(() => {
+        cancel = drawInTurn(() => draw(loaded.view, loaded.painter));
+      }, DRAW_AFTER_MS);
+      return () => {
+        clearTimeout(timer);
+        cancel();
+      };
     }),
   ];
   return () => {

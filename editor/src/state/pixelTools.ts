@@ -132,26 +132,70 @@ export class PixelTools {
     });
   }
 
+  private strokeOf(color: string, erase: boolean) {
+    const [size, hardness, opacity] = [this.size, this.hardness, this.opacity].map((s) => s.value);
+    return { size, hardness, opacity, color, erase };
+  }
+
+  // The layer that the brush goes on with.
+  private paintTarget() {
+    const { settledSingle, locked } = this.editor;
+    const layer = settledSingle.value;
+    return layer?.type === "paint" && !locked.value ? layer : undefined;
+  }
+
+  private newPaint(points: number[], color: string) {
+    const { width, height } = this.editor.area.value;
+    const strokes = [{ ...this.strokeOf(color, false), points: this.smooth(points).map(round) }];
+    const box = { x: round(width / 2), y: round(height / 2), width, height, rotation: 0 };
+    return paintLayer({ width, height, strokes }, t("Paint"), box);
+  }
+
   brush(points: number[]) {
     const { editor } = this;
-    const { width, height } = editor.area.value;
     const color = this.brushColor();
-    const layer = editor.single.value;
-    const stroke = {
-      size: this.size.value,
-      hardness: this.hardness.value,
-      opacity: this.opacity.value,
-      color,
-      erase: false,
-    };
+    const layer = this.paintTarget();
     editor.lastColor = color;
-    if (layer?.type === "paint" && !editor.locked.value) {
-      this.addStroke(t("Brush"), layer, points, stroke);
-      return;
+    if (layer) this.addStroke(t("Brush"), layer, points, this.strokeOf(color, false));
+    else editor.addArt(this.newPaint(points, color));
+  }
+
+  /**
+   * What the side looks like with the line that is being drawn. Undefined when only the end of the line can
+   * show it. It refuses nothing, that is for the end.
+   */
+  liveLine(tool: "brush" | "eraser" | "retouch", points: number[], back: boolean) {
+    const { settled, area, settledSingle } = this.editor;
+    const place = settled.value;
+    const set = (id: string, make: (layer: Art) => Art) =>
+      commands.setArt(place, id, make, area.value);
+    const paint = this.paintTarget();
+    if (tool === "brush") {
+      const color = this.brushColor();
+      if (!paint) return commands.add(place, [this.newPaint(points, color)]);
+      if (paint.paint.strokes.length >= MAX_STROKES) return undefined;
+      return set(paint.id, this.withStroke(paint, points, this.strokeOf(color, false)));
     }
-    const strokes = [{ ...stroke, points: this.smooth(points).map(round) }];
-    const box = { x: round(width / 2), y: round(height / 2), width, height, rotation: 0 };
-    editor.addArt(paintLayer({ width, height, strokes }, t("Paint"), box));
+    const layer = settledSingle.value;
+    if (!layer) return undefined;
+    if (tool === "eraser") {
+      if (paint && !back) {
+        if (paint.paint.strokes.length >= MAX_STROKES) return undefined;
+        return set(paint.id, this.withStroke(paint, points, this.strokeOf("#000000", true)));
+      }
+      const mask = layer.mask ?? [];
+      if (mask.length >= MAX_MASK_STEPS) return undefined;
+      const step = this.eraserStep(layer, points, back);
+      return set(layer.id, (item) => withPixels(item, { mask: [...mask, step] }));
+    }
+    // Healing takes too long for each frame.
+    if (layer.type !== "image" || this.retouchKind.value !== "clone") return undefined;
+    const retouch = layer.retouch ?? [];
+    const own = this.within(layer, this.smooth(points));
+    const shift = this.shiftFor(layer, own);
+    if (!shift || retouch.length >= MAX_RETOUCHES) return undefined;
+    const step = this.retouchStep(layer, own, shift);
+    return set(layer.id, (item) => withPixels(item, { retouch: [...retouch, step] }));
   }
 
   private addStroke(
@@ -167,36 +211,44 @@ export class PixelTools {
       });
       return;
     }
+    const make = this.withStroke(layer, points, stroke);
+    const { editor } = this;
+    editor.commit(label, commands.setArt(editor.place.value, layer.id, make, editor.area.value));
+  }
+
+  private withStroke(
+    layer: Extract<Art, { type: "paint" }>,
+    points: number[],
+    stroke: { size: number; hardness: number; opacity: number; color: string; erase: boolean },
+  ): (item: Art) => Art {
+    const { paint } = layer;
     const own = this.within(layer, this.smooth(points)).map((value, at) =>
       round(value * (at % 2 ? paint.height : paint.width)),
     );
     const size = Math.max(round((stroke.size * paint.width) / layer.width), 0.01);
     const strokes = [...paint.strokes, { ...stroke, size, points: own }];
-    const make = (item: Art) => ({ ...item, paint: { ...paint, strokes } }) as Art;
-    const { editor } = this;
-    editor.commit(label, commands.setArt(editor.place.value, layer.id, make, editor.area.value));
+    return (item) => ({ ...item, paint: { ...paint, strokes } }) as Art;
+  }
+
+  private eraserStep(layer: Art, points: number[], back: boolean): MaskStep {
+    const size = Math.max(fine(this.size.value / fullSize(layer).width), 1e-5);
+    return {
+      op: back ? "add" : "cut",
+      kind: "brush",
+      points: this.within(layer, this.smooth(points)),
+      brush: { size, hardness: this.hardness.value },
+    };
   }
 
   erase(points: number[], back = this.restore.value) {
     const layer = this.target();
     if (!layer) return;
-    const hardness = this.hardness.value;
     if (layer.type === "paint" && !back) {
-      const stroke = {
-        size: this.size.value,
-        hardness,
-        opacity: this.opacity.value,
-        color: "#000000",
-      };
-      this.addStroke(t("Eraser"), layer, points, { ...stroke, erase: true });
+      this.addStroke(t("Eraser"), layer, points, this.strokeOf("#000000", true));
       return;
     }
-    this.addStep(back ? t("Bring back") : t("Eraser"), layer, {
-      op: back ? "add" : "cut",
-      kind: "brush",
-      points: this.within(layer, this.smooth(points)),
-      brush: { size: Math.max(fine(this.size.value / fullSize(layer).width), 1e-5), hardness },
-    });
+    const label = back ? t("Bring back") : t("Eraser");
+    this.addStep(label, layer, this.eraserStep(layer, points, back));
   }
 
   lasso(points: number[]) {
@@ -296,22 +348,34 @@ export class PixelTools {
     }
     const kind = this.retouchKind.value;
     const own = this.within(layer, this.smooth(points));
-    const size = Math.max(fine(this.size.value / fullSize(layer).width), 1e-5);
-    const brush = { size, hardness: this.hardness.value };
     const source = this.sourceOfLayer(layer);
-    let shift = source?.shift;
-    if (source && !shift) {
-      shift = { x: source.at.x - own[0], y: source.at.y - own[1] };
-      this.source.value = { ...source, shift };
-    }
-    if (!shift && kind === "heal") shift = this.similar(layer, own, brush);
+    let shift = this.shiftFor(layer, own);
+    if (source && !source.shift) this.source.value = { ...source, shift };
+    if (!shift && kind === "heal") shift = this.similar(layer, own, this.retouchBrush(layer));
     if (!shift) {
       this.editor.failure.value = t("Hold Alt and click on the part to copy from first.");
       return;
     }
-    const step = { kind, points: own, brush, shiftX: fine(shift.x), shiftY: fine(shift.y) };
+    const step = this.retouchStep(layer, own, shift);
     const label = kind === "heal" ? t("Heal") : t("Clone");
     this.change(label, layer.id, ({ retouch = [] }) => ({ retouch: [...retouch, step] }));
+  }
+
+  // From the line to where its copy comes from.
+  private shiftFor(layer: Art, points: number[]): Point | undefined {
+    const source = this.sourceOfLayer(layer);
+    return source && (source.shift ?? { x: source.at.x - points[0], y: source.at.y - points[1] });
+  }
+
+  private retouchBrush(layer: ImageLayer): RetouchStep["brush"] {
+    const size = Math.max(fine(this.size.value / fullSize(layer).width), 1e-5);
+    return { size, hardness: this.hardness.value };
+  }
+
+  private retouchStep(layer: ImageLayer, points: number[], shift: Point): RetouchStep {
+    const kind = this.retouchKind.value;
+    const [shiftX, shiftY] = [fine(shift.x), fine(shift.y)];
+    return { kind, points, brush: this.retouchBrush(layer), shiftX, shiftY };
   }
 
   private similar(layer: ImageLayer, points: number[], brush: RetouchStep["brush"]) {

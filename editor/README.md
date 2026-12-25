@@ -54,9 +54,13 @@ Before a commit: `pnpm format:check && pnpm lint && pnpm test && pnpm build`.
 | `src/alone`  | a store in the browser, only for `pnpm dev:alone`                               |
 
 - The settings of a design are read by the server too, in `internal/podzone/domain/design`. Change both.
-- Three loops are there twice: `kernels` has them in Rust, and `src/core` in TypeScript for browsers without WebAssembly.
+- The loops over pixels are there twice: `kernels` has them in Rust, and `src/core` in TypeScript for browsers without WebAssembly.
   Change both, run `pnpm kernels`, and commit `src/core/kernels.wasm`. It needs [rustup](https://rustup.rs). CI builds the
   file again and compares it. Nothing else needs Rust.
+- A drag changes `editor.dragged` for each frame. The panels read `settled…`, which waits for its end: drawing them again
+  for each frame takes longer than the picture.
+- With a graphics card `src/core/product-gl.ts` puts the design on the product, and without one `product.ts` does. A change
+  of how folds, light or color look belongs into both.
 - The editor asks for data through `Home` in `src/state/home.ts`. A store and a trial are two of them.
 - The key of a text is the English sentence, `src/vi.ts` has the Vietnamese one. The compiler finds a missing one.
 

@@ -1,5 +1,6 @@
 // Copies one part of a picture over another one, so that the light and color around it stay
 // (PZEP-0028). Both parts and the mask have the same size.
+import { healFast, similarFast } from "./kernels";
 import type { Pixels } from "./pixels";
 
 type Plane = { values: Float32Array; known: Float32Array; width: number; height: number };
@@ -66,6 +67,7 @@ function fill(plane: Plane) {
 
 // `mask` is from 0 to 255. Changes `target`.
 export function healPixels(target: Pixels, source: Pixels, mask: Float32Array) {
+  if (healFast(target, source, mask)) return;
   const { data, width, height } = target;
   for (let channel = 0; channel < 3; channel++) {
     const values = new Float32Array(mask.length);
@@ -90,6 +92,8 @@ export function healPixels(target: Pixels, source: Pixels, mask: Float32Array) {
 // The place near the line whose surroundings look the most like those of the line. `mask` covers
 // the whole sample. Returns the shift in pixels.
 export function similarPlace(sample: Pixels, mask: Float32Array, size: number) {
+  const found = similarFast(sample, mask, size);
+  if (found !== undefined) return found ?? undefined;
   const { data, width, height } = sample;
   let [left, top, right, bottom] = [width, height, 0, 0];
   for (let at = 0; at < mask.length; at++) {

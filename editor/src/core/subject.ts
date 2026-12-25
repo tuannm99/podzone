@@ -1,6 +1,6 @@
 // Finds the subject of a photo in a box around it (GrabCut, Rother and others, 2004). Then the
 // colors of the photo decide about soft edges such as fur (guided filter, He and others, 2010).
-import { findSubjectFast } from "./kernels";
+import { findSubjectFast, subjectMaskFast } from "./kernels";
 import { NEIGHBORS, minCut } from "./min-cut";
 import { averagePlane, blurPlane, type Pixels } from "./pixels";
 import type { AreaStep } from "./settings";
@@ -353,6 +353,7 @@ export function subjectMask(picture: Pixels, subject: Subject) {
   const { data, width, height } = picture;
   const taken = new Uint8ClampedArray(width * height);
   const patch = new Uint8ClampedArray(data.length);
+  if (subjectMaskFast(picture, subject, taken, patch)) return { taken, patch };
   for (let y = 0; y < height; y++) {
     const v = ((y + 0.5) * subject.height) / height - 0.5;
     for (let x = 0; x < width; x++) {

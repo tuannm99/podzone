@@ -16,4 +16,5 @@ strip = true
 
 [lints.clippy]
 missing_safety_doc = "allow"
+needless_range_loop = "allow"
 too_many_arguments = "allow"

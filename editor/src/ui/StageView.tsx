@@ -21,6 +21,7 @@ export function StageView({ className }: { className?: string }) {
           "stage",
           stage.hand.value && "stage--hand",
           !stage.hand.value && stage.tool.value !== "move" && "stage--draw",
+          stage.overLayer.value && "stage--over",
         )}
       >
         <canvas
@@ -48,57 +49,109 @@ export function StageView({ className }: { className?: string }) {
   );
 }
 
+// Each part draws itself again only when its own lines change, as some change with every frame.
 function Overlay() {
+  return (
+    <svg className="stage__layer" aria-hidden>
+      <Area />
+      <Guides />
+      <Hovered />
+      <Cropped />
+      <Selected />
+      <Snaps />
+      <Drawn />
+      <PenLine />
+      <Net />
+      <Pointer />
+      <Marquee />
+      <Badge />
+      <Rulers />
+    </svg>
+  );
+}
+
+function Area() {
+  const { area, grid } = useDesk().stage.overlay.value;
+  return (
+    <>
+      {grid && <path className="stage__grid" d={grid} />}
+      <polygon className="stage__area" points={area} />
+    </>
+  );
+}
+
+function Guides() {
+  return useDesk().stage.guideLines.value.map((guide, index) => (
+    <g key={index}>
+      <line className="stage__guide" {...guide} />
+      <line className="stage__guide-grip" data-guide={index} {...guide} />
+    </g>
+  ));
+}
+
+function Snaps() {
+  return useDesk().stage.snapped.value.map((snap, index) => (
+    <line key={index} className="stage__snap" {...snap} />
+  ));
+}
+
+/** What a click would select. */
+function Hovered() {
+  return useDesk().stage.hovered.value.map((points, index) => (
+    <polygon key={index} className="stage__hovered" points={points} />
+  ));
+}
+
+/** A line or an area that the design does not show yet. */
+function Drawn() {
+  const line = useDesk().stage.line.value;
+  if (!line) return null;
+  if (line.shape) return <polygon className="stage__lasso" points={line.shape} />;
+  return (
+    <polyline
+      className="stage__line"
+      points={line.path}
+      strokeWidth={line.width}
+      strokeOpacity={line.opacity}
+      style={{ stroke: line.color }}
+    />
+  );
+}
+
+/** The size of the brush, and where a copy comes from. */
+function Pointer() {
   const { stage } = useDesk();
-  const { area, grid, guides, snaps } = stage.overlay.value;
-  const line = stage.line.value;
   const source = stage.source.value;
   const cross = source && `M${source.x - 9} ${source.y}h18M${source.x} ${source.y - 9}v18`;
   const cursor = stage.cursor.value;
-  const marquee = stage.marquee.value;
+  const circle = cursor && { r: cursor.radius, cx: cursor.x, cy: cursor.y };
   return (
-    <svg className="stage__layer" aria-hidden>
-      {grid && <path className="stage__grid" d={grid} />}
-      <polygon className="stage__area" points={area} />
-      {guides.map((guide, index) => (
-        <g key={index}>
-          <line className="stage__guide" {...guide} />
-          <line className="stage__guide-grip" data-guide={index} {...guide} />
-        </g>
-      ))}
-      <Cropped />
-      <Selected />
-      {snaps.map((snap, index) => (
-        <line key={index} className="stage__snap" {...snap} />
-      ))}
-      {line?.shape && <polygon className="stage__lasso" points={line.shape} />}
-      {line && !line.shape && (
-        <polyline
-          className="stage__line"
-          points={line.path}
-          strokeWidth={line.width}
-          strokeOpacity={line.opacity}
-          style={{ stroke: line.color }}
-        />
-      )}
-      <PenLine />
-      <Net />
+    <>
       {cross && <path className="stage__cursor stage__cursor--back" d={cross} />}
       {cross && <path className="stage__cursor" d={cross} />}
-      {cursor && (
-        <>
-          <circle
-            className="stage__cursor stage__cursor--back"
-            r={cursor.radius}
-            cx={cursor.x}
-            cy={cursor.y}
-          />
-          <circle className="stage__cursor" r={cursor.radius} cx={cursor.x} cy={cursor.y} />
-        </>
-      )}
-      {marquee && <rect className="stage__marquee" {...marquee} />}
-      <Rulers />
-    </svg>
+      {circle && <circle className="stage__cursor stage__cursor--back" {...circle} />}
+      {circle && <circle className="stage__cursor" {...circle} />}
+    </>
+  );
+}
+
+function Marquee() {
+  const marquee = useDesk().stage.marquee.value;
+  return marquee ? <rect className="stage__marquee" {...marquee} /> : null;
+}
+
+/** The numbers of what is being dragged. */
+function Badge() {
+  const badge = useDesk().stage.badge.value;
+  if (!badge) return null;
+  const width = badge.text.length * 7 + 14;
+  return (
+    <g transform={`translate(${badge.x} ${badge.y})`}>
+      <rect className="stage__badge" x={-width / 2} y="-11" width={width} height="20" rx="4" />
+      <text className="stage__badge-text" y="3">
+        {badge.text}
+      </text>
+    </g>
   );
 }
 
@@ -153,14 +206,22 @@ function Selected() {
         </>
       )}
       {box.handles.map((handle) => (
-        <circle
-          key={handle.name}
-          className="stage__handle"
-          data-handle={handle.name}
-          r="6"
-          cx={handle.x}
-          cy={handle.y}
-        />
+        <g key={handle.name} style={{ cursor: handle.cursor }}>
+          <circle
+            className="stage__grip"
+            data-handle={handle.name}
+            r="11"
+            cx={handle.x}
+            cy={handle.y}
+          />
+          <circle
+            className="stage__handle"
+            data-handle={handle.name}
+            r="6"
+            cx={handle.x}
+            cy={handle.y}
+          />
+        </g>
       ))}
     </>
   );
