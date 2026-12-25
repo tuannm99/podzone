@@ -36,7 +36,9 @@ var tones = map[string]map[string]map[string]string{
 		},
 	},
 	Fulfillments: {
-		Status:             {"routing_blocked": bad, "queued": quiet, "in_production": doing, "shipped": good, "cancelled": quiet},
+		Status: {
+			"routing_blocked": bad, "queued": quiet, "in_production": doing, "shipped": good, "cancelled": quiet,
+		},
 		"issueStatus":      {"open": caution, "escalated": bad, "resolved": good},
 		"shipmentStatus":   {"awaiting_label": quiet, "delivered": good, "delivery_issue": bad},
 		"settlementStatus": {"pending": quiet, "paid": good, "disputed": bad},
