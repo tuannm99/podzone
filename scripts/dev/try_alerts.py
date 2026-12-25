@@ -80,7 +80,9 @@ def main():
         for channel in ("telegram", "slack", "mail", "sms"):
             got, want = channel in seen[severity], channel in channels
             print(f"{'ok  ' if got == want else 'FAIL'} {severity}: {channel} {'has it' if got else 'has nothing'}")
-    if seen != wanted:
+    links = arrived("/d/logs/logs?from=") >= {"telegram", "slack", "mail"}
+    print(f"{'ok  ' if links else 'FAIL'} the messages lead to the logs")
+    if seen != wanted or not links:
         sys.exit("see: docker logs podzone-metap-alertmanager-1")
     print("Messages: http://localhost:8686")
 

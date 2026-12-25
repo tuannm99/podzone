@@ -6,8 +6,14 @@
 {{ end }}{{ range .Alerts.Resolved }}- Over: {{ .Annotations.summary }}
 {{ end }}{{ end }}
 
+{{/* alertmanager.sh makes "logs" of it when there is a GRAFANA_URL. From a quarter of an hour before the alert. An alert about a node or the gateway has no program and no environment. */}}
+{{ define "link" }}{{ $of := .CommonLabels }}{{ if and (or $of.service $of.namespace) .Alerts.Firing -}}
+Logs: {{ template "grafana" }}/d/logs/logs?from={{ ((index .Alerts.Firing 0).StartsAt.Add -900000000000).UnixMilli }}&to=now
+{{- with $of.namespace }}&var-namespace={{ . }}{{ end }}{{ with $of.cell }}&var-cell={{ . }}{{ end }}{{ with $of.service }}&var-service={{ . }}{{ end }}
+{{ end }}{{ end }}
+
 {{ define "text" }}{{ template "title" . }}
-{{ template "alerts" . }}{{ end }}
+{{ template "alerts" . }}{{ template "logs" . }}{{ end }}
 
 {{/* With quotes around it. Alertmanager reads the text as YAML, and would make a list of names out of "in cell a: no copy". */}}
 {{ define "sms" }}{{ $where := "podzone" }}{{ with .CommonLabels.namespace }}{{ $where = printf "%s in %s" $where . }}{{ end -}}

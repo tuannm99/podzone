@@ -1,0 +1,48 @@
+// Sends the lines of all containers of this stack to Loki. ../../kubernetes/monitoring/alloy.alloy does it in a cluster.
+logging {
+	level = "warn"
+}
+
+discovery.docker "stack" {
+	host = "unix:///var/run/docker.sock"
+
+	filter {
+		name   = "label"
+		values = ["com.docker.compose.project=" + sys.env("PROJECT")]
+	}
+}
+
+discovery.relabel "stack" {
+	targets = discovery.docker.stack.targets
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+		target_label  = "service"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_name"]
+		regex         = "/(.+)"
+		target_label  = "pod"
+	}
+}
+
+loki.source.docker "stack" {
+	host       = "unix:///var/run/docker.sock"
+	targets    = discovery.relabel.stack.output
+	forward_to = [loki.process.stack.receiver]
+}
+
+loki.process "stack" {
+	forward_to = [loki.write.loki.receiver]
+	// Kubernetes and Prometheus ask each program all the time whether it is well. Only an answer that is not good tells something.
+	stage.drop {
+		expression = `"?path"?[=:]"?(GET )?/(health|ready|metrics)"?[ ,].*"?status"?[=:]200\b|"?status"?[=:]200\b.*"?path"?[=:]"?(GET )?/(health|ready|metrics)"?([ ,}]|$)`
+	}
+}
+
+loki.write "loki" {
+	endpoint {
+		url = "http://loki:3100/loki/api/v1/push"
+	}
+}

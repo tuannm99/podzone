@@ -4,7 +4,8 @@
 
 Accepted by the owner, 2026-12-25. Step 1, Gateway API, is built and tried in k3s in Docker, not on the owner's cluster. Step 2, logs with
 ids, is built, see [what came out](#logs-what-came-out). Step 3, rules and dashboard, and step 4,
-[alerts](#alerts-what-came-out) and [infrastructure](#infrastructure-what-came-out), are built too. Logs in Loki are next.
+[alerts](#alerts-what-came-out) and [infrastructure](#infrastructure-what-came-out), are built too. So is step 5,
+[logs in Loki](#loki-what-came-out). Traces are next.
 
 ## Requirement sources
 
@@ -97,8 +98,8 @@ flowchart LR
 
 | Choice (agent) | Why |
 |---|---|
-| Prometheus with its operator, Grafana, Loki, Tempo, Alloy | Prometheus and Grafana are there. The other three use the same Grafana, so a slow request leads to its trace, and from there to its logs. Programs only speak OpenTelemetry and Prometheus, so each part can be replaced |
-| Loki and Tempo as one program each, with files in the storage | Small. Alerts depend on neither of them |
+| Prometheus, Grafana, Loki, Tempo, Alloy | Prometheus and Grafana are there. The other three use the same Grafana, so a slow request leads to its trace, and from there to its logs. Programs only speak OpenTelemetry and Prometheus, so each part can be replaced |
+| Loki and Tempo as one program each, with a volume of their own | Small. Alerts depend on neither of them. Not in the storage of an environment: its lines are wanted when that is away |
 | Logs for 14 days, traces for 7, measures for 30 | To begin with |
 | Spans of all failed and slow requests, and of 1 % of the others | At 500 orders a second all of them would be more data than anybody reads |
 | No measure names a workspace, but logs and spans do | With 100,000 workspaces each measure would be 100,000 rows. "Who makes the load" is a question for the logs |
@@ -168,6 +169,16 @@ All of it is off or adds only, so that waap changes nothing. metap is tested wit
 - **Tried in k3s in Docker**, with short waiting times. 16 of the 19 were caused there, and all came to mockhub that another alert did not already say. CloudNativePG ran
   with two copies, without its archive. Three have only their tests: `PostgresTransactionIds`, `PgBouncerBusy` and `KafkaCopiesMissing`. The exporter of Strimzi
   and the age of the archive are written after their source code and did not run, as this place cannot load them.
+
+
+### Loki: what came out
+
+- **The lines are in a volume and not in our storage**, as first planned. One Loki serves all environments, and it must work when the storage of one does not.
+- **An alert leads to its lines in two ways:** by a click in the dashboard "Logs", and by a link in the message.
+- **The ids are not labels.** Loki makes a file for each label value, so a search for an id reads all lines of the time that is asked for.
+- **Alloy leaves out good answers to health checks.** They were most lines of a quiet stack.
+- **Tried:** in Docker, stopping a program and following its alert to its lines, and stopping Loki for 40 seconds, after which no line was missing. In k3s, lines from
+  before Loki was there and from a job that had ended, and a restart of Alloy, which sent nothing twice.
 
 Not in metap: Prometheus, Loki, exporters, `Gateway`. Those belong to a cluster and not to a program. podzone keeps its manifests until a
 second product runs on the cluster, and then they get a repository of their own.

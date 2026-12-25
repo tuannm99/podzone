@@ -25,4 +25,10 @@ scrape_configs:
         action: keep
   - { job_name: kafka, static_configs: [{ targets: ['kafka-exporter:9308'] }] }
   - { job_name: valkey, static_configs: [{ targets: ['valkey-exporter:9121'] }] }
+  - job_name: logs
+    static_configs: [{ targets: ['loki:3100', 'alloy:12345'] }]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: loki_(write_dropped_entries_total|write_sent_entries_total|discarded_samples_total|distributor_bytes_received_total)
+        action: keep
   - { job_name: storage, static_configs: [{ targets: ['seaweedfs:9327'] }] }

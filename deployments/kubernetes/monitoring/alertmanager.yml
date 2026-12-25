@@ -1,5 +1,5 @@
 # Who is told and when. alertmanager.sh adds the receivers, which are settings of each cluster.
-templates: ['/etc/alertmanager/*.tmpl']
+templates: ['/etc/alertmanager/*.tmpl', '/tmp/alertmanager.tmpl']
 route:
   # One message for all that is wrong with one environment in the same way, and not one for each program.
   group_by: [alertname, namespace, cell]

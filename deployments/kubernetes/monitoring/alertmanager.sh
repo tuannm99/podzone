@@ -8,6 +8,8 @@
 #   SMS       SMS_URL, SMS_TO, SMS_PAYLOAD, and SMS_TOKEN (sent as "Bearer") or SMS_USER with SMS_PASSWORD. Only for critical
 #             alerts, and not when they end. SMS_PAYLOAD is the JSON that the provider wants, with "TO" and "TEXT" where the
 #             number and the text go: {"to": "TO", "body": "TEXT"}
+#
+# GRAFANA_URL, such as https://grafana.example.com, puts a link to the logs of that program and time into the messages.
 set -eu
 umask 077
 to=${ALERTMANAGER_CONFIG:-/tmp/alertmanager.yml}
@@ -35,6 +37,12 @@ sms=''
 case ${SMS_TO:-} in *[!0-9+]*) echo "SMS_TO is a number such as +84900000000" >&2; exit 1 ;; esac
 if whole SMS SMS_URL SMS_TO SMS_PAYLOAD; then sms=' sms'; fi
 
+case ${GRAFANA_URL:-} in
+'') ;;
+http://* | https://*) case $GRAFANA_URL in *[\"\\\`{}\ ]*) echo "GRAFANA_URL has a sign that no address has" >&2; exit 1 ;; esac ;;
+*) echo "GRAFANA_URL begins with https://" >&2; exit 1 ;;
+esac
+
 receiver() {
   echo "  - name: $1"; shift
   for channel; do
@@ -53,7 +61,7 @@ receiver() {
       echo "        send_resolved: true"
       echo "        title: '{{ template \"title\" . }}'"
       echo "        title_link: ''"
-      echo "        text: '{{ template \"alerts\" . }}'"
+      echo "        text: '{{ template \"alerts\" . }}{{ template \"logs\" . }}'"
       ;;
     mail)
       echo "    email_configs:"
@@ -95,6 +103,11 @@ receiver() {
   # shellcheck disable=SC2086
   receiver critical $channels$sms
 } >"$to"
+
+# Templates cannot read the environment.
+logs=''
+if [ -n "${GRAFANA_URL:-}" ]; then logs='{{ template "link" . }}'; fi
+printf '{{ define "grafana" }}%s{{ end }}{{ define "logs" }}%s{{ end }}\n' "${GRAFANA_URL:-}" "$logs" >"${to%.yml}.tmpl"
 
 amtool check-config "$to" >&2
 echo "alerts go to:${channels:- nobody}, and critical ones to:$channels$sms" >&2
