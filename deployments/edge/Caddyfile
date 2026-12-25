@@ -29,17 +29,35 @@
 	file_server
 }
 
+# Caddy keeps 32 unused connections to a service. With 200 requests at once it opened new ones all the time, which cost a
+# third of the answers and made p99 four times as long.
+(keep) {
+	transport http {
+		keepalive_idle_conns_per_host 512
+	}
+}
+
 # With programs of their own for each cell, all three are cellproxy: PODZONE=cellproxy:4001 and so on.
 (services) {
-	reverse_proxy /signup/* tenant-manager:4001
+	reverse_proxy /signup/* tenant-manager:4001 {
+		import keep
+	}
 	# One for all cells.
-	reverse_proxy /public/product-templates* catalog:4006
+	reverse_proxy /public/product-templates* catalog:4006 {
+		import keep
+	}
 	@shops path /public/shops/* /public/photos/*
-	reverse_proxy @shops {$STOREFRONT:storefront:4002}
+	reverse_proxy @shops {$STOREFRONT:storefront:4002} {
+		import keep
+	}
 	# An environment without this service answers 502 here. Its shops say that they do not sell, so nobody asks.
 	@checkout path /public/checkouts /public/checkouts/* /public/payments/*
-	reverse_proxy @checkout {$CHECKOUT:checkout:4004}
-	reverse_proxy {$PODZONE:podzone:4001}
+	reverse_proxy @checkout {$CHECKOUT:checkout:4004} {
+		import keep
+	}
+	reverse_proxy {$PODZONE:podzone:4001} {
+		import keep
+	}
 }
 
 :8080 {

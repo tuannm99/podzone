@@ -84,6 +84,7 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0063](./PZEP-0063-pods-of-a-cell.md) | Pods of a cell | Steps 1 to 4 implemented | 2026-12-24 |
 | [PZEP-0064](./PZEP-0064-catalog.md) | The blank products as a program of their own | Implemented | 2026-12-25 |
 | [PZEP-0065](./PZEP-0065-smooth-operations.md) | Every operation of the editor is smooth | Implemented | 2026-12-25 |
+| [PZEP-0066](./PZEP-0066-ten-phases.md) | Ten phases from what the load showed | Proposed | 2026-12-25 |
 
 ## Links Back To Delivery
 

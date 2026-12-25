@@ -46,6 +46,14 @@ var cases = []loadCase{
 			return send(ctx, "GET", pod+"/public/shops/"+as.Address, &shop{host: as.Address + ".localhost"}, nil)
 		},
 	},
+	// What the editor asks to choose a blank product.
+	{
+		"blanks",
+		func(on *stack) []string { return on.catalogs },
+		func(ctx context.Context, pod string, _ *shop) (int, []byte, error) {
+			return send(ctx, "GET", pod+"/public/product-templates", nil, nil)
+		},
+	},
 	// One is an order with its payment. The worker places the orders later.
 	{"checkout", func(on *stack) []string { return on.checkouts }, buy},
 }
