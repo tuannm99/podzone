@@ -3,7 +3,7 @@
 ## Status
 
 Approved by the owner on 2026-12-25, all ten, with a merge of each when its checks are green. The change of `podzone-edge` below
-and phases 1 to 3 are done, see [Results](#results).
+and phases 1 to 4 are done, see [Results](#results).
 
 ## Requirement sources
 
@@ -89,6 +89,30 @@ large and change how data is kept. 10 needs nothing of the others and can move.
   they change with the rules of `showcase`. The storefront and `catalog` compress an answer when they get it.
 - **Memory of Go**: podzone and the edge used a fifth of their time to clean up 20 MB. `GOGC=400` with a limit gives 20 % more
   requests.
+
+### Phase 4
+
+50 workspaces with 1,000 shops, and 108,000 orders in the first. 96 callers for the edge, 32 for podzone.
+
+| Way | Found | After |
+|---|---|---|
+| Visits of all shops, through the edge | 314/s, p99 2,487 ms | 6,446/s, p99 41 ms |
+| A day: visits, teams and orders together | 1,049/s, p99 1,693 ms | 4,230/s, p99 65 ms |
+| A peak in one shop | not measured | 6,043/s, p99 38 ms, 373 orders of 373 |
+| A list, 50 busy workspaces | 98/s, p99 548 ms | 765/s, p99 104 ms |
+| A list in the workspace with 108,000 orders | | 710/s, p99 81 ms, as fast as the others |
+
+**What broke first is the number of connections to Postgres.** Each workspace has a database, so each needs a connection of its
+own. When more workspaces are busy than there are connections, PgBouncer closes one to open another, and Postgres plans the
+first statement of a new one for 15 ms. The 16 workspaces of the old load never showed it.
+
+- **The storefront keeps a page for 5 minutes, and not for 10 seconds, while it hears of all changes.** Every 5 seconds it compares
+  what it has read from Kafka with the end of the topic. When it cannot, a page is old after 10 seconds as before.
+- **A workspace has one connection, and gets a second one only after a wait of a second.** Before it had two. With a wait of 50 ms it
+  got worse: a busy Postgres makes requests wait, which opened connections, which made it busier.
+
+This moves the limit and does not take it away: about 75 workspaces for each cell of today can be busy in the same second.
+More need more memory for Postgres, or more cells.
 
 ## Not in here
 

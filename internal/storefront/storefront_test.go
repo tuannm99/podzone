@@ -72,7 +72,7 @@ func TestAPageGetsOld(t *testing.T) {
 		require.EqualValues(t, 2, p.asked.Load())
 
 		p.answer = reply(200, `{"v":3}`)
-		time.Sleep(soonOld)
+		time.Sleep(fresh + soonOld)
 		require.JSONEq(t, `{"v":3}`, get(s, shop).Body.String(), "too old to show")
 	})
 }
@@ -106,12 +106,12 @@ func TestAClosedShopIsGone(t *testing.T) {
 		p, s := start(t, nil, reply(200, `{"v":1}`))
 		get(s, shop)
 		p.answer = reply(404, `{"error":{"code":"not_found"}}`)
-		time.Sleep(soonOld)
+		time.Sleep(fresh + soonOld)
 		w := get(s, shop)
 		require.Equal(t, 404, w.Code)
 		require.Equal(t, "public, max-age=0, s-maxage=10", w.Header().Get("Cache-Control"))
 		p.answer = reply(500, "")
-		time.Sleep(soonOld)
+		time.Sleep(fresh + soonOld)
 		require.Equal(t, 503, get(s, shop).Code, "the page does not come back")
 	})
 }

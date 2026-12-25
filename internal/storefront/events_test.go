@@ -1,6 +1,7 @@
 package storefront
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -93,6 +94,8 @@ func TestKafkaTellsAndTakes(t *testing.T) {
 		return get(s, shop).Body.String() == `{"v":1}`
 	}, fresh-2*time.Second, 200*time.Millisecond, "sooner than by its age")
 	require.Positive(t, p.asked.Load())
+	require.Eventually(t, func() bool { return s.changed.lifetime() == settled }, 2*check, 100*time.Millisecond,
+		"it has heard of all")
 
 	require.Equal(t, 204, view(s, shop+"/products/"+product.String()+"/views"))
 	end(t.Context())
@@ -105,4 +108,34 @@ func TestKafkaTellsAndTakes(t *testing.T) {
 	got.At = time.Time{}
 	require.Equal(t, stream.View{Workspace: workspace, Store: store, Product: product}, got)
 	require.Equal(t, workspace.String(), string(records[0].Key))
+}
+
+func TestAPageStaysWhileWeHearOfAllChanges(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var version atomic.Int64
+		workspace := uuid.New()
+		p, s := start(t, nil, of(workspace, uuid.New(), &version))
+		ctx, stop := context.WithCancel(t.Context())
+		defer stop()
+		go func() {
+			for ctx.Err() == nil {
+				s.changed.heardAll(time.Now())
+				time.Sleep(check)
+			}
+		}()
+		get(s, shop)
+		time.Sleep(settled - time.Second)
+		get(s, shop)
+		require.EqualValues(t, 1, p.asked.Load())
+		s.changed.note(workspace.String())
+		time.Sleep(look)
+		get(s, shop)
+		require.EqualValues(t, 2, p.asked.Load(), "it changed")
+
+		stop()
+		time.Sleep(fresh + deaf)
+		get(s, shop)
+		synctest.Wait()
+		require.EqualValues(t, 3, p.asked.Load(), "nobody tells us any more")
+	})
 }

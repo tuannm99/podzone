@@ -16,6 +16,7 @@ import (
 	"flag"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net"
 	"net/url"
 	"os"
@@ -31,6 +32,8 @@ type settings struct {
 	Callers    int
 	Workspaces int
 	Seconds    int
+	// Stores is how many shops each workspace has, and Orders how many the first one has at least.
+	Stores, Orders int
 	// Pods is how many copies of podzone answered.
 	Pods int
 }
@@ -50,23 +53,29 @@ func main() {
 		s                                          settings
 		podzone, tenants, mail, postgres, bouncer  string
 		state, only, storefront, checkout, catalog string
+		entrance                                   string
+		accept                                     bool
 	)
 	flag.IntVar(&s.Callers, "callers", 32, "requests at the same time")
-	flag.IntVar(&s.Workspaces, "workspaces", 16, "workspaces that share them")
+	flag.IntVar(&s.Workspaces, "workspaces", 50, "workspaces that share them")
+	flag.IntVar(&s.Stores, "stores", 20, "shops of each workspace")
+	flag.IntVar(&s.Orders, "orders", 100_000, "orders of the first workspace")
 	flag.IntVar(&s.Seconds, "seconds", 8, "length of each case")
 	flag.StringVar(&only, "only", "", "cases to run, such as list,place. All if empty")
 	flag.StringVar(&podzone, "podzone", "http://podzone:4001", "each address behind the name gets requests")
 	flag.StringVar(&storefront, "storefront", "http://storefront:4002", "the same for buyers")
 	flag.StringVar(&checkout, "checkout", "http://checkout:4004", "the same for buyers who order")
 	flag.StringVar(&catalog, "catalog", "http://catalog:4006", "the same for the editor")
+	flag.StringVar(&entrance, "entrance", "http://edge:8080", "podzone-edge, for the cases that come through it")
 	flag.StringVar(&tenants, "tenants", "http://tenant-manager:4001", "tenant-manager")
 	flag.StringVar(&mail, "mail", "http://mailpit:8025", "Mailpit")
 	flag.StringVar(&postgres, "postgres", "postgres://postgres:postgres@postgres:5432/postgres", "counts connections")
 	flag.StringVar(&bouncer, "pgbouncer", "postgres://podzone_app:podzone_app@pgbouncer:6432/pgbouncer", "counts SQL")
 	flag.StringVar(&state, "state", "/state", "folder for the workspaces and the last result")
+	flag.BoolVar(&accept, "accept", false, "take the numbers of this run as those to compare with, also lower ones")
 	flag.Parse()
-	if s.Callers < 1 || s.Workspaces < 1 || s.Seconds < 1 {
-		fatal(errors.New("callers, workspaces and seconds must be at least 1"))
+	if min(s.Callers, s.Workspaces, s.Seconds, s.Stores) < 1 {
+		fatal(errors.New("callers, workspaces, seconds and stores must be at least 1"))
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -80,14 +89,34 @@ func main() {
 	fatal(err)
 	catalogs, err := addresses(ctx, catalog)
 	fatal(err)
+	entrances, err := addresses(ctx, entrance)
+	fatal(err)
 	stack := &stack{
-		pods: pods, storefronts: storefronts, checkouts: checkouts, catalogs: catalogs, tenants: tenants, mail: mail,
+		pods: pods, storefronts: storefronts, checkouts: checkouts, catalogs: catalogs, entrances: entrances,
+		tenants: tenants, mail: mail,
 	}
 	shops, err := stack.shops(ctx, filepath.Join(state, "shops.json"), s.Workspaces)
 	fatal(err)
 	watch, err := newWatch(ctx, postgres, bouncer, pods)
 	fatal(err)
 	defer watch.close()
+	fmt.Fprintf(os.Stderr, "looking for %d shops and %d orders ...\n", s.Workspaces*s.Stores, s.Orders)
+	all, err := watch.gather(ctx, shops, s.Stores, s.Orders)
+	fatal(err)
+	fatal(watch.unlimited(ctx, shops))
+
+	sold, err := watch.sales(ctx, shops)
+	fatal(err)
+
+	// Another load says nothing about this one.
+	last := filepath.Join(state, fmt.Sprintf("best-%d-%d-%d-%d-%d-%d.json",
+		s.Callers, s.Workspaces, s.Stores, s.Orders, s.Pods, s.Seconds))
+	best := map[string]result{}
+	var before run
+	fatal(load(last, &before))
+	for _, r := range before.Results {
+		best[r.Case] = r
+	}
 
 	now := run{Settings: s, At: time.Now()}
 	for _, c := range cases {
@@ -95,64 +124,93 @@ func main() {
 			continue
 		}
 		fmt.Fprintln(os.Stderr, c.name, "...")
-		got, err := measure(ctx, c, stack, watch, shops, s)
+		got, err := measure(ctx, c, stack, watch, all, s)
 		fatal(err)
+		if old, ok := best[c.name]; ok && !accept && fell(old, got) != "" {
+			// Something else may have used the computer.
+			fmt.Fprintln(os.Stderr, c.name, "again ...")
+			got, err = measure(ctx, c, stack, watch, all, s)
+			fatal(err)
+		}
 		now.Results = append(now.Results, got)
 	}
-	fmt.Fprintln(os.Stderr, "nobody asks ...")
-	late, left, err := watch.history(ctx, shops)
-	fatal(err)
-	// podzone looks more often for some seconds after a change.
-	time.Sleep(6 * time.Second)
-	idle, err := watch.idle(ctx, 20*time.Second)
-	fatal(err)
-
-	if now.has("checkout") {
-		fatal(watch.orders(ctx, shops))
+	if now.has("checkout") || now.has("day") || now.has("peak") {
+		fatal(watch.orders(ctx, shops, sold))
 	}
-	last := filepath.Join(state, "last.json")
-	var before run
-	// Another load says nothing about this one.
-	if err := load(last, &before); err != nil || before.Settings != s {
-		before = run{}
+	report(now, best)
+	if only == "" {
+		fatal(watch.after(ctx, shops))
 	}
-	report(now, before)
-	if left > 0 {
-		fmt.Printf("\nThe history still misses %d changes %.0f s after the last request.\n", left, late.Seconds())
-	} else {
-		fmt.Printf("\nThe history was complete %.0f s after the last request.\n", late.Seconds())
-	}
-	fmt.Printf("While nobody asks: %.1f SQL statements a second for %d workspaces.\n", idle, s.Workspaces)
-	fatal(save(last, now))
+	bad := false
 	for _, r := range now.Results {
 		if r.Failed > 0 {
-			fatal(fmt.Errorf("%s: %d requests failed, such as %s", r.Case, r.Failed, r.Failure))
+			bad = true
+			fmt.Printf("%s: %d requests failed, such as %s\n", r.Case, r.Failed, r.Failure)
+			continue
 		}
+		old, ok := best[r.Case]
+		if ok && !accept {
+			if why := fell(old, r); why != "" {
+				bad = true
+				fmt.Printf("%s: %s\n", r.Case, why)
+				continue
+			}
+			r = better(old, r)
+		}
+		best[r.Case] = r
+	}
+	next := run{Settings: s, At: now.At}
+	for _, name := range slices.Sorted(maps.Keys(best)) {
+		next.Results = append(next.Results, best[name])
+	}
+	fatal(save(last, next))
+	if bad {
+		fatal(errors.New("a number fell or a request failed. If this is right, run it once with -accept"))
 	}
 }
 
-func report(now, before run) {
-	s := now.Settings
-	fmt.Printf("\n%d callers, %d workspaces, podzone x %d, %d s for each case\n\n",
-		s.Callers, s.Workspaces, s.Pods, s.Seconds)
-	was := map[string]result{}
-	for _, r := range before.Results {
-		was[r.Case] = r
+// Two runs of the same code differ by up to 10 %, and SQL that runs beside is in the count of statements.
+const (
+	leastPart     = 0.8
+	mostStatement = 1.15
+)
+
+// fell says what is clearly worse than before, if anything is.
+func fell(old, now result) string {
+	switch {
+	case now.PerSecond < old.PerSecond*leastPart:
+		return fmt.Sprintf("%.0f requests/s, and it was %.0f", now.PerSecond, old.PerSecond)
+	case now.Statements > old.Statements*mostStatement+1:
+		return fmt.Sprintf("%.1f SQL statements for a request, and it was %.1f", now.Statements, old.Statements)
 	}
+	return ""
+}
+
+// better goes up with a good run, but only halfway, as that may have been luck. It never goes down, or many small
+// steps back would be none.
+func better(old, now result) result {
+	if now.PerSecond > old.PerSecond {
+		old.PerSecond = (old.PerSecond + now.PerSecond) / 2
+	}
+	old.Statements = min(old.Statements, now.Statements)
+	return old
+}
+
+func report(now run, best map[string]result) {
+	s := now.Settings
+	fmt.Printf("\n%d callers, %d workspaces with %d shops each, podzone x %d, %d s for each case\n\n",
+		s.Callers, s.Workspaces, s.Stores, s.Pods, s.Seconds)
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', tabwriter.AlignRight)
-	fmt.Fprintln(w, "case\trequests/s\tbefore\tp50 ms\tp95 ms\tp99 ms\tfailed\tSQL each\twait ms each\tconnections\t")
+	fmt.Fprintln(w, "case\trequests/s\tbest\tp50 ms\tp95 ms\tp99 ms\tfailed\tSQL each\twait ms each\tconnections\t")
 	for _, r := range now.Results {
 		old := "-"
-		if b, ok := was[r.Case]; ok {
+		if b, ok := best[r.Case]; ok {
 			old = fmt.Sprintf("%.0f", b.PerSecond)
 		}
 		fmt.Fprintf(w, "%s\t%.0f\t%s\t%.0f\t%.0f\t%.0f\t%d\t%.0f\t%.1f\t%d\t\n", r.Case, r.PerSecond, old,
 			r.P50, r.P95, r.P99, r.Failed, r.Statements, r.Wait, r.Connections)
 	}
 	w.Flush()
-	if len(before.Results) > 0 {
-		fmt.Printf("\nBefore was %s.\n", before.At.Local().Format("2006-01-02 15:04"))
-	}
 }
 
 // addresses lists the copies of a service, which Docker has under one name.

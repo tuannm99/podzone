@@ -31,10 +31,12 @@ import (
 const (
 	jsonType = "application/json"
 
-	// fresh is how long nobody asks podzone again.
+	// fresh is how long nobody asks podzone again, when nobody tells us of changes.
 	fresh = 10 * time.Second
-	// soonOld is how old a page may be for a buyer who does not wait for the new one.
-	soonOld = time.Minute
+	// settled is the same when we hear of each change. It has an end in case that podzone could not tell of one.
+	settled = 5 * time.Minute
+	// soonOld is how long after that a buyer still gets the page and does not wait for the new one.
+	soonOld = 50 * time.Second
 	// keep is how long a page can stand in for podzone when that is away.
 	keep = 24 * time.Hour
 	// look is how long a copy does not look for what another copy put into Valkey.
@@ -265,16 +267,19 @@ func (s *Service) find(ctx context.Context, q question) (answer, error) {
 			have, ok = other, true
 		}
 	}
-	age := time.Since(have.At)
+	age, life := time.Since(have.At), fresh
+	if have.good() {
+		life = s.changed.lifetime()
+	}
 	switch {
 	case ok && !q.forever && s.changed.after(have.Workspace, have.At):
 		return s.ask(ctx, q, have)
-	case ok && age < fresh:
+	case ok && age < life:
 		s.fromShared.Add(1)
-		have.next = time.Now().Add(min(look, fresh-age))
+		have.next = time.Now().Add(min(look, life-age))
 		s.memory.put(key, have)
 		return have, nil
-	case ok && have.good() && age < soonOld:
+	case ok && have.good() && age < life+soonOld:
 		s.old.Add(1)
 		s.asking.DoChan("new "+key, func() (any, error) { return s.ask(ctx, q, have) })
 		return have, nil
@@ -397,6 +402,13 @@ func (s *Service) serveMetrics(w http.ResponseWriter, _ *http.Request) {
 	fmt.Fprintln(w, "# TYPE storefront_views_total counter")
 	fmt.Fprintf(w, "storefront_views_total{outcome=\"kept\"} %d\n", s.viewsTaken.Load())
 	fmt.Fprintf(w, "storefront_views_total{outcome=\"lost\"} %d\n", s.viewsLost.Load())
+	fmt.Fprintln(w, "# HELP storefront_hears_changes 1 while it hears of all changes, and pages stay longer.")
+	fmt.Fprintln(w, "# TYPE storefront_hears_changes gauge")
+	hears := 0
+	if s.changed.lifetime() == settled {
+		hears = 1
+	}
+	fmt.Fprintf(w, "storefront_hears_changes %d\n", hears)
 	fmt.Fprintln(w, "# HELP storefront_answers_total Answers by where they came from. Those of old pages went out late.")
 	fmt.Fprintln(w, "# TYPE storefront_answers_total counter")
 	for _, one := range []struct {

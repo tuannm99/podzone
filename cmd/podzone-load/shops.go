@@ -31,8 +31,8 @@ var client = &http.Client{
 
 // stack is the Docker dev.
 type stack struct {
-	pods, storefronts, checkouts, catalogs []string
-	tenants, mail                          string
+	pods, storefronts, checkouts, catalogs, entrances []string
+	tenants, mail                                     string
 }
 
 // shop is a workspace with one store, one shirt and some orders.
@@ -246,12 +246,12 @@ func newOrder(shop *shop) map[string]any {
 }
 
 // buy orders and pays, which are two requests of a buyer.
-func buy(ctx context.Context, checkout string, from *shop) (int, []byte, error) {
-	buyer := &shop{host: from.Address + ".localhost"}
+func buy(ctx context.Context, checkout string, at guest) (int, []byte, error) {
+	buyer := &shop{host: at.host}
 	status, body, err := send(ctx, "POST", checkout+"/public/checkouts", buyer, map[string]any{
-		"shop": from.Address, "requestId": uuid.NewString(), "total": "27.00", "customerName": "Alex Doe",
+		"shop": at.address, "requestId": uuid.NewString(), "total": "27.00", "customerName": "Alex Doe",
 		"email": "buyer@example.com", "addressLine1": "1 Main St", "city": "Austin", "region": "TX", "postalCode": "78701",
-		"country": "US", "lines": []map[string]any{{"variantId": from.Variant, "quantity": 1}},
+		"country": "US", "lines": []map[string]any{{"variantId": at.variant, "quantity": 1}},
 	})
 	if err != nil || status != http.StatusOK {
 		return status, body, err

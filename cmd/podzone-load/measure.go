@@ -21,41 +21,85 @@ type loadCase struct {
 	name string
 	// to is who gets the requests, or podzone.
 	to func(*stack) []string
-	// ask makes one request as the shop, to the pod.
-	ask func(ctx context.Context, pod string, shop *shop) (status int, body []byte, err error)
+	// ask makes the requests of one caller. turn is another one for each request, and for callers next to each other.
+	ask func(all *crowd) request
+	// sudden callers come all at once, when the measuring starts. Only a few are there before.
+	sudden bool
+	// opened is for a day on which each shop had a visit before, as after a start all are new.
+	opened bool
 }
 
+type request func(ctx context.Context, to string, turn int) (status int, body []byte, err error)
+
+// quiet is one in how many callers comes before the sudden ones.
+const quiet = 8
+
+// team asks as somebody who is signed in, for one workspace after the other.
+func team(ask func(ctx context.Context, pod string, as *shop) (int, []byte, error)) func(*crowd) request {
+	return func(all *crowd) request {
+		return func(ctx context.Context, pod string, turn int) (int, []byte, error) {
+			return ask(ctx, pod, all.workspaces[turn%len(all.workspaces)])
+		}
+	}
+}
+
+func toEntrance(on *stack) []string { return on.entrances }
+
 var cases = []loadCase{
-	{"read", nil, func(ctx context.Context, pod string, shop *shop) (int, []byte, error) {
-		return send(ctx, "GET", pod+"/api/pod.orders/"+shop.Order, shop, nil)
+	{name: "read", ask: team(func(ctx context.Context, pod string, as *shop) (int, []byte, error) {
+		return send(ctx, "GET", pod+"/api/pod.orders/"+as.Order, as, nil)
+	})},
+	{name: "list", ask: team(func(ctx context.Context, pod string, as *shop) (int, []byte, error) {
+		return send(ctx, "GET", pod+"/api/pod.orders?limit=20", as, nil)
+	})},
+	// The same in the workspace with the most orders.
+	{name: "large", ask: func(all *crowd) request {
+		return func(ctx context.Context, pod string, _ int) (int, []byte, error) {
+			return send(ctx, "GET", pod+"/api/pod.orders?limit=20", all.workspaces[0], nil)
+		}
 	}},
-	{"list", nil, func(ctx context.Context, pod string, shop *shop) (int, []byte, error) {
-		return send(ctx, "GET", pod+"/api/pod.orders?limit=20", shop, nil)
-	}},
-	{"place", nil, func(ctx context.Context, pod string, shop *shop) (int, []byte, error) {
-		return send(ctx, "POST", pod+"/api/pod.orders/actions/place", shop, newOrder(shop))
-	}},
+	{name: "place", ask: team(func(ctx context.Context, pod string, as *shop) (int, []byte, error) {
+		return send(ctx, "POST", pod+"/api/pod.orders/actions/place", as, newOrder(as))
+	})},
 	// What the storefront asks when it has no page.
-	{"page", nil, func(ctx context.Context, pod string, as *shop) (int, []byte, error) {
+	{name: "page", ask: team(func(ctx context.Context, pod string, as *shop) (int, []byte, error) {
 		return send(ctx, "GET", pod+"/public/shops/"+as.Address, &shop{Tenant: as.Tenant}, nil)
-	}},
-	{
-		"buyer",
-		func(on *stack) []string { return on.storefronts },
+	})},
+	{name: "buyer", to: func(on *stack) []string { return on.storefronts }, ask: team(
 		func(ctx context.Context, pod string, as *shop) (int, []byte, error) {
 			return send(ctx, "GET", pod+"/public/shops/"+as.Address, &shop{host: as.Address + ".localhost"}, nil)
 		},
-	},
+	)},
 	// What the editor asks to choose a blank product.
-	{
-		"blanks",
-		func(on *stack) []string { return on.catalogs },
+	{name: "blanks", to: func(on *stack) []string { return on.catalogs }, ask: team(
 		func(ctx context.Context, pod string, _ *shop) (int, []byte, error) {
 			return send(ctx, "GET", pod+"/public/product-templates", nil, nil)
 		},
-	},
+	)},
+	// The cases below come through the entrance, to all shops.
+	{name: "visits", to: toEntrance, opened: true, ask: func(all *crowd) request {
+		next := all.visitor()
+		return func(ctx context.Context, entrance string, _ int) (int, []byte, error) {
+			return visit(ctx, entrance, next())
+		}
+	}},
+	{name: "day", to: toEntrance, opened: true, ask: func(all *crowd) request {
+		next := all.visitor()
+		return func(ctx context.Context, entrance string, turn int) (int, []byte, error) {
+			return day(ctx, entrance, next(), all.workspaces[turn%len(all.workspaces)])
+		}
+	}},
+	{name: "peak", to: toEntrance, sudden: true, ask: func(all *crowd) request {
+		return func(ctx context.Context, entrance string, _ int) (int, []byte, error) {
+			return peak(ctx, entrance, all.star)
+		}
+	}},
 	// One is an order with its payment. The worker places the orders later.
-	{"checkout", func(on *stack) []string { return on.checkouts }, buy},
+	{name: "checkout", to: func(on *stack) []string { return on.checkouts }, ask: func(all *crowd) request {
+		return func(ctx context.Context, checkout string, turn int) (int, []byte, error) {
+			return buy(ctx, checkout, all.shops[turn%len(all.shops)])
+		}
+	}},
 }
 
 type result struct {
@@ -73,11 +117,16 @@ type result struct {
 }
 
 func measure(
-	ctx context.Context, c loadCase, on *stack, watch *watch, shops []*shop, s settings,
+	ctx context.Context, c loadCase, on *stack, watch *watch, all *crowd, s settings,
 ) (result, error) {
 	pods := on.pods
 	if c.to != nil {
 		pods = c.to(on)
+	}
+	if c.opened {
+		if err := all.open(ctx, pods); err != nil {
+			return result{}, err
+		}
 	}
 	begin := time.Now().Add(warmUp)
 	end := begin.Add(time.Duration(s.Seconds) * time.Second)
@@ -91,12 +140,16 @@ func measure(
 		group.Go(func() {
 			var mine []time.Duration
 			failed, failure := 0, ""
+			ask := c.ask(all)
+			if c.sudden && caller%quiet != 0 {
+				time.Sleep(time.Until(begin))
+			}
 			for turn := caller; ctx.Err() == nil; turn++ {
 				started := time.Now()
 				if !started.Before(end) {
 					break
 				}
-				status, body, err := c.ask(ctx, pods[turn%len(pods)], shops[turn%len(shops)])
+				status, body, err := ask(ctx, pods[turn%len(pods)], turn)
 				switch {
 				case err != nil:
 					failed, failure = failed+1, err.Error()
@@ -232,6 +285,26 @@ func (w *watch) statements(ctx context.Context) (float64, error) {
 	return total, rows.Err()
 }
 
+// after says what goes on when nobody asks any more.
+func (w *watch) after(ctx context.Context, shops []*shop) error {
+	late, left, err := w.history(ctx, shops)
+	if err != nil {
+		return err
+	}
+	if left > 0 {
+		fmt.Printf("\nThe history still misses %d changes %.0f s after the last request.\n", left, late.Seconds())
+	} else {
+		fmt.Printf("\nThe history was complete %.0f s after the last request.\n", late.Seconds())
+	}
+	// podzone looks more often for some seconds after a change.
+	time.Sleep(6 * time.Second)
+	idle, err := w.idle(ctx, 20*time.Second)
+	if err == nil {
+		fmt.Printf("While nobody asks: %.1f SQL statements a second for %d workspaces.\n", idle, len(shops))
+	}
+	return err
+}
+
 // idle counts the statements in a second in which nobody asks.
 func (w *watch) idle(ctx context.Context, over time.Duration) (float64, error) {
 	before, err := w.statements(ctx)
@@ -263,37 +336,45 @@ func (w *watch) history(ctx context.Context, shops []*shop) (took time.Duration,
 	}
 }
 
-// orders waits until all paid checkouts are orders, and says how long it took and whether one is missing or twice.
-func (w *watch) orders(ctx context.Context, shops []*shop) error {
-	const count = `SELECT count(*) FILTER (WHERE status = 'paid'), count(*) FILTER (WHERE status = 'placed'),
-		count(*) FILTER (WHERE status = 'stuck'),
-		(SELECT count(*) FROM pod.pod_orders WHERE "paidWith" = 'mock' AND NOT deleted) FROM pod.pod_checkouts`
+// sales is what became of the checkouts of some workspaces.
+type sales struct{ paid, placed, stuck, orders int }
+
+func (w *watch) sales(ctx context.Context, shops []*shop) (all sales, err error) {
+	for _, shop := range shops {
+		var one sales
+		if err := w.ask(ctx, shop, `SELECT count(*) FILTER (WHERE status = 'paid'),
+			count(*) FILTER (WHERE status = 'placed'), count(*) FILTER (WHERE status = 'stuck'),
+			(SELECT count(*) FROM pod.pod_orders WHERE "paidWith" = 'mock' AND NOT deleted)
+			FROM pod.pod_checkouts`, &one.paid, &one.placed, &one.stuck, &one.orders); err != nil {
+			return all, err
+		}
+		all.paid, all.placed = all.paid+one.paid, all.placed+one.placed
+		all.stuck, all.orders = all.stuck+one.stuck, all.orders+one.orders
+	}
+	return all, nil
+}
+
+// orders waits until all paid checkouts are orders, and says how long it took and whether one is missing or twice
+// since before.
+func (w *watch) orders(ctx context.Context, shops []*shop, before sales) error {
 	started, first := time.Now(), -1
 	for {
-		var paid, placed, stuck, orders int
-		for _, shop := range shops {
-			var a, b, c, d int
-			if err := w.ask(ctx, shop, count, &a, &b, &c, &d); err != nil {
-				return err
-			}
-			paid, placed, stuck, orders = paid+a, placed+b, stuck+c, orders+d
+		now, err := w.sales(ctx, shops)
+		if err != nil {
+			return err
 		}
 		if first < 0 {
-			first = paid
+			first = now.paid
 		}
-		if paid > 0 && time.Since(started) < 5*time.Minute {
+		if now.paid > 0 && time.Since(started) < 5*time.Minute {
 			time.Sleep(time.Second)
 			continue
 		}
+		placed, stuck, made := now.placed-before.placed, now.stuck-before.stuck, now.orders-before.orders
 		fmt.Printf("\n%d paid checkouts waited for the worker, and %d still do after %.0f s.\n",
-			first, paid, time.Since(started).Seconds())
-		fmt.Printf(
-			"All runs: %d checkouts are placed, %d are stuck, and there are %d paid orders.\n",
-			placed,
-			stuck,
-			orders,
-		)
-		if placed != orders || stuck > 0 {
+			first, now.paid, time.Since(started).Seconds())
+		fmt.Printf("%d checkouts became %d orders, and %d are stuck.\n", placed, made, stuck)
+		if placed != made || stuck > 0 {
 			return errors.New("paid checkouts and orders differ")
 		}
 		return ctx.Err()
@@ -308,9 +389,7 @@ func (w *watch) waiting(ctx context.Context, shop *shop) (count int, err error) 
 
 // ask reads one row from the database of a workspace.
 func (w *watch) ask(ctx context.Context, shop *shop, question string, into ...any) error {
-	config := w.postgres.Config()
-	config.Database = "tenant_" + strings.ReplaceAll(shop.Tenant, "-", "")
-	conn, err := pgx.ConnectConfig(ctx, config)
+	conn, err := w.open(ctx, shop)
 	if err != nil {
 		return err
 	}

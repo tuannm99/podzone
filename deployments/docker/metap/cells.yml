@@ -178,6 +178,12 @@ services:
     cpus: 1.0
     restart: unless-stopped
 
+  edge:
+    environment:
+      PODZONE: cellproxy:4001
+      STOREFRONT: cellproxy:4002
+      CHECKOUT: cellproxy:4004
+
   ingress:
     environment:
       PODZONE: cellproxy:4001
