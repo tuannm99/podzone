@@ -32,6 +32,26 @@ Implemented, 2026-12-25.
    after 7 days, and so do sent rows of an outbox. A finished job says nothing that the order and its history do not say, so none goes to
    the storage. This differs from the plan.
 
+## Results
+
+A workspace with 1,015,000 orders over 36 months, 4 million history entries and 5.9 GB, on the stack of this repository, with one person
+asking at a time:
+
+| | |
+|---|---|
+| First and next page of the orders, one order | 5, 5 and 3 ms |
+| Search for a name, for words that no order has | 36 and 3 ms |
+| Placing an order | 7 ms |
+| Report of 3, 6, 12 months | 220, 300, 400 ms |
+| Writing 2.58 million entries of 25 months to the storage | 3 min 19 s, 129 files, 240 MB |
+| Checking all those files | 1 min 58 s |
+| The database after the tables of these months were removed | 3.6 GB instead of 5.9 GB |
+| One month back into the history | 12 s for 111,000 entries |
+| Dump with `pg_dump`, back with `pg_restore` | at 4.9 GB: 1 min 3 s for a file of 659 MB, 3 min |
+
+The search took 1.1 s at first and read the whole table, although each field had its index. The statement was prepared once for all
+texts, and Postgres then takes one plan for all of them. metap now lets it plan a search for each text.
+
 ## Links Back To Delivery
 
 - [SRS baseline](../01-srs/podzone-srs.md)

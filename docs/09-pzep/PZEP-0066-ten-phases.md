@@ -3,7 +3,7 @@
 ## Status
 
 Approved by the owner on 2026-12-25, all ten, with a merge of each when its checks are green. The change of `podzone-edge` below
-and phases 1 to 7 are done, see [Results](#results).
+and phases 1 to 8 are done, see [Results](#results).
 
 ## Requirement sources
 
@@ -176,6 +176,12 @@ These numbers differ between runs, as they depend on what was under way. What wa
   waited in `checkout` until it had no memory left, again and again, and then the edge died too, and nothing went on by itself. Each program now takes
   500 requests at once and refuses more. After that Postgres hung for 83 seconds, and all went on 10 seconds later.
 - In the run of the last seven parts, 6,350 payments were confirmed, and each has one order with its history.
+
+### Phase 8
+
+[PZEP-0068](./PZEP-0068-data-for-years.md). With 1 million orders the list answers in 5 ms and the report of a year in 0.4 s. A search
+took 1.1 s and takes 3 to 36 ms after a correction in metap. History older than 12 months goes to the storage, which made the database
+2.3 GB smaller. At 4.9 GB the database is dumped in 1 minute and is back after 3.
 
 ## Not in here
 
