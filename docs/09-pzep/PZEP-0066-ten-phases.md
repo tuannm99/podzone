@@ -3,7 +3,7 @@
 ## Status
 
 Approved by the owner on 2026-12-25, all ten, with a merge of each when its checks are green. The change of `podzone-edge` below
-and phases 1 to 4 are done, see [Results](#results).
+and phases 1 to 5 are done, see [Results](#results).
 
 ## Requirement sources
 
@@ -113,6 +113,32 @@ first statement of a new one for 15 ms. The 16 workspaces of the old load never 
 
 This moves the limit and does not take it away: about 75 workspaces for each cell of today can be busy in the same second.
 More need more memory for Postgres, or more cells.
+
+### Phase 5
+
+New orders of 16 workspaces with 32 callers, and one core for Postgres:
+
+| | Before | After |
+|---|---|---|
+| Orders a second | 162 to 174 | 300 to 358 |
+| SQL statements for an order | 35 | 9 |
+| CPU of Postgres for an order | about 5 ms | 2.7 to 3.3 ms |
+
+The goal of 350 is reached in quiet seconds only. When vacuum works, it is about 300. This is with the Alpine image of
+`make dev`. The same inserts were 10 to 27 % faster with the Debian image, which our clusters have. Dev keeps Alpine: the two sort
+text in different ways, so an index of an existing database would be wrong after a change.
+
+- **An order with all that belongs to it goes to Postgres in one trip**, with `CreateAll` of metap. It has no savepoints and no lock.
+  What is needed for it is read before its transaction. The rule that a request id is there once in a store finds a repeated
+  request, which then gets the first order.
+- **History is written in batches**: one statement for all entries that wait, which also removes them from the outbox. Before, each
+  entry was a statement, was marked later, and two workers often did the same ones.
+- **Ids of orders grow with the time**, so new rows are next to each other in most indexes.
+- **Postgres** has a larger cache, fewer checkpoints with compressed pages, and a vacuum that rests longer.
+
+**An order of a buyer costs about 2.5 times as much**, as it is three transactions: the checkout, its payment, and the order that the
+worker makes of it. One core gets about 130 of them a second. Later payments wait and are not lost: of 4,308 paid checkouts in
+the tests each became one order.
 
 ## Not in here
 
