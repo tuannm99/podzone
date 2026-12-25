@@ -319,7 +319,7 @@ them at once, and only the kinds in `JOBS_KINDS` if that is set. Docker dev runs
 requests, with 0 slots, `podzone-worker` for every kind of job, and `podzone-orders` only for `checkout.place`, so that paid
 orders do not wait behind images ([PZEP-0054](../../../09-pzep/PZEP-0054-worker-for-orders.md)).
 
-A job for every workspace at a time of the day is a line in `ordering.Schedules`. It must do all work up to now, as a time can be
+A job for every workspace at a time of the day is a line in `Schedules` of `ordering` or `history`. It must do all work up to now, as a time can be
 skipped. See [PZEP-0062](../../../09-pzep/PZEP-0062-jobs-at-a-time-for-all-workspaces.md).
 
 | Job | What it does |
@@ -330,6 +330,7 @@ skipped. See [PZEP-0062](../../../09-pzep/PZEP-0062-jobs-at-a-time-for-all-works
 | `store.clean` | 30 days after images were asked for: removes those of revisions that were never approved |
 | `checkout.place` | Places the order of a paid checkout. It is tried five times, and then the checkout is `stuck` |
 | `checkout.clean` | Ends checkouts that nobody paid for 7 days. Every open workspace gets it each night, by a [schedule](../../../09-pzep/PZEP-0062-jobs-at-a-time-for-all-workspaces.md) |
+| `history.archive` | Puts history older than `AUDIT_KEEP_MONTHS`, 12, into the storage, each night. `tenant-manager` removes it from the database then. See [PZEP-0068](../../../09-pzep/PZEP-0068-data-for-years.md) |
 
 A job is tried three times. Then the record says `failed` or `rejected`. While the database or the storage cannot be reached it
 waits, for up to a day, and that is no try (`queue.WaitIfAway`).
