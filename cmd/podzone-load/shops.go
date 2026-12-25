@@ -31,8 +31,8 @@ var client = &http.Client{
 
 // stack is the Docker dev.
 type stack struct {
-	pods, storefronts, checkouts []string
-	tenants, mail                string
+	pods, storefronts, checkouts, catalogs []string
+	tenants, mail                          string
 }
 
 // shop is a workspace with one store, one shirt and some orders.

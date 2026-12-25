@@ -1,0 +1,75 @@
+# PZEP-0066: Ten phases from what the load showed
+
+## Status
+
+Approved by the owner on 2026-12-25, all ten, with a merge of each when its checks are green. The change of `podzone-edge` below
+is done.
+
+## Requirement sources
+
+- The owner, 2026-12-25: put load on `catalog` and the storefront, then plan the next ten phases.
+- The targets of [PZEP-0048](./PZEP-0048-architecture-for-high-load.md): 20,000 reads of shops, 500 orders and 1,000 requests of
+  teams in a second.
+
+## What the load showed
+
+The Docker dev on one computer with 4 cores, which the load shares. Each program had one core. `make load`, 32 to 200 callers:
+
+| Way | Requests/s | p99 | Stops at |
+|---|---|---|---|
+| Storefront, page is kept | 32,700 to 36,700 | 6 to 27 ms | its core |
+| `catalog`, answer is kept | 23,400 to 30,300 | 7 to 28 ms | its core |
+| The storefront behind `cellproxy` | 8,300 | 44 ms | `cellproxy` |
+| The storefront behind `podzone-edge`, 200 callers | 1,400 to 4,500 | 270 to 361 ms | `podzone-edge` |
+| The same with more kept connections | 5,700 to 6,200 | 67 to 74 ms | `podzone-edge` |
+| podzone makes the page of a shop | 780 to 900 | 62 to 83 ms | podzone and Postgres |
+| A team lists 20 of about 5,400 orders | 210 to 230 | 382 to 414 ms | Postgres |
+| The same, with an index for the time | 825 | 92 ms | podzone |
+| Place an order | 156 to 181 | 437 to 529 ms | Postgres |
+
+1. **The entrance was the first to stop.** Caddy kept only 32 unused connections to a service and opened new ones all the time. It
+   keeps 512 now. Compression costs it another 13 to 25 %: it packs the same page again for each request.
+2. **A list reads all orders of a shop.** No index has the time of creation, so Postgres reads and sorts everything for 20 rows. That
+   is 99 % of its time, and it grows with each order. All lists of metap are like that.
+3. **The rules of access are read four times for each page of a shop**, 22 % of the time of Postgres.
+4. **An order costs 35 statements**, and most of its time is in five of them.
+
+These numbers have 16 workspaces with much alike. Phase 4 brings the load closer to real shops.
+
+## Phases
+
+Each is a pull request or a few, with a PZEP of its own where it changes a contract. "metap" means a change there that is off
+until a program asks for it, so waap stays as it is.
+
+| # | Phase | Where | Done when |
+|---|---|---|---|
+| 1 | **Lists with an index**: an entity says that it is listed by time, and gets the index for its store and time. Orders, fulfillments, products, designs | metap, podzone, a migration | A list does 800 requests/s, and takes as long with 100,000 orders as with 1,000 |
+| 2 | **Rules of access in memory**: read once, and read again when somebody changes them, in all pods | metap | No reads of `meta_policies` for a page. A right that was taken away ends within a second or two |
+| 3 | **Pages of shops**: one question for a page in place of nine, and an answer that is compressed once, also in `catalog` | podzone, storefront, catalog | A new page: 2,500/s. Behind the entrance: 7,000/s for a core |
+| 4 | **Load like real shops**: 1,000 shops of which few get most visits, 100,000 orders in one, sudden peaks, through all entrances. `make load` fails when a number falls | podzone-load | The table above for such shops, and what breaks first is mended |
+| 5 | **Twice as many orders**: fewer and larger statements, the history written later in batches | metap, podzone | 350 orders/s for one core of Postgres, none lost and none twice |
+| 6 | **Failures under load**: stop a pod, Postgres, PgBouncer, Kafka, Valkey and the storage while buyers order | podzone | A script does it. No order is lost, and all goes on by itself |
+| 7 | **See it before the buyer does**: measures of each service in one form, dashboards and alerts for the targets, one id from the entrance to the SQL | metap, podzone, deployments | Each failure of phase 6 raises its alert |
+| 8 | **Data that grows for years**: old history and finished jobs go to the storage in files, orders stay readable, and a restore is tried | metap, podzone | A workspace with 1 million orders lists, reports and restores in known times |
+| 9 | **Many cells**: workspaces that nobody uses go to the storage and come back (step 5 of [PZEP-0063](./PZEP-0063-pods-of-a-cell.md)), `checkout` in a cell, `cellproxy` faster | tenant-manager, podzone | 1,000 workspaces on this computer, and one that sleeps answers again within seconds |
+| 10 | **A page for blank products**: people of the platform add a product, its photos and print areas without a new version of podzone | catalog, web | A new product is in the editor a minute later. `catalog` gets a database and a login for this |
+
+### Order
+
+1 to 3 are the largest gains for the least work. 4 comes before 5 and 6, as they need its load. 7 uses the failures of 6. 8 and 9 are
+large and change how data is kept. 10 needs nothing of the others and can move.
+
+### Risks
+
+| Phase | Risk | Against it |
+|---|---|---|
+| 1 | An index on a large table stops writes while it is made | It is made without that lock, one workspace after the other |
+| 2 | Somebody keeps a right that was taken away | It is told to all pods, and ends by time when they do not hear it |
+| 5 | An order without its history | Both are in one transaction as now. Only the chain of hashes comes later, as today |
+| 8, 9 | Data is lost on its way to the storage | It is read back and compared before anything is removed |
+
+## Not in here
+
+- Real payments and other shops (Shopify, Etsy): the owner put them off.
+- Tests on a cluster: the owner does them.
+- The speed of the editor on real graphics cards, Safari and phones: this needs real devices.

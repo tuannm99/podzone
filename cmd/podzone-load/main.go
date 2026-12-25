@@ -47,9 +47,9 @@ func (r run) has(name string) bool {
 
 func main() {
 	var (
-		s                                         settings
-		podzone, tenants, mail, postgres, bouncer string
-		state, only, storefront, checkout         string
+		s                                          settings
+		podzone, tenants, mail, postgres, bouncer  string
+		state, only, storefront, checkout, catalog string
 	)
 	flag.IntVar(&s.Callers, "callers", 32, "requests at the same time")
 	flag.IntVar(&s.Workspaces, "workspaces", 16, "workspaces that share them")
@@ -58,6 +58,7 @@ func main() {
 	flag.StringVar(&podzone, "podzone", "http://podzone:4001", "each address behind the name gets requests")
 	flag.StringVar(&storefront, "storefront", "http://storefront:4002", "the same for buyers")
 	flag.StringVar(&checkout, "checkout", "http://checkout:4004", "the same for buyers who order")
+	flag.StringVar(&catalog, "catalog", "http://catalog:4006", "the same for the editor")
 	flag.StringVar(&tenants, "tenants", "http://tenant-manager:4001", "tenant-manager")
 	flag.StringVar(&mail, "mail", "http://mailpit:8025", "Mailpit")
 	flag.StringVar(&postgres, "postgres", "postgres://postgres:postgres@postgres:5432/postgres", "counts connections")
@@ -77,7 +78,11 @@ func main() {
 	fatal(err)
 	checkouts, err := addresses(ctx, checkout)
 	fatal(err)
-	stack := &stack{pods: pods, storefronts: storefronts, checkouts: checkouts, tenants: tenants, mail: mail}
+	catalogs, err := addresses(ctx, catalog)
+	fatal(err)
+	stack := &stack{
+		pods: pods, storefronts: storefronts, checkouts: checkouts, catalogs: catalogs, tenants: tenants, mail: mail,
+	}
 	shops, err := stack.shops(ctx, filepath.Join(state, "shops.json"), s.Workspaces)
 	fatal(err)
 	watch, err := newWatch(ctx, postgres, bouncer, pods)
