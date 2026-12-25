@@ -8,6 +8,11 @@ import {
   useRecord,
   useRecords,
   type ApiRecord,
+  readAmount,
+  BatchResults,
+  useBatch,
+  formatAmount,
+  type Amount,
 } from "@metap/platform-ui";
 import {
   Button,
@@ -25,9 +30,6 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Loading } from "../Loading";
-import { readAmount } from "../csv";
-import { Results, useMany } from "../many";
-import { formatMoney, type Amount } from "../orders/money";
 import { Value } from "../orders/parts";
 import { useText } from "../useText";
 import { Margins } from "./Margins";
@@ -46,7 +48,7 @@ type Variant = {
   size?: string | null;
   status: string;
 } & Record<PriceField, Amount>;
-type Many = ReturnType<typeof useMany>;
+type Many = ReturnType<typeof useBatch>;
 
 const pairOf = ({ data }: ApiRecord<Variant>) => ({
   sku: data.sku,
@@ -62,7 +64,7 @@ export function VariantTable({ product: id }: { product: string }) {
   const { data: product, error } = useRecord<Product>("pod.products", id);
   const { data: variants } = useRecords<Variant>(VARIANTS, { productId: id }, MOST_VARIANTS);
   const mayAdd = useCanAccessEntity(VARIANTS, "create");
-  const many = useMany();
+  const many = useBatch();
   if (error) return <ApiErrorMessage error={error} />;
   if (!product || !variants) return <Loading />;
   return (
@@ -70,7 +72,7 @@ export function VariantTable({ product: id }: { product: string }) {
       {mayAdd ? <AddVariants product={product} variants={variants} many={many} /> : null}
       <Prices currency={product.data.currency} variants={variants} many={many} />
       {variants.length > 0 ? <Margins product={id} variants={variants} /> : null}
-      <Results entity={VARIANTS} results={many.results} />
+      <BatchResults entity={VARIANTS} results={many.results} />
     </div>
   );
 }
@@ -330,7 +332,7 @@ function Prices({
                         }
                       />
                     ) : (
-                      formatMoney(one.data[field], currency, locale)
+                      formatAmount(one.data[field], locale, currency)
                     )}
                   </TableCell>
                 ))}

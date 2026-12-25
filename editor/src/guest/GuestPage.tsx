@@ -1,3 +1,4 @@
+import { SelectableItem } from "@metap/ui";
 import {
   Alert,
   Button,
@@ -119,19 +120,19 @@ function ChooseProduct({ home }: { home: GuestHome }) {
       <ul className="grid w-full grid-cols-2 gap-4 sm:grid-cols-3">
         {data?.map((blank) => (
           <li key={blank.id}>
-            <button
-              type="button"
-              className="flex w-full flex-col gap-2 rounded-xl border border-border p-2 text-left text-sm hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+            <SelectableItem
+              variant="tile"
+              className="flex flex-col gap-2 border border-border p-2 text-sm"
               onClick={() => home.choose(blank)}
             >
               <img
-                className="aspect-square w-full rounded-lg bg-muted object-contain"
+                className="aspect-square w-full rounded-md bg-muted object-contain"
                 src={blank.photoUrl}
                 crossOrigin="anonymous"
                 alt=""
               />
               {blank.name}
-            </button>
+            </SelectableItem>
           </li>
         ))}
       </ul>

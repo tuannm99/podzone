@@ -10,6 +10,8 @@ import {
   useNavigationAdapter,
   useRecordPage,
   useRecords,
+  formatAmount,
+  type Amount,
 } from "@metap/platform-ui";
 import {
   Alert,
@@ -42,7 +44,6 @@ import {
   type BuyerField,
   type OrderDraft,
 } from "./draft";
-import { formatMoney, type Amount } from "./money";
 import { PartnerOptions, type PartnerOption } from "./parts";
 
 const ORDERS = "pod.orders";
@@ -234,13 +235,13 @@ export function PlaceOrderPage({ start }: { start?: Start }) {
               {amountInput("tax")}
               <dl className="flex justify-between text-sm">
                 <dt>{order.fieldLabel("subtotal", "Subtotal")}</dt>
-                <dd>{formatMoney(comparison.data?.subtotal, currency, locale)}</dd>
+                <dd>{formatAmount(comparison.data?.subtotal, locale, currency)}</dd>
               </dl>
               <dl className="flex justify-between font-semibold">
                 <dt>{text("total")}</dt>
                 <dd>
                   {comparison.data
-                    ? formatMoney(totalOf(comparison.data.subtotal, current), currency, locale)
+                    ? formatAmount(totalOf(comparison.data.subtotal, current), locale, currency)
                     : "—"}
                 </dd>
               </dl>
@@ -278,7 +279,7 @@ export function PlaceOrderPage({ start }: { start?: Start }) {
                           : text("makesLines", {
                               some: String(part.lines.length),
                               all: String(allLines),
-                              margin: formatMoney(part.margin, currency, locale),
+                              margin: formatAmount(part.margin, locale, currency),
                             })}
                       </span>
                     </li>
@@ -418,7 +419,7 @@ function Variants({
               <TableCell>{data.sku}</TableCell>
               <TableCell>{[data.color, data.size].filter(Boolean).join(" / ") || "—"}</TableCell>
               <TableCell className="text-right">
-                {formatMoney(data.retailPrice, product.data.currency, locale)}
+                {formatAmount(data.retailPrice, locale, product.data.currency)}
               </TableCell>
               <TableCell>
                 <NumberInput

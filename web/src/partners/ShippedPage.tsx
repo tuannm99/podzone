@@ -6,6 +6,8 @@ import {
   useEntityLabels,
   useLocale,
   useNavigationAdapter,
+  downloadCsv,
+  useBatch,
 } from "@metap/platform-ui";
 import {
   Button,
@@ -22,11 +24,9 @@ import {
 } from "@metap/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { download } from "../csv";
 import { everyRecord } from "../everyRecord";
 import { all, chunks, oneOf, quoted } from "../jql";
 import { Loading } from "../Loading";
-import { useMany } from "../many";
 import { StoreChoice, useStores } from "../stores";
 import { useText } from "../useText";
 import { shippedFile, type Shipped, type ShippedLine } from "./shipped";
@@ -48,7 +48,7 @@ export function ShippedPage() {
   const mayRead = useCanAccessEntity(WORK, "read");
   const { stores, store } = useStores();
   const [days, setDays] = useState(7);
-  const { busy, run } = useMany();
+  const { busy, run } = useBatch();
   const { data, error } = useQuery({
     queryKey: ["records", WORK, "shipped", store, days],
     enabled: mayRead && stores !== undefined,
@@ -62,7 +62,7 @@ export function ShippedPage() {
   const save = () =>
     run(async () => {
       const day = new Date().toISOString().slice(0, 10);
-      download(`tracking ${day}.csv`, shippedFile(known, await readLines(known)));
+      downloadCsv(`tracking ${day}.csv`, shippedFile(known, await readLines(known)));
     });
 
   return (

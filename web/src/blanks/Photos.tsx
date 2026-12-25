@@ -11,11 +11,13 @@ import {
   EmptyState,
   SectionCard,
   Select,
+  SelectableItem,
+  Slider,
   toast,
 } from "@metap/ui";
 import { useState, type ReactNode } from "react";
 import { Corners } from "./Corners";
-import { FileButton } from "./FileButton";
+import { UploadButton } from "./UploadButton";
 import {
   addView,
   changeView,
@@ -41,7 +43,7 @@ export function Photos({ content, links, onChange }: Props) {
   const [chosen, setChosen] = useState(0);
   const view = content.views[Math.min(chosen, content.views.length - 1)];
   const add = (
-    <FileButton
+    <UploadButton
       kind="photo"
       onUploaded={(made, name) => {
         onChange((before) => addView(before, name, made));
@@ -49,7 +51,7 @@ export function Photos({ content, links, onChange }: Props) {
       }}
     >
       {text("addPhoto")}
-    </FileButton>
+    </UploadButton>
   );
   return (
     <SectionCard title={text("photos")} description={text("photosHint")} actions={add}>
@@ -57,22 +59,20 @@ export function Photos({ content, links, onChange }: Props) {
         <div className="flex flex-col gap-4">
           <div className="flex gap-2 overflow-x-auto p-0.5">
             {content.views.map((one, index) => (
-              <button
+              <SelectableItem
                 key={one.name}
-                type="button"
-                aria-pressed={one === view}
+                variant="tile"
+                selected={one === view}
+                className="w-20 shrink-0"
                 onClick={() => setChosen(index)}
-                className={`w-20 shrink-0 rounded-md border p-1 text-xs ${
-                  one === view ? "border-primary ring-1 ring-primary" : "border-border"
-                }`}
               >
                 <img
                   src={links[one.base]}
                   alt=""
-                  className="mb-1 aspect-square w-full rounded-sm bg-muted object-cover"
+                  className="aspect-square w-full bg-muted object-cover"
                 />
-                <span className="block truncate">{one.name}</span>
-              </button>
+                <span className="block truncate px-1 py-0.5 text-center">{one.name}</span>
+              </SelectableItem>
             ))}
           </div>
           <Photo key={view.name} view={view} content={content} links={links} onChange={onChange} />
@@ -148,12 +148,12 @@ function Photo({ view, content, links, onChange }: Props & { view: View }) {
           >
             {text("testPrint")}
           </Button>
-          <FileButton
+          <UploadButton
             kind="photo"
             onUploaded={(made) => onChange((before) => replacePhoto(before, view.name, made))}
           >
             {text("replacePhoto")}
-          </FileButton>
+          </UploadButton>
           <Button
             size="sm"
             variant="ghost"
@@ -223,19 +223,14 @@ function Photo({ view, content, links, onChange }: Props & { view: View }) {
           ))}
         </Group>
         {view.surfaces.map((surface) => (
-          <label key={surface.side} className="flex flex-col gap-1.5 text-sm">
-            {text("bend", { side: surface.side })}
-            <input
-              type="range"
-              min={0}
-              max={40}
-              value={surface.displacementPx}
-              className="accent-primary"
-              onChange={(event) =>
-                setSurface(surface.side, { displacementPx: Number(event.currentTarget.value) })
-              }
-            />
-          </label>
+          <Slider
+            key={surface.side}
+            label={text("bend", { side: surface.side })}
+            min={0}
+            max={40}
+            value={surface.displacementPx}
+            onValueChange={(displacementPx) => setSurface(surface.side, { displacementPx })}
+          />
         ))}
       </div>
       <Dialog open={!!drawn} onOpenChange={(open) => !open && close()}>
@@ -285,9 +280,9 @@ function Slot({
             {text("remove")}
           </Button>
         ) : null}
-        <FileButton kind={kind} onUploaded={(made) => onChange(made.file)}>
+        <UploadButton kind={kind} onUploaded={(made) => onChange(made.file)}>
           {text(file ? "replace" : "add")}
-        </FileButton>
+        </UploadButton>
       </span>
     </div>
   );

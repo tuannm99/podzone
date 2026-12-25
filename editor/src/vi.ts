@@ -178,7 +178,6 @@ export const vi = {
 
   // Pictures.
   "Upload a picture": "Tải hình lên",
-  "Picture file": "Tệp hình",
   Picture: "Hình",
   "Search pictures": "Tìm hình",
   "No picture has this name.": "Không có hình nào tên này.",

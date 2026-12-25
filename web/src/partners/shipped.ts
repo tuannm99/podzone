@@ -1,4 +1,4 @@
-import { toCsv } from "../csv";
+import { toCsv } from "@metap/platform-ui";
 
 /** Work of a partner that left it with a tracking number. */
 export type Shipped = {

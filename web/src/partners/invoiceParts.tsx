@@ -1,10 +1,8 @@
-import { useLocale, useNavigationAdapter } from "@metap/platform-ui";
+import { useLocale, useNavigationAdapter, formatAmount } from "@metap/platform-ui";
 import { SectionCard } from "@metap/ui";
-import { formatMoney } from "../orders/money";
 import { Value } from "../orders/parts";
 import { useText } from "../useText";
-import { nameOf } from "../many";
-import { WORK, type Work } from "./steps";
+import { nameOf, WORK, type Work } from "./steps";
 import { costsOf, sumOf, type Asked, type Matched } from "./settling";
 
 /** The sum of both costs, and the two below it. */
@@ -17,7 +15,7 @@ export function Amounts({
 }) {
   const { locale } = useLocale();
   if (!costs) return <>—</>;
-  const money = (amount: number) => formatMoney(amount, currency, locale);
+  const money = (amount: number) => formatAmount(amount, locale, currency);
   return (
     <>
       {money(sumOf(costs))}
@@ -47,7 +45,7 @@ export function verdictText(
       const ours = costsOf(work.data);
       if (!ours) return text("costUnknown");
       const difference = sumOf(asked) - sumOf(ours);
-      const amount = formatMoney(difference, work.data.currency, locale);
+      const amount = formatAmount(difference, locale, work.data.currency);
       return text("differs", { amount: difference > 0 ? `+${amount}` : amount });
     }
   }

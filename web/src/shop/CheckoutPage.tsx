@@ -1,11 +1,9 @@
-import { apiFetch, useLocale } from "@metap/platform-ui";
+import { apiFetch, useLocale, formatAmount, errorReason } from "@metap/platform-ui";
 import { Alert, Button, SectionCard } from "@metap/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { Loading } from "../Loading";
-import { formatMoney } from "../orders/money";
-import { reasonOf } from "../reason";
 import { useText } from "../useText";
 import { saveCart } from "./cart";
 import { Closed, Frame, useTitle } from "./public";
@@ -70,9 +68,11 @@ export function CheckoutPage() {
         <div className="flex flex-col gap-4" aria-live="polite">
           <p className="text-muted-foreground">{text(hint[checkout.status])}</p>
           <p className="text-xl font-semibold tabular-nums">
-            {formatMoney(checkout.total, checkout.currency, locale)}
+            {formatAmount(checkout.total, locale, checkout.currency)}
           </p>
-          {error ? <Alert variant="destructive">{reasonOf(error) ?? text("failed")}</Alert> : null}
+          {error ? (
+            <Alert variant="destructive">{errorReason(error) ?? text("failed")}</Alert>
+          ) : null}
           {checkout.status === "open" ? (
             <Button
               className="self-start"

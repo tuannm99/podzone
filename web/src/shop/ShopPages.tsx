@@ -1,9 +1,8 @@
-import { useLocale } from "@metap/platform-ui";
-import { Button, buttonVariants, EmptyState, Input, NumberInput } from "@metap/ui";
+import { useLocale, formatAmount } from "@metap/platform-ui";
+import { SelectableItem, Button, buttonVariants, EmptyState, Input, NumberInput } from "@metap/ui";
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Loading } from "../Loading";
-import { formatMoney } from "../orders/money";
 import { useText } from "../useText";
 import { MOST, piecesOf, put, useCart } from "./cart";
 import { Closed, Frame, usePublic, useTitle, useView } from "./public";
@@ -100,7 +99,7 @@ export function ShopPage() {
               <span className="font-medium group-hover:underline">{product.title}</span>
               <span className="text-sm text-muted-foreground">
                 {text("fromPrice", {
-                  price: formatMoney(product.fromPrice, product.currency, locale),
+                  price: formatAmount(product.fromPrice, locale, product.currency),
                 })}
               </span>
             </Link>
@@ -151,7 +150,7 @@ export function ShopProductPage() {
   const photo = photos[shown] ?? photos[0];
   const variant = variantOf(product.variants, color, size);
   const prices = variant ? [variant.price, variant.price] : pricesOf(product.variants, color);
-  const money = (price: string) => formatMoney(price, product.currency, locale);
+  const money = (price: string) => formatAmount(price, locale, product.currency);
   return (
     <Frame>
       <div className="flex items-center justify-between gap-4">
@@ -167,11 +166,11 @@ export function ShopProductPage() {
             <ul className="grid grid-cols-5 gap-2">
               {photos.map((one, index) => (
                 <li key={one.url}>
-                  <button
-                    type="button"
+                  <SelectableItem
+                    variant="tile"
                     aria-label={text("photoNumber", { number: String(index + 1) })}
-                    aria-pressed={one === photo}
-                    className={`block w-full overflow-hidden rounded-md border-2 ${one === photo ? "border-foreground" : "border-transparent"}`}
+                    selected={one === photo}
+                    className="aria-pressed:border-foreground enabled:hover:aria-pressed:border-foreground"
                     onClick={() => setShown(index)}
                   >
                     <Picture
@@ -180,7 +179,7 @@ export function ShopProductPage() {
                       className="aspect-square w-full object-cover"
                       small
                     />
-                  </button>
+                  </SelectableItem>
                 </li>
               ))}
             </ul>

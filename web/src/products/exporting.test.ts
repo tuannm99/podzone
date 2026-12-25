@@ -1,5 +1,5 @@
+import { readCsv } from "@metap/platform-ui";
 import { expect, test } from "vitest";
-import { readTable } from "../csv";
 import { shopifyFile, type Listing } from "./exporting";
 import { readProducts } from "./importing";
 
@@ -32,7 +32,7 @@ test("an import here reads the same products", () => {
 });
 
 test("each photo has a row, and a variant has the first photo of its color", () => {
-  const { rows } = readTable(shopifyFile([tee, mug]));
+  const { rows } = readCsv(shopifyFile([tee, mug]));
   expect(rows.map((row) => row.get("Handle"))).toEqual([
     ...Array(3).fill("ao-meo-0a1b2c3d"),
     "mug-ffffffff",

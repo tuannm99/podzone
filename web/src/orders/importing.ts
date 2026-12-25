@@ -1,4 +1,4 @@
-import { plain, readAmount, readTable, type Row } from "../csv";
+import { plainHeading, readAmount, readCsv, type CsvRow } from "@metap/platform-ui";
 import { BUYER_FIELDS, COUNTRIES, countryName, REQUIRED_BUYER_FIELDS, type Buyer } from "./draft";
 
 /** Reads orders from a file of another shop. The rules of an order are on the server, see `place`. */
@@ -87,14 +87,15 @@ const SHOPIFY: Record<Column, string[]> = {
 export type Refusal = "notOrders" | "isWorkSheet" | "tooManyOrders";
 
 export function readOrders(file: string): ImportedOrder[] | Refusal {
-  const { headings, rows } = readTable(file);
+  const { headings, rows } = readCsv(file);
   // It has nearly the same columns, and would order everything again.
-  if (headings.includes(plain("print_files"))) return "isWorkSheet";
-  const columns = headings.includes(plain("Lineitem sku")) ? SHOPIFY : COLUMNS;
-  const has = (column: Column) => columns[column].some((name) => headings.includes(plain(name)));
+  if (headings.includes(plainHeading("print_files"))) return "isWorkSheet";
+  const columns = headings.includes(plainHeading("Lineitem sku")) ? SHOPIFY : COLUMNS;
+  const has = (column: Column) =>
+    columns[column].some((name) => headings.includes(plainHeading(name)));
   if (rows.length === 0 || !has("reference") || !has("sku") || !has("quantity")) return "notOrders";
 
-  const groups = new Map<string, Row[]>();
+  const groups = new Map<string, CsvRow[]>();
   for (const row of rows) {
     const reference = row.get(...columns.reference);
     // A row without a reference is an order of its own, so that its problem is shown.
@@ -108,7 +109,7 @@ export function readOrders(file: string): ImportedOrder[] | Refusal {
 /** Of an order that is partly sent or paid back, the file does not say which pieces are left. */
 const CLOSED = ["cancelled", "refunded", "partially_refunded", "voided", "fulfilled", "partial"];
 
-function readOrder(rows: Row[], columns: Record<Column, string[]>): ImportedOrder {
+function readOrder(rows: CsvRow[], columns: Record<Column, string[]>): ImportedOrder {
   const problems: Problem[] = [];
   /** The first row that says it. Another row must not say something else. */
   const once = (column: Column) => {
@@ -177,14 +178,14 @@ const NAMES = new Map([
   ["greatbritain", "GB"],
   ["england", "GB"],
   ...["vi", "en"].flatMap((locale) =>
-    COUNTRIES.map((code) => [plain(countryName(code, locale)), code] as [string, string]),
+    COUNTRIES.map((code) => [plainHeading(countryName(code, locale)), code] as [string, string]),
   ),
 ]);
 
 /** The code of a country that is written as a code or a name. */
 export function readCountry(written: string): string | undefined {
   const code = written.toUpperCase();
-  return COUNTRIES.includes(code) ? code : NAMES.get(plain(written));
+  return COUNTRIES.includes(code) ? code : NAMES.get(plainHeading(written));
 }
 
 /** A variant that can be ordered, by its SKU. */

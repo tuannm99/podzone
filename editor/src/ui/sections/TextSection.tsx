@@ -1,3 +1,4 @@
+import { Textarea } from "@metap/ui";
 import { AlignCenter, AlignLeft, AlignRight, Italic } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { FONTS, MAX_ARC, MAX_TEXT, fontOf, withFont, type Line, type Text } from "../../core/art";
@@ -155,9 +156,9 @@ function Content({ layer, disabled }: { layer: TextLayer; disabled: boolean }) {
     ref.current?.select();
   }, [wanted, editor]);
   return (
-    <textarea
+    <Textarea
       ref={ref}
-      className="min-h-16 w-full resize-y rounded-md border border-input bg-background px-2 py-1.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      className="min-h-16 px-2 py-1.5"
       aria-label={t("Text")}
       maxLength={MAX_TEXT}
       value={typed ?? layer.text.content}

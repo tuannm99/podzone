@@ -41,6 +41,8 @@ export function PrintedSheet({ work, onDone }: { work: SheetWork[]; onDone: () =
               {text("shipBy")}: {new Date(one.shipBy).toLocaleDateString(locale)}
             </p>
           ) : null}
+          {/* For paper: black lines and no colors of the app. */}
+          {/* oxlint-disable-next-line react/forbid-elements */}
           <table className="mt-6 w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-black">

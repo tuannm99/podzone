@@ -6,8 +6,12 @@ import {
   useLocale,
   useNavigationAdapter,
   useRecords,
+  downloadCsv,
+  toCsv,
+  formatAmount,
 } from "@metap/platform-ui";
 import {
+  ColumnChart,
   Button,
   EmptyState,
   PageHeader,
@@ -22,10 +26,7 @@ import {
 } from "@metap/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Columns } from "../Columns";
-import { download, toCsv } from "../csv";
 import { oneOf } from "../jql";
-import { formatMoney } from "../orders/money";
 import { StoreChoice, useStores } from "../stores";
 import { useText } from "../useText";
 import { currenciesOf, monthsOf, partnersOf, sinceMonth, type Month } from "./months";
@@ -128,13 +129,13 @@ function Income({
       year: "numeric",
       timeZone: "UTC",
     });
-  const money = (amount: number) => formatMoney(amount, currency, locale);
+  const money = (amount: number) => formatAmount(amount, locale, currency);
   const share = ({ income, margin }: Month) =>
     income > 0
       ? (margin / income).toLocaleString(locale, { style: "percent", maximumFractionDigits: 1 })
       : "—";
   const save = () =>
-    download(
+    downloadCsv(
       `${text("reports")} ${currency} ${months[0]?.month} ${months.at(-1)?.month}.csv`,
       toCsv([
         ["month", "currency", "orders", "income", "margin"],
@@ -157,15 +158,15 @@ function Income({
       }
     >
       <div className="flex flex-col gap-6">
-        <Columns
-          columns={months.map((one) => ({
+        <ColumnChart
+          data={months.map((one) => ({
             key: one.month,
-            name: nameOf(one.month),
+            label: nameOf(one.month),
             value: one.income,
             shown: money(one.income),
           }))}
-          label={text("incomePerMonth")}
-          format={(value) =>
+          ariaLabel={text("incomePerMonth")}
+          formatValue={(value) =>
             value.toLocaleString(locale, { notation: "compact", maximumFractionDigits: 1 })
           }
         />

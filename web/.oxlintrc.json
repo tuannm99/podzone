@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "unicorn", "oxc"],
+  "rules": {
+    "react/forbid-elements": [
+      "error",
+      {
+        "forbid": [
+          {
+            "element": "button",
+            "message": "Use Button, IconButton or SelectableItem of @metap/ui."
+          },
+          {
+            "element": "input",
+            "message": "Use Input, Checkbox, Slider, ColorInput or FileButton of @metap/ui."
+          },
+          { "element": "select", "message": "Use Select or NativeSelect of @metap/ui." },
+          { "element": "textarea", "message": "Use Textarea of @metap/ui." },
+          { "element": "table", "message": "Use Table of @metap/ui." }
+        ]
+      }
+    ]
+  }
+}

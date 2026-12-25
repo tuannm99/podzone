@@ -1,7 +1,13 @@
 import { getRecordsByIds, listRecords, type ApiRecord } from "@metap/platform-ui";
 import { all, chunks, oneOf, quoted } from "../jql";
-import { ID } from "../many";
 import type { Asked, Settled } from "./settling";
+
+const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+export const isId = (text: string) => ID.test(text);
+
+/** How a piece of work is called in lists and messages. */
+export const nameOf = (work: { title: string; customerName: string }) =>
+  `${work.title} · ${work.customerName}`;
 
 /** Reads the work for the steps of a settlement. */
 

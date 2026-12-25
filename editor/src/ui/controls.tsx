@@ -1,67 +1,57 @@
+import {
+  Button,
+  Checkbox,
+  CommitInput,
+  IconButton,
+  NativeSelect,
+  Slider,
+  type ButtonProps,
+  type CheckboxProps,
+  type CommitInputProps,
+  type IconButtonProps,
+  type NativeSelectOption,
+  type NativeSelectProps,
+} from "@metap/ui";
 import { cn } from "./cn";
 import type { LucideIcon } from "lucide-react";
-import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
-/** Small controls for the panels. Those of `@metap/ui` are for forms and need more room. */
-
-const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring";
-
-const CONTROL = cn(
-  "h-8 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground",
-  "disabled:bg-muted disabled:text-muted-foreground",
-  FOCUS,
-);
+/** The controls of `@metap/ui` in the small size of the panels, and how the panels put them together. */
 
 export function ToolButton({
   icon: Icon,
   label,
   hint = label,
-  pressed,
   iconClass,
-  className,
   ...props
 }: {
   icon: LucideIcon;
   label: string;
   hint?: string;
-  pressed?: boolean;
   iconClass?: string;
-} & Omit<ComponentProps<"button">, "children">) {
+} & Omit<IconButtonProps, "icon" | "aria-label">) {
   return (
-    <button
+    <IconButton
       type="button"
+      variant="ghost"
       aria-label={label}
       title={hint}
-      aria-pressed={pressed}
-      className={cn(
-        "inline-grid h-9 w-9 flex-none place-items-center rounded-md disabled:opacity-40",
-        "[&:enabled:hover:not([aria-pressed=true])]:bg-accent aria-pressed:bg-primary aria-pressed:text-primary-foreground",
-        FOCUS,
-        className,
-      )}
-      {...props}
-    >
-      <Icon className={cn("h-[18px] w-[18px]", iconClass)} aria-hidden />
-    </button>
-  );
-}
-
-/** A button with words, for less important actions in a panel. */
-export function TextButton({ className, ...props }: ComponentProps<"button">) {
-  return (
-    <button
-      type="button"
-      className={cn(
-        "inline-flex min-h-8 items-center gap-1 rounded-md border border-input px-2.5 py-1 text-sm",
-        "enabled:hover:bg-accent disabled:opacity-40 aria-pressed:border-primary",
-        "aria-pressed:bg-primary/10 aria-pressed:text-primary",
-        FOCUS,
-        className,
-      )}
+      icon={<Icon className={cn("h-[18px] w-[18px]", iconClass)} aria-hidden />}
       {...props}
     />
   );
 }
+
+/** A button with words, for less important actions in a panel. */
+export const TextButton = ({ className, ...props }: ButtonProps) => (
+  <Button
+    type="button"
+    variant="outline"
+    size="sm"
+    className={cn("h-auto min-h-8 whitespace-normal py-1 font-normal", className)}
+    {...props}
+  />
+);
 
 export function Field({
   label,
@@ -80,99 +70,27 @@ export function Field({
   );
 }
 
-export function Check({
-  label,
-  checked,
+export const Check = ({
   onChange,
   className,
   ...props
-}: {
-  label: ReactNode;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-} & Omit<ComponentProps<"input">, "onChange">) {
-  return (
-    <label className={cn("flex min-h-8 items-center gap-2 text-sm", className)}>
-      <input
-        type="checkbox"
-        className={cn("h-4 w-4 flex-none accent-primary", FOCUS)}
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        {...props}
-      />
-      {label}
-    </label>
-  );
-}
+}: Omit<CheckboxProps, "onCheckedChange"> & { onChange: (checked: boolean) => void }) => (
+  <Checkbox
+    density="compact"
+    className={cn("min-h-8", className)}
+    onCheckedChange={onChange}
+    {...props}
+  />
+);
 
-export type Choice<T extends string> = { value: T; label: string };
+export type Choice<T extends string> = NativeSelectOption<T>;
 
-export function Choose<T extends string>({
-  value,
-  options,
+export const Choose = <T extends string>({
   onChange,
-  placeholder,
-  className,
   ...props
-}: {
-  value: T | "";
-  options: Choice<T>[];
-  onChange: (value: T) => void;
-  /** What is shown when nothing is chosen. */
-  placeholder?: string;
-} & Omit<ComponentProps<"select">, "onChange" | "value">) {
-  return (
-    <select
-      className={cn(CONTROL, className)}
-      value={value}
-      onChange={(event) => onChange(event.target.value as T)}
-      {...props}
-    >
-      {placeholder !== undefined && (
-        <option value="" disabled={value !== ""}>
-          {placeholder}
-        </option>
-      )}
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-/**
- * An input whose value is taken when somebody has finished typing: with Enter, with the arrows of a number,
- * or by going on to something else. React only has an event for each letter.
- */
-export function TypedInput({
-  shown,
-  onDone,
-  className,
-  ...props
-}: { shown: string; onDone: (text: string) => void } & Omit<
-  ComponentProps<"input">,
-  "value" | "defaultValue" | "onChange"
->) {
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (ref.current) ref.current.value = shown;
-  }, [shown]);
-  useEffect(() => {
-    const input = ref.current;
-    if (!input) return;
-    const done = () => {
-      const { value } = input;
-      // It may be refused or changed, and then the effect above shows the new value.
-      input.value = shown;
-      onDone(value);
-    };
-    input.addEventListener("change", done);
-    return () => input.removeEventListener("change", done);
-  });
-  return <input ref={ref} className={cn(CONTROL, className)} defaultValue={shown} {...props} />;
-}
+}: Omit<NativeSelectProps<T>, "onValueChange"> & { onChange: (value: T) => void }) => (
+  <NativeSelect density="compact" onValueChange={onChange} {...props} />
+);
 
 type NumberProps = {
   value: number;
@@ -197,14 +115,15 @@ export function NumberInput({
   max,
   onDone,
   ...props
-}: NumberProps & Omit<ComponentProps<"input">, "value" | "onChange">) {
+}: NumberProps & Omit<CommitInputProps, "value" | "onCommit">) {
   return (
-    <TypedInput
+    <CommitInput
+      density="compact"
       type="number"
       min={min}
       max={max}
-      shown={String(hundredths(value))}
-      onDone={(text) => {
+      value={String(hundredths(value))}
+      onCommit={(text) => {
         const number = numberIn(text, min, max);
         if (number !== undefined) onDone(number);
       }}
@@ -232,30 +151,15 @@ export function NumberField({
         <NumberInput {...props} disabled={disabled} onDone={(value) => onChange(value, false)} />
       </Field>
       {slider && (
-        <Slider {...props} label={label} disabled={disabled} onChange={(v) => onChange(v, true)} />
+        <Slider
+          {...props}
+          value={hundredths(props.value)}
+          aria-label={label}
+          disabled={disabled}
+          onValueChange={(value) => onChange(value, true)}
+        />
       )}
     </div>
-  );
-}
-
-export function Slider({
-  label,
-  value,
-  onChange,
-  ...props
-}: { label: string; value: number; onChange: (value: number) => void } & Omit<
-  ComponentProps<"input">,
-  "onChange" | "value"
->) {
-  return (
-    <input
-      type="range"
-      className={cn("m-0 w-full accent-primary", FOCUS)}
-      aria-label={label}
-      value={hundredths(value)}
-      onChange={(event) => onChange(Number(event.target.value))}
-      {...props}
-    />
   );
 }
 
@@ -271,7 +175,14 @@ export function Section({
 }) {
   return (
     <details className="border-t border-border pt-2" open={open}>
-      <summary className={cn("cursor-pointer py-1 text-sm font-medium", FOCUS)}>{title}</summary>
+      <summary
+        className={cn(
+          "cursor-pointer rounded-sm py-1 text-sm font-medium",
+          "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30",
+        )}
+      >
+        {title}
+      </summary>
       <div className="mt-1 flex flex-col gap-2">{children}</div>
     </details>
   );

@@ -82,13 +82,13 @@ export function ToolBar() {
       <Group label={t("Show")}>
         <TextButton
           className="whitespace-nowrap"
-          aria-pressed={stage.mode.value === "product"}
+          pressed={stage.mode.value === "product"}
           onClick={() => (stage.mode.value = "product")}
         >
           {t("On the product")}
         </TextButton>
         <TextButton
-          aria-pressed={stage.mode.value === "flat"}
+          pressed={stage.mode.value === "flat"}
           onClick={() => (stage.mode.value = "flat")}
         >
           {t("Flat")}

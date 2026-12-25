@@ -23,13 +23,15 @@ Before a commit: `pnpm format:check && pnpm lint && pnpm test && pnpm build`.
 
 ## Rules
 
-- A page puts parts of `platform-ui` together. A button or an input comes from `@metap/ui`.
+- A page puts parts of `platform-ui` together. A button, an input or a table comes from `@metap/ui`, and
+  `pnpm lint` refuses the plain elements. What another app could use too belongs in one of both, see
+  [PZEP-0072](../docs/09-pzep/PZEP-0072-shared-parts-in-the-core.md).
 - A page starts with `PageHeader` and follows the principles of [PZEP-0070](../docs/09-pzep/PZEP-0070-one-design-for-all-pages.md).
 - Calls go through `apiFetch` or the hooks of `platform-ui`.
 - Texts are in `src/texts.ts`, in English and Vietnamese. Names of entities, fields and values are in `src/labels.ts`.
 - Products, stores and partners have the screens that `platform-ui` makes from metadata. Orders and fulfillments change
   through actions only, so they have pages of their own in `src/orders`.
-- Files of a spreadsheet are written and read in the browser, by `src/csv.ts`: the work and the invoices of a partner in
+- Files of a spreadsheet are written and read in the browser, with the CSV functions and `ImportPage` of `platform-ui`: the work and the invoices of a partner in
   `src/partners`, the orders of another shop in `src/orders/importing.ts`, and its products in
   `src/products/importing.ts`. `src/products/exporting.ts` writes products for Shopify. Products like one that exists come from `src/products/similar.ts`. The server gets one
   call for each record or order.

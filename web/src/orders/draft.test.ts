@@ -1,6 +1,6 @@
+import { formatAmount } from "@metap/platform-ui";
 import { expect, test } from "vitest";
 import { COUNTRIES, EMPTY_BUYER, toCompare, toPlace, totalOf, type OrderDraft } from "./draft";
-import { formatMoney } from "./money";
 
 const draft: OrderDraft = {
   storeId: "s1",
@@ -41,9 +41,9 @@ test("the total is what the buyer pays", () => {
 });
 
 test("an amount that is not known is not zero", () => {
-  expect(formatMoney(null, "USD", "en")).toBe("—");
-  expect(formatMoney(0, "USD", "en")).toBe("$0.00");
-  expect(formatMoney(1500, "JPY", "en")).toBe("¥1,500");
+  expect(formatAmount(null, "en", "USD")).toBe("—");
+  expect(formatAmount(0, "en", "USD")).toBe("$0.00");
+  expect(formatAmount(1500, "en", "JPY")).toBe("¥1,500");
 });
 
 test("every country is there once", () => {

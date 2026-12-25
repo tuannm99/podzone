@@ -1,6 +1,5 @@
+import { readAmount, readCsv, toCsv, type Amount } from "@metap/platform-ui";
 import type { ApiRecord } from "@metap/platform-ui";
-import { readAmount, readTable, toCsv } from "../csv";
-import type { Amount } from "../orders/money";
 
 /** Compares the invoice of a partner with our costs. */
 
@@ -33,7 +32,7 @@ export type Asked = Costs & {
 
 /** The rows of an invoice that ask for something, or null when it is another file. */
 export function readInvoice(file: string): Asked[] | null {
-  const { headings, rows } = readTable(file);
+  const { headings, rows } = readCsv(file);
   const has = (heading: string) => headings.includes(heading);
   if (!(has("reference") || has("trackingnumber")) || !has("fulfillmentcost")) return null;
   return rows.flatMap((row) => {

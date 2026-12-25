@@ -1,5 +1,5 @@
+import { parseCsv } from "@metap/platform-ui";
 import { expect, test } from "vitest";
-import { parseCsv } from "../csv";
 import { isRounded, readTracking, sheetFile, type SheetWork } from "./sheet";
 
 const work: SheetWork = {

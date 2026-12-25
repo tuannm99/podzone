@@ -1,35 +1,19 @@
 import {
   BackLink,
-  ApiErrorMessage,
   createRecord,
+  errorReason,
+  ImportPage,
   listRecords,
   transitionRecord,
   useCanAccessEntity,
-  useInvalidateRecords,
+  useImport,
   useNavigationAdapter,
+  type ImportOutcome,
 } from "@metap/platform-ui";
-import {
-  Alert,
-  Button,
-  Checkbox,
-  EmptyState,
-  Input,
-  PageHeader,
-  SectionCard,
-  Select,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@metap/ui";
+import { Checkbox, EmptyState, Input, Select } from "@metap/ui";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
-import { download, toCsv } from "../csv";
-import { CsvUpload } from "../CsvUpload";
+import { useState } from "react";
 import { all, chunks, oneOf, quoted } from "../jql";
-import { reasonOf } from "../reason";
 import { useStores } from "../stores";
 import type { Text } from "../texts";
 import { useText } from "../useText";
@@ -60,14 +44,12 @@ const PROBLEMS: Record<Problem["kind"], Text> = {
   currency: "problemCurrency",
 };
 
-type Ended = { id?: string; message: string; failed: boolean };
 type Variant = { sku: string; color?: string | null; size?: string | null; productId: string };
 
 /** Reads the products of another shop from a file and adds what this store does not have. */
 export function ImportProductsPage() {
   const text = useText();
   const nav = useNavigationAdapter();
-  const invalidateRecords = useInvalidateRecords();
   const mayMakeProducts = useCanAccessEntity(PRODUCTS, "create");
   const mayMakeVariants = useCanAccessEntity(VARIANTS, "create");
   const { stores = [], store } = useStores();
@@ -75,13 +57,18 @@ export function ImportProductsPage() {
   const [currency, setCurrency] = useState("USD");
   const [kind, setKind] = useState("");
   const [sell, setSell] = useState(false);
-  const [file, setFile] = useState<string | null>(null);
-  const [ended, setEnded] = useState<Map<number, Ended>>(new Map());
-  const [busy, setBusy] = useState(false);
 
   const storeId = chosen ?? store ?? stores[0]?.id;
-  const read = useMemo(() => (file === null ? null : readProducts(file, kind)), [file, kind]);
-  const products = Array.isArray(read) ? read : [];
+  const importing = useImport<FileProduct>({
+    settings: [storeId, currency, kind].join("|"),
+    read: (file) => {
+      const products = readProducts(file, kind);
+      return typeof products === "string"
+        ? { refused: text(products, { number: String(MOST_PRODUCTS) }) }
+        : products;
+    },
+  });
+  const { items: products, busy } = importing;
   const skus = products
     .flatMap((one) => one.variants.map((variant) => variant.sku))
     .filter(Boolean);
@@ -94,35 +81,29 @@ export function ImportProductsPage() {
 
   if (!mayMakeProducts || !mayMakeVariants) return <EmptyState title={text("nothingForYou")} />;
 
-  const checked = known
-    ? products.map((product) => {
-        const owners = ownersOf(product, known);
-        const problems = [...product.problems];
-        if (owners.length > 1) problems.push({ kind: "elsewhere", what: product.title });
-        const [owner] = owners;
-        const itsCurrency = owner && known.currency.get(owner);
-        if (itsCurrency && itsCurrency !== currency) {
-          problems.push({ kind: "currency", what: itsCurrency });
-        }
-        return { product, problems, owner };
-      })
-    : undefined;
-  const good = checked?.filter((one) => one.problems.length === 0) ?? [];
-  const waiting = good.filter(({ product }) => ended.get(product.row)?.failed !== false);
-  const wrong = products.length - good.length;
-
-  async function add() {
-    setBusy(true);
-    for (const { product, owner } of waiting) {
-      const before = ended.get(product.row)?.id ?? owner;
-      const result = await addOne(product, before);
-      setEnded((all) => new Map(all).set(product.row, result));
+  const check = (product: FileProduct, here: Known) => {
+    const owners = ownersOf(product, here);
+    const problems = [...product.problems];
+    if (owners.length > 1) problems.push({ kind: "elsewhere", what: product.title });
+    const itsCurrency = owners[0] && here.currency.get(owners[0]);
+    if (itsCurrency && itsCurrency !== currency) {
+      problems.push({ kind: "currency", what: itsCurrency });
     }
-    invalidateRecords();
-    setBusy(false);
-  }
+    return {
+      item: product,
+      problems: problems.map(({ kind: problem, what }) =>
+        text(PROBLEMS[problem], { what, number: what }),
+      ),
+      ready: owners.length > 0 ? text("willComplete") : undefined,
+    };
+  };
 
-  async function addOne(product: FileProduct, owner: string | undefined): Promise<Ended> {
+  async function add(
+    product: FileProduct,
+    before: ImportOutcome | undefined,
+  ): Promise<ImportOutcome> {
+    // A try before may have made the product, and failed at one of its variants.
+    const owner = before?.id ?? ownersOf(product, known!)[0];
     let id = owner;
     try {
       if (!id) {
@@ -163,176 +144,79 @@ export function ImportProductsPage() {
         owner && missing.length === 0
           ? text("allThere")
           : text("addedVariants", { number: String(missing.length) });
-      return { id, message, failed: false };
+      return { id, message };
     } catch (failure) {
-      return { id, message: reasonOf(failure) ?? text("failed"), failed: true };
+      return { id, message: errorReason(failure) ?? text("failed"), failed: true };
     }
   }
 
-  const reset = () => setEnded(new Map());
   return (
-    <div className="flex flex-col gap-4">
-      <PageHeader
-        back={<BackLink to={nav.toRecordList(PRODUCTS)}>{text("products")}</BackLink>}
-        className="mb-0"
-        title={text("importProducts")}
-        description={text("importProductsHint")}
-        actions={
-          <Button
-            variant="outline"
-            onClick={() => download("products-example.csv", toCsv(EXAMPLE))}
-          >
-            {text("exampleFile")}
-          </Button>
-        }
-      />
-      <SectionCard title={text("file")}>
-        <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {stores.length > 1 ? (
-              <Select
-                label={text("chooseStore")}
-                options={stores.map((one) => ({ value: one.id, label: one.data.name }))}
-                value={storeId}
-                disabled={busy}
-                onValueChange={(next) => {
-                  if (!next) return;
-                  setChosen(next);
-                  reset();
-                }}
-              />
-            ) : null}
+    <ImportPage
+      importing={importing}
+      entity={PRODUCTS}
+      back={<BackLink to={nav.toRecordList(PRODUCTS)}>{text("products")}</BackLink>}
+      title={text("importProducts")}
+      description={text("importProductsHint")}
+      example={{ name: "products-example.csv", rows: EXAMPLE }}
+      fileHint={text("importProductsFileHint")}
+      settings={
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {stores.length > 1 ? (
             <Select
-              label={text("currencyOfPrices")}
-              options={CURRENCIES.map((one) => ({ value: one, label: one }))}
-              value={currency}
+              label={text("chooseStore")}
+              options={stores.map((one) => ({ value: one.id, label: one.data.name }))}
+              value={storeId}
               disabled={busy}
-              onValueChange={(next) => {
-                if (!next) return;
-                setCurrency(next);
-                reset();
-              }}
+              onValueChange={(next) => next && setChosen(next)}
             />
-            <Input
-              label={text("typeForOthers")}
-              helperText={text("typeForOthersHint")}
-              value={kind}
-              disabled={busy}
-              onChange={(event) => {
-                setKind(event.currentTarget.value);
-                reset();
-              }}
-            />
-          </div>
-          <CsvUpload
-            hint={text("importProductsFileHint")}
+          ) : null}
+          <Select
+            label={text("currencyOfPrices")}
+            options={CURRENCIES.map((one) => ({ value: one, label: one }))}
+            value={currency}
             disabled={busy}
-            onFile={(content) => {
-              setFile(content);
-              reset();
-            }}
+            onValueChange={(next) => next && setCurrency(next)}
           />
-          <Checkbox
-            label={text("putOnSale")}
-            checked={sell}
-            disabled={busy}
-            onCheckedChange={(next) => setSell(next === true)}
+          <Input
+            label={text("typeForOthers")}
+            helperText={text("typeForOthersHint")}
+            value={kind}
+            onChange={(event) => setKind(event.currentTarget.value)}
           />
         </div>
-      </SectionCard>
-      {typeof read === "string" ? (
-        <Alert variant="destructive">{text(read, { number: String(MOST_PRODUCTS) })}</Alert>
-      ) : null}
-      {error ? <ApiErrorMessage error={error} /> : null}
-      {checked ? (
-        <SectionCard
-          title={text("products")}
-          actions={
-            <Button loading={busy} disabled={waiting.length === 0} onClick={() => void add()}>
-              {text("addProducts", { number: String(waiting.length) })}
-            </Button>
-          }
-        >
-          {wrong > 0 ? (
-            <p className="mb-3 text-sm text-destructive">
-              {text("notAdded", { number: String(wrong) })}
-            </p>
-          ) : null}
-          {busy ? (
-            <p role="status" className="mb-3 text-sm text-muted-foreground">
-              {text("placing", { done: String(ended.size), number: String(good.length) })}
-            </p>
-          ) : null}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{text("row")}</TableHead>
-                <TableHead>{text("products")}</TableHead>
-                <TableHead>{text("typeOfProduct")}</TableHead>
-                <TableHead className="text-right">{text("variantsInFile")}</TableHead>
-                <TableHead>{text("state")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {checked.map(({ product, problems, owner }) => (
-                <TableRow key={product.row}>
-                  <TableCell className="tabular-nums">{product.row}</TableCell>
-                  <TableCell className="font-medium">{product.title || "—"}</TableCell>
-                  <TableCell>{product.productType || "—"}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {product.variants.length}
-                  </TableCell>
-                  <TableCell>
-                    <State
-                      problems={problems}
-                      ended={ended.get(product.row)}
-                      isThere={owner !== undefined}
-                    />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </SectionCard>
-      ) : null}
-    </div>
-  );
-}
-
-function State({
-  problems,
-  ended,
-  isThere,
-}: {
-  problems: Problem[];
-  ended?: Ended;
-  isThere: boolean;
-}) {
-  const text = useText();
-  const nav = useNavigationAdapter();
-  if (ended) {
-    const message = <span className={ended.failed ? "text-destructive" : ""}>{ended.message}</span>;
-    return ended.id ? (
-      <nav.Link to={nav.toRecordDetail(PRODUCTS, ended.id)} className="underline">
-        {message}
-      </nav.Link>
-    ) : (
-      message
-    );
-  }
-  if (problems.length === 0) {
-    return (
-      <span className="text-muted-foreground">{text(isThere ? "willComplete" : "willPlace")}</span>
-    );
-  }
-  return (
-    <ul className="text-destructive">
-      {problems.map((problem) => (
-        <li key={problem.kind + problem.what}>
-          {text(PROBLEMS[problem.kind], { what: problem.what, number: problem.what })}
-        </li>
-      ))}
-    </ul>
+      }
+      options={
+        <Checkbox
+          label={text("putOnSale")}
+          checked={sell}
+          disabled={busy}
+          onCheckedChange={(next) => setSell(next === true)}
+        />
+      }
+      error={error}
+      listTitle={text("products")}
+      checked={known && products.map((product) => check(product, known))}
+      columns={[
+        {
+          key: "title",
+          header: text("products"),
+          cell: (product) => <span className="font-medium">{product.title || "—"}</span>,
+        },
+        {
+          key: "type",
+          header: text("typeOfProduct"),
+          cell: (product) => product.productType || "—",
+        },
+        {
+          key: "variants",
+          header: text("variantsInFile"),
+          numeric: true,
+          cell: (product) => product.variants.length,
+        },
+      ]}
+      saveLabel={(count) => text("addProducts", { number: String(count) })}
+      onSave={add}
+    />
   );
 }
 
