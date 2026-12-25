@@ -33,6 +33,14 @@ type Reader struct {
 	byID map[uuid.UUID]design.Template
 }
 
+// Knows says whether Get needs no storage for this one.
+func (r *Reader) Knows(id uuid.UUID) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, ok := r.byID[id]
+	return ok
+}
+
 // Get returns any version, or ErrNotFound.
 func (r *Reader) Get(ctx context.Context, id uuid.UUID) (design.Template, error) {
 	r.mu.Lock()
