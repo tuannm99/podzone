@@ -95,15 +95,15 @@ All runs on one computer, so the network between nodes and the second copy of ea
 
 Each of our programs answers `GET /metrics` for Prometheus. The edge does not pass this on. No measure names a workspace.
 
-`make watch` starts Prometheus and Grafana beside the running dev: http://localhost:3000 has two dashboards, one
-for any program on metap and one for shops and orders, and http://localhost:9090/alerts what is wrong. A cluster gets the same from `deployments/kubernetes/monitoring`, once for all
-environments. Its `kustomization.yml` says how. It finds pods of all namespaces.
+`make watch` starts Prometheus and Grafana beside the running dev: http://localhost:9090/alerts shows what is wrong, and http://localhost:3000 has
+three dashboards: one for any program on metap, one for shops and orders, and one for what they run on. A cluster gets the same from
+`deployments/kubernetes/monitoring`, once for all environments. Its `kustomization.yml` says how. It finds pods of all namespaces.
 
 | Measure | Look at it when |
 |---|---|
 | `http_request_duration_seconds`, `http_requests_total` | first |
 | `metap_dependency_up` | errors appear. 0 is what the program needs and does not reach: `database`, `workspaces` (their databases through PgBouncer), `storage`, `kafka` or `valkey` |
-| `metap_db_acquire_wait_seconds_total`, `metap_db_acquire_waits_total` | requests are slow. It grows when a pool in podzone is too small. A wait in PgBouncer is not in it: see `cl_waiting` [below](#connections-to-postgres) |
+| `metap_db_acquire_wait_seconds_total`, `metap_db_acquire_waits_total` | requests are slow. It grows when a pool in podzone is too small. A wait in PgBouncer is not in it: that is `pgbouncer_pools_client_maxwait_seconds` |
 | `metap_db_statement_seconds{pool,does}` | requests are slow and no pool waits. `service` is the database of podzone, `tenant` those of workspaces |
 | `metap_call_duration_seconds{to,status}` | storefront or checkout are slow: how long podzone took for them |
 | `metap_build_info` | something began to fail: did a new version start then? |
@@ -117,10 +117,29 @@ Each copy sees the same queue, and may see the same outboxes. So take `max` and 
 `metap_jobs_open`, `metap_jobs_oldest_wait_seconds` and `metap_outbox_*`. podzone reads these every
 `METRICS_DATABASE_SECONDS`, 15, and only looks at outboxes of workspaces in use.
 
+### What it runs on
+
+| Part | Who tells Prometheus |
+|---|---|
+| Nodes, pods, volumes | `node-exporter`, `kube-state-metrics` and the kubelets, in `monitoring/`. Not in Docker dev |
+| Postgres | CloudNativePG itself in `onprem`, and `postgres-exporter` elsewhere. Both ask `postgres-measures/queries.yml` |
+| PgBouncer, Valkey | a second container in their pods |
+| Kafka | an exporter by Strimzi, and `kafka-exporter` in staging |
+| Storage | SeaweedFS itself. In a cloud its provider watches it |
+| Gateway | its proxies, also when the next certificate ends |
+| Copies of the databases | the time of the last good nightly job, or that of the archive |
+
+- **Postgres has no measures for each database**, as every workspace has one. The usual ones made two rows for each of 837 databases in dev. Ask
+  `pg_stat_database` about a single one.
+- **PgBouncer has two rows for each workspace that was busy in the last hour**, with the name of its database. It has no sum of them.
+- **Not watched:** the Postgres and the storage of a cloud beyond what our queries see. Set alarms of the cloud for their disks and copies.
+- `kubectl apply -k` of the stores starts PgBouncer again, one copy after the other, and in staging and `onprem` also the storage, which has one copy.
+  Nobody can upload for some seconds then.
+
 ### Alerts
 
-`alerts.yml` has the rules about shops and orders. Those that every program needs are in metap, and `metap/` has a copy: after a change of
-metap in `go.mod`, run `make metap-rules`. A test fails without that. `make alerts-check` tests both.
+`alerts.yml` has the rules about shops and orders, and `infrastructure.yml` those about what it runs on. Those that every program needs are in metap, and `metap/` has a copy: after a change of
+metap in `go.mod`, run `make metap-rules`. A test fails without that. `make alerts-check` tests all.
 
 Alertmanager tells Telegram, Slack and a mailbox about all alerts, and sends an SMS for the critical ones. It says it once for an environment,
 again after 2 hours for a critical one and 12 for a warning, and when it is over, but that not by SMS.
@@ -154,7 +173,18 @@ Without `make alerts-try` before it, mockhub is not there, and `make watch` only
 | `OrdersFail` | a buyer has paid and gets no order. The job in `meta_queue_jobs` has the reason in `last_error` |
 | `JobsLate`, `OutboxLate`, `PoolsWait` | more workers, or larger pools |
 | `JobsFail`, `ViewsLost`, `ShopsHearNothing` | the log of the worker, or of the storefront |
-| `NothingMeasured` | Prometheus finds no pods: labels, network or rights |
+| `NothingMeasured`, `MeasuresMissing` | Prometheus finds no pods, or cannot reach them: labels, network or rights |
+| `NodeAway`, `PodNotReady` | `kubectl describe` of the node or pod. A copy of Postgres or Kafka waits for its node |
+| `DiskFull`, `DiskFills` | make room or a larger volume. Kubernetes ends pods on a node with less than 10 % left |
+| `OutOfMemory`, `PodRestarts` | `kubectl logs --previous`. Then a higher limit, or look for the leak |
+| `PostgresArchiveFails` | the storage outside and its key. Until then the log fills its disk, and Postgres stops when that is full |
+| `PostgresConnections`, `PgBouncerWaits`, `PgBouncerBusy` | [connections to Postgres](#connections-to-postgres). PgBouncer uses one CPU, so more copies help |
+| `PostgresReplicaBehind` | the disk and network of that node. If its log is gone, make the replica again |
+| `PostgresTransactionIds` | a transaction that never ends, or a slot that nobody reads, stops vacuum. There are weeks left |
+| `CopyOld` | the log of the last job, or the status of the archive (`kubectl describe objectstore`). A run by hand counts too |
+| `KafkaCopiesMissing`, `KafkaReaderBehind` | a broker is away, or the worker is too slow or down |
+| `GatewayDown`, `GatewayFails` | the pods in `envoy-gateway-system`, then those of `podzone-edge`, which has no measures of its own |
+| `CertificateEnds` | `kubectl describe certificate -n gateway`. cert-manager should have made a new one two weeks ago |
 
 A service that was taken away on purpose stays in `ServiceDown` for up to 6 hours. Silence it at http://localhost:9093, in a cluster with
 `kubectl port-forward -n monitoring svc/alertmanager 9093`.

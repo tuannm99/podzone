@@ -1,0 +1,84 @@
+# What tells about the cluster itself. The databases and the broker have their exporters next to them.
+#
+# One on each node, for its disks, memory and CPU. It has no port on the node, so only Prometheus reaches it.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: { name: node-exporter }
+spec:
+  selector: { matchLabels: { app: node-exporter } }
+  template:
+    metadata: { labels: { app: node-exporter } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsUser: 65534, runAsNonRoot: true }
+      # Also the nodes that take no other pods.
+      tolerations: [{ operator: Exists }]
+      containers:
+        - name: node-exporter
+          image: prom/node-exporter:v1.13.1
+          args:
+            - --path.rootfs=/host
+            - --path.procfs=/host/proc
+            - --path.sysfs=/host/sys
+            - --collector.disable-defaults
+            - --collector.cpu
+            - --collector.meminfo
+            - --collector.filesystem
+            - --collector.diskstats
+            - --collector.filesystem.fs-types-include=^(ext[34]|xfs|btrfs|zfs|f2fs)$
+            # Those that pods have, which are the same disks again.
+            - --collector.filesystem.mount-points-exclude=^/(dev|proc|run|sys|var/lib/(kubelet|docker|containerd|rancher)/.+)($|/)
+          ports: [{ name: metrics, containerPort: 9100 }]
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 64Mi } }
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: root, mountPath: /host, readOnly: true, mountPropagation: HostToContainer }]
+      volumes: [{ name: root, hostPath: { path: / } }]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: kube-state-metrics }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: podzone-kube-state-metrics }
+rules:
+  - { apiGroups: [''], resources: [nodes, pods], verbs: [list, watch] }
+  - { apiGroups: [batch], resources: [cronjobs], verbs: [list, watch] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: podzone-kube-state-metrics }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: podzone-kube-state-metrics }
+subjects: [{ kind: ServiceAccount, name: kube-state-metrics, namespace: monitoring }]
+---
+# Which nodes and pods are well, and when a nightly job last worked.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: kube-state-metrics }
+spec:
+  selector: { matchLabels: { app: kube-state-metrics } }
+  template:
+    metadata: { labels: { app: kube-state-metrics } }
+    spec:
+      serviceAccountName: kube-state-metrics
+      securityContext: { runAsUser: 65534, runAsNonRoot: true }
+      containers:
+        - name: kube-state-metrics
+          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.17.0
+          args:
+            - --resources=nodes,pods,cronjobs
+            - --metric-allowlist=kube_node_status_condition,kube_node_status_allocatable,kube_pod_status_phase,kube_pod_status_ready,kube_pod_container_status_restarts_total,kube_pod_container_status_last_terminated_reason,kube_pod_container_resource_limits,kube_cronjob_created,kube_cronjob_status_last_successful_time
+          ports: [{ name: metrics, containerPort: 8080 }]
+          readinessProbe: { httpGet: { path: /readyz, port: 8081 } }
+          resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { memory: 256Mi } }
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+---
+# Only Prometheus asks them.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: exporters }
+spec:
+  podSelector: { matchExpressions: [{ key: app, operator: In, values: [node-exporter, kube-state-metrics] }] }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app: prometheus } } }]

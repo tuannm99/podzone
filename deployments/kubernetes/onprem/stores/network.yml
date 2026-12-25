@@ -17,3 +17,6 @@ spec:
         # Browsers, with signed links.
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: envoy-gateway-system } }
           podSelector: { matchLabels: { gateway.envoyproxy.io/owning-gateway-name: podzone } }
+    - ports: [{ port: 9327 }]
+      from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }

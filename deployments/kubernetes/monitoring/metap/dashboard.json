@@ -48,7 +48,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (service) (up)",
+          "expr": "sum by (service) (up{service!=\"\"})",
           "legendFormat": "{{service}}",
           "instant": true
         }

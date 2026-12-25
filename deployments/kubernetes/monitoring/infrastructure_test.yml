@@ -1,0 +1,206 @@
+# promtool test rules infrastructure_test.yml
+rule_files: [infrastructure.yml]
+evaluation_interval: 1m
+tests:
+  - name: a node goes away, and its copy of Postgres finds no other
+    interval: 1m
+    input_series:
+      - { series: 'kube_node_status_condition{node="a",condition="Ready",status="true"}', values: '1x10 0x30' }
+      - { series: 'kube_node_status_condition{node="b",condition="Ready",status="true"}', values: '1x40' }
+      - { series: 'kube_pod_status_ready{namespace="podzone",pod="pg-3",condition="true"}', values: '1x10 0x30' }
+      - { series: 'kube_pod_status_phase{namespace="podzone",pod="pg-3",phase="Pending"}', values: '0x10 1x30' }
+      # A job that is done is not ready either.
+      - { series: 'kube_pod_status_ready{namespace="podzone",pod="setup",condition="true"}', values: '0x40' }
+      - { series: 'kube_pod_status_phase{namespace="podzone",pod="setup",phase="Succeeded"}', values: '1x40' }
+      - { series: 'kube_pod_status_phase{namespace="podzone",pod="setup",phase="Running"}', values: '0x40' }
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: NodeAway
+        exp_alerts:
+          - exp_labels: { severity: warning, node: a, condition: Ready, status: 'true' }
+            exp_annotations: { summary: 'The node a is away.' }
+      - { eval_time: 15m, alertname: PodNotReady, exp_alerts: [] }
+      - eval_time: 30m
+        alertname: PodNotReady
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: podzone, pod: pg-3, condition: 'true' }
+            exp_annotations: { summary: 'pg-3 does not get ready.' }
+
+  - name: a disk that fills, one that is full, and one that is half full and stays so
+    interval: 5m
+    input_series:
+      - { series: 'node_filesystem_avail_bytes{node="a",device="/dev/sda",mountpoint="/"}', values: '45-0.05x120' }
+      - { series: 'node_filesystem_size_bytes{node="a",device="/dev/sda",mountpoint="/"}', values: '100x120' }
+      # The same disk in another place.
+      - { series: 'node_filesystem_avail_bytes{node="a",device="/dev/sda",mountpoint="/etc/hosts"}', values: '45-0.05x120' }
+      - { series: 'node_filesystem_size_bytes{node="a",device="/dev/sda",mountpoint="/etc/hosts"}', values: '100x120' }
+      - { series: 'node_filesystem_avail_bytes{node="b",device="/dev/sda",mountpoint="/"}', values: '45x120' }
+      - { series: 'node_filesystem_size_bytes{node="b",device="/dev/sda",mountpoint="/"}', values: '100x120' }
+      - { series: 'kubelet_volume_stats_available_bytes{namespace="podzone",persistentvolumeclaim="pg-1"}', values: '12x120' }
+      - { series: 'kubelet_volume_stats_capacity_bytes{namespace="podzone",persistentvolumeclaim="pg-1"}', values: '100x120' }
+    alert_rule_test:
+      - eval_time: 9h
+        alertname: DiskFills
+        exp_alerts:
+          - exp_labels: { severity: warning, node: a, device: /dev/sda }
+            exp_annotations: { summary: 'The disk /dev/sda of a will be full in less than 4 days.' }
+      - eval_time: 9h
+        alertname: DiskFull
+        exp_alerts:
+          - exp_labels: { severity: critical, namespace: podzone, persistentvolumeclaim: pg-1 }
+            exp_annotations: { summary: 'The volume pg-1 has only 12% left.' }
+
+  - name: a program that takes too much memory
+    interval: 1m
+    input_series:
+      - { series: 'kube_pod_container_status_restarts_total{namespace="podzone",pod="podzone-1",container="podzone"}', values: '0x10 1x2 2x2 3x2 4x2 5x40' }
+      - { series: 'kube_pod_container_status_last_terminated_reason{namespace="podzone",pod="podzone-1",container="podzone",reason="OOMKilled"}', values: '_x10 1x50' }
+      - { series: 'kube_pod_container_status_restarts_total{namespace="podzone",pod="podzone-2",container="podzone"}', values: '0x10 1x50' }
+      - { series: 'kube_pod_container_status_last_terminated_reason{namespace="podzone",pod="podzone-2",container="podzone",reason="Error"}', values: '_x10 1x50' }
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: OutOfMemory
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: podzone, pod: podzone-1, container: podzone }
+            exp_annotations: { summary: 'podzone in podzone-1 took more memory than it may, and was started again.' }
+      - eval_time: 22m
+        alertname: PodRestarts
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: podzone, pod: podzone-1, container: podzone }
+            exp_annotations: { summary: 'podzone in podzone-1 starts again and again.' }
+
+  - name: Postgres
+    interval: 1m
+    input_series:
+      - { series: 'postgres_connections_used{instance="pg-1"}', values: '300x120' }
+      - { series: 'postgres_connections_allowed{instance="pg-1"}', values: '357x120' }
+      - { series: 'postgres_replica_behind_seconds{instance="pg-1"}', values: '0x120' }
+      - { series: 'postgres_replica_behind_seconds{instance="pg-2"}', values: '90x120' }
+      - { series: 'postgres_archive_failing{instance="pg-1"}', values: '1x120' }
+      # One that worked in between.
+      - { series: 'postgres_archive_failing{instance="pg-b-1"}', values: '1x10 0x2 1x107' }
+      - { series: 'postgres_transaction_ids_oldest{instance="pg-1"}', values: '1200000000x120' }
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: PostgresConnections
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: pg-1 }
+            exp_annotations: { summary: '84.03% of the connections that pg-1 may have are open.' }
+      - eval_time: 6m
+        alertname: PostgresReplicaBehind
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: pg-2 }
+            exp_annotations: { summary: 'The replica pg-2 is 1m 30s behind.' }
+      - eval_time: 16m
+        alertname: PostgresArchiveFails
+        exp_alerts:
+          - exp_labels: { severity: critical, instance: pg-1 }
+            exp_annotations: { summary: 'The log of pg-1 does not reach the archive.' }
+      - eval_time: 70m
+        alertname: PostgresTransactionIds
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: pg-1 }
+            exp_annotations: { summary: 'Vacuum does not keep up on pg-1: 1.2G transactions.' }
+
+  - name: copies. One works each night, one stopped, one never worked, and an archive that is empty
+    interval: 5m
+    input_series:
+      - { series: 'kube_cronjob_status_last_successful_time{namespace="a",cronjob="postgres-backup"}', values: '0x287 86400x287 172800x100' }
+      - { series: 'kube_cronjob_status_last_successful_time{namespace="b",cronjob="postgres-backup"}', values: '0x620' }
+      - { series: 'kube_cronjob_created{namespace="b",cronjob="postgres-backup"}', values: '0x620' }
+      - { series: 'kube_cronjob_created{namespace="c",cronjob="offsite-backup"}', values: '0x620' }
+      - { series: 'kube_cronjob_created{namespace="c",cronjob="something-else"}', values: '0x620' }
+      - { series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="d",cell="b",instance="pg-b-1"}', values: '0x620' }
+    alert_rule_test:
+      - { eval_time: 25h, alertname: CopyOld, exp_alerts: [] }
+      - eval_time: 50h
+        alertname: CopyOld
+        exp_alerts:
+          - exp_labels: { severity: critical, namespace: b, cronjob: postgres-backup }
+            exp_annotations: { summary: 'The last good copy (postgres-backup) is older than a day.' }
+          - exp_labels: { severity: critical, namespace: c, cronjob: offsite-backup }
+            exp_annotations: { summary: 'The last good copy (offsite-backup) is older than a day.' }
+          - exp_labels: { severity: critical, namespace: d, cell: b }
+            exp_annotations: { summary: 'The last good copy (archive of Postgres) is older than a day.' }
+
+  - name: PgBouncer
+    interval: 1m
+    input_series:
+      - { series: 'pgbouncer_pools_client_maxwait_seconds{namespace="podzone",cell="b",database="x"}', values: '8x20' }
+      - { series: 'pgbouncer_pools_client_maxwait_seconds{namespace="podzone",cell="b",database="y"}', values: '0x20' }
+      - { series: 'container_cpu_usage_seconds_total{namespace="podzone",pod="pgbouncer-1",container="pgbouncer"}', values: '0+54x20' }
+      - { series: 'container_cpu_usage_seconds_total{namespace="podzone",pod="podzone-1",container="podzone"}', values: '0+90x20' }
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: PgBouncerWaits
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: podzone, cell: b }
+            exp_annotations: { summary: 'Requests wait 8s for a connection to the database of a workspace.' }
+      - eval_time: 15m
+        alertname: PgBouncerBusy
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: podzone, pod: pgbouncer-1 }
+            exp_annotations: { summary: 'pgbouncer-1 uses 90% of the one CPU it can use.' }
+
+  - name: Kafka. One reader stands still, and another has as much to read but is fast
+    interval: 1m
+    input_series:
+      - { series: 'kafka_topic_partition_under_replicated_partition{namespace="podzone",partition="0"}', values: '1x30' }
+      - { series: 'kafka_topic_partition_under_replicated_partition{namespace="podzone",partition="1"}', values: '1x30' }
+      - { series: 'kafka_consumergroup_lag{namespace="podzone",consumergroup="views",partition="0"}', values: '5000x30' }
+      - { series: 'kafka_consumergroup_current_offset{namespace="podzone",consumergroup="views",partition="0"}', values: '100x30' }
+      - { series: 'kafka_consumergroup_lag{namespace="podzone",consumergroup="fast",partition="0"}', values: '5000x30' }
+      - { series: 'kafka_consumergroup_current_offset{namespace="podzone",consumergroup="fast",partition="0"}', values: '0+6000x30' }
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: KafkaCopiesMissing
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: podzone }
+            exp_annotations: { summary: '2 partitions have too few copies.' }
+      - eval_time: 20m
+        alertname: KafkaReaderBehind
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: podzone, consumergroup: views }
+            exp_annotations: { summary: '5k messages wait for views.' }
+
+  - name: the gateway fails, then it is gone
+    interval: 15s
+    input_series:
+      - { series: 'up{job="gateway",instance="a"}', values: '1x40 0x40' }
+      - { series: 'envoy_http_downstream_rq_xx{envoy_http_conn_manager_prefix="https-443",envoy_response_code_class="2"}', values: '0+9x40' }
+      - { series: 'envoy_http_downstream_rq_xx{envoy_http_conn_manager_prefix="https-443",envoy_response_code_class="5"}', values: '0+1x40' }
+      # What Prometheus itself asks.
+      - { series: 'envoy_http_downstream_rq_xx{envoy_http_conn_manager_prefix="admin",envoy_response_code_class="2"}', values: '0+1000x40' }
+      - { series: 'envoy_server_days_until_first_cert_expiring{instance="a"}', values: '9x700' }
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: GatewayFails
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: '10% of all requests from outside fail.' }
+      - { eval_time: 9m, alertname: GatewayDown, exp_alerts: [] }
+      - eval_time: 13m
+        alertname: GatewayDown
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: 'No proxy of the gateway answers, so nobody gets in.' }
+      - eval_time: 70m
+        alertname: CertificateEnds
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: 'A certificate of the gateway ends in 9 days.' }
+
+  - name: an exporter that does not answer, one that is gone, and a program, which has other rules
+    interval: 1m
+    input_series:
+      - { series: 'up{job="kafka",instance="k"}', values: '0x40' }
+      - { series: 'up{job="nodes",instance="n"}', values: '1x10 _x30' }
+      - { series: 'up{job="podzone",service="podzone",instance="p"}', values: '0x40' }
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: MeasuresMissing
+        exp_alerts:
+          - exp_labels: { severity: warning, job: kafka, instance: k }
+            exp_annotations: { summary: 'Prometheus gets no measures of kafka (k).' }
+          - exp_labels: { severity: warning, job: nodes }
+            exp_annotations: { summary: 'Prometheus gets no measures of nodes.' }

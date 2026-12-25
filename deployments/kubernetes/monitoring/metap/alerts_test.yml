@@ -15,6 +15,12 @@ tests:
         exp_alerts:
           - exp_labels: { severity: critical, service: payments }
             exp_annotations: { summary: 'No copy of payments answers.' }
+  - name: a node is no program
+    interval: 15s
+    input_series: [{ series: 'up{job="nodes",instance="a"}', values: '1x20 0x60' }]
+    alert_rule_test:
+      - { eval_time: 18m, alertname: ServiceDown, exp_alerts: [] }
+      - { eval_time: 18m, alertname: CopyDown, exp_alerts: [] }
   - name: no program at all
     interval: 15s
     input_series: [{ series: 'up{service="other"}', values: '1x40' }]

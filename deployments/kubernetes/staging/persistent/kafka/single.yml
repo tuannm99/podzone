@@ -86,3 +86,32 @@ spec:
     - port: 9092
       name: kafka
       targetPort: kafka
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka-exporter
+spec:
+  selector:
+    matchLabels:
+      app: kafka-exporter
+  template:
+    metadata:
+      labels:
+        app: kafka-exporter
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 65534
+        runAsNonRoot: true
+      containers:
+        - name: kafka-exporter
+          image: danielqsj/kafka-exporter:v1.12.0
+          args: ['--kafka.server=kafka:9092']
+          ports:
+            - containerPort: 9308
+              name: metrics
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 128Mi }

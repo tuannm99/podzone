@@ -4,6 +4,7 @@ kind: Kustomization
 nameSuffix: -b
 resources:
   - ../../../../pgbouncer
+  - ../../../../postgres-exporter
 labels:
   # So that a service does not send anybody to the PgBouncer of another cell.
   - pairs: { cell: b }
@@ -15,3 +16,4 @@ labels:
       - { kind: PodDisruptionBudget, path: spec/selector/matchLabels, create: true }
 patches:
   - path: pgbouncer.yml
+  - path: postgres-exporter.yml

@@ -82,11 +82,12 @@ orders-target:
 
 # Prometheus on :9090 and Grafana on :3000, beside a running `make dev`.
 watch:
-	docker compose -f deployments/docker/metap.yml --profile watch up -d --no-deps prometheus alertmanager grafana
+	docker compose -f deployments/docker/metap.yml --profile watch up -d --no-deps prometheus alertmanager grafana \
+	  postgres-exporter pgbouncer-exporter kafka-exporter valkey-exporter
 
 alerts-check:
 	docker run --rm -v $(CURDIR)/deployments/kubernetes/monitoring:/rules:ro --entrypoint promtool \
-	  prom/prometheus:v3.5.0 test rules /rules/alerts_test.yml /rules/metap/alerts_test.yml
+	  prom/prometheus:v3.5.0 test rules /rules/alerts_test.yml /rules/infrastructure_test.yml /rules/metap/alerts_test.yml
 
 # What Telegram, Slack, the mailbox and the phone get, in mockhub.
 alerts-try:

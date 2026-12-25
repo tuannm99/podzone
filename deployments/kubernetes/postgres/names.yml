@@ -8,3 +8,7 @@ nameReference:
     group: barmancloud.cnpg.io
     fieldSpecs:
       - { kind: Cluster, group: postgresql.cnpg.io, path: spec/plugins/parameters/barmanObjectName }
+  - kind: ConfigMap
+    version: v1
+    fieldSpecs:
+      - { kind: Cluster, group: postgresql.cnpg.io, path: spec/monitoring/customQueriesConfigMap/name }

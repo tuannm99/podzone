@@ -121,6 +121,9 @@ spec:
     - ports: [{ port: 6379 }]
       from:
         - podSelector: { matchLabels: { app: storefront } }
+    - ports: [{ port: 9121 }]
+      from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

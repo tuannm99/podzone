@@ -1,8 +1,8 @@
-# Finds every pod of podzone in all namespaces, so a new cell or environment needs no line here.
+# Finds every pod in all namespaces, so a new cell or environment needs no line here.
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
-rule_files: [/etc/prometheus/alerts.yml, /etc/prometheus/metap-alerts.yml]
+rule_files: [/etc/prometheus/alerts.yml, /etc/prometheus/infrastructure.yml, /etc/prometheus/metap-alerts.yml]
 alerting:
   alertmanagers: [{ static_configs: [{ targets: ['alertmanager:9093'] }] }]
 scrape_configs:
@@ -19,3 +19,99 @@ scrape_configs:
       - { source_labels: [__meta_kubernetes_pod_label_app], target_label: service }
       - { source_labels: [__meta_kubernetes_pod_label_cell], target_label: cell }
       - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
+
+  # What they run on. These have no label service, as they are no programs of ours. Each has a port with the name metrics.
+  - job_name: postgres
+    kubernetes_sd_configs:
+      - { role: pod, selectors: [{ role: pod, label: app=postgres-exporter }] }
+      - { role: pod, selectors: [{ role: pod, label: cnpg.io/podRole=instance }] }
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_container_port_name], regex: metrics|tcp-prometheus, action: keep }
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Succeeded|Failed, action: drop }
+      - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+      - { source_labels: [__meta_kubernetes_pod_label_cell], target_label: cell }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
+      # It speaks for the server.
+      - { source_labels: [__meta_kubernetes_pod_label_app], regex: postgres-exporter, target_label: instance, replacement: postgres }
+    metric_relabel_configs:
+      # CloudNativePG puts its name before ours.
+      - { source_labels: [__name__], regex: cnpg_(postgres_.+), target_label: __name__ }
+      # Its own have rows for each database too.
+      - { source_labels: [__name__], regex: postgres_.+|barman_cloud_.+, action: keep }
+      - { regex: server, action: labeldrop }
+  - job_name: pgbouncer
+    kubernetes_sd_configs: [{ role: pod, selectors: [{ role: pod, label: app=pgbouncer }] }]
+    relabel_configs: &pod
+      - { source_labels: [__meta_kubernetes_pod_container_port_name], regex: metrics|tcp-prometheus, action: keep }
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Succeeded|Failed, action: drop }
+      - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+      - { source_labels: [__meta_kubernetes_pod_label_cell], target_label: cell }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
+    metric_relabel_configs:
+      # The others have many rows for each database, and so for each workspace. Of these it has one, while the workspace is busy.
+      - source_labels: [__name__]
+        regex: pgbouncer_(up|used_clients|used_servers|config_.+|pools_client_waiting_connections|pools_client_maxwait_seconds)
+        action: keep
+  - job_name: kafka
+    kubernetes_sd_configs:
+      - { role: pod, selectors: [{ role: pod, label: app=kafka-exporter }] }
+      - { role: pod, selectors: [{ role: pod, label: strimzi.io/component-type=kafka-exporter }] }
+    relabel_configs: *pod
+  - job_name: valkey
+    kubernetes_sd_configs: [{ role: pod, selectors: [{ role: pod, label: app=valkey }] }]
+    relabel_configs: *pod
+    metric_relabel_configs:
+      - { source_labels: [__name__], regex: redis_(up|memory_.+|keyspace_.+|evicted_keys_total|commands_processed_total), action: keep }
+  - job_name: storage
+    kubernetes_sd_configs: [{ role: pod, selectors: [{ role: pod, label: app=seaweedfs }] }]
+    relabel_configs: *pod
+    metric_relabel_configs:
+      - { source_labels: [__name__], regex: SeaweedFS_(s3_request_total|volumeServer_total_disk_size|volumeServer_volumes|volumeServer_max_volumes), action: keep }
+  # The proxies of the gateway.
+  - job_name: gateway
+    metrics_path: /stats/prometheus
+    kubernetes_sd_configs:
+      - { role: pod, selectors: [{ role: pod, label: gateway.envoyproxy.io/owning-gateway-name=podzone }] }
+    relabel_configs: *pod
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: envoy_(http_downstream_rq_xx|http_downstream_cx_active|http_downstream_rq_time_bucket|server_days_until_first_cert_expiring|cluster_upstream_rq_xx)
+        action: keep
+  # Disks, memory and CPU of the nodes.
+  - job_name: nodes
+    kubernetes_sd_configs: [{ role: pod, selectors: [{ role: pod, label: app=node-exporter }] }]
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_node_name], target_label: node }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
+  # Which pods run and which do not. It says itself which namespace and pod a line is about.
+  - job_name: kubernetes
+    honor_labels: true
+    kubernetes_sd_configs: [{ role: pod, selectors: [{ role: pod, label: app=kube-state-metrics }] }]
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_container_port_name], regex: metrics, action: keep }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
+  # How full the volumes are.
+  - job_name: volumes
+    honor_labels: true
+    scheme: https
+    tls_config: { ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt }
+    authorization: { credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token }
+    kubernetes_sd_configs: [{ role: node }]
+    relabel_configs: &node
+      - { source_labels: [__meta_kubernetes_node_name], target_label: node }
+    metric_relabel_configs:
+      - { source_labels: [__name__], regex: kubelet_volume_stats_(available|capacity)_bytes, action: keep }
+  # What each container takes.
+  - job_name: containers
+    honor_labels: true
+    metrics_path: /metrics/cadvisor
+    scheme: https
+    tls_config: { ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt }
+    authorization: { credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token }
+    kubernetes_sd_configs: [{ role: node }]
+    relabel_configs: *node
+    metric_relabel_configs:
+      - { source_labels: [__name__], regex: container_(cpu_usage_seconds_total|memory_working_set_bytes), action: keep }
+      # Rows without a container are sums of the others.
+      - { source_labels: [container], regex: '', action: drop }
+      - { regex: id|image|name, action: labeldrop }

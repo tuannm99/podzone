@@ -41,6 +41,14 @@ spec:
             tcpSocket: { port: valkey }
             initialDelaySeconds: 15
             periodSeconds: 30
+        - name: exporter
+          image: oliver006/redis_exporter:v1.100.0
+          ports:
+            - containerPort: 9121
+              name: metrics
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 100m, memory: 64Mi }
 ---
 apiVersion: v1
 kind: Service

@@ -120,6 +120,20 @@ spec:
               exec:
                 # New connections go to the other copy first. SIGINT then ends the open transactions and closes the rest.
                 command: ['sh', '-c', 'sleep 5; kill -INT 1; sleep 30']
+        - name: exporter
+          image: prometheuscommunity/pgbouncer-exporter:v0.12.1
+          args: ['--pgBouncer.connectionString=postgres://$(DB_USER):$(DB_PASSWORD)@127.0.0.1:6432/pgbouncer?sslmode=disable']
+          ports:
+            - containerPort: 9127
+              name: metrics
+          env:
+            - name: DB_USER
+              valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_USER } }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_PASSWORD } }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 100m, memory: 64Mi }
       volumes:
         - name: config
           configMap:

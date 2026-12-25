@@ -3,6 +3,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../../../pgbouncer
+  - ../../../../postgres-exporter
 labels:
   # So that a service does not send anybody to the PgBouncer of another cell.
   - pairs: { cell: default }
@@ -14,3 +15,4 @@ labels:
       - { kind: PodDisruptionBudget, path: spec/selector/matchLabels, create: true }
 patches:
   - path: pgbouncer.yml
+  - path: postgres-exporter.yml

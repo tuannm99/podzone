@@ -1,0 +1,43 @@
+# Each is one row for the whole server. With one for each database there would be 100,000 of them, as every workspace has one.
+# podzone_app may ask all of it.
+postgres_connections:
+  query: |
+    SELECT (SELECT sum(numbackends) FROM pg_stat_database)::bigint AS used,
+      current_setting('max_connections')::int - current_setting('superuser_reserved_connections')::int AS allowed
+  metrics:
+    - used: { usage: GAUGE, description: Connections that are open }
+    - allowed: { usage: GAUGE, description: The most that our logins can open }
+
+# Postgres takes no more writes when the oldest is about 2 billion transactions old. Vacuum keeps it below that.
+postgres_transaction_ids:
+  query: SELECT max(greatest(age(datfrozenxid), mxid_age(datminmxid))) AS oldest FROM pg_database
+  metrics:
+    - oldest: { usage: GAUGE, description: Transactions since the oldest that vacuum has not frozen }
+
+# Sums over the databases would jump when one of them is dropped, so these are counters of the server.
+postgres_writes:
+  query: |
+    SELECT pg_snapshot_xmax(pg_current_snapshot())::text::numeric AS transactions_total,
+      CASE WHEN pg_is_in_recovery() THEN pg_last_wal_replay_lsn() ELSE pg_current_wal_lsn() END - '0/0' AS log_bytes_total
+  metrics:
+    - transactions_total: { usage: COUNTER, description: Transactions that wrote something }
+    - log_bytes_total: { usage: COUNTER, description: Bytes of the log }
+
+# 0 on a primary. A replica that has all it received is behind too when nobody sends it anything.
+postgres_replica:
+  query: |
+    SELECT CASE
+      WHEN NOT pg_is_in_recovery() THEN 0
+      WHEN pg_last_wal_receive_lsn() = pg_last_wal_replay_lsn() AND EXISTS (SELECT 1 FROM pg_stat_wal_receiver) THEN 0
+      ELSE coalesce(extract(epoch FROM now() - pg_last_xact_replay_timestamp()), 0)
+    END AS behind_seconds
+  metrics:
+    - behind_seconds: { usage: GAUGE, description: How old the newest change of this replica is }
+
+# 0 where nobody archives.
+postgres_archive:
+  query: |
+    SELECT (last_failed_time IS NOT NULL AND last_failed_time > coalesce(last_archived_time, '-infinity'))::int AS failing
+    FROM pg_stat_archiver
+  metrics:
+    - failing: { usage: GAUGE, description: 1 while the last try to archive the log failed }

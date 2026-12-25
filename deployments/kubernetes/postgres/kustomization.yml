@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - cluster.yml
   - network.yml
+  - ../postgres-measures
   - ../pgbouncer
 patches:
   - path: pgbouncer.yml

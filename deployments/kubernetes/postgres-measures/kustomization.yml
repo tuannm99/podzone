@@ -1,0 +1,6 @@
+# What is asked of every Postgres. CloudNativePG asks itself (../postgres/cluster.yml), and ../postgres-exporter asks the others.
+# Docker uses the same file.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+configMapGenerator:
+  - { name: postgres-measures, files: [queries.yml] }

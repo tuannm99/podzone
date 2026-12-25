@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres-exporter
+  labels:
+    app: postgres-exporter
+spec:
+  selector:
+    matchLabels:
+      app: postgres-exporter
+  template:
+    metadata:
+      labels:
+        app: postgres-exporter
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 65534
+        runAsNonRoot: true
+      containers:
+        - name: postgres-exporter
+          image: prometheuscommunity/postgres-exporter:v0.21.1
+          # Only our own queries. Those of the exporter have rows for each database.
+          args:
+            - --disable-default-metrics
+            - --extend.query-path=/measures/queries.yml
+            - --no-collector.database
+            - --no-collector.locks
+            - --no-collector.replication
+            - --no-collector.replication_slots
+            - --no-collector.roles
+            - --no-collector.settings
+            - --no-collector.stat_activity
+            - --no-collector.stat_archiver
+            - --no-collector.stat_bgwriter
+            - --no-collector.stat_database
+            - --no-collector.stat_progress_vacuum
+            - --no-collector.stat_replication
+            - --no-collector.stat_user_tables
+            - --no-collector.statio_user_tables
+            - --no-collector.wal
+          ports:
+            - containerPort: 9187
+              name: metrics
+          env:
+            # That of staging: other environments replace it.
+            - name: DATA_SOURCE_URI
+              value: postgres.default.svc.cluster.local:5432/postgres?sslmode=disable
+            - name: DATA_SOURCE_USER
+              valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_USER } }
+            - name: DATA_SOURCE_PASS
+              valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_PASSWORD } }
+          volumeMounts:
+            - { name: measures, mountPath: /measures, readOnly: true }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /, port: metrics }
+      volumes:
+        - name: measures
+          configMap: { name: postgres-measures }

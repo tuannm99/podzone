@@ -1,0 +1,17 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres-exporter
+spec:
+  template:
+    spec:
+      containers:
+        - name: postgres-exporter
+          env:
+            - name: DATA_SOURCE_URI
+              value: CHANGE-ME.rds.amazonaws.com:5432/postgres?sslmode=verify-full&sslrootcert=/postgres-ca/ca.crt
+          volumeMounts:
+            - { name: postgres-ca, mountPath: /postgres-ca, readOnly: true }
+      volumes:
+        - name: postgres-ca
+          secret: { secretName: postgres-ca, items: [{ key: ca.crt, path: ca.crt }] }

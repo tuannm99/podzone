@@ -10,7 +10,9 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata: { name: podzone-prometheus }
 rules:
-  - { apiGroups: [''], resources: [pods], verbs: [get, list, watch] }
+  - { apiGroups: [''], resources: [pods, nodes], verbs: [get, list, watch] }
+  # Volumes and containers, from the kubelet of each node.
+  - { apiGroups: [''], resources: [nodes/metrics], verbs: [get] }
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -85,6 +87,7 @@ spec:
             - { name: config, mountPath: /etc/grafana/provisioning/dashboards/podzone.yml, subPath: grafana-dashboards.yml }
             - { name: config, mountPath: /etc/grafana/dashboards/podzone.json, subPath: podzone.json }
             - { name: config, mountPath: /etc/grafana/dashboards/metap.json, subPath: metap.json }
+            - { name: config, mountPath: /etc/grafana/dashboards/infrastructure.json, subPath: infrastructure.json }
       volumes:
         - { name: config, configMap: { name: grafana } }
 ---

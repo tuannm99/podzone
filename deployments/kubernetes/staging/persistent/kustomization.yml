@@ -6,6 +6,7 @@ namespace: default
 resources:
   - postgres/single.yml
   - postgres/backup.yml
+  - ../../postgres-exporter
   - ../../pgbouncer
   - seaweedfs
   - kafka/single.yml

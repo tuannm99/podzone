@@ -23,6 +23,9 @@ spec:
       from:
         - podSelector: { matchLabels: { cnpg.io/cluster: pg } }
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: cnpg-system } }
+    - ports: [{ port: 9187 }]
+      from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -39,3 +42,6 @@ spec:
         # The list of workspaces.
         - podSelector: { matchLabels: { app: switchyard } }
         - podSelector: { matchLabels: { app: podzone-orders } }
+    - ports: [{ port: 9127 }]
+      from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
