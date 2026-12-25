@@ -67,4 +67,3 @@ func TestAnOldMonthGoesAndComesBack(t *testing.T) {
 	require.EqualValues(t, 1, back)
 	require.Equal(t, 1, entries())
 }
-

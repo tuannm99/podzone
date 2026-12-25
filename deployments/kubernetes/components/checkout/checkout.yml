@@ -33,6 +33,8 @@ spec:
               valueFrom: { configMapKeyRef: { name: podzone-cell, key: PODZONE_GRPC } }
             - name: CHECKOUT_TOKEN
               valueFrom: { secretKeyRef: { name: global-secrets, key: CHECKOUT_TOKEN } }
+            - name: LOG_FORMAT
+              value: json
             - name: PAYMENTS
               value: mock
             - name: VALKEY_URL

@@ -21,12 +21,12 @@ import (
 
 	"github.com/metap-org/metap/pkg/kit/errcode"
 	"github.com/metap-org/metap/pkg/kit/httpx"
+	"github.com/metap-org/metap/pkg/observe"
 	"github.com/metap-org/metap/pkg/web/middleware"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"golang.org/x/sync/singleflight"
 
-	"github.com/tuannm99/podzone/internal/measures"
 	"github.com/tuannm99/podzone/internal/packed"
 	"github.com/tuannm99/podzone/internal/stream"
 )
@@ -55,6 +55,8 @@ const (
 	// lastPage and longest are limits of podzone. What is over them would only fill the memory.
 	lastPage = 1000
 	longest  = 512
+	// atOnce is how many requests it works on. Those that wait for podzone take memory.
+	atOnce = 500
 )
 
 // Service is the storefront.
@@ -85,14 +87,15 @@ func New(podzone string, memoryBytes int, shared *Valkey) (*Service, error) {
 	if at.Host == "" {
 		return nil, fmt.Errorf("%q is no address of podzone", podzone)
 	}
+	metrics := middleware.NewMetricsRegistry()
 	s := &Service{
-		Metrics: middleware.NewMetricsRegistry(),
+		Metrics: metrics,
 		podzone: at,
 		client: &http.Client{
 			Timeout: askTimeout,
-			Transport: &http.Transport{
+			Transport: metrics.Calls("podzone", &http.Transport{
 				MaxConnsPerHost: maxAsking, MaxIdleConnsPerHost: maxAsking, IdleConnTimeout: time.Minute,
-			},
+			}),
 			// podzone sends nobody elsewhere. If it did, we would ask a stranger.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
@@ -104,11 +107,11 @@ func New(podzone string, memoryBytes int, shared *Valkey) (*Service, error) {
 }
 
 func (s *Service) measure() {
-	measures.Counts(s.Metrics, "storefront_answers_total",
+	observe.Counts(s.Metrics, "storefront_answers_total",
 		"Answers by where they came from. Those of old pages went out late.", "from", map[string]*atomic.Int64{
 			"memory": &s.fromMemory, "valkey": &s.fromShared, "podzone": &s.fromPodzone, "old": &s.old, "nowhere": &s.failed,
 		})
-	measures.Counts(s.Metrics, "storefront_views_total", "Views of products that Kafka has, and that it did not take.",
+	observe.Counts(s.Metrics, "storefront_views_total", "Views of products that Kafka has, and that it did not take.",
 		"outcome", map[string]*atomic.Int64{"kept": &s.viewsTaken, "lost": &s.viewsLost})
 	s.Metrics.Registry.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{
 		Name: "storefront_hears_changes", Help: "1 while it hears of all changes, and pages stay longer.",
@@ -170,7 +173,7 @@ func (s *Service) Handler() http.Handler {
 		}
 		fmt.Fprintln(w, "ok")
 	})
-	return measures.Around(mux, s.Metrics)
+	return observe.Around(mux, s.Metrics, atOnce)
 }
 
 type kind struct {
@@ -206,8 +209,7 @@ func (s *Service) serve(w http.ResponseWriter, r *http.Request, query url.Values
 	}
 	if err != nil {
 		s.failed.Add(1)
-		ids, _ := httpx.CurrentRequestIDs(r.Context())
-		slog.Error("storefront: podzone did not answer", "path", r.URL.Path, "request_id", ids.RequestID, "error", err)
+		slog.ErrorContext(r.Context(), "storefront: podzone did not answer", "path", r.URL.Path, "error", err)
 		w.Header().Set("Retry-After", strconv.Itoa(int(pause/time.Second)))
 		w.Header().Set("Cache-Control", "no-store")
 		httpx.ServiceErrorResponse(w, http.StatusServiceUnavailable, "unavailable",
@@ -321,7 +323,7 @@ func (s *Service) ask(ctx context.Context, q question, old answer) (answer, erro
 			return got, err
 		}
 		s.old.Add(1)
-		slog.Warn("storefront: podzone did not answer, so an old page stands in", "path", q.path, "error", err)
+		slog.WarnContext(ctx, "storefront: podzone did not answer, so an old page stands in", "path", q.path, "error", err)
 		old.next = time.Now().Add(pause)
 		s.memory.put(q.key(), old)
 		return old, nil

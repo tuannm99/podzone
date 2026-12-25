@@ -15,6 +15,7 @@ import (
 	"github.com/metap-org/metap/pkg/action"
 	"github.com/metap-org/metap/pkg/kit/errcode"
 	"github.com/metap-org/metap/pkg/kit/httpx"
+	"github.com/metap-org/metap/pkg/kit/logs"
 	"github.com/metap-org/metap/pkg/kit/standard"
 	"github.com/metap-org/metap/pkg/tenancy"
 	"github.com/metap-org/metap/pkg/tenancy/remember"
@@ -92,7 +93,7 @@ func (s *Server) around(
 ) (out any, err error) {
 	defer func() {
 		if cause := recover(); cause != nil {
-			slog.Error(
+			slog.ErrorContext(ctx,
 				"a call of checkout panicked",
 				"method",
 				info.FullMethod,
@@ -111,8 +112,20 @@ func (s *Server) around(
 	if id := sent.Get(standard.HeaderRequestID); len(id) == 1 {
 		ctx = httpx.WithRequestIDs(ctx, httpx.RequestIDs{RequestID: id[0]})
 	}
+	if from := sent.Get(standard.HeaderTraceparent); len(from) == 1 {
+		if trace, ok := httpx.ParseTraceContext(from[0]); ok {
+			ctx = httpx.WithTraceContext(ctx, trace)
+		}
+	}
+	ctx, found := logs.Collect(ctx)
+	started := time.Now()
 	out, err = next(ctx, in)
-	return out, asStatus(ctx, info.FullMethod, err)
+	err = asStatus(ctx, info.FullMethod, err)
+	slog.LogAttrs(ctx, slog.LevelInfo, "call completed", append([]slog.Attr{
+		slog.String("method", info.FullMethod), slog.String("status", status.Code(err).String()),
+		slog.Int64(standard.LogLatencyMs, time.Since(started).Milliseconds()),
+	}, found()...)...)
+	return out, err
 }
 
 func asStatus(ctx context.Context, method string, err error) error {
@@ -128,9 +141,7 @@ func asStatus(ctx context.Context, method string, err error) error {
 		if ctx.Err() != nil {
 			return status.FromContextError(ctx.Err()).Err()
 		}
-		ids, _ := httpx.CurrentRequestIDs(ctx)
-		slog.Error("a call of checkout failed", "method", method,
-			standard.LogRequestID, ids.RequestID, standard.LogError, err)
+		slog.ErrorContext(ctx, "a call of checkout failed", "method", method, standard.LogError, err)
 		return status.Error(codes.Internal, "an internal error occurred")
 	}
 	problem := &checkoutpb.Problem{
@@ -168,7 +179,7 @@ func (s *Server) workspace(ctx context.Context, host string) (context.Context, u
 		return id, err
 	})
 	if err != nil {
-		slog.Error("looking up an address", standard.LogError, err)
+		slog.ErrorContext(ctx, "looking up an address", standard.LogError, err)
 		return ctx, uuid.Nil, action.NewError(
 			http.StatusServiceUnavailable, errcode.TenantUnavailable, "the list of workspaces cannot be read right now")
 	}
@@ -224,7 +235,7 @@ func (s *Server) Start(ctx context.Context, in *checkoutpb.StartRequest) (*check
 			Lines: lines(in.GetBasket().GetLines()),
 		},
 	})
-	return reply(started, err)
+	return reply(ctx, started, err)
 }
 
 // Get implements checkoutpb.CheckoutsServer.
@@ -233,7 +244,8 @@ func (s *Server) Get(ctx context.Context, in *checkoutpb.GetRequest) (*checkoutp
 	if err != nil {
 		return nil, err
 	}
-	return reply(s.Checkouts.Get(ctx, workspace, in.GetKey()))
+	found, err := s.Checkouts.Get(ctx, workspace, in.GetKey())
+	return reply(ctx, found, err)
 }
 
 // Paid implements checkoutpb.CheckoutsServer.
@@ -246,16 +258,19 @@ func (s *Server) Paid(ctx context.Context, in *checkoutpb.PaidRequest) (*checkou
 	if err != nil {
 		return nil, action.Invalid("amount", err.Error())
 	}
-	return reply(s.Checkouts.Paid(ctx, workspace, in.GetKey(), ordering.Payment{
+	found, err := s.Checkouts.Paid(ctx, workspace, in.GetKey(), ordering.Payment{
 		Provider: in.GetProvider(), ID: in.GetPayment(), Amount: amount,
-	}))
+	})
+	return reply(ctx, found, err)
 }
 
-func reply(found ordering.Checkout, err error) (*checkoutpb.Checkout, error) {
+func reply(ctx context.Context, found ordering.Checkout, err error) (*checkoutpb.Checkout, error) {
 	if err != nil {
 		return nil, err
 	}
+	logs.With(ctx, slog.String("order", found.ID.String()))
 	return &checkoutpb.Checkout{
+		Id:  found.ID.String(),
 		Key: found.Key, Status: found.Status, Shop: found.Shop, Currency: found.Total.Currency(),
 		Total: found.Total.Amount(),
 	}, nil

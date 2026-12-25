@@ -36,6 +36,7 @@ A request without a workspace goes to the cell `default`. WebSockets go through.
 |---|---|
 | `TENANT_MANAGER_DATABASE_URL` | The list of workspaces, behind a PgBouncer in the same network |
 | `TENANT_CELLS` | The cells besides `default`, such as `b,c`. Each has its own `PODZONE_URL_B` and so on |
+| `LOG_FORMAT` | `json` for a line of JSON for each error, with the `X-Request-ID` that the caller sent. Else text |
 | `SHUTDOWN_DELAY_SECONDS` | How long it still answers after it was told to stop. 0 by default |
 
 ## Files

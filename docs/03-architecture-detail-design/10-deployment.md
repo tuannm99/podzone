@@ -104,6 +104,9 @@ environments. Its `kustomization.yml` says how. It finds pods of all namespaces.
 | `http_request_duration_seconds`, `http_requests_total` | first |
 | `metap_dependency_up` | errors appear. 0 is what the program needs and does not reach: `database`, `workspaces` (their databases through PgBouncer), `storage`, `kafka` or `valkey` |
 | `metap_db_acquire_wait_seconds_total`, `metap_db_acquire_waits_total` | requests are slow. It grows when a pool in podzone is too small. A wait in PgBouncer is not in it: see `cl_waiting` [below](#connections-to-postgres) |
+| `metap_db_statement_seconds{pool,does}` | requests are slow and no pool waits. `service` is the database of podzone, `tenant` those of workspaces |
+| `metap_call_duration_seconds{service,status}` | storefront or checkout are slow: how long podzone took for them |
+| `metap_build_info` | something began to fail: did a new version start then? |
 | `metap_db_pools_open{pool="tenant"}` | you want to know how many workspaces are in use |
 | `metap_jobs_oldest_wait_seconds`, `metap_jobs_open` | orders or images come late. More than a minute needs more workers |
 | `metap_jobs_total{outcome="failed"}` | orders or images are missing |
@@ -134,9 +137,25 @@ A service that was taken away on purpose stays in `ServiceDown` for up to 6 hour
 
 ### From a complaint to its statement
 
-Each answer has the header `X-Request-ID`. The same id is in the logs of all programs that worked on the request: at
-"internal error", and at "slow query", which is a statement that took longer than `LOG_SLOW_QUERIES_MS`, 500. The log has no values
-of a statement, as they are data of customers. For a job it is the id of its row in `meta_queue_jobs`.
+Search all logs for the id of the order. That is also the id of its checkout, so the lines go from the first click of the buyer to the job that
+placed the order. Each answer also has the header `X-Request-ID`, and a search for that finds one request.
+
+```bash
+kubectl logs -l 'app in (checkout, podzone, podzone-orders, podzone-worker)' --tail=-1 --prefix | grep <id>
+docker compose -f deployments/docker/metap.yml logs | grep <id>      # in Docker dev
+```
+
+| Field of a line | |
+|---|---|
+| `request_id`, `trace_id` | the request, also in the lines of a job that it asked for |
+| `tenant_id`, `user_id` | the workspace, and who was signed in |
+| `job`, `kind`, `about` | the row in `meta_queue_jobs`, what it does, and the id of the record that it is about |
+| `order` | in `checkout` and in calls of it to podzone |
+
+- "slow query" is a statement that took longer than `LOG_SLOW_QUERIES_MS`, 500. The log has no values of it, as they are data of customers.
+- Clusters write JSON (`LOG_FORMAT=json`), and Docker dev writes text.
+- `storefront` only writes lines for requests that failed (`LOG_REQUESTS=failed`), as it has thousands a second.
+- `storefront`, `checkout` and `catalog` write the route and not the path. The path of a checkout has its key in it, and whoever has that sees the order.
 
 ## Kubernetes staging
 

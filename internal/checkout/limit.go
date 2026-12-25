@@ -73,7 +73,7 @@ func (l *Limit) allow(ctx context.Context, what, address string, most int64) boo
 			return count.Val() <= most
 		} else if ctx.Err() == nil {
 			l.away.Store(l.now().Add(limitPause).UnixNano())
-			slog.Warn("checkout: Valkey does not answer, so each copy counts alone", "error", err)
+			slog.WarnContext(ctx, "checkout: Valkey does not answer, so each copy counts alone", "error", err)
 		}
 	}
 	l.mu.Lock()

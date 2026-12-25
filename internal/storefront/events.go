@@ -104,7 +104,7 @@ func (s *Service) Connect(brokers, cell string) (end func(context.Context), err 
 	return func(ctx context.Context) {
 		stop()
 		if err := views.Flush(ctx); err != nil {
-			slog.Error("storefront: views are lost", "error", err)
+			slog.ErrorContext(ctx, "storefront: views are lost", "error", err)
 		}
 		views.Close()
 	}, nil
@@ -124,7 +124,7 @@ type listener struct {
 func (l *listener) run(ctx context.Context) {
 	for ctx.Err() == nil {
 		if err := l.compare(ctx); err != nil && ctx.Err() == nil {
-			slog.Warn("storefront: listening for changes, so pages stay for a shorter time", "error", err)
+			slog.WarnContext(ctx, "storefront: listening for changes, so pages stay for a shorter time", "error", err)
 		}
 		for until := time.Now().Add(check); time.Now().Before(until) && ctx.Err() == nil; {
 			l.hear(ctx, until)
@@ -138,7 +138,7 @@ func (l *listener) hear(ctx context.Context, until time.Time) {
 	fetched := l.client.PollFetches(ctx)
 	fetched.EachError(func(_ string, _ int32, err error) {
 		if ctx.Err() == nil {
-			slog.Warn("storefront: listening for changes", "error", err)
+			slog.WarnContext(ctx, "storefront: listening for changes", "error", err)
 			time.Sleep(time.Second)
 		}
 	})

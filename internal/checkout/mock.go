@@ -12,8 +12,6 @@ import (
 	"net/http"
 	"strings"
 	"time"
-
-	"github.com/metap-org/metap/pkg/kit/httpx"
 )
 
 // mockPageEnds is how long a payment page of the mock works. The buyer can always get a new one.
@@ -88,9 +86,7 @@ func (m *Mock) Mount(mux *http.ServeMux, settle Settle) {
 		if r.PostFormValue("decision") == "pay" {
 			id := "mock-" + hex.EncodeToString(sign(m.key, []byte("payment "+page.Key))[:10])
 			if err := settle(r.Context(), Notice{Payment: page.Payment, ID: id}); err != nil {
-				ids, _ := httpx.CurrentRequestIDs(r.Context())
-				slog.Error("checkout: a payment of the mock could not be noted",
-					"request_id", ids.RequestID, "error", err)
+				slog.ErrorContext(r.Context(), "checkout: a payment of the mock could not be noted", "error", err)
 				show(
 					w,
 					http.StatusServiceUnavailable,

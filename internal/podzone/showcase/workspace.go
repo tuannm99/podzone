@@ -56,7 +56,7 @@ func lookUp(addresses tenancy.WorkspaceLifecycle, r *http.Request) (uuid.UUID, e
 	}
 	id, _, err := tenancy.LifecycleOrNone(addresses).TenantForHostname(r.Context(), host)
 	if err != nil {
-		slog.Error("looking up an address", standard.LogError, err)
+		slog.ErrorContext(r.Context(), "looking up an address", standard.LogError, err)
 		return uuid.Nil, action.NewError(
 			http.StatusServiceUnavailable, errcode.TenantUnavailable, "the list of workspaces cannot be read right now")
 	}

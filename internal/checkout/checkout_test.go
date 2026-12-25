@@ -1,9 +1,11 @@
 package checkout
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/metap-org/metap/pkg/kit/logs"
 	"github.com/metap-org/metap/pkg/web/middleware"
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
@@ -40,7 +43,9 @@ type podzone struct {
 }
 
 func (p *podzone) reply() (*checkoutpb.Checkout, error) {
-	return &checkoutpb.Checkout{Key: key, Status: p.status, Shop: "tee", Currency: "USD", Total: "45.00"}, p.err
+	return &checkoutpb.Checkout{
+		Id: "the-order", Key: key, Status: p.status, Shop: "tee", Currency: "USD", Total: "45.00",
+	}, p.err
 }
 
 func (p *podzone) Quote(ctx context.Context, in *checkoutpb.QuoteRequest) (*checkoutpb.QuoteReply, error) {
@@ -81,14 +86,15 @@ func serve(t *testing.T) (*podzone, *Service, func(method, path, body string) *h
 	checkoutpb.RegisterCheckoutsServer(server, there)
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(server.Stop)
-	conn, err := Dial(listener.Addr().String(), "secret")
+	metrics := middleware.NewMetricsRegistry()
+	conn, err := Dial(listener.Addr().String(), "secret", metrics)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = conn.Close() })
 	limit, err := NewLimit("")
 	require.NoError(t, err)
 	service := &Service{
 		Podzone: checkoutpb.NewCheckoutsClient(conn), Provider: NewMock("secret"), Limit: limit,
-		Metrics: middleware.NewMetricsRegistry(),
+		Metrics: metrics,
 		Trusted: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")},
 	}
 	handler := service.Handler()
@@ -118,6 +124,10 @@ func data(t *testing.T, w *httptest.ResponseRecorder) map[string]any {
 }
 
 func TestABuyerPaysWithTheMock(t *testing.T) {
+	var lines bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(logs.New(&lines))
+	t.Cleanup(func() { slog.SetDefault(before) })
 	there, _, do := serve(t)
 	quote := data(
 		t,
@@ -168,6 +178,10 @@ func TestABuyerPaysWithTheMock(t *testing.T) {
 	count := do("GET", "/metrics", "").Body.String()
 	require.Contains(t, count, `checkout_requests_total{outcome="paid"} 2`)
 	require.Contains(t, count, `checkout_requests_total{outcome="payment_refused"} 1`)
+	require.Contains(t, count, `metap_call_duration_seconds_count{service="podzone",status="Internal"}`)
+	require.Contains(t, lines.String(), `path="POST /public/payments/mock/{token}" order=the-order`)
+	require.NotContains(t, lines.String(), key, "whoever has the key sees the order")
+	require.NotContains(t, lines.String(), page, "whoever has the page can pay")
 }
 
 func TestNobodyChangesAPaymentPage(t *testing.T) {

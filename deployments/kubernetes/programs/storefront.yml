@@ -41,6 +41,11 @@ spec:
               value: '128'
             - name: GOMEMLIMIT
               value: '220MiB'
+            - name: LOG_FORMAT
+              value: json
+            # Pages of shops are too many for a line each.
+            - name: LOG_REQUESTS
+              value: failed
             - name: SHUTDOWN_DELAY_SECONDS
               value: '5'
           resources:

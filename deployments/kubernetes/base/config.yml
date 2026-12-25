@@ -26,6 +26,8 @@ data:
   METRICS_DATABASE_SECONDS: '15'
   # Writes each statement to the log that took this long, with the id of its request (X-Request-ID) or job.
   LOG_SLOW_QUERIES_MS: '500'
+  # Each line has the ids of its request, workspace and job as fields.
+  LOG_FORMAT: json
   # Workspaces that were used go on for 15 minutes when the list of workspaces is away.
   TENANT_REGISTRY_STALE_SECONDS: '900'
   # Looks for audit entries and jobs right after its own writes, and else once a minute.

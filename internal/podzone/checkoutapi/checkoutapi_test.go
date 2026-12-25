@@ -14,6 +14,7 @@ import (
 	"github.com/metap-org/metap/pkg/jobs/queue"
 	"github.com/metap-org/metap/pkg/kit/httpx"
 	"github.com/metap-org/metap/pkg/tenancy"
+	"github.com/metap-org/metap/pkg/web/middleware"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -60,7 +61,7 @@ func serve(t *testing.T, s *shoptest.Shop, known *addresses, sent string) checko
 	ctx, stop := context.WithCancel(context.Background())
 	ended := make(chan error, 1)
 	go func() { ended <- server.Serve(ctx, listener) }()
-	conn, err := checkout.Dial(listener.Addr().String(), sent)
+	conn, err := checkout.Dial(listener.Addr().String(), sent, middleware.NewMetricsRegistry())
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		_ = conn.Close()
@@ -221,6 +222,8 @@ func TestABuyerOrders(t *testing.T) {
 	checkout := s.Get(entities.Checkouts, kept[0].ID)
 	require.Nil(t, checkout["buyer"], "the address is with the order now")
 	require.Equal(t, orders[0].ID.String(), checkout["orderId"])
+	require.Equal(t, orders[0].ID.String(), made.GetId(), "one id for the logs, from the start to the order")
+	require.Equal(t, orders[0].ID, kept[0].ID)
 	again, err = client.Start(ctx, start2(asked, "Austin"))
 	require.NoError(t, err)
 	require.Equal(t, "placed", again.GetStatus())

@@ -31,6 +31,8 @@ spec:
             - { containerPort: 4002, name: storefront }
             - { containerPort: 4005, name: health }
           env:
+            - name: LOG_FORMAT
+              value: json
             - name: POSTGRES_USER
               valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_USER } }
             - name: POSTGRES_PASSWORD

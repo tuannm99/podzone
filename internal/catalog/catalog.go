@@ -18,12 +18,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/metap-org/metap/pkg/observe"
 	"github.com/metap-org/metap/pkg/storage"
 	"github.com/metap-org/metap/pkg/web/middleware"
 	"golang.org/x/sync/singleflight"
 
 	"github.com/tuannm99/podzone/internal/catalog/blanks"
-	"github.com/tuannm99/podzone/internal/measures"
 	"github.com/tuannm99/podzone/internal/packed"
 	"github.com/tuannm99/podzone/internal/podzone/domain/design"
 )
@@ -81,6 +81,10 @@ type kept struct {
 	failed time.Time
 }
 
+// atOnce is how many requests it works on. While the storage hangs they wait here, each with about 60 KB, so without a
+// limit they would take all of its memory.
+const atOnce = 500
+
 // New makes the service.
 func New(files Files) *Service {
 	s := &Service{
@@ -88,7 +92,7 @@ func New(files Files) *Service {
 		files:   files, blanks: blanks.Reader{Files: files},
 		kept: map[string]kept{}, searching: make(chan struct{}, mostSearches),
 	}
-	measures.Counts(s.Metrics, "catalog_answers_total", "Answers. Late ones are old, as the storage was away.",
+	observe.Counts(s.Metrics, "catalog_answers_total", "Answers. Late ones are old, as the storage was away.",
 		"outcome", map[string]*atomic.Int64{"good": &s.answered, "late": &s.late, "failed": &s.failed})
 	return s
 }
@@ -115,7 +119,7 @@ func (s *Service) Handler() http.Handler {
 		}
 		fmt.Fprintln(w, "ok")
 	})
-	return measures.Around(mux, s.Metrics)
+	return observe.Around(mux, s.Metrics, atOnce)
 }
 
 type summary struct {
@@ -263,7 +267,7 @@ func (s *Service) make(ctx context.Context, key string, find func(ctx context.Co
 			s.kept[key] = old
 		}
 		if !errors.Is(err, blanks.ErrNotFound) && !errors.Is(err, errBusy) {
-			slog.Error("catalog", "template", key, "error", err)
+			slog.ErrorContext(ctx, "catalog", "template", key, "error", err)
 		}
 		return page{}, err
 	}

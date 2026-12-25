@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted by the owner, 2026-12-25. Step 1, Gateway API, is built and tried in k3s in Docker, not on the owner's cluster. Who gets alerts
+Accepted by the owner, 2026-12-25. Step 1, Gateway API, is built and tried in k3s in Docker, not on the owner's cluster. Step 2, logs with
+ids, is built, see [what came out](#logs-what-came-out). Who gets alerts
 is [still open](#choices-for-the-owner).
 
 ## Requirement sources
@@ -132,9 +133,21 @@ All of it is off or adds only, so that waap changes nothing. metap is tested wit
 | 1 | **Logs with ids by themselves.** A handler of `slog` takes request, trace, workspace and job from the context. The calls in metap pass the context | each line of a request can be found, without a word in the product | `LOG_FORMAT=json`, default `text` |
 | 2 | **Traces.** Spans of OpenTelemetry for requests in and out, SQL without values, jobs, outbox and events. The job of a request belongs to the trace of the request | "this order took 1.8 s, of which 1.5 s in one statement" | `OTEL_EXPORTER_OTLP_ENDPOINT`, default none |
 | 3 | **More measures.** Version (`metap_build_info`), times of statements, calls to other services, and from a slow bar of the chart to its trace (exemplars) | a chart shows that it began with a new version | none |
-| 4 | **`pkg/kit/observe`** for programs that metap does not run. It is `internal/measures` of podzone, with 1 to 3 | storefront and checkout delete theirs. waap can use it too | none |
+| 4 | **`pkg/observe`** for programs that metap does not run. It is `internal/measures` of podzone, with 1 to 3 | storefront and checkout delete theirs. waap can use it too | none |
 | 5 | **Rules, their tests and a dashboard** as files of a release, for all that metap measures. 10 of the 14 rules of podzone are not about podzone | a new product is watched on its first day, and writes only rules for its own business | none |
 | 6 | **A port of its own for `/metrics`, `/health` and `/ready`** | nothing public can reach them, also when a route is wrong | `INTERNAL_PORT`, default none |
+
+### Logs: what came out
+
+- **`observe` is in `pkg` and not in `pkg/kit`**, as `pkg/kit` may only use the standard library and Prometheus is none of it. The part for logs,
+  `pkg/kit/logs`, is there.
+- **A job keeps the id of the request that asked for it.** It had only its own before, so a search ended where the job began. Its line also names the
+  record it is about.
+- **An order has the id of its checkout.** Else a search for the order would not find what happened before there was one. The buyer does not see it.
+- **Lines of small programs have the route and not the path**, as the path of a checkout has a key in it that lets anybody see the order.
+- **Exemplars come with step 6.** Without traces they lead nowhere. `INTERNAL_PORT` is not built yet either.
+- **Cost:** 3 µs of a CPU for each request, 0.5 % of a read of one record, measured alone. In `make load`, old and new in
+  turns, nine runs gave 2,145 and 2,162 reads a second on average. Two runs of the same version differ by up to 20 %.
 
 Not in metap: Prometheus, Loki, exporters, `Gateway`. Those belong to a cluster and not to a program. podzone keeps its manifests until a
 second product runs on the cluster, and then they get a repository of their own.

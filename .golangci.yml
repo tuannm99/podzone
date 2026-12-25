@@ -21,9 +21,14 @@ linters:
     - unparam
     - nilerr
     - asciicheck
+    - sloglint
   disable:
     - errcheck
   settings:
+    # A line knows its request, workspace and job from the context, so it has to be given where there is one.
+    sloglint:
+      no-mixed-args: false
+      context: scope
     lll:
       line-length: 120
 

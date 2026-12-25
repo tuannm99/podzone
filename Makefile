@@ -6,6 +6,7 @@ GO_CACHE ?= /tmp/podzone-gocache
 COVERAGE_MIN ?= 90
 # staging, onprem or cloud: deployments/kubernetes.
 ENV ?= staging
+VERSION ?= $(shell git describe --always --dirty)
 NAMESPACE ?= $(if $(filter staging,$(ENV)),default,podzone)
 # Where the workspaces are: "acme" is at acme.$(BASE_DOMAIN).
 BASE_DOMAIN ?= podzone.tuannm.uk
@@ -125,12 +126,12 @@ POSTGRES = $(if $(filter staging,$(ENV)),15,16)
 # old tables after the first setup, so the second one comes after it is gone. No other program may be new before that,
 # but for catalog: it needs no database, and podzone-edge asks for it.
 k8s: edge-image
-	docker build -t tuannm99/podzone-metap:$(ENV) -f deployments/docker/metap/Dockerfile .
-	docker build -t tuannm99/podzone-storefront:$(ENV) --target storefront -f deployments/docker/metap/Dockerfile .
-	docker build -t tuannm99/podzone-checkout:$(ENV) --target checkout -f deployments/docker/metap/Dockerfile .
+	docker build --build-arg VERSION=$(VERSION) -t tuannm99/podzone-metap:$(ENV) -f deployments/docker/metap/Dockerfile .
+	docker build --build-arg VERSION=$(VERSION) -t tuannm99/podzone-storefront:$(ENV) --target storefront -f deployments/docker/metap/Dockerfile .
+	docker build --build-arg VERSION=$(VERSION) -t tuannm99/podzone-checkout:$(ENV) --target checkout -f deployments/docker/metap/Dockerfile .
 	docker build -t tuannm99/podzone-move:$(ENV) --target move --build-arg POSTGRES=$(POSTGRES)-alpine -f deployments/docker/metap/Dockerfile .
 	docker build -t tuannm99/podzone-switchyard:$(ENV) --target switchyard -f deployments/docker/metap/Dockerfile .
-	docker build -t tuannm99/podzone-catalog:$(ENV) --target catalog -f deployments/docker/metap/Dockerfile .
+	docker build --build-arg VERSION=$(VERSION) -t tuannm99/podzone-catalog:$(ENV) --target catalog -f deployments/docker/metap/Dockerfile .
 	docker push tuannm99/podzone-metap:$(ENV)
 	docker push tuannm99/podzone-catalog:$(ENV)
 	docker push tuannm99/podzone-storefront:$(ENV)
