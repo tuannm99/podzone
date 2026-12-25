@@ -1,0 +1,25 @@
+# The way in from outside. Apply it once, and again after a change here. DNS sends the names of gateway.yml to the address of
+# its service.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../gateway
+  - gateway.yml
+components:
+  - ../../components/gateway-production
+patches:
+  # A network load balancer of AWS, which keeps the address of the caller. It needs the AWS Load Balancer Controller. With the
+  # older kind all buyers would share one address, and one limit.
+  - patch: |
+      apiVersion: gateway.envoyproxy.io/v1alpha1
+      kind: EnvoyProxy
+      metadata: { name: podzone, namespace: gateway }
+      spec:
+        provider:
+          type: Kubernetes
+          kubernetes:
+            envoyService:
+              annotations:
+                service.beta.kubernetes.io/aws-load-balancer-type: external
+                service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: instance
+                service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing

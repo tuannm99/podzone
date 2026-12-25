@@ -102,23 +102,14 @@ spec:
     app: sonarqube
 
 ---
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
 metadata:
-  name: sonarqube-ingress
+  name: sonarqube
   namespace: devops
-  annotations:
-    nginx.ingress.kubernetes.io/ssl-redirect: 'false'
 spec:
-  ingressClassName: nginx
+  parentRefs:
+    - { name: podzone, namespace: gateway, sectionName: http }
+  hostnames: [sonarqube.tuannm.uk]
   rules:
-    - host: sonarqube.tuannm.uk
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: sonarqube
-                port:
-                  number: 9000
+    - backendRefs: [{ name: sonarqube, port: 9000 }]

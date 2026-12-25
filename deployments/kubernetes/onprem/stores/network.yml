@@ -15,4 +15,5 @@ spec:
         - podSelector: { matchLabels: { app: sleeper } }
         - podSelector: { matchLabels: { app: offsite-backup } }
         # Browsers, with signed links.
-        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: envoy-gateway-system } }
+          podSelector: { matchLabels: { gateway.envoyproxy.io/owning-gateway-name: podzone } }

@@ -9,7 +9,7 @@ data:
   # A workspace "acme" is at acme.podzone.tuannm.uk. web/ is built with the same VITE_BASE_DOMAIN.
   TENANT_BASE_DOMAIN: podzone.tuannm.uk
   PUBLIC_APP_URL: http://podzone.tuannm.uk
-  # The pods of the cluster, so the edge and the ingress. The address of a caller comes from them.
+  # The pods of the cluster, so the edge and the gateway. The address of a caller comes from them.
   TRUSTED_PROXIES: 10.0.0.0/8
   # podzone puts changes of shops there and counts the views that come from there. Without this line nothing goes
   # there, and then OUTBOX_EVENTS_UNUSED has to be 'true' for podzone too.

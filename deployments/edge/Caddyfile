@@ -1,10 +1,10 @@
 # The only way in from a browser: the pages of web/ and editor/, and the services behind them.
-# In production an ingress or a load balancer in front of it ends TLS.
+# In production a gateway in front of it ends TLS.
 {
 	auto_https off
 	admin off
 	servers {
-		# The address of the caller comes from the ingress in front.
+		# The address of the caller comes from the gateway in front.
 		trusted_proxies static private_ranges
 	}
 }
@@ -71,6 +71,11 @@
 :8080 {
 	root * /srv
 	encode zstd gzip
+	# A design has up to 900 KB of settings, and a photo of a blank product some megabytes. The services take less where they
+	# can. Files of designs go to the storage and not through here.
+	request_body {
+		max_size 8MiB
+	}
 
 	@api path /api/* /metadata /metadata/* /me/* /preferences /public/* /auth/* /tenant-users
 	# The answer of single sign-on is a page.

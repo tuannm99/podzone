@@ -1,0 +1,6 @@
+# What the gateway of each environment has: ../staging/gateway, ../onprem/gateway, ../cloud/gateway add names and certificates.
+# It needs Envoy Gateway and Gateway API in the cluster. Who runs the cluster applies it, and podzone only adds routes.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - gateway.yml

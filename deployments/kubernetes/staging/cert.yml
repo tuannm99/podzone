@@ -9,6 +9,7 @@ spec:
     privateKeySecretRef:
       name: letsencrypt-staging
     solvers:
+      # cert-manager must run with enableGatewayAPI.
       - http01:
-          ingress:
-            class: nginx
+          gatewayHTTPRoute:
+            parentRefs: [{ name: podzone, namespace: gateway, sectionName: http }]

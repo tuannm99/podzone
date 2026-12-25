@@ -1,0 +1,9 @@
+# The way in from outside. Apply it once, and again after a change here. The service of the gateway needs an address, such
+# as one of MetalLB, and DNS sends the names of gateway.yml there.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../gateway
+  - gateway.yml
+components:
+  - ../../components/gateway-production

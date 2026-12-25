@@ -2,7 +2,8 @@
 
 ## Status
 
-Proposed, 2026-12-25. Nothing of it is built. The owner decides the [open choices](#choices-for-the-owner).
+Accepted by the owner, 2026-12-25. Step 1, Gateway API, is built and tried in k3s in Docker, not on the owner's cluster. Who gets alerts
+is [still open](#choices-for-the-owner).
 
 ## Requirement sources
 
@@ -63,12 +64,20 @@ flowchart LR
 | The size of a body moves from annotations into `podzone-edge` | Gateway API has no field for it. The gateway could only do it by keeping whole bodies in memory, which is wrong for files of 200 MB |
 | `Gateway` belongs to the platform, `HTTPRoute` to podzone | Who runs the cluster owns addresses and certificates. metap products next to podzone add only a route |
 
-Contract: `Gateway` `podzone` in the namespace `gateway`, with one listener for HTTPS (`*.<domain>` and `<domain>`), one for `s3.<domain>` where the storage is
-in the cluster, and one for HTTP that only sends to HTTPS. cert-manager makes the certificates. `TRUSTED_PROXIES` and the network policies name
-the namespace of the gateway in place of `ingress-nginx`. All three environments change, and SonarQube of staging too.
+Contract: `Gateway` `podzone` in the namespace `gateway`, with one listener for HTTPS and one for HTTP that only sends to HTTPS. cert-manager
+makes the certificate. The network policies name the proxies of Envoy Gateway in place of `ingress-nginx`. All three environments change, and
+SonarQube of staging too.
+
+What came out while building it:
+
+- **One HTTPS listener for all names.** The plan had one for each. But a browser uses one connection for all names of a certificate, so a request for the storage
+  could come over the connection of the pages, and Envoy looks for its route only in the listener of that connection.
+- **The limit is only for IPv4.** With a rule for `::/0`, in a cluster without IPv6, Envoy 1.40 crashed at each start.
+- **Envoy sends 1,024 requests at once to a service** and refuses the others. `route.yml` raises that to 10,000.
+- **The limit for the storage is gone.** nginx had 100 MB. An upload link of metap is signed for one size, and another size gets 403.
 
 **Moving without a break:** the gateway gets an address of its own beside nginx. Test with the name of a host sent by hand, change DNS, wait a day,
-then remove nginx.
+then remove nginx. [Step by step](../03-architecture-detail-design/10-deployment.md#the-gateway).
 
 ## How it is watched
 
@@ -155,9 +164,9 @@ Steps 1 and 4 need a cluster to be really shown. A cluster of kind or k3d in Doc
 ## Choices for the owner
 
 1. **Who gets alerts, and where:** Telegram, Slack, mail or several. Alertmanager can do all three. Without an answer step 4 ends at the screen.
-2. **Envoy Gateway.** Proposed: yes.
-3. **Loki, Tempo and Alloy** in the cluster. They need about 2 CPUs and 4 GB of memory, an estimate. Proposed: yes, but traces last.
-4. **No service mesh.** Proposed: yes.
+2. **Envoy Gateway.** Yes, 2026-12-25.
+3. **Loki, Tempo and Alloy** in the cluster. They need about 2 CPUs and 4 GB of memory, an estimate. Yes, traces last, 2026-12-25.
+4. **No service mesh.** Yes, 2026-12-25.
 
 ## Links Back To Delivery
 

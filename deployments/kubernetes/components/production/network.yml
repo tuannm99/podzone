@@ -1,7 +1,7 @@
 # Who may call whom. Everything else in this namespace is refused, also from other namespaces. The network plugin of the
 # cluster must know NetworkPolicy (Calico, Cilium, k3s), or these files change nothing.
 #
-# "monitoring" is the namespace of whoever collects /metrics, and "ingress-nginx" that of the ingress.
+# "monitoring" is the namespace of whoever collects /metrics, and "envoy-gateway-system" that of the gateway.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -21,7 +21,8 @@ spec:
   ingress:
     - ports: [{ port: 8080 }]
       from:
-        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: envoy-gateway-system } }
+          podSelector: { matchLabels: { gateway.envoyproxy.io/owning-gateway-name: podzone } }
   egress:
     - ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
     - ports: [{ port: 4001 }]

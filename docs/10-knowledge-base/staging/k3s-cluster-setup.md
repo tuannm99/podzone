@@ -45,7 +45,7 @@ token=$(kubectl -n kubernetes-dashboard create token admin-user)
 # create secret from .env
 kubectl create secret generic global-secrets --from-env-file=.env
 
-# this is my ingress nginx controller loadbalancer IP
+# this was the address of ingress-nginx. Since PZEP-0075 it is that of the gateway: `kubectl get gateway -n gateway`
 # check it by run `kubectl get svc -n ingress-nginx`
 NAME                                 TYPE           CLUSTER-IP      EXTERNAL-IP     PORT(S)                      AGE
 ingress-nginx-controller             LoadBalancer   10.43.194.107   10.42.100.100   80:31249/TCP,443:30820/TCP   62m

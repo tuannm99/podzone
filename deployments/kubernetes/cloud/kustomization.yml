@@ -9,7 +9,7 @@ namespace: podzone
 resources:
   - ../base
   - cells/default/programs
-  - ingress.yml
+  - route.yml
   - identity.yml
 components:
   - ../components/production

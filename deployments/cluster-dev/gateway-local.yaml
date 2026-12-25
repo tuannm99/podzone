@@ -1,0 +1,42 @@
+# The way in to the tools of the cluster, by name. Envoy Gateway must run.
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: envoy
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: tools
+  namespace: default
+spec:
+  gatewayClassName: envoy
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes: { namespaces: { from: All } }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: rancher
+  namespace: cattle-system
+spec:
+  parentRefs: [{ name: tools, namespace: default }]
+  hostnames: [rancher.local.com]
+  rules:
+    - backendRefs: [{ name: rancher, port: 80 }]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: kibana
+  namespace: default
+spec:
+  parentRefs: [{ name: tools }]
+  hostnames: [kibana.local.com]
+  rules:
+    - backendRefs: [{ name: kibana-kb-http, port: 5601 }]
