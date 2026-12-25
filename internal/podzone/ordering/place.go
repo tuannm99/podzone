@@ -152,7 +152,11 @@ func create(ctx context.Context, a *action.Ctx, store uuid.UUID, request orders.
 	if err != nil {
 		return placed{}, err
 	}
-	order, err := planFrom(ctx, a, store, request, basket{currency, routed, productOf}, nil)
+	with, err := makersOf(ctx, a, productOf)
+	if err != nil {
+		return placed{}, err
+	}
+	order, err := planFrom(store, request, basket{currency, routed, productOf}, with, nil)
 	if err != nil {
 		return placed{}, err
 	}
@@ -179,27 +183,35 @@ type planned struct {
 	records []action.New
 }
 
-// planFrom plans the order of a basket, whose variants may have changed since. more goes into the order too.
-func planFrom(
-	ctx context.Context, a *action.Ctx, store uuid.UUID, request orders.Request, from basket, more action.Object,
-) (planned, error) {
-	currency, routed, productOf := from.currency, from.routed, from.productOf
+// makers are who can make an order, and what they print.
+type makers struct {
+	partners []orders.Partner
+	// designs are the revisions to print, by variant.
+	designs map[string]uuid.UUID
+}
+
+func makersOf(ctx context.Context, a *action.Ctx, productOf map[string]uuid.UUID) (makers, error) {
 	designs, err := approvedDesigns(ctx, a, productOf)
 	if err != nil {
-		return planned{}, err
-	}
-	order, err := orders.New(request, currency, plain(routed))
-	if err != nil {
-		return planned{}, err
+		return makers{}, err
 	}
 	partners, err := partners(ctx, a)
+	return makers{partners, designs}, err
+}
+
+// planFrom plans the order of a basket, whose variants may have changed since. more goes into the order too.
+func planFrom(
+	store uuid.UUID, request orders.Request, from basket, with makers, more action.Object,
+) (planned, error) {
+	currency, routed := from.currency, from.routed
+	order, err := orders.New(request, currency, plain(routed))
 	if err != nil {
 		return planned{}, err
 	}
 	for i := range routed {
 		routed[i].Line = order.Lines[i]
 	}
-	parts := orders.PlanRouting(routed, orders.DestinationForCountry(order.Address.Country), partners)
+	parts := orders.PlanRouting(routed, orders.DestinationForCountry(order.Address.Country), with.partners)
 	work := make([]*orders.Fulfillment, 0, len(parts))
 	for _, part := range parts {
 		work = append(work, orders.NewFulfillment(order, part))
@@ -235,7 +247,7 @@ func planFrom(
 		})},
 	}
 	for i, part := range parts {
-		more, err := newPart(id, data, order, part, work[i], designs)
+		more, err := newPart(id, data, order, part, work[i], with.designs)
 		if err != nil {
 			return planned{}, err
 		}

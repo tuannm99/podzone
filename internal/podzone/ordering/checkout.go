@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"regexp"
 	"slices"
@@ -492,6 +493,9 @@ func (c *Checkouts) Jobs() map[string]queue.Handler {
 	return map[string]queue.Handler{
 		jobPlace: {
 			Run: func(ctx context.Context, asked queue.Job) error { return queue.WaitIfAway(c.runPlace(ctx, asked)) },
+			RunMany: func(ctx context.Context, asked []queue.Job) error {
+				return queue.WaitIfAway(c.runPlace(ctx, asked...))
+			},
 			Failed: c.placeFailed, MaxAttempts: 5, Timeout: time.Minute,
 		},
 		jobClean: {Run: c.runClean},
@@ -506,41 +510,71 @@ func Schedules() []queue.Schedule {
 	}
 }
 
-func (c *Checkouts) runPlace(ctx context.Context, asked queue.Job) error {
-	var in checkoutJob
-	if err := asked.Decode(&in); err != nil {
-		return err
-	}
-	a, err := c.context(asked.Tenant)
-	if err != nil {
-		return err
-	}
-	found, err := records.One[checkoutData](ctx, a.Records, a.RC, entities.Checkouts, in.ID)
-	if err != nil {
-		return err
-	}
-	// The job ran before.
-	if found.Data.Status != entities.CheckoutPaid || found.Data.Buyer == nil {
-		return nil
-	}
-	request := found.Data.request(found.ID)
-	order, err := planFrom(ctx, a, found.Data.StoreID, request, found.Data.basket(), action.Object{
-		entities.ShareKey: records.Raw(found.Data.Key),
-		entities.PaidWith: records.Raw(found.Data.PaidWith),
-	})
-	if err != nil {
-		return err
-	}
-	changed := found.Data
-	changed.Status, changed.OrderID, changed.Buyer, changed.Problem = entities.CheckoutPlaced, &order.ID, nil, ""
-	return a.Step(ctx, "place the order", func(ctx context.Context) error {
-		if err := records.CreateAll(ctx, a.Records, a.RC, order.records); err != nil {
+// runPlace makes the orders of paid checkouts of one workspace: all of them, or none. Together they need as many trips
+// to Postgres as one alone.
+func (c *Checkouts) runPlace(ctx context.Context, asked ...queue.Job) error {
+	ids := make([]uuid.UUID, 0, len(asked))
+	for _, job := range asked {
+		var in checkoutJob
+		if err := job.Decode(&in); err != nil {
 			return err
 		}
-		// Of two workers only one can change this version, and the order of the other goes away.
-		return update(ctx, a, entities.Checkouts, found.ID, found.Version,
-			records.Object(found.Data), records.Object(changed))
+		// A person can ask again while the first job waits.
+		if !slices.Contains(ids, in.ID) {
+			ids = append(ids, in.ID)
+		}
+	}
+	a, err := c.context(asked[0].Tenant)
+	if err != nil {
+		return err
+	}
+	found, err := records.Some[checkoutData](ctx, a.Records, a.RC, entities.Checkouts, ids)
+	if err != nil {
+		return err
+	}
+	if len(found) < len(ids) {
+		return action.NotFound("The checkout is gone.")
+	}
+	// The job of the others ran before.
+	found = slices.DeleteFunc(found, func(one records.Stored[checkoutData]) bool {
+		return one.Data.Status != entities.CheckoutPaid || one.Data.Buyer == nil
 	})
+	if len(found) == 0 {
+		return nil
+	}
+	productOf := map[string]uuid.UUID{}
+	for _, one := range found {
+		maps.Copy(productOf, one.Data.basket().productOf)
+	}
+	with, err := makersOf(ctx, a, productOf)
+	if err != nil {
+		return err
+	}
+	var made []action.New
+	changes := make([]action.Change, 0, len(found))
+	for _, one := range found {
+		order, err := planFrom(one.Data.StoreID, one.Data.request(one.ID), one.Data.basket(), with, action.Object{
+			entities.ShareKey: records.Raw(one.Data.Key),
+			entities.PaidWith: records.Raw(one.Data.PaidWith),
+		})
+		if err != nil {
+			return err
+		}
+		made = append(made, order.records...)
+		changed := one.Data
+		changed.Status, changed.OrderID, changed.Buyer, changed.Problem = entities.CheckoutPlaced, &order.ID, nil, ""
+		changes = append(changes, action.Change{
+			Entity: entities.Checkouts, ID: one.ID, Version: one.Version,
+			Data: difference(records.Object(one.Data), records.Object(changed)),
+		})
+	}
+	// What belongs to a record comes after it, and records of one kind cost less together.
+	kinds := []string{entities.Orders, entities.OrderContacts, entities.Fulfillments, entities.OrderLines}
+	slices.SortStableFunc(made, func(x, y action.New) int {
+		return slices.Index(kinds, x.Entity) - slices.Index(kinds, y.Entity)
+	})
+	// Of two workers only one can change this version of a checkout, and the orders of the other go away.
+	return records.ChangeAll(ctx, a.Records, a.RC, made, changes)
 }
 
 func (c *Checkouts) placeFailed(ctx context.Context, asked queue.Job, cause error) error {

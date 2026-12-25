@@ -36,7 +36,7 @@ all small controls of the design editor. Another app on metap would write them a
 
 ## Not in here
 
-- The lint rule for `editor/`. It has four elements of its own, see above.
+- The lint rule for `editor/`. It has three elements of its own, see above.
 - waap and other apps do not use the new parts yet.
 
 ## Verification
