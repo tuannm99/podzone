@@ -1,4 +1,4 @@
-.PHONY: help proto test coverage lint vulncheck fmt sonar dev dev-down dev-check load edge-image k8s portfw
+.PHONY: help proto test coverage lint vulncheck fmt sonar dev dev-down dev-check load break edge-image k8s portfw
 .DEFAULT_GOAL := help
 
 GO := go
@@ -67,6 +67,9 @@ dev-check:
 load:
 	docker compose -f deployments/docker/metap.yml --profile load up -d --no-deps edge
 	docker compose -f deployments/docker/metap.yml --profile load run --rm --no-deps --build load $(LOAD)
+
+break:
+	python3 scripts/dev/break_metap.py $(BREAK)
 
 sonar:
 	$(GO) test ./cmd/... ./internal/... -coverprofile=coverage.out

@@ -4,8 +4,10 @@ package mediatest
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"sync"
 	"time"
 
@@ -18,6 +20,14 @@ type Files struct {
 	mutex   sync.Mutex
 	objects map[string][]byte
 	uploads map[string]map[int32]storage.Part
+	away    bool
+}
+
+// Away lets nobody read, as if the storage did not run.
+func (f *Files) Away(away bool) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	f.away = away
 }
 
 func objectKey(owner uuid.UUID, key string) string { return owner.String() + "/" + key }
@@ -37,6 +47,9 @@ func (f *Files) Put(_ context.Context, owner uuid.UUID, key string, data []byte,
 func (f *Files) Get(_ context.Context, owner uuid.UUID, key string) ([]byte, bool, error) {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
+	if f.away {
+		return nil, false, &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connection refused")}
+	}
 	data, ok := f.objects[objectKey(owner, key)]
 	return data, ok, nil
 }

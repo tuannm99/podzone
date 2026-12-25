@@ -106,7 +106,8 @@ func (s *Service) Jobs() map[string]queue.Handler {
 			if err := asked.Decode(&in); err != nil {
 				return err
 			}
-			return work(ctx, worker(asked.Tenant, in.By), in.ID)
+			// The storage and the database come back, and nobody should have to ask again then.
+			return queue.WaitIfAway(work(ctx, worker(asked.Tenant, in.By), in.ID))
 		}
 	}
 	failed := func(note func(context.Context, *permission.RequestContext, uuid.UUID, string) error) func(

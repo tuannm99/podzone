@@ -357,6 +357,8 @@ services:
       JOBS_KINDS: checkout.place
       # To place an order is mostly waiting for the database.
       JOBS_SLOTS: '4'
+      # When it crashes, the orders that it was at wait so long.
+      JOBS_LEASE_SECONDS: '15'
       COUNT_VIEWS: 'false'
       # The worker above does it.
       AUDIT_DRAIN_SWEEP_SECONDS: '0'

@@ -490,7 +490,10 @@ func askFor(a *action.Ctx, kind string, id uuid.UUID) error {
 // Jobs are the handlers for metap.
 func (c *Checkouts) Jobs() map[string]queue.Handler {
 	return map[string]queue.Handler{
-		jobPlace: {Run: c.runPlace, Failed: c.placeFailed, MaxAttempts: 5, Timeout: time.Minute},
+		jobPlace: {
+			Run: func(ctx context.Context, asked queue.Job) error { return queue.WaitIfAway(c.runPlace(ctx, asked)) },
+			Failed: c.placeFailed, MaxAttempts: 5, Timeout: time.Minute,
+		},
 		jobClean: {Run: c.runClean},
 	}
 }

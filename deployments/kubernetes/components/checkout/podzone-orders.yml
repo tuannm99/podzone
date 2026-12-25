@@ -60,6 +60,9 @@ spec:
             # To place an order is mostly waiting for the database.
             - name: JOBS_SLOTS
               value: '4'
+            # When it crashes, another one takes the orders that it was at after so long.
+            - name: JOBS_LEASE_SECONDS
+              value: '15'
             - name: COUNT_VIEWS
               value: 'false'
             # podzone-worker does it.
