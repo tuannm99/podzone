@@ -63,7 +63,7 @@ func (s *Sender) Send(ctx context.Context, messages []outbox.Message) error {
 		about, err := events.Decode[events.Envelope](m.Payload)
 		if err != nil {
 			// It would fail each time, and hold up all that come after it.
-			slog.Error("an event that nobody can read", "id", m.ID, "topic", m.Topic, "error", err)
+			slog.ErrorContext(ctx, "an event that nobody can read", "id", m.ID, "topic", m.Topic, "error", err)
 			continue
 		}
 		record, err := stream.Record(stream.In(s.cell, stream.Catalog), about.TenantID, stream.Change{

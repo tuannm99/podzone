@@ -19,14 +19,13 @@ import (
 	"time"
 
 	"github.com/metap-org/metap/pkg/kit/env"
-	"github.com/metap-org/metap/pkg/kit/httpx"
-	"github.com/metap-org/metap/pkg/kit/shutdown"
+	"github.com/metap-org/metap/pkg/observe"
 
-	"github.com/tuannm99/podzone/internal/measures"
 	"github.com/tuannm99/podzone/internal/storefront"
 )
 
 func main() {
+	observe.Init()
 	if err := run(); err != nil {
 		slog.Error("storefront", "error", err)
 		os.Exit(1)
@@ -39,10 +38,6 @@ func run() error {
 		return err
 	}
 	megabytes, err := strconv.Atoi(cmp.Or(os.Getenv("MEMORY_MB"), "64"))
-	if err != nil {
-		return err
-	}
-	delay, err := strconv.Atoi(cmp.Or(os.Getenv("SHUTDOWN_DELAY_SECONDS"), "0"))
 	if err != nil {
 		return err
 	}
@@ -68,19 +63,12 @@ func run() error {
 			end(ctx)
 		}()
 	}
-	told, stop := shutdown.Context(context.Background())
-	defer stop()
-	serving, end := context.WithCancel(context.Background())
-	defer end()
+	checks := map[string]func(context.Context) error{}
 	if shared != nil {
-		measures.Watch(serving, service.Metrics, map[string]func(context.Context) error{"valkey": shared.Ping})
+		checks["valkey"] = shared.Ping
 	}
-	go func() {
-		<-told.Done()
-		service.Stopping.Store(true)
-		time.Sleep(time.Duration(delay) * time.Second)
-		end()
-	}()
-	server := httpx.NewServer(":"+cmp.Or(os.Getenv("PORT"), "4002"), service.Handler())
-	return httpx.ServeContext(serving, server, httpx.DefaultShutdownTimeout)
+	return observe.Serve(context.Background(), observe.Program{
+		Addr: ":" + cmp.Or(os.Getenv("PORT"), "4002"), Handler: service.Handler(), Metrics: service.Metrics,
+		Checks: checks, Stopping: &service.Stopping,
+	})
 }

@@ -79,7 +79,7 @@ func (v *Valkey) put(ctx context.Context, key string, a answer, keep time.Durati
 	}
 	raw, err := json.Marshal(stored{Status: a.Status, At: a.At, Body: a.Body, Workspace: a.Workspace, Store: a.Store})
 	if err != nil {
-		slog.Error("storefront: an answer is no JSON", "error", err)
+		slog.ErrorContext(ctx, "storefront: an answer is no JSON", "error", err)
 		return
 	}
 	if err := v.client.Set(ctx, keyPrefix+key, raw, keep).Err(); err != nil {

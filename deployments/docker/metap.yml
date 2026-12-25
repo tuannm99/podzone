@@ -375,6 +375,7 @@ services:
       VALKEY_URL: redis://valkey:6379
       KAFKA_BROKERS: kafka:9092
       MEMORY_MB: '32'
+      LOG_REQUESTS: failed
       GOMEMLIMIT: 80MiB
     healthcheck:
       test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:4002/health']

@@ -15,21 +15,19 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"strconv"
 	"strings"
-	"time"
 
 	"github.com/metap-org/metap/pkg/kit/env"
 	"github.com/metap-org/metap/pkg/kit/httpx"
-	"github.com/metap-org/metap/pkg/kit/shutdown"
+	"github.com/metap-org/metap/pkg/observe"
 	"github.com/metap-org/metap/pkg/web/middleware"
 
 	"github.com/tuannm99/podzone/internal/checkout"
 	"github.com/tuannm99/podzone/internal/checkoutpb"
-	"github.com/tuannm99/podzone/internal/measures"
 )
 
 func main() {
+	observe.Init()
 	if err := run(); err != nil {
 		slog.Error("checkout", "error", err)
 		os.Exit(1)
@@ -49,10 +47,6 @@ func run() error {
 	if payments := os.Getenv("PAYMENTS"); payments != "mock" {
 		return fmt.Errorf("PAYMENTS is %q, and only mock exists", payments)
 	}
-	delay, err := strconv.Atoi(cmp.Or(os.Getenv("SHUTDOWN_DELAY_SECONDS"), "0"))
-	if err != nil {
-		return err
-	}
 	var networks []string
 	if list := os.Getenv("TRUSTED_PROXIES"); list != "" {
 		networks = strings.Split(list, ",")
@@ -66,7 +60,8 @@ func run() error {
 		return err
 	}
 	defer limit.Close() //nolint:errcheck // The process ends.
-	conn, err := checkout.Dial(podzone, token)
+	metrics := middleware.NewMetricsRegistry()
+	conn, err := checkout.Dial(podzone, token, metrics)
 	if err != nil {
 		return err
 	}
@@ -74,21 +69,14 @@ func run() error {
 
 	service := &checkout.Service{
 		Podzone: checkoutpb.NewCheckoutsClient(conn), Provider: checkout.NewMock(token), Limit: limit, Trusted: trusted,
-		Metrics: middleware.NewMetricsRegistry(),
+		Metrics: metrics,
 	}
-	told, stop := shutdown.Context(context.Background())
-	defer stop()
-	serving, end := context.WithCancel(context.Background())
-	defer end()
+	checks := map[string]func(context.Context) error{}
 	if os.Getenv("VALKEY_URL") != "" {
-		measures.Watch(serving, service.Metrics, map[string]func(context.Context) error{"valkey": limit.Ping})
+		checks["valkey"] = limit.Ping
 	}
-	go func() {
-		<-told.Done()
-		service.Stopping.Store(true)
-		time.Sleep(time.Duration(delay) * time.Second)
-		end()
-	}()
-	server := httpx.NewServer(":"+cmp.Or(os.Getenv("PORT"), "4004"), service.Handler())
-	return httpx.ServeContext(serving, server, httpx.DefaultShutdownTimeout)
+	return observe.Serve(context.Background(), observe.Program{
+		Addr: ":" + cmp.Or(os.Getenv("PORT"), "4004"), Handler: service.Handler(), Metrics: service.Metrics,
+		Checks: checks, Stopping: &service.Stopping,
+	})
 }

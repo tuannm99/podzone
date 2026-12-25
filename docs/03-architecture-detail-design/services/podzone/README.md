@@ -189,7 +189,7 @@ read it. It has no history, and `buyer` is empty once there is an order, or afte
 |---|---|
 | `open` | Nobody paid yet |
 | `paid` | The job `checkout.place` makes the order |
-| `placed` | `orderId` is the order. Its `shareKey` is the `key` |
+| `placed` | `orderId` is the order. It has the id of the checkout, and its `shareKey` is the `key`. Orders from before 2026-12-26 have an id of their own |
 | `stuck` | It is paid, and `problem` says why there is no order |
 | `ended` | Nobody paid within 7 days |
 

@@ -156,7 +156,7 @@ func create(ctx context.Context, a *action.Ctx, store uuid.UUID, request orders.
 	if err != nil {
 		return placed{}, err
 	}
-	order, err := planFrom(store, request, basket{currency, routed, productOf}, with, nil)
+	order, err := planFrom(action.NewID(), store, request, basket{currency, routed, productOf}, with, nil)
 	if err != nil {
 		return placed{}, err
 	}
@@ -199,9 +199,10 @@ func makersOf(ctx context.Context, a *action.Ctx, productOf map[string]uuid.UUID
 	return makers{partners, designs}, err
 }
 
-// planFrom plans the order of a basket, whose variants may have changed since. more goes into the order too.
+// planFrom plans the order of a basket, whose variants may have changed since. id becomes that of the order, and
+// more goes into it too.
 func planFrom(
-	store uuid.UUID, request orders.Request, from basket, with makers, more action.Object,
+	id, store uuid.UUID, request orders.Request, from basket, with makers, more action.Object,
 ) (planned, error) {
 	currency, routed := from.currency, from.routed
 	order, err := orders.New(request, currency, plain(routed))
@@ -237,7 +238,6 @@ func planFrom(
 	}
 	fields := records.Object(data)
 	maps.Copy(fields, more)
-	id := action.NewID()
 	made := []action.New{
 		{Entity: entities.Orders, ID: id, Data: fields},
 		{Entity: entities.OrderContacts, ID: action.NewID(), Data: records.Object(contactData{

@@ -34,7 +34,9 @@ type Service struct {
 // Jobs are the handlers for metap.
 func (s *Service) Jobs() map[string]queue.Handler {
 	return map[string]queue.Handler{jobArchive: {
-		Run: func(ctx context.Context, asked queue.Job) error { return queue.WaitIfAway(s.archive(ctx, asked.Tenant)) },
+		Run: func(ctx context.Context, asked queue.Job) error {
+			return queue.WaitIfAway(s.archive(ctx, asked.Tenant))
+		},
 		// It goes on where it stopped, so a year of a large workspace may take several.
 		MaxAttempts: 5, Timeout: 30 * time.Minute,
 	}}
@@ -55,7 +57,7 @@ func (s *Service) archive(ctx context.Context, workspace uuid.UUID) error {
 	}
 	entries, err := audit.Archive(ctx, pool, s.Files, workspace, audit.MonthsAgo(time.Now(), s.Months))
 	if entries > 0 {
-		slog.Info("history: stored", "workspace", workspace, "entries", entries)
+		slog.InfoContext(ctx, "history: stored", "workspace", workspace, "entries", entries)
 	}
 	return err
 }

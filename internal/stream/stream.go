@@ -88,7 +88,7 @@ func MakeTopics(ctx context.Context, client *kgo.Client, cell string, replicas i
 		if err == nil || ctx.Err() != nil {
 			return
 		}
-		slog.Warn("making the topics of Kafka", "error", err)
+		slog.WarnContext(ctx, "making the topics of Kafka", "error", err)
 		select {
 		case <-ctx.Done():
 			return

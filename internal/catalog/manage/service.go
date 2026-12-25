@@ -482,7 +482,7 @@ func (s *Service) set(ctx context.Context, a *action.Ctx, fields action.Object) 
 func (s *Service) Run(ctx context.Context) {
 	for ctx.Err() == nil {
 		if err := s.Tell(ctx); err != nil && ctx.Err() == nil {
-			slog.Error("catalog: telling what is published", "error", err)
+			slog.ErrorContext(ctx, "catalog: telling what is published", "error", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -512,6 +512,6 @@ func (s *Service) Tell(ctx context.Context) error {
 	if err != nil || maps.Equal(told, wanted) {
 		return err
 	}
-	slog.Info("catalog: the published products changed", "count", len(wanted))
+	slog.InfoContext(ctx, "catalog: the published products changed", "count", len(wanted))
 	return blanks.FromPages.Write(ctx, s.Files, wanted)
 }

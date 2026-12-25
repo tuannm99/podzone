@@ -75,6 +75,8 @@ message Checkout {
   string shop = 3;
   string currency = 4;
   string total = 5;
+  // id is that of the order, also before there is one. It is for logs, and no buyer sees it.
+  string id = 6;
 }
 
 message GetRequest {

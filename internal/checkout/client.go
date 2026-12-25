@@ -2,12 +2,15 @@ package checkout
 
 import (
 	"context"
+	"time"
 
 	"github.com/metap-org/metap/pkg/kit/httpx"
 	"github.com/metap-org/metap/pkg/kit/standard"
+	"github.com/metap-org/metap/pkg/web/middleware"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 )
 
 // calls takes turns between all copies of podzone, and asks another one when one is away. Every call may be repeated.
@@ -25,7 +28,7 @@ const calls = `{
 
 // Dial finds podzone at an address such as dns:///podzone-grpc:4003. It does not connect yet. The network between the
 // two is our own, as for everything else in the cluster.
-func Dial(address, token string) (*grpc.ClientConn, error) {
+func Dial(address, token string, metrics *middleware.MetricsRegistry) (*grpc.ClientConn, error) {
 	return grpc.NewClient(address,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 		grpc.WithDefaultServiceConfig(calls),
@@ -36,14 +39,13 @@ func Dial(address, token string) (*grpc.ClientConn, error) {
 			options ...grpc.CallOption,
 		) error {
 			ids, _ := httpx.CurrentRequestIDs(ctx)
-			return next(
-				metadata.AppendToOutgoingContext(
-					ctx, "authorization", "Bearer "+token, standard.HeaderRequestID, ids.RequestID),
-				method,
-				in,
-				out,
-				conn,
-				options...)
+			trace, _ := httpx.CurrentTrace(ctx)
+			ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+token,
+				standard.HeaderRequestID, ids.RequestID, standard.HeaderTraceparent, trace.ToTraceparentHeader())
+			started := time.Now()
+			err := next(ctx, method, in, out, conn, options...)
+			metrics.Called("podzone", status.Code(err).String(), time.Since(started))
+			return err
 		}),
 	)
 }

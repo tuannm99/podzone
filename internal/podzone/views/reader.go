@@ -58,7 +58,7 @@ func (r *Reader) Run(ctx context.Context) {
 		both.Go(func() {
 			for ctx.Err() == nil {
 				if err := r.read(ctx, topic); err != nil && ctx.Err() == nil {
-					slog.Error("counting views", "topic", topic, "error", err)
+					slog.ErrorContext(ctx, "counting views", "topic", topic, "error", err)
 					rest(ctx, 5*time.Second)
 				}
 			}
@@ -143,11 +143,11 @@ func (r *Reader) round(ctx context.Context, topicID string, fetched kgo.Fetches)
 	fetched.EachRecord(func(record *kgo.Record) {
 		view := seen{offset: record.Offset}
 		if err := json.Unmarshal(record.Value, &view.View); err != nil {
-			slog.Error("a view that nobody can read", "offset", record.Offset, "error", err)
+			slog.ErrorContext(ctx, "a view that nobody can read", "offset", record.Offset, "error", err)
 			return
 		}
 		if time.Since(view.At) > tooOld {
-			slog.Error("a view is lost, as its workspace was away for too long", "workspace", view.Workspace)
+			slog.ErrorContext(ctx, "a view is lost, as its workspace was away for too long", "workspace", view.Workspace)
 			return
 		}
 		at := part{view.Workspace, place{topicID, record.Partition}}
@@ -185,7 +185,7 @@ func (r *Reader) countIn(ctx context.Context, workspace uuid.UUID, from place, v
 	}
 	err := r.try(ctx, workspace, from, views)
 	if err != nil && ctx.Err() == nil {
-		slog.Warn("the views of a workspace have to wait", "workspace", workspace, "error", err)
+		slog.WarnContext(ctx, "the views of a workspace have to wait", "workspace", workspace, "error", err)
 	}
 	r.mutex.Lock()
 	defer r.mutex.Unlock()

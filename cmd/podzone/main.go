@@ -236,7 +236,7 @@ func openCheckout(
 	go func() {
 		defer close(answered)
 		if err := server.Serve(ctx, listener); err != nil {
-			slog.Error("podzone: the port for checkout", "error", err)
+			slog.ErrorContext(ctx, "podzone: the port for checkout", "error", err)
 		}
 	}()
 	return answered, nil

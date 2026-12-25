@@ -2,6 +2,8 @@
 
 # The version of the Postgres servers, for the image move.
 ARG POSTGRES=16-alpine
+# What runs, for metap_build_info: `git describe --always --dirty`.
+ARG VERSION=
 
 FROM golang:1.26.12 AS build
 WORKDIR /src
@@ -27,6 +29,8 @@ RUN CGO_ENABLED=0 go build -o /out-storefront/ ./cmd/storefront
 FROM alpine:3.22 AS storefront
 COPY --from=build-storefront /out-storefront/ /usr/local/bin/
 USER 65532
+ARG VERSION
+ENV SERVICE_VERSION=$VERSION
 ENTRYPOINT ["storefront"]
 
 FROM build AS build-checkout
@@ -38,6 +42,8 @@ RUN CGO_ENABLED=0 go build -o /out-checkout/ ./cmd/checkout
 FROM alpine:3.22 AS checkout
 COPY --from=build-checkout /out-checkout/ /usr/local/bin/
 USER 65532
+ARG VERSION
+ENV SERVICE_VERSION=$VERSION
 ENTRYPOINT ["checkout"]
 
 FROM build AS build-catalog
@@ -49,6 +55,8 @@ FROM alpine:3.22 AS catalog
 COPY --from=build-catalog /out-catalog/ /usr/local/bin/
 COPY deployments/mockup-templates /mockup-templates
 USER 65532
+ARG VERSION
+ENV SERVICE_VERSION=$VERSION
 ENTRYPOINT ["catalog"]
 
 FROM rust:1.97-alpine AS build-switchyard
@@ -83,4 +91,6 @@ FROM alpine:3.22
 COPY --from=build /out/ /usr/local/bin/
 COPY internal/podzone/migrations /product-migrations
 COPY deployments/docker/metap/start.sh /start.sh
+ARG VERSION
+ENV SERVICE_VERSION=$VERSION
 ENTRYPOINT ["sh", "/start.sh"]

@@ -32,5 +32,6 @@ servers. For step 7 the files for Kubernetes on several nodes are written, and w
 before ([PZEP-0073](./09-pzep/PZEP-0073-orders-made-together.md)). Its target of 500 orders a second is not shown yet: it needs a
 larger computer than the one for development, and `make orders-target` is ready for it.
 
-[PZEP-0075](./09-pzep/PZEP-0075-monitoring-and-gateway.md) plans how services and infrastructure are watched. Its first step is done:
-Gateway API with Envoy Gateway in place of Ingress, tried in k3s in Docker and not yet on a cluster of several nodes. Next are logs with ids in metap.
+[PZEP-0075](./09-pzep/PZEP-0075-monitoring-and-gateway.md) plans how services and infrastructure are watched. Two of its seven steps are
+done: Gateway API with Envoy Gateway in place of Ingress, tried in k3s in Docker and not yet on a cluster of several nodes, and logs in which one
+search finds all lines about an order. Next are the rules and the dashboard in metap.

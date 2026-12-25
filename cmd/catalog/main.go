@@ -18,13 +18,11 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"strconv"
-	"time"
 
 	"github.com/metap-org/metap/pkg/action"
 	"github.com/metap-org/metap/pkg/app"
-	"github.com/metap-org/metap/pkg/kit/httpx"
 	"github.com/metap-org/metap/pkg/kit/shutdown"
+	"github.com/metap-org/metap/pkg/observe"
 	"github.com/metap-org/metap/pkg/web"
 
 	"github.com/tuannm99/podzone/internal/catalog"
@@ -32,10 +30,10 @@ import (
 	"github.com/tuannm99/podzone/internal/catalog/manage"
 	"github.com/tuannm99/podzone/internal/catalog/manage/migrations"
 	"github.com/tuannm99/podzone/internal/files"
-	"github.com/tuannm99/podzone/internal/measures"
 )
 
 func main() {
+	observe.Init()
 	run := serve
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
@@ -118,26 +116,13 @@ func manageProducts() error {
 }
 
 func serve() error {
-	delay, err := strconv.Atoi(cmp.Or(os.Getenv("SHUTDOWN_DELAY_SECONDS"), "0"))
-	if err != nil {
-		return err
-	}
 	store, err := files.Open(context.Background())
 	if err != nil {
 		return err
 	}
 	service := catalog.New(store)
-	told, stop := shutdown.Context(context.Background())
-	defer stop()
-	serving, end := context.WithCancel(context.Background())
-	defer end()
-	measures.Watch(serving, service.Metrics, map[string]func(context.Context) error{"storage": store.Ping})
-	go func() {
-		<-told.Done()
-		service.Stopping.Store(true)
-		time.Sleep(time.Duration(delay) * time.Second)
-		end()
-	}()
-	server := httpx.NewServer(":"+cmp.Or(os.Getenv("PORT"), "4006"), service.Handler())
-	return httpx.ServeContext(serving, server, httpx.DefaultShutdownTimeout)
+	return observe.Serve(context.Background(), observe.Program{
+		Addr: ":" + cmp.Or(os.Getenv("PORT"), "4006"), Handler: service.Handler(), Metrics: service.Metrics,
+		Checks: map[string]func(context.Context) error{"storage": store.Ping}, Stopping: &service.Stopping,
+	})
 }

@@ -104,11 +104,12 @@ impl Proxy {
     pub async fn answer(&self, request: Request<Incoming>, from: IpAddr) -> Response<Answer> {
         let mut measure = self.state.measure(self.name, request.method());
         let path = request.uri().path().to_string();
+        let id = request.headers().get("x-request-id").and_then(|id| id.to_str().ok()).unwrap_or_default().to_string();
         let (response, place) = match self.forward(request, from).await {
             Ok((response, place)) => (response.map(Either::Left), Some(place)),
             Err(failure) => {
                 if let Failure::Away(_) = &failure {
-                    log::error("a cell does not answer", format!("{}{path}: {failure}", self.name));
+                    log::failed("a cell does not answer", &id, format!("{}{path}: {failure}", self.name));
                 }
                 (refusal(&failure).map(Either::Right), None)
             }

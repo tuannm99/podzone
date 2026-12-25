@@ -496,9 +496,11 @@ type Checkout struct {
 	// status is open, paid, placed or ended.
 	Status string `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
 	// shop is its address, empty when it is closed.
-	Shop          string `protobuf:"bytes,3,opt,name=shop,proto3" json:"shop,omitempty"`
-	Currency      string `protobuf:"bytes,4,opt,name=currency,proto3" json:"currency,omitempty"`
-	Total         string `protobuf:"bytes,5,opt,name=total,proto3" json:"total,omitempty"`
+	Shop     string `protobuf:"bytes,3,opt,name=shop,proto3" json:"shop,omitempty"`
+	Currency string `protobuf:"bytes,4,opt,name=currency,proto3" json:"currency,omitempty"`
+	Total    string `protobuf:"bytes,5,opt,name=total,proto3" json:"total,omitempty"`
+	// id is that of the order, also before there is one. It is for logs, and no buyer sees it.
+	Id            string `protobuf:"bytes,6,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -564,6 +566,13 @@ func (x *Checkout) GetCurrency() string {
 func (x *Checkout) GetTotal() string {
 	if x != nil {
 		return x.Total
+	}
+	return ""
+}
+
+func (x *Checkout) GetId() string {
+	if x != nil {
+		return x.Id
 	}
 	return ""
 }
@@ -867,13 +876,14 @@ const file_internal_checkoutpb_checkout_proto_rawDesc = "" +
 	"\n" +
 	"request_id\x18\x02 \x01(\tR\trequestId\x120\n" +
 	"\x05buyer\x18\x03 \x01(\v2\x1a.podzone.checkout.v1.BuyerR\x05buyer\x12\x14\n" +
-	"\x05total\x18\x04 \x01(\tR\x05total\"z\n" +
+	"\x05total\x18\x04 \x01(\tR\x05total\"\x8a\x01\n" +
 	"\bCheckout\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x12\n" +
 	"\x04shop\x18\x03 \x01(\tR\x04shop\x12\x1a\n" +
 	"\bcurrency\x18\x04 \x01(\tR\bcurrency\x12\x14\n" +
-	"\x05total\x18\x05 \x01(\tR\x05total\"2\n" +
+	"\x05total\x18\x05 \x01(\tR\x05total\x12\x0e\n" +
+	"\x02id\x18\x06 \x01(\tR\x02id\"2\n" +
 	"\n" +
 	"GetRequest\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x10\n" +

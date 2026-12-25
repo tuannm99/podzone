@@ -77,8 +77,10 @@ type Start struct {
 	Total string
 }
 
-// Checkout is what the buyer sees of it.
+// Checkout is what the buyer sees of it, and the ID, which is for logs.
 type Checkout struct {
+	// ID is also that of the order, so that one search finds all lines about both.
+	ID     uuid.UUID
 	Key    string
 	Status string
 	// Shop is empty when the page of the shop was closed since.
@@ -302,7 +304,7 @@ func (c *Checkouts) Start(ctx context.Context, workspace uuid.UUID, in Start) (C
 		if first == nil {
 			return Checkout{}, action.Conflict("price_changed", "The price is another one now.")
 		}
-		return first.Data.forBuyer(guard.Code(in.Shop)), nil
+		return first.Data.forBuyer(first.ID, guard.Code(in.Shop)), nil
 	}
 	lines, err := freeze(costs.basket)
 	if err != nil {
@@ -319,9 +321,10 @@ func (c *Checkouts) Start(ctx context.Context, workspace uuid.UUID, in Start) (C
 			Region: request.Address.Region, PostalCode: request.Address.PostalCode,
 		},
 	}
+	id := action.NewID()
 	err = a.Step(ctx, "keep the checkout", func(ctx context.Context) error {
-		_, err := a.Records.Create(ctx, entities.Checkouts, records.Object(data), a.RC, nil)
-		return err
+		return records.CreateAll(ctx, a.Records, a.RC,
+			[]action.New{{Entity: entities.Checkouts, ID: id, Data: records.Object(data)}})
 	})
 	if refused, ok := action.AsError(err); ok && refused.Code == errcode.UniqueViolation {
 		first, again := repeatedCheckout(ctx, a, costs.store, request)
@@ -329,13 +332,13 @@ func (c *Checkouts) Start(ctx context.Context, workspace uuid.UUID, in Start) (C
 			return Checkout{}, again
 		}
 		if first != nil {
-			return first.Data.forBuyer(guard.Code(in.Shop)), nil
+			return first.Data.forBuyer(first.ID, guard.Code(in.Shop)), nil
 		}
 	}
 	if err != nil {
 		return Checkout{}, err
 	}
-	return data.forBuyer(guard.Code(in.Shop)), nil
+	return data.forBuyer(id, guard.Code(in.Shop)), nil
 }
 
 // repeatedCheckout finds the checkout that the request made before.
@@ -364,13 +367,13 @@ func repeatedCheckout(
 	return &first, nil
 }
 
-func (d checkoutData) forBuyer(shop string) Checkout {
+func (d checkoutData) forBuyer(id uuid.UUID, shop string) Checkout {
 	status := d.Status
 	if status == entities.CheckoutStuck {
 		// The team has to act, and the buyer has paid.
 		status = entities.CheckoutPaid
 	}
-	return Checkout{Key: d.Key, Status: status, Shop: shop, Total: d.Total.in(d.Currency)}
+	return Checkout{ID: id, Key: d.Key, Status: status, Shop: shop, Total: d.Total.in(d.Currency)}
 }
 
 var checkoutKey = regexp.MustCompile(`^[0-9a-f]{40}$`)
@@ -412,7 +415,7 @@ func (c *Checkouts) Get(ctx context.Context, workspace uuid.UUID, key string) (C
 	if shop.Status != entities.StoreActive {
 		shop.Address = ""
 	}
-	return found.Data.forBuyer(shop.Address), nil
+	return found.Data.forBuyer(found.ID, shop.Address), nil
 }
 
 // Paid notes a payment and asks for the order. The caller has checked that it comes from the provider. The same
@@ -439,7 +442,7 @@ func paid(ctx context.Context, a *action.Ctx, key string, payment Payment) (Chec
 	}
 	// Somebody has to pay back what we refuse here.
 	refuse := func(code, message string) error {
-		slog.Error("a payment does not fit its checkout", "reason", code, "workspace", a.Tenant, "checkout", found.ID,
+		slog.ErrorContext(ctx, "a payment does not fit its checkout", "reason", code, "order", found.ID,
 			"provider", payment.Provider, "payment", payment.ID, "amount", payment.Amount.Format())
 		return action.Conflict(code, message)
 	}
@@ -460,7 +463,7 @@ func paid(ctx context.Context, a *action.Ctx, key string, payment Payment) (Chec
 		if string(found.Data.PaidWith) != payment.Provider || string(found.Data.Payment) != payment.ID {
 			return Checkout{}, refuse("paid_twice", "The order was paid already.")
 		}
-		return found.Data.forBuyer(""), nil
+		return found.Data.forBuyer(found.ID, ""), nil
 	}
 	changed.PaidWith, changed.Payment = optional(payment.Provider), optional(payment.ID)
 	err = a.Step(ctx, "note the payment", func(ctx context.Context) error {
@@ -473,7 +476,7 @@ func paid(ctx context.Context, a *action.Ctx, key string, payment Payment) (Chec
 		}
 		return askFor(a, jobPlace, found.ID)
 	})
-	return changed.forBuyer(""), err
+	return changed.forBuyer(found.ID, ""), err
 }
 
 type checkoutJob struct {
@@ -553,7 +556,7 @@ func (c *Checkouts) runPlace(ctx context.Context, asked ...queue.Job) error {
 	var made []action.New
 	changes := make([]action.Change, 0, len(found))
 	for _, one := range found {
-		order, err := planFrom(one.Data.StoreID, one.Data.request(one.ID), one.Data.basket(), with, action.Object{
+		order, err := planFrom(one.ID, one.Data.StoreID, one.Data.request(one.ID), one.Data.basket(), with, action.Object{
 			entities.ShareKey: records.Raw(one.Data.Key),
 			entities.PaidWith: records.Raw(one.Data.PaidWith),
 		})

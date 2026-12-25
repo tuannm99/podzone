@@ -13,11 +13,12 @@ import (
 	"sync/atomic"
 
 	"github.com/metap-org/metap/pkg/kit/httpx"
+	"github.com/metap-org/metap/pkg/kit/logs"
+	"github.com/metap-org/metap/pkg/observe"
 	"github.com/metap-org/metap/pkg/web/middleware"
 	"google.golang.org/grpc/status"
 
 	"github.com/tuannm99/podzone/internal/checkoutpb"
-	"github.com/tuannm99/podzone/internal/measures"
 )
 
 const (
@@ -26,6 +27,10 @@ const (
 	// looksPerMinute is for a page that waits for its order.
 	looksPerMinute = 600
 )
+
+// atOnce is how many requests it works on. While podzone or Valkey hangs they wait here, each with about 60 KB, so
+// without a limit they would take all of its memory.
+const atOnce = 500
 
 // Service is the program.
 type Service struct {
@@ -57,11 +62,11 @@ func (s *Service) Handler() http.Handler {
 		}
 		fmt.Fprintln(w, "ok")
 	})
-	measures.Counts(s.Metrics, "checkout_requests_total", "What buyers and the provider asked, by what became of it.",
+	observe.Counts(s.Metrics, "checkout_requests_total", "What buyers and the provider asked, by what became of it.",
 		"outcome", map[string]*atomic.Int64{
 			"started": &s.started, "paid": &s.paid, "payment_refused": &s.unpaid, "limited": &s.limited, "failed": &s.failed,
 		})
-	return measures.Around(mux, s.Metrics)
+	return observe.Around(mux, s.Metrics, atOnce)
 }
 
 func (s *Service) limit(what string, most int64, next http.HandlerFunc) http.HandlerFunc {
@@ -177,6 +182,7 @@ func (s *Service) start(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.started.Add(1)
+	noted(r.Context(), made)
 	s.sendToPay(w, r, made)
 }
 
@@ -187,6 +193,7 @@ func (s *Service) payAgain(w http.ResponseWriter, r *http.Request) {
 		s.refuse(w, r, err)
 		return
 	}
+	noted(r.Context(), found)
 	s.sendToPay(w, r, found)
 }
 
@@ -218,13 +225,14 @@ func (s *Service) get(w http.ResponseWriter, r *http.Request) {
 		s.refuse(w, r, err)
 		return
 	}
+	noted(r.Context(), found)
 	answer(w, http.StatusOK, checkoutOutput{
 		Status: found.GetStatus(), Shop: found.GetShop(), Currency: found.GetCurrency(), Total: found.GetTotal(),
 	})
 }
 
 func (s *Service) settle(ctx context.Context, notice Notice) error {
-	_, err := s.Podzone.Paid(ctx, &checkoutpb.PaidRequest{
+	paid, err := s.Podzone.Paid(ctx, &checkoutpb.PaidRequest{
 		Host: notice.Host, Key: notice.Key, Provider: s.Provider.Name(), Payment: notice.ID,
 		Currency: notice.Currency, Amount: notice.Amount,
 	})
@@ -233,7 +241,14 @@ func (s *Service) settle(ctx context.Context, notice Notice) error {
 		return err
 	}
 	s.paid.Add(1)
+	noted(ctx, paid)
 	return nil
+}
+
+// noted puts the id of the order into the line of the request. The key is not for the log: with it anybody can see the
+// order.
+func noted(ctx context.Context, checkout *checkoutpb.Checkout) {
+	logs.With(ctx, slog.String("order", checkout.GetId()))
 }
 
 // refuse gives the answer of podzone to the buyer.
@@ -251,8 +266,7 @@ func (s *Service) refuse(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	s.failed.Add(1)
-	ids, _ := httpx.CurrentRequestIDs(r.Context())
-	slog.Error("checkout: podzone or the provider failed", "request_id", ids.RequestID, "error", err)
+	slog.ErrorContext(r.Context(), "checkout: podzone or the provider failed", "error", err)
 	httpx.ServiceErrorResponse(w, http.StatusServiceUnavailable, "unavailable",
 		"Nobody can order right now. Try again in a moment.", nil)
 }
