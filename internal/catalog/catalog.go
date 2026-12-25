@@ -19,6 +19,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/metap-org/metap/pkg/storage"
+	"golang.org/x/sync/singleflight"
 
 	"github.com/tuannm99/podzone/internal/catalog/blanks"
 	"github.com/tuannm99/podzone/internal/podzone/domain/design"
@@ -34,7 +35,15 @@ const (
 	stale = 10 * time.Minute
 	// mostAnswers is far more than there are products, as anybody can ask for old versions.
 	mostAnswers = 1000
+	// pause is how long an old answer is given without a question to a storage that just failed.
+	pause = 2 * time.Second
+	// patience is how long the storage may take. It is that of nobody's request, as others wait for the same answer.
+	patience = 10 * time.Second
+	// mostSearches is how many unknown ids are looked up at once, as anybody can invent some.
+	mostSearches = 16
 )
+
+var errBusy = errors.New("too many unknown ids at once")
 
 // Files is the storage.
 type Files interface {
@@ -52,17 +61,26 @@ type Service struct {
 	mu   sync.Mutex
 	kept map[string]kept
 
+	// asking has one question for all who ask the same.
+	asking    singleflight.Group
+	searching chan struct{}
+
 	answered, late, failed atomic.Int64
 }
 
 type kept struct {
 	body []byte
 	at   time.Time
+	// failed is when a newer one could not be made.
+	failed time.Time
 }
 
 // New makes the service.
 func New(files Files) *Service {
-	return &Service{files: files, blanks: blanks.Reader{Files: files}, kept: map[string]kept{}}
+	return &Service{
+		files: files, blanks: blanks.Reader{Files: files},
+		kept: map[string]kept{}, searching: make(chan struct{}, mostSearches),
+	}
 }
 
 // Handler has the public routes, and those for the cluster.
@@ -140,6 +158,14 @@ type output struct {
 }
 
 func (s *Service) one(ctx context.Context, id uuid.UUID) (output, error) {
+	if !s.blanks.Knows(id) {
+		select {
+		case s.searching <- struct{}{}:
+			defer func() { <-s.searching }()
+		default:
+			return output{}, errBusy
+		}
+	}
 	template, err := s.blanks.Get(ctx, id)
 	if err != nil {
 		return output{}, err
@@ -166,7 +192,7 @@ func (s *Service) link(ctx context.Context, key string) (string, error) {
 	return s.files.DownloadURL(ctx, blanks.Owner, key, "", linkLifetime)
 }
 
-// serve keeps the answer for the next one who asks, as one product has a hundred links to sign.
+// serve gives everybody who asks within a moment the same answer, as one product has a hundred links to sign.
 func (s *Service) serve(
 	w http.ResponseWriter, r *http.Request, key string, find func(ctx context.Context) (any, error),
 ) {
@@ -178,38 +204,64 @@ func (s *Service) serve(
 		send(w, http.StatusOK, old.body)
 		return
 	}
-	at := time.Now()
-	found, err := find(r.Context())
-	if errors.Is(err, blanks.ErrNotFound) {
-		refuse(w, http.StatusNotFound, "not_found", "The product template does not exist.")
+	usable := known && time.Since(old.at) < stale
+	if usable && time.Since(old.failed) < pause {
+		s.late.Add(1)
+		send(w, http.StatusOK, old.body)
 		return
 	}
+	// The first one who asks may leave, and the others still want the answer.
+	asked := s.asking.DoChan(key, func() (any, error) {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), patience)
+		defer cancel()
+		return s.make(ctx, key, find)
+	})
+	var result singleflight.Result
+	select {
+	case result = <-asked:
+	case <-r.Context().Done():
+		return
+	}
+	switch body, _ := result.Val.([]byte); {
+	case result.Err == nil:
+		s.answered.Add(1)
+		send(w, http.StatusOK, body)
+	case errors.Is(result.Err, blanks.ErrNotFound):
+		refuse(w, http.StatusNotFound, "not_found", "The product template does not exist.")
+	case usable:
+		s.late.Add(1)
+		send(w, http.StatusOK, old.body)
+	default:
+		s.failed.Add(1)
+		refuse(w, http.StatusServiceUnavailable, "unavailable", "The blank products cannot be read now. Try again.")
+	}
+}
+
+// make asks for a new answer and keeps it.
+func (s *Service) make(ctx context.Context, key string, find func(ctx context.Context) (any, error)) ([]byte, error) {
+	at := time.Now()
+	found, err := find(ctx)
 	var body []byte
 	if err == nil {
 		body, err = json.Marshal(map[string]any{"data": found})
 	}
-	if err != nil {
-		if r.Context().Err() != nil {
-			return
-		}
-		slog.Error("catalog", "path", r.URL.Path, "error", err)
-		if known && time.Since(old.at) < stale {
-			s.late.Add(1)
-			send(w, http.StatusOK, old.body)
-			return
-		}
-		s.failed.Add(1)
-		refuse(w, http.StatusServiceUnavailable, "unavailable", "The blank products cannot be read now. Try again.")
-		return
-	}
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err != nil {
+		if old, known := s.kept[key]; known {
+			old.failed = time.Now()
+			s.kept[key] = old
+		}
+		if !errors.Is(err, blanks.ErrNotFound) && !errors.Is(err, errBusy) {
+			slog.Error("catalog", "template", key, "error", err)
+		}
+		return nil, err
+	}
 	if len(s.kept) >= mostAnswers {
 		clear(s.kept)
 	}
 	s.kept[key] = kept{body: body, at: at}
-	s.mu.Unlock()
-	s.answered.Add(1)
-	send(w, http.StatusOK, body)
+	return body, nil
 }
 
 func send(w http.ResponseWriter, status int, body []byte) {

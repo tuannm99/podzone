@@ -47,13 +47,15 @@ flowchart LR
 | The routes and answers stay | The editor needs no change |
 | One import at a time, by the setup job | Two at once could forget one name in `latest.json`. The next import puts it back |
 | An answer is kept for 30 seconds, and does for 10 minutes while the storage is away | A product has a hundred links to sign. They work for 30 minutes |
+| All who ask the same at once wait for one answer. After a failure of the storage, old answers go out for 2 seconds before it is asked again | Added on 2026-12-25. When an answer had ended, 500 questions at once read the storage 500 times |
+| At most 16 unknown ids are looked up at once in each copy. More get 503 | Added on 2026-12-25. Anybody can invent ids, and each was a question to the storage. An id that a copy knows needs no storage |
 | `podzone publish-templates` hands over what `pod.mockup_templates` has | Designs use old versions. The table goes in a later version |
 
 ### Contract
 
 | | |
 |---|---|
-| `GET /public/product-templates`, `…/{id}` | As before. New: 503 `unavailable` when the storage is away. Port 4006, with `/health`, `/ready`, and `/metrics` with `catalog_answers_total` |
+| `GET /public/product-templates`, `…/{id}` | As before. New: 503 `unavailable` when the storage is away, or too many unknown ids are asked for. Port 4006, with `/health`, `/ready`, and `/metrics` with `catalog_answers_total` |
 | `catalog import <folder>...` | In place of `podzone import-templates`, which is gone |
 | `podzone publish-templates` | New, run by the setup job |
 
@@ -77,3 +79,4 @@ new podzone, which answers 404. The editor then shows an error for some seconds.
 | 2 | Designs, images and approval work with a version of `catalog` | `media`, `make dev-check` |
 | 3 | Versions in the old table are found, and nothing newer is replaced | `media/templates` |
 | 4 | An answer survives a short absence of the storage | `catalog` |
+| 5 | Many questions at once, or invented ids, do not become as many questions to the storage | `catalog` |

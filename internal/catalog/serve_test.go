@@ -6,6 +6,9 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -23,12 +26,15 @@ import (
 // storage counts what is read, and can be away.
 type storage struct {
 	mediatest.Files
-	reads int
+	reads atomic.Int64
 	away  bool
+	// slow is how long an answer takes.
+	slow time.Duration
 }
 
 func (s *storage) Get(ctx context.Context, owner uuid.UUID, key string) ([]byte, bool, error) {
-	s.reads++
+	s.reads.Add(1)
+	time.Sleep(s.slow)
 	if s.away {
 		return nil, false, errors.New("the storage is away")
 	}
@@ -88,10 +94,10 @@ func TestBrowsersGetTheProducts(t *testing.T) {
 		assert.Equal(t, 404, ask(t, service, path+"/"+uuid.NewString(), nil))
 		assert.Equal(t, 400, ask(t, service, path+"/shirt", nil))
 
-		before := files.reads
+		before := files.reads.Load()
 		ask(t, service, path, nil)
 		ask(t, service, path+"/"+old.String(), nil)
-		assert.Equal(t, before, files.reads, "it is kept for a moment")
+		assert.Equal(t, before, files.reads.Load(), "it is kept for a moment")
 
 		files.away = true
 		time.Sleep(time.Minute)
@@ -101,6 +107,109 @@ func TestBrowsersGetTheProducts(t *testing.T) {
 		assert.Equal(t, 503, ask(t, service, path, nil), "its links end soon")
 		files.away = false
 		assert.Equal(t, 200, ask(t, service, path, nil))
+	})
+}
+
+// askAtOnce returns how many answers of each status came.
+func askAtOnce(t *testing.T, service *catalog.Service, paths []string) map[int]int {
+	t.Helper()
+	var (
+		all    sync.WaitGroup
+		mu     sync.Mutex
+		counts = map[int]int{}
+	)
+	for _, path := range paths {
+		all.Go(func() {
+			code := ask(t, service, path, nil)
+			mu.Lock()
+			defer mu.Unlock()
+			counts[code]++
+		})
+	}
+	all.Wait()
+	return counts
+}
+
+func TestManyAtOnceAskTheStorageOnce(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		const path = "/public/product-templates"
+		files := &storage{}
+		service := catalog.New(files)
+		publish(t, files, "shirt", "Shirt")
+		files.slow = time.Second
+		require.Equal(t, 200, ask(t, service, path, nil))
+		time.Sleep(time.Minute)
+
+		before := files.reads.Load()
+		assert.Equal(t, map[int]int{200: 500}, askAtOnce(t, service, slices.Repeat([]string{path}, 500)))
+		assert.EqualValues(t, 1, files.reads.Load()-before)
+
+		files.away = true
+		time.Sleep(time.Minute)
+		before = files.reads.Load()
+		for range 20 {
+			start := time.Now()
+			assert.Equal(t, 200, ask(t, service, path, nil))
+			assert.LessOrEqual(t, time.Since(start), time.Second)
+		}
+		assert.EqualValues(t, 1, files.reads.Load()-before, "nobody waits again for a storage that is away")
+		files.away = false
+		time.Sleep(3 * time.Second)
+		before = files.reads.Load()
+		assert.Equal(t, 200, ask(t, service, path, nil))
+		assert.EqualValues(t, 1, files.reads.Load()-before, "it is asked again soon")
+	})
+}
+
+func TestOneWhoLeavesDoesNotStopTheOthers(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		files := &storage{slow: time.Second}
+		service := catalog.New(files)
+		const path = "/public/product-templates"
+		leaving, leave := context.WithCancel(t.Context())
+		var both sync.WaitGroup
+		both.Go(func() {
+			request := httptest.NewRequestWithContext(leaving, http.MethodGet, path, nil)
+			service.Handler().ServeHTTP(httptest.NewRecorder(), request)
+		})
+		time.Sleep(100 * time.Millisecond)
+		both.Go(func() { assert.Equal(t, 200, ask(t, service, path, nil)) })
+		time.Sleep(100 * time.Millisecond)
+		leave()
+		both.Wait()
+	})
+}
+
+func TestUnknownIDsDoNotFloodTheStorage(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		const path = "/public/product-templates/"
+		files := &storage{}
+		service := catalog.New(files)
+		known := publish(t, files, "shirt", "Shirt")
+		require.Equal(t, 200, ask(t, service, path+known.String(), nil))
+		time.Sleep(time.Minute)
+
+		files.slow = time.Second
+		before := files.reads.Load()
+		paths := make([]string, 0, 300)
+		for range 300 {
+			paths = append(paths, path+uuid.NewString())
+		}
+		var guessing sync.WaitGroup
+		guessing.Go(func() {
+			counts := askAtOnce(t, service, paths)
+			assert.Equal(t, map[int]int{404: 16, 503: 284}, counts)
+		})
+		time.Sleep(100 * time.Millisecond)
+		start := time.Now()
+		assert.Equal(t, 200, ask(t, service, path+known.String(), nil), "a known one needs no storage")
+		assert.Zero(t, time.Since(start))
+		guessing.Wait()
+		assert.EqualValues(t, 16, files.reads.Load()-before)
+		assert.Equal(t, 404, ask(t, service, path+uuid.NewString(), nil), "there is room again")
 	})
 }
 
