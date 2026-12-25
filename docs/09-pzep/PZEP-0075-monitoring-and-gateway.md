@@ -1,0 +1,166 @@
+# PZEP-0075: Watch the services and what they run on, with Gateway API and without a mesh
+
+## Status
+
+Proposed, 2026-12-25. Nothing of it is built. The owner decides the [open choices](#choices-for-the-owner).
+
+## Requirement sources
+
+- The owner, 2026-12-25: plan how services and infrastructure are watched, say whether a service mesh is needed, and put into metap
+  what every product can use.
+- The owner, 2026-12-25: Gateway API in place of Ingress.
+- [PZEP-0067](./PZEP-0067-see-what-is-wrong.md) made measures, rules and a dashboard for our own programs. It left out who gets the
+  alerts, traces, a store for logs, and the measures of Postgres, PgBouncer and Kafka.
+
+## What is there and what is missing
+
+| | There | Missing |
+|---|---|---|
+| Our programs | requests, times, jobs, outboxes, pools, `metap_dependency_up`, 14 rules, one dashboard, `make break` | the version that runs, times of statements |
+| Alerts | Prometheus shows them | nobody is told |
+| Logs | one id for a request through all programs | JSON, a place to search. Only few lines have the id: metap has 141 calls of `slog` and none passes the context |
+| Traces | metap reads and passes on `traceparent` | nobody records a span, so nobody sees which part of a request was slow |
+| Infrastructure | nothing | nodes, disks, Postgres, PgBouncer, Kafka, Valkey, storage, gateway, certificates, copies |
+| From outside | nothing | a check that buyers can open a shop, from another place than the cluster |
+
+## Service mesh: no
+
+| What a mesh gives | What we have or take instead |
+|---|---|
+| Who may call whom | NetworkPolicy, written in [PZEP-0052](./PZEP-0052-kubernetes-for-several-nodes.md) |
+| Measures of each call | metap has them, with routes and not only addresses. A mesh cannot see jobs, outboxes or SQL, where our time goes |
+| Encryption between nodes | WireGuard of the network plugin (Cilium or Calico). Nothing changes for the programs, and Postgres, Kafka and Valkey are in it too |
+| Balancing gRPC | `checkout` already does it over DNS |
+| Trying again, breaking off | Limits and time-outs are in the programs. A mesh that repeats a payment on its own would be a risk |
+| A new version for few users | weights of `HTTPRoute`, see below |
+
+There are about six kinds of calls between our programs. A mesh would be one more system on the way of each of them, for
+encryption that the network plugin does with less. In a [test of 2024](https://arxiv.org/abs/2411.02267) mutual TLS made answers
+slower by 8 % with Istio Ambient, 33 % with Linkerd, 99 % with Cilium and 166 % with sidecars of Istio.
+
+**Look again when** a customer or a law asks for an identity of each program, when several teams run services that do not trust
+each other, or when there are more than about 15 services. Then Istio Ambient, which has no sidecars and is set with the same
+Gateway API.
+
+## Gateway API
+
+`ingress-nginx` gets no more fixes, not even for security, [since March 2026](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/).
+Our three environments use it. So this comes first.
+
+```mermaid
+flowchart LR
+    B["Browser"] --> G["Gateway: TLS, limits, size of a body"]
+    G -->|"HTTPRoute: *.domain"| E["podzone-edge: pages, paths"]
+    G -->|"HTTPRoute: s3.domain"| S[("storage")]
+    E --> C["cellproxy: cell of the workspace"] --> P["services"]
+```
+
+| Choice (agent) | Why |
+|---|---|
+| Envoy Gateway | It has what we use of nginx today: a limit for each address (`BackendTrafficPolicy`), and OpenTelemetry for the first span of a request. It is the same on our own nodes and in a cloud. Gateway API itself has no limit of requests, so each implementation has its own for that |
+| Not Cilium or Traefik as gateway | Good ones, but the first ties it to the network plugin, and with both the limits would be set in another way |
+| `podzone-edge` and `cellproxy` stay | Which cell has a workspace is in our database. No route of Kubernetes knows it. Pages and the paths of services stay testable in Docker |
+| The size of a body moves from annotations into `podzone-edge` | Gateway API has no field for it. The gateway could only do it by keeping whole bodies in memory, which is wrong for files of 200 MB |
+| `Gateway` belongs to the platform, `HTTPRoute` to podzone | Who runs the cluster owns addresses and certificates. metap products next to podzone add only a route |
+
+Contract: `Gateway` `podzone` in the namespace `gateway`, with one listener for HTTPS (`*.<domain>` and `<domain>`), one for `s3.<domain>` where the storage is
+in the cluster, and one for HTTP that only sends to HTTPS. cert-manager makes the certificates. `TRUSTED_PROXIES` and the network policies name
+the namespace of the gateway in place of `ingress-nginx`. All three environments change, and SonarQube of staging too.
+
+**Moving without a break:** the gateway gets an address of its own beside nginx. Test with the name of a host sent by hand, change DNS, wait a day,
+then remove nginx.
+
+## How it is watched
+
+```mermaid
+flowchart LR
+    M["our programs, on metap"] -->|"/metrics"| P["Prometheus"]
+    I["nodes, Postgres, Kafka, gateway"] -->|"/metrics"| P
+    M -->|"logs, JSON"| A["Alloy on each node"] --> L["Loki"]
+    M -->|"spans, OTLP"| A2["Alloy: keeps slow and failed ones"] --> T["Tempo"]
+    P --> AM["Alertmanager"] --> H["a person"]
+    P --> G["Grafana"]
+    L --> G
+    T --> G
+    O["check from outside"] --> H
+```
+
+| Choice (agent) | Why |
+|---|---|
+| Prometheus with its operator, Grafana, Loki, Tempo, Alloy | Prometheus and Grafana are there. The other three use the same Grafana, so a slow request leads to its trace, and from there to its logs. Programs only speak OpenTelemetry and Prometheus, so each part can be replaced |
+| Loki and Tempo as one program each, with files in the storage | Small. Alerts depend on neither of them |
+| Logs for 14 days, traces for 7, measures for 30 | To begin with |
+| Spans of all failed and slow requests, and of 1 % of the others | At 500 orders a second all of them would be more data than anybody reads |
+| No measure names a workspace, but logs and spans do | With 100,000 workspaces each measure would be 100,000 rows. "Who makes the load" is a question for the logs |
+| A check from outside of the cluster | A cluster that is down tells nobody |
+
+### Infrastructure
+
+| Part | Measures from | An alert when |
+|---|---|---|
+| Nodes, pods | node-exporter, kube-state-metrics | a disk is full in 4 days, a pod starts again and again, memory ended a program, a node is away |
+| Postgres | CloudNativePG, port 9187. In a cloud `postgres_exporter` | a replica is behind, the archive fails, connections over 80 %, numbers of transactions run out |
+| Copies | CloudNativePG, and the end of the nightly job | the last good copy is older than 26 hours |
+| PgBouncer | `pgbouncer_exporter` | callers wait, or one CPU is full |
+| Kafka | Strimzi's exporter | a partition has too few copies, a reader falls behind |
+| Valkey, SeaweedFS | `redis_exporter`, its own port | the storage is nearly full |
+| Gateway, certificates | Envoy, cert-manager | 5xx that our programs did not send, a certificate ends in 14 days |
+
+Alerts of the infrastructure are warnings, unless data can be lost. A person is woken by what buyers notice:
+
+| Promise, over 30 days | Woken when |
+|---|---|
+| 99.9 % of the pages of shops without an error | the errors that a month may have are gone in 2 days |
+| 99.9 % of orders and payments without an error, 99 % within 2 s | the same |
+| 99.9 % of paid orders made within a minute | the same, or one fails for good |
+
+## What goes into metap
+
+All of it is off or adds only, so that waap changes nothing. metap is tested with waap in its CI.
+
+| # | In metap | A product then has | Setting |
+|---|---|---|---|
+| 1 | **Logs with ids by themselves.** A handler of `slog` takes request, trace, workspace and job from the context. The calls in metap pass the context | each line of a request can be found, without a word in the product | `LOG_FORMAT=json`, default `text` |
+| 2 | **Traces.** Spans of OpenTelemetry for requests in and out, SQL without values, jobs, outbox and events. The job of a request belongs to the trace of the request | "this order took 1.8 s, of which 1.5 s in one statement" | `OTEL_EXPORTER_OTLP_ENDPOINT`, default none |
+| 3 | **More measures.** Version (`metap_build_info`), times of statements, calls to other services, and from a slow bar of the chart to its trace (exemplars) | a chart shows that it began with a new version | none |
+| 4 | **`pkg/kit/observe`** for programs that metap does not run. It is `internal/measures` of podzone, with 1 to 3 | storefront and checkout delete theirs. waap can use it too | none |
+| 5 | **Rules, their tests and a dashboard** as files of a release, for all that metap measures. 10 of the 14 rules of podzone are not about podzone | a new product is watched on its first day, and writes only rules for its own business | none |
+| 6 | **A port of its own for `/metrics`, `/health` and `/ready`** | nothing public can reach them, also when a route is wrong | `INTERNAL_PORT`, default none |
+
+Not in metap: Prometheus, Loki, exporters, `Gateway`. Those belong to a cluster and not to a program. podzone keeps its manifests until a
+second product runs on the cluster, and then they get a repository of their own.
+
+## Steps
+
+Each is one pull request or two, and works without those after it.
+
+| # | What | Where | Done when |
+|---|---|---|---|
+| 1 | Gateway API in place of Ingress | podzone | all environments render and fit the schemas, and in a local cluster pages, uploads, limits and certificates work |
+| 2 | Logs with ids, `observe`, more measures | metap, podzone | one search by the id of an order shows its lines of all programs. `make load` is not slower by more than 3 % |
+| 3 | Rules and dashboard in metap | metap, podzone | podzone has four rules left, and `make alerts-check` and `make break ALERTS=1` pass |
+| 4 | Infrastructure and Alertmanager | podzone | for each alert somebody caused it once and got the message |
+| 5 | Loki with Alloy, also in `make watch` | podzone | Grafana goes from an alert to the logs of that service and time |
+| 6 | Traces and Tempo | metap, podzone | one trace from the gateway through checkout and podzone to the job that made the order. `make load` is not slower by more than 3 % |
+| 7 | Promises and the check from outside | podzone | stopping the cluster tells somebody |
+
+Steps 1 and 4 need a cluster to be really shown. A cluster of kind or k3d in Docker shows most of it, and the owner's cluster the rest.
+
+## Not in here
+
+- A mesh, and encryption between nodes: a setting of the network plugin, to be made with the cluster.
+- Watching browsers of users, and profiles of CPU all the time. Each can come later over the same way.
+- Paying a service such as Datadog. Because of OpenTelemetry this stays possible.
+
+## Choices for the owner
+
+1. **Who gets alerts, and where:** Telegram, Slack, mail or several. Alertmanager can do all three. Without an answer step 4 ends at the screen.
+2. **Envoy Gateway.** Proposed: yes.
+3. **Loki, Tempo and Alloy** in the cluster. They need about 2 CPUs and 4 GB of memory, an estimate. Proposed: yes, but traces last.
+4. **No service mesh.** Proposed: yes.
+
+## Links Back To Delivery
+
+- [SRS baseline](../01-srs/podzone-srs.md)
+- [Traceability matrix](../01-srs/traceability-matrix.md)
+- [Status](../STATUS_CURRENT.md)
