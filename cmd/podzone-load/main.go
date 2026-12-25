@@ -56,7 +56,7 @@ func main() {
 		state, only, storefront, checkout, catalog string
 		entrance                                   string
 		accept                                     bool
-		buyers                                     int
+		buyers, perSecond                          int
 	)
 	flag.IntVar(&s.Callers, "callers", 32, "requests at the same time")
 	flag.IntVar(&s.Workspaces, "workspaces", 50, "workspaces that share them")
@@ -75,6 +75,7 @@ func main() {
 	flag.StringVar(&bouncer, "pgbouncer", "postgres://podzone_app:podzone_app@pgbouncer:6432/pgbouncer", "counts SQL")
 	flag.StringVar(&state, "state", "/state", "folder for the workspaces and the last result")
 	flag.IntVar(&buyers, "steady", 0, "let so many buyers order in each second until it is stopped, for break_metap.py")
+	flag.IntVar(&perSecond, "target", 0, "only start so many orders in each second, for `make orders-target`")
 	flag.BoolVar(&accept, "accept", false, "take the numbers of this run as those to compare with, also lower ones")
 	flag.Parse()
 	if min(s.Callers, s.Workspaces, s.Seconds, s.Stores) < 1 {
@@ -86,17 +87,16 @@ func main() {
 	pods, err := addresses(ctx, podzone)
 	fatal(err)
 	s.Pods = len(pods)
-	storefronts, err := addresses(ctx, storefront)
-	fatal(err)
-	checkouts, err := addresses(ctx, checkout)
-	fatal(err)
-	catalogs, err := addresses(ctx, catalog)
-	fatal(err)
 	entrances, err := addresses(ctx, entrance)
 	fatal(err)
-	stack := &stack{
-		pods: pods, storefronts: storefronts, checkouts: checkouts, catalogs: catalogs, entrances: entrances,
-		tenants: tenants, mail: mail,
+	stack := &stack{pods: pods, entrances: entrances, tenants: tenants, mail: mail}
+	if perSecond == 0 {
+		stack.storefronts, err = addresses(ctx, storefront)
+		fatal(err)
+		stack.checkouts, err = addresses(ctx, checkout)
+		fatal(err)
+		stack.catalogs, err = addresses(ctx, catalog)
+		fatal(err)
 	}
 	shops, err := stack.shops(ctx, filepath.Join(state, "shops.json"), s.Workspaces)
 	fatal(err)
@@ -111,6 +111,16 @@ func main() {
 	if buyers > 0 {
 		fatal(all.open(ctx, entrances))
 		fatal((&steady{entrance: entrances[0], all: all}).run(ctx, watch, buyers))
+		return
+	}
+
+	if perSecond > 0 {
+		aim := &target{
+			entrance: entrances[0], all: all, perSecond: perSecond, length: time.Duration(s.Seconds) * time.Second,
+		}
+		got, err := aim.run(ctx, watch)
+		fatal(err)
+		fatal(json.NewEncoder(os.Stdout).Encode(got))
 		return
 	}
 

@@ -72,6 +72,25 @@ After that it says how long the history of records needed to be complete, and wh
 works. All of it runs on one computer, also the callers. So compare runs with each
 other, on the same computer, with nothing else running. The difference between two runs of the same code was up to 10 %.
 
+### 500 orders a second
+
+`make load` waits for an answer before it asks again, so a slow stack only gets less to do. `make orders-target` starts 500 orders in
+each second whatever happens, as buyers would, and says whether the stack kept up for five minutes. It takes about 20 minutes:
+
+1. Take a Linux computer with Docker, Compose 2.24.4 or later, Python, 16 CPUs or more, 32 GB of memory and 60 GB free on a fast disk (NVMe). In a cloud, take one
+   whose CPUs are not shared with others. Nothing else runs there, also no `make dev`.
+2. `git clone` this repository there and run `make orders-target`.
+3. The result is on the screen and in `tmp/orders-target`. `make orders-target TARGET=--clean` removes the stack and its data.
+
+It has a stack of its own (`deployments/docker/metap/target.yml`): Postgres with up to 8 CPUs, 3 `podzone`, 2 `podzone-orders`, 2 `checkout`.
+Three quarters of the CPUs are for the stack and one quarter for the load, so that they do not disturb each other. It goes
+up in steps, 100, 200, 300 and 400 for a minute each, and stops at the first one that is not kept up. So a failed run says how many
+orders the stack does take, and which program had no CPU left. The top of `scripts/dev/measure_orders.py` says when a step counts as
+kept up.
+
+Orders are spread over 50 workspaces and 1,000 shops. One shop alone gets fewer, as its workspace has two connections to Postgres.
+All runs on one computer, so the network between nodes and the second copy of each commit in `onprem` are not in the numbers.
+
 ## Watching it
 
 Each of our programs answers `GET /metrics` for Prometheus. The edge does not pass this on. No measure names a workspace.

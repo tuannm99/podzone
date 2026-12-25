@@ -206,8 +206,9 @@ func percentile(times []time.Duration, percent int) float64 {
 
 // watch reads what the databases and podzone say about themselves.
 type watch struct {
-	postgres, bouncer *pgx.Conn
-	pods              []string
+	// queue is the database of podzone itself.
+	postgres, bouncer, queue *pgx.Conn
+	pods                     []string
 }
 
 type sight struct {
@@ -226,13 +227,19 @@ func newWatch(ctx context.Context, postgres, bouncer string, pods []string) (*wa
 	if w.bouncer, err = pgx.ConnectConfig(ctx, config); err != nil {
 		return nil, err
 	}
-	w.postgres, err = pgx.Connect(ctx, postgres)
+	if w.postgres, err = pgx.Connect(ctx, postgres); err != nil {
+		return nil, err
+	}
+	config = w.postgres.Config()
+	config.Database = "podzone"
+	w.queue, err = pgx.ConnectConfig(ctx, config)
 	return w, err
 }
 
 func (w *watch) close() {
 	_ = w.postgres.Close(context.Background())
 	_ = w.bouncer.Close(context.Background())
+	_ = w.queue.Close(context.Background())
 }
 
 func (w *watch) connections(ctx context.Context) (count int, err error) {

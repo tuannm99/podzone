@@ -116,6 +116,8 @@ and two Postgres. One checkout is an order with its payment.
 | SQL for each checkout | 32, with what follows from it in that time |
 | One worker with one slot | about 85 orders a second, and 40 to 60 while the load runs beside it |
 
+`make orders-target` shows whether a larger computer does it, see [Deployment](../03-architecture-detail-design/10-deployment.md#500-orders-a-second).
+
 So nothing gets lost and nothing is ordered twice, but **500 a second for five minutes is not shown**. It needs more copies
 and more than this one computer.
 

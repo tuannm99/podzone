@@ -1,0 +1,61 @@
+# The stack on one large computer, to see whether it takes 500 orders a second: `make orders-target`. It is a project of
+# its own, so the data of `make dev` stays as it is. Paths are those of metap.yml, the first file.
+#
+# STACK_CPUS and LOAD_CPUS keep the load program away from the CPUs of the stack. Else it would take from what it measures.
+x-large: &large
+  cpuset: ${STACK_CPUS}
+  cpus: 2.0
+  mem_limit: 512m
+
+services:
+  # The settings of kubernetes/postgres/cluster.yml with more CPU. It still answers only when a change is on the disk.
+  postgres:
+    cpuset: ${STACK_CPUS}
+    command: ['postgres', '-c', 'max_connections=300', '-c', 'jit=off', '-c', 'shared_buffers=2GB', '-c', 'max_wal_size=8GB',
+      '-c', 'wal_compression=lz4', '-c', 'autovacuum_vacuum_cost_delay=10ms']
+    cpus: ${POSTGRES_CPUS}
+    mem_limit: 6g
+
+  postgres-roles:
+    cpuset: ${STACK_CPUS}
+
+  # It uses one CPU at most. 50 workspaces are busy all the time, with up to two connections each.
+  pgbouncer:
+    <<: *large
+    cpus: 1.0
+    mem_limit: 256m
+    entrypoint: ['sh', '-c', 'sed "s/^max_user_connections.*/max_user_connections = 120/" /target/pgbouncer.ini > /etc/pgbouncer/pgbouncer.ini && exec /entrypoint.sh "$$@"', '--']
+    command: ['/usr/bin/pgbouncer', '/etc/pgbouncer/pgbouncer.ini']
+    volumes: !override
+      - ./metap/pgbouncer.ini:/target/pgbouncer.ini:ro
+
+  podzone:
+    <<: *large
+    scale: 3
+  podzone-orders:
+    <<: *large
+    scale: 2
+  checkout:
+    <<: *large
+    scale: 2
+  edge: *large
+
+  podzone-worker:
+    cpuset: ${STACK_CPUS}
+  tenant-manager:
+    cpuset: ${STACK_CPUS}
+  valkey:
+    cpuset: ${STACK_CPUS}
+  kafka:
+    cpuset: ${STACK_CPUS}
+    cpus: 1.0
+  # `make dev` has these ports.
+  seaweedfs:
+    cpuset: ${STACK_CPUS}
+    ports: !reset []
+  mailpit:
+    cpuset: ${STACK_CPUS}
+    ports: !reset []
+
+  load:
+    cpuset: ${LOAD_CPUS}

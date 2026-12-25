@@ -30,4 +30,7 @@ of 8 are done: PgBouncer, `make load` with metrics, podzone goes on when the lis
 buyers from a cache, Kafka has the changes of shops and the views of products, and workspaces can be on several Postgres
 servers. For step 7 the files for Kubernetes on several nodes are written, and wait for a test on a cluster. Step 8, the checkout, works. It needs half of the CPU for an order that it needed
 before ([PZEP-0073](./09-pzep/PZEP-0073-orders-made-together.md)). Its target of 500 orders a second is not shown yet: it needs a
-larger computer than the one for development.
+larger computer than the one for development, and `make orders-target` is ready for it.
+
+[PZEP-0075](./09-pzep/PZEP-0075-monitoring-and-gateway.md) proposes how services and infrastructure are watched, and Gateway API in place of
+Ingress.
