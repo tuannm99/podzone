@@ -1,4 +1,4 @@
-.PHONY: help proto test coverage lint vulncheck fmt sonar dev dev-down dev-check e2e load orders-target watch alerts-check break edge-image k8s portfw
+.PHONY: help proto test coverage lint vulncheck fmt sonar dev dev-down dev-check e2e load orders-target watch alerts-check alerts-try metap-rules break edge-image k8s portfw
 .DEFAULT_GOAL := help
 
 GO := go
@@ -82,11 +82,20 @@ orders-target:
 
 # Prometheus on :9090 and Grafana on :3000, beside a running `make dev`.
 watch:
-	docker compose -f deployments/docker/metap.yml --profile watch up -d --no-deps prometheus grafana
+	docker compose -f deployments/docker/metap.yml --profile watch up -d --no-deps prometheus alertmanager grafana
 
 alerts-check:
 	docker run --rm -v $(CURDIR)/deployments/kubernetes/monitoring:/rules:ro --entrypoint promtool \
-	  prom/prometheus:v3.5.0 test rules /rules/alerts_test.yml
+	  prom/prometheus:v3.5.0 test rules /rules/alerts_test.yml /rules/metap/alerts_test.yml
+
+# What Telegram, Slack, the mailbox and the phone get, in mockhub.
+alerts-try:
+	python3 scripts/dev/try_alerts.py
+
+# After a change of metap in go.mod.
+metap-rules:
+	dir="$$($(GO) list -m -f '{{.Dir}}' github.com/metap-org/metap)/pkg/observe/rules" && install -m 644 \
+	  "$$dir/alerts.yml" "$$dir/alerts_test.yml" "$$dir/dashboard.json" deployments/kubernetes/monitoring/metap/
 
 break:
 	python3 scripts/dev/break_metap.py $(if $(ALERTS),--alerts) $(BREAK)

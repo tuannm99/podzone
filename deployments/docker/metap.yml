@@ -499,9 +499,56 @@ services:
     volumes:
       - ./metap/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ../kubernetes/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ../kubernetes/monitoring/metap/alerts.yml:/etc/prometheus/metap-alerts.yml:ro
     ports:
       - '127.0.0.1:9090:9090'
     mem_limit: 256m
+    cpus: 0.5
+
+  # As in a cluster, but all that it tells goes to mockhub. Nothing here is a real key.
+  alertmanager:
+    image: prom/alertmanager:v0.35.0
+    profiles: [watch]
+    entrypoint: ['sh', '/etc/alertmanager/alertmanager.sh']
+    environment:
+      TELEGRAM_BOT_TOKEN: 1:mock
+      TELEGRAM_CHAT_ID: '1'
+      TELEGRAM_API_URL: http://mockhub:8082
+      SLACK_WEBHOOK_URL: http://mockhub:8082/slack
+      MAIL_TO: oncall@podzone.test
+      MAIL_FROM: alerts@podzone.test
+      SMTP_ADDRESS: mockhub:2525
+      SMTP_TLS: 'false'
+      SMS_URL: http://mockhub:8081/
+      SMS_TO: '+84900000000'
+      SMS_PAYLOAD: '{"to": "TO", "from": "podzone", "body": "TEXT"}'
+    volumes:
+      - ../kubernetes/monitoring/alertmanager.sh:/etc/alertmanager/alertmanager.sh:ro
+      - ../kubernetes/monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ../kubernetes/monitoring/alertmanager.tmpl:/etc/alertmanager/alertmanager.tmpl:ro
+    ports:
+      - '127.0.0.1:9093:9093'
+    mem_limit: 64m
+    cpus: 0.25
+
+  # Telegram, Slack, mail and SMS of dev: http://localhost:8686 shows what came. The first build takes long, as there is no
+  # image of it to load yet. MOCKHUB_IMAGE names one that is there.
+  mockhub:
+    image: ${MOCKHUB_IMAGE:-podzone-mockhub-dev}
+    build: https://github.com/tuannm99/mockhub.git#30753fa62df094346406f07fa91843a4e62f1433
+    profiles: [mockhub]
+    environment:
+      MOCKHUB__DATABASE__URL: 'sqlite::memory:'
+      MOCKHUB__DNS__ENABLED: 'false'
+    ports:
+      - '127.0.0.1:8686:8686'
+      - '127.0.0.1:8053:8053'
+    healthcheck:
+      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:8053/health']
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    mem_limit: 128m
     cpus: 0.5
 
   grafana:
@@ -511,11 +558,12 @@ services:
       GF_AUTH_ANONYMOUS_ENABLED: 'true'
       GF_ANALYTICS_REPORTING_ENABLED: 'false'
       GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
-      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/dashboard.json
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/metap.json
     volumes:
       - ../kubernetes/monitoring/grafana-source.yml:/etc/grafana/provisioning/datasources/podzone.yml:ro
       - ../kubernetes/monitoring/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/podzone.yml:ro
-      - ../kubernetes/monitoring/dashboard.json:/etc/grafana/dashboards/dashboard.json:ro
+      - ../kubernetes/monitoring/dashboard.json:/etc/grafana/dashboards/podzone.json:ro
+      - ../kubernetes/monitoring/metap/dashboard.json:/etc/grafana/dashboards/metap.json:ro
     ports:
       - '127.0.0.1:3000:3000'
     mem_limit: 256m

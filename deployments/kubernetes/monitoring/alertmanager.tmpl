@@ -1,0 +1,16 @@
+{{ define "where" }}{{ with .CommonLabels.namespace }} in {{ . }}{{ end }}{{ with .CommonLabels.cell }}, cell {{ . }}{{ end }}{{ end }}
+
+{{ define "title" }}{{ if eq .Status "firing" }}{{ .CommonLabels.severity | toUpper }}{{ else }}OVER{{ end }}: {{ .CommonLabels.alertname }}{{ template "where" . }}{{ end }}
+
+{{ define "alerts" }}{{ range .Alerts.Firing }}- {{ .Annotations.summary }} Since {{ .StartsAt.UTC.Format "15:04" }} UTC.
+{{ end }}{{ range .Alerts.Resolved }}- Over: {{ .Annotations.summary }}
+{{ end }}{{ end }}
+
+{{ define "text" }}{{ template "title" . }}
+{{ template "alerts" . }}{{ end }}
+
+{{/* With quotes around it. Alertmanager reads the text as YAML, and would make a list of names out of "in cell a: no copy". */}}
+{{ define "sms" }}{{ $where := "podzone" }}{{ with .CommonLabels.namespace }}{{ $where = printf "%s in %s" $where . }}{{ end -}}
+{{ with .CommonLabels.cell }}{{ $where = printf "%s, cell %s" $where . }}{{ end -}}
+{{ $more := "" }}{{ if gt (len .Alerts.Firing) 1 }}{{ $more = printf " And %d more." (len (slice .Alerts.Firing 1)) }}{{ end -}}
+{{ printf "%s: %s%s" $where (index .Alerts.Firing 0).Annotations.summary $more | toJson }}{{ end }}

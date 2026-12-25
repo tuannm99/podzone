@@ -57,7 +57,7 @@ spec:
   selector: { app: prometheus }
   ports: [{ name: http, port: 9090 }]
 ---
-# It keeps nothing: the dashboard comes from dashboard.json, so a change of it goes there.
+# It keeps nothing: the dashboards come from files, so a change of them goes there.
 apiVersion: apps/v1
 kind: Deployment
 metadata: { name: grafana }
@@ -76,14 +76,15 @@ spec:
               valueFrom: { secretKeyRef: { name: grafana, key: password } }
             - { name: GF_ANALYTICS_REPORTING_ENABLED, value: 'false' }
             - { name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: 'false' }
-            - { name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH, value: /etc/grafana/dashboards/dashboard.json }
+            - { name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH, value: /etc/grafana/dashboards/metap.json }
           ports: [{ name: http, containerPort: 3000 }]
           readinessProbe: { httpGet: { path: /api/health, port: http } }
           resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
           volumeMounts:
             - { name: config, mountPath: /etc/grafana/provisioning/datasources/podzone.yml, subPath: grafana-source.yml }
             - { name: config, mountPath: /etc/grafana/provisioning/dashboards/podzone.yml, subPath: grafana-dashboards.yml }
-            - { name: config, mountPath: /etc/grafana/dashboards/dashboard.json, subPath: dashboard.json }
+            - { name: config, mountPath: /etc/grafana/dashboards/podzone.json, subPath: podzone.json }
+            - { name: config, mountPath: /etc/grafana/dashboards/metap.json, subPath: metap.json }
       volumes:
         - { name: config, configMap: { name: grafana } }
 ---
@@ -93,6 +94,57 @@ metadata: { name: grafana }
 spec:
   selector: { app: grafana }
   ports: [{ name: http, port: 3000 }]
+---
+# One copy. It keeps which alerts are silenced and what was told, so a restart does not tell all again.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: alertmanager }
+spec:
+  serviceName: alertmanager
+  selector: { matchLabels: { app: alertmanager } }
+  template:
+    metadata: { labels: { app: alertmanager } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsUser: 65534, runAsNonRoot: true, fsGroup: 65534 }
+      containers:
+        - name: alertmanager
+          image: prom/alertmanager:v0.35.0
+          command: [sh, /etc/alertmanager/alertmanager.sh]
+          # Without the secret it runs, and nobody is told.
+          envFrom: [{ secretRef: { name: alertmanager, optional: true } }]
+          ports: [{ name: http, containerPort: 9093 }]
+          readinessProbe: { httpGet: { path: /-/ready, port: http } }
+          livenessProbe: { httpGet: { path: /-/healthy, port: http }, initialDelaySeconds: 30, periodSeconds: 30 }
+          resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 256Mi } }
+          volumeMounts:
+            - { name: data, mountPath: /alertmanager }
+            - { name: config, mountPath: /etc/alertmanager, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: config, configMap: { name: alertmanager } }
+        - { name: tmp, emptyDir: { medium: Memory, sizeLimit: 1Mi } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 1Gi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: alertmanager }
+spec:
+  selector: { app: alertmanager }
+  ports: [{ name: http, port: 9093 }]
+---
+# Whoever reaches it can silence an alert. `kubectl port-forward -n monitoring svc/alertmanager 9093` does, for people.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: alertmanager }
+spec:
+  podSelector: { matchLabels: { app: alertmanager } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 9093 }]
+      from: [{ podSelector: { matchLabels: { app: prometheus } } }]
 ---
 # Prometheus asks nobody for a password. Look at it with `kubectl port-forward -n monitoring svc/prometheus 9090`.
 apiVersion: networking.k8s.io/v1
