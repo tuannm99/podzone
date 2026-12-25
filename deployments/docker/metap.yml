@@ -144,6 +144,7 @@ services:
       - -s3
       - -volume.max=100
       - -master.volumeSizeLimitMB=1024
+      - -metricsPort=9327
     environment:
       AWS_ACCESS_KEY_ID: podzone-dev
       AWS_SECRET_ACCESS_KEY: podzone-dev-secret
@@ -499,11 +500,66 @@ services:
     volumes:
       - ./metap/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ../kubernetes/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ../kubernetes/monitoring/infrastructure.yml:/etc/prometheus/infrastructure.yml:ro
       - ../kubernetes/monitoring/metap/alerts.yml:/etc/prometheus/metap-alerts.yml:ro
     ports:
       - '127.0.0.1:9090:9090'
     mem_limit: 256m
     cpus: 0.5
+
+  # Measures of what the programs run on, with the settings of ../kubernetes. Nodes and pods are only watched in a cluster.
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    profiles: [watch]
+    command:
+      - --disable-default-metrics
+      - --extend.query-path=/measures/queries.yml
+      - --no-collector.database
+      - --no-collector.locks
+      - --no-collector.replication
+      - --no-collector.replication_slots
+      - --no-collector.roles
+      - --no-collector.settings
+      - --no-collector.stat_activity
+      - --no-collector.stat_archiver
+      - --no-collector.stat_bgwriter
+      - --no-collector.stat_database
+      - --no-collector.stat_progress_vacuum
+      - --no-collector.stat_replication
+      - --no-collector.stat_user_tables
+      - --no-collector.statio_user_tables
+      - --no-collector.wal
+    environment:
+      DATA_SOURCE_URI: postgres:5432/postgres?sslmode=disable
+      DATA_SOURCE_USER: podzone_app
+      DATA_SOURCE_PASS: podzone_app
+    volumes:
+      - ../kubernetes/postgres-measures:/measures:ro
+    mem_limit: 64m
+    cpus: 0.1
+
+  pgbouncer-exporter:
+    image: prometheuscommunity/pgbouncer-exporter:v0.12.1
+    profiles: [watch]
+    command: ['--pgBouncer.connectionString=postgres://podzone_app:podzone_app@pgbouncer:6432/pgbouncer?sslmode=disable']
+    mem_limit: 64m
+    cpus: 0.1
+
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.12.0
+    profiles: [watch]
+    command: ['--kafka.server=kafka:9092']
+    # It ends when Kafka is not there at its start.
+    restart: unless-stopped
+    mem_limit: 64m
+    cpus: 0.1
+
+  valkey-exporter:
+    image: oliver006/redis_exporter:v1.100.0
+    profiles: [watch]
+    command: ['--redis.addr=redis://valkey:6379']
+    mem_limit: 64m
+    cpus: 0.1
 
   # As in a cluster, but all that it tells goes to mockhub. Nothing here is a real key.
   alertmanager:
@@ -564,6 +620,7 @@ services:
       - ../kubernetes/monitoring/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/podzone.yml:ro
       - ../kubernetes/monitoring/dashboard.json:/etc/grafana/dashboards/podzone.json:ro
       - ../kubernetes/monitoring/metap/dashboard.json:/etc/grafana/dashboards/metap.json:ro
+      - ../kubernetes/monitoring/infrastructure.json:/etc/grafana/dashboards/infrastructure.json:ro
     ports:
       - '127.0.0.1:3000:3000'
     mem_limit: 256m

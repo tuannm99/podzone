@@ -13,6 +13,8 @@ labels:
       - { kind: Deployment, path: spec/selector/matchLabels, create: true }
       - { kind: Deployment, path: spec/template/metadata/labels, create: true }
       - { kind: PodDisruptionBudget, path: spec/selector/matchLabels, create: true }
+      # Its measures, by the pods that CloudNativePG makes.
+      - { kind: Cluster, group: postgresql.cnpg.io, path: spec/inheritedMetadata/labels, create: true }
 patches:
   - target: { kind: ObjectStore, name: pg }
     patch: |

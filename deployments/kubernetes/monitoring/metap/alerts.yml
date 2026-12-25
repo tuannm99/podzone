@@ -2,6 +2,7 @@
 # critical: users notice it now. warning: they will, or a part of the system hides it.
 #
 # Prometheus has to give each program the label service, and namespace and cell where there are several of them.
+# Targets without service are something else, such as a node or a database, and need rules of their own.
 # Each copy sees the same queue and may see the same outboxes, so those take the maximum and not the sum.
 groups:
   - name: metap
@@ -9,14 +10,14 @@ groups:
       # Of all services that ran in the last 6 hours. One that was taken away on purpose is in here for that long.
       - alert: ServiceDown
         expr: |
-          group by (namespace, cell, service) (max_over_time(up[6h]) == 1)
-            unless group by (namespace, cell, service) (up == 1)
+          group by (namespace, cell, service) (max_over_time(up{service!=""}[6h]) == 1)
+            unless group by (namespace, cell, service) (up{service!=""} == 1)
         for: 1m
         labels: { severity: critical }
         annotations: { summary: 'No copy of {{ $labels.service }} answers.' }
 
       - alert: CopyDown
-        expr: up == 0
+        expr: up{service!=""} == 0
         for: 10m
         labels: { severity: warning }
         annotations: { summary: 'A copy of {{ $labels.service }} does not answer: {{ $labels.instance }}.' }

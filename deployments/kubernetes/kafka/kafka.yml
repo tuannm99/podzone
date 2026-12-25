@@ -28,6 +28,8 @@ spec:
       transaction.state.log.min.isr: 2
       log.retention.hours: 168
       log.retention.bytes: 1073741824
+  # Copies of partitions, and how far each reader is.
+  kafkaExporter: {}
 ---
 apiVersion: kafka.strimzi.io/v1
 kind: KafkaNodePool
@@ -54,3 +56,15 @@ spec:
     volumes:
       # Each broker has all: 3 topics with 12 partitions of up to 1 GB.
       - { id: 0, type: persistent-claim, size: 60Gi, deleteClaim: false, kraftMetadata: shared }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kafka-exporter
+spec:
+  podSelector: { matchLabels: { strimzi.io/cluster: kafka, strimzi.io/component-type: kafka-exporter } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 9404 }]
+      from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }

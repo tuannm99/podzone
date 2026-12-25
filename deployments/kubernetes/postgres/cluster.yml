@@ -49,6 +49,10 @@ spec:
   resources:
     requests: { cpu: '1', memory: 4Gi }
     limits: { cpu: '4', memory: 4Gi }
+  # Its own queries have rows for each database, and so for each workspace.
+  monitoring:
+    disableDefaultQueries: true
+    customQueriesConfigMap: [{ name: postgres-measures, key: queries.yml }]
   # A fast disk in the node. A copy on another node makes up for a lost one, so the storage needs no copies itself.
   storage: { size: 100Gi, storageClass: local-path }
   walStorage: { size: 20Gi, storageClass: local-path }

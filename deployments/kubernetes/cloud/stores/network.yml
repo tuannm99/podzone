@@ -14,3 +14,19 @@ spec:
         - podSelector: { matchLabels: { app: podzone-orders } }
         # The list of workspaces.
         - podSelector: { matchLabels: { app: switchyard } }
+    - ports: [{ port: 9127 }]
+      from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+---
+# For the exporter of every cell.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-exporter
+spec:
+  podSelector: { matchLabels: { app: postgres-exporter } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 9187 }]
+      from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }

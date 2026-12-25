@@ -3,8 +3,8 @@
 ## Status
 
 Accepted by the owner, 2026-12-25. Step 1, Gateway API, is built and tried in k3s in Docker, not on the owner's cluster. Step 2, logs with
-ids, is built, see [what came out](#logs-what-came-out). Step 3, rules and dashboard, is built too, and of step 4
-the part that [tells somebody](#alerts-what-came-out). Measures of the infrastructure are next.
+ids, is built, see [what came out](#logs-what-came-out). Step 3, rules and dashboard, and step 4,
+[alerts](#alerts-what-came-out) and [infrastructure](#infrastructure-what-came-out), are built too. Logs in Loki are next.
 
 ## Requirement sources
 
@@ -156,6 +156,18 @@ All of it is off or adds only, so that waap changes nothing. metap is tested wit
 - **All four channels**, as the owner wants: Telegram, Slack and mail for all, and SMS for critical ones only. An SMS costs money and wakes people.
 - **SMS needs no program of ours.** Alertmanager can send JSON of any shape since 0.32. A provider that only takes forms, such as Twilio, would need one.
 - **Docker dev uses mockhub** for all four and the same files as a cluster, so what is tried is what runs.
+
+### Infrastructure: what came out
+
+- **19 rules in `infrastructure.yml`.** metap's rules now only look at targets with the label `service`, or a node would count as a program that is down.
+- **Postgres is asked for sums only.** The usual measures have rows for each database, and here that is each workspace. CloudNativePG and
+  `postgres-exporter` read the same file of queries.
+- **The proxy that serves a certificate says when it ends**, and not cert-manager. So it is also told when cert-manager is away or its certificate is not used.
+- **No operator for Prometheus.** One file finds all pods, and the operator would be one more thing to keep.
+- **The storage of `onprem` would have stopped at 100 GB of its 200.** SeaweedFS had a fixed number of volumes. Now it takes what the disk has.
+- **Tried in k3s in Docker**, with short waiting times. 16 of the 19 were caused there, and all came to mockhub that another alert did not already say. CloudNativePG ran
+  with two copies, without its archive. Three have only their tests: `PostgresTransactionIds`, `PgBouncerBusy` and `KafkaCopiesMissing`. The exporter of Strimzi
+  and the age of the archive are written after their source code and did not run, as this place cannot load them.
 
 Not in metap: Prometheus, Loki, exporters, `Gateway`. Those belong to a cluster and not to a program. podzone keeps its manifests until a
 second product runs on the cluster, and then they get a repository of their own.

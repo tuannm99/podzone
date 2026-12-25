@@ -1,0 +1,153 @@
+# What Prometheus tells somebody about what our programs run on. infrastructure_test.yml checks it: `make alerts-check`.
+# These are warnings, as the rules about programs say it when buyers notice something. critical: data can be lost, or nobody
+# gets in.
+groups:
+  - name: infrastructure
+    rules:
+      - alert: NodeAway
+        expr: kube_node_status_condition{condition="Ready",status="true"} == 0
+        for: 3m
+        labels: { severity: warning }
+        annotations: { summary: 'The node {{ $labels.node }} is away.' }
+
+      # A node shows a disk once for each place where it is, so they are taken by device. A volume of local-path is a folder on
+      # the disk of a node and has its numbers. alertmanager.yml leaves it out when the disk is told.
+      - alert: DiskFills
+        expr: |
+          max by (node, device) (predict_linear(node_filesystem_avail_bytes[6h], 4 * 86400)) < 0
+              and max by (node, device) (node_filesystem_avail_bytes / node_filesystem_size_bytes) < 0.5
+            or predict_linear(kubelet_volume_stats_available_bytes[6h], 4 * 86400) < 0
+              and kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes < 0.5
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ with $labels.persistentvolumeclaim }}The volume {{ . }}{{ else }}The disk {{ $labels.device }} of {{ $labels.node }}{{ end }} will be full in less than 4 days.'
+
+      # Kubernetes ends the pods of a node that has less than 10 % left.
+      - alert: DiskFull
+        expr: |
+          max by (node, device) (node_filesystem_avail_bytes / node_filesystem_size_bytes) < 0.15
+            or kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes < 0.15
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: '{{ with $labels.persistentvolumeclaim }}The volume {{ . }}{{ else }}The disk {{ $labels.device }} of {{ $labels.node }}{{ end }} has only {{ $value | humanizePercentage }} left.'
+
+      - alert: PodRestarts
+        expr: increase(kube_pod_container_status_restarts_total[1h]) > 3
+        labels: { severity: warning }
+        annotations: { summary: '{{ $labels.container }} in {{ $labels.pod }} starts again and again.' }
+
+      - alert: OutOfMemory
+        expr: |
+          increase(kube_pod_container_status_restarts_total[15m]) > 0
+            and on (namespace, pod, container) kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
+        labels: { severity: warning }
+        annotations: { summary: '{{ $labels.container }} in {{ $labels.pod }} took more memory than it may, and was started again.' }
+
+      # Also one that finds no node, such as a copy of Postgres while its node is away.
+      - alert: PodNotReady
+        expr: |
+          kube_pod_status_ready{condition="true"} == 0
+            and on (namespace, pod) kube_pod_status_phase{phase=~"Pending|Running"} == 1
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $labels.pod }} does not get ready.' }
+
+      - alert: PostgresConnections
+        expr: postgres_connections_used / postgres_connections_allowed > 0.8
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $value | humanizePercentage }} of the connections that {{ $labels.instance }} may have are open.' }
+
+      - alert: PostgresReplicaBehind
+        expr: postgres_replica_behind_seconds > 60
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'The replica {{ $labels.instance }} is {{ $value | humanizeDuration }} behind.' }
+
+      # The log stays on its disk meanwhile, and Postgres stops when that is full.
+      - alert: PostgresArchiveFails
+        expr: postgres_archive_failing == 1
+        for: 15m
+        labels: { severity: critical }
+        annotations: { summary: 'The log of {{ $labels.instance }} does not reach the archive.' }
+
+      # At about 2 billion it takes no more writes.
+      - alert: PostgresTransactionIds
+        expr: postgres_transaction_ids_oldest > 1e9
+        for: 1h
+        labels: { severity: warning }
+        annotations: { summary: 'Vacuum does not keep up on {{ $labels.instance }}: {{ $value | humanize }} transactions.' }
+
+      # The nightly jobs of staging, also when one never worked, and the archive of CloudNativePG, which says 0 then.
+      - alert: CopyOld
+        expr: |
+          time() - max by (namespace, cronjob) (
+              kube_cronjob_status_last_successful_time{cronjob=~"postgres-backup|offsite-backup"}
+                or kube_cronjob_created{cronjob=~"postgres-backup|offsite-backup"}) > 26 * 3600
+            or time() - max by (namespace, cell) (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp) > 26 * 3600
+        for: 1h
+        labels: { severity: critical }
+        annotations: { summary: 'The last good copy ({{ with $labels.cronjob }}{{ . }}{{ else }}archive of Postgres{{ end }}) is older than a day.' }
+
+      - alert: PgBouncerWaits
+        expr: max by (namespace, cell) (pgbouncer_pools_client_maxwait_seconds) > 5
+        for: 2m
+        labels: { severity: warning }
+        annotations: { summary: 'Requests wait {{ $value | humanizeDuration }} for a connection to the database of a workspace.' }
+
+      # It has one thread, so more CPUs do not help. More copies do.
+      - alert: PgBouncerBusy
+        expr: sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{container="pgbouncer"}[5m])) > 0.8
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $labels.pod }} uses {{ $value | humanizePercentage }} of the one CPU it can use.' }
+
+      - alert: KafkaCopiesMissing
+        expr: sum by (namespace) (kafka_topic_partition_under_replicated_partition) > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $value }} partitions have too few copies.' }
+
+      # It needs more than 5 minutes for what waits, at its speed of now.
+      - alert: KafkaReaderBehind
+        expr: |
+          sum by (namespace, consumergroup) (kafka_consumergroup_lag) > 1000
+            and sum by (namespace, consumergroup) (kafka_consumergroup_lag)
+              > 300 * sum by (namespace, consumergroup) (rate(kafka_consumergroup_current_offset[5m]))
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $value | humanize }} messages wait for {{ $labels.consumergroup }}.' }
+
+      # Of gateways that were there in the last 6 hours.
+      - alert: GatewayDown
+        expr: group(max_over_time(up{job="gateway"}[6h]) == 1) unless group(up{job="gateway"} == 1)
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: 'No proxy of the gateway answers, so nobody gets in.' }
+
+      # Also when podzone-edge is away, which has no measures of its own.
+      - alert: GatewayFails
+        expr: |
+          sum(rate(envoy_http_downstream_rq_xx{envoy_response_code_class="5",envoy_http_conn_manager_prefix!~"admin|eg-.*"}[2m]))
+            / sum(rate(envoy_http_downstream_rq_xx{envoy_http_conn_manager_prefix!~"admin|eg-.*"}[2m])) > 0.05
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: '{{ $value | humanizePercentage }} of all requests from outside fail.' }
+
+      # Asked of the proxy that serves it. cert-manager makes a new one 30 days before the end.
+      - alert: CertificateEnds
+        expr: min(envoy_server_days_until_first_cert_expiring) < 14
+        for: 1h
+        labels: { severity: warning }
+        annotations: { summary: 'A certificate of the gateway ends in {{ $value }} days.' }
+
+      # Rules without measures are silent.
+      - alert: MeasuresMissing
+        expr: |
+          up{service=""} == 0
+            or group by (job) (max_over_time(up{service=""}[6h])) unless on (job) group by (job) (up{service=""})
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: 'Prometheus gets no measures of {{ $labels.job }}{{ with $labels.instance }} ({{ . }}){{ end }}.' }

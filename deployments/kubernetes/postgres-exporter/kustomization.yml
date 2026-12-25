@@ -1,0 +1,6 @@
+# For a Postgres that CloudNativePG does not run: that of staging, and those of a cloud.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../postgres-measures
+  - postgres-exporter.yml
