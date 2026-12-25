@@ -1,0 +1,5 @@
+# The version of the image in the Dockerfile. A newer clippy finds other things.
+[toolchain]
+channel = "1.97.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

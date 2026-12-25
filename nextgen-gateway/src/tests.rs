@@ -330,7 +330,7 @@ async fn a_page_is_asked_again_when_the_cell_closed_the_connection() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let at = listener.local_addr().unwrap();
     tokio::spawn(async move {
-        for turn in 0.. {
+        for turn in 0..u32::MAX {
             let (mut stream, _) = listener.accept().await.unwrap();
             let _ = stream.read(&mut [0; 1024]).await;
             if turn % 2 == 1 {
