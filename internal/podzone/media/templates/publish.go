@@ -27,7 +27,7 @@ func Publish(ctx context.Context, pool *pgxpool.Pool, files storage.ObjectStore)
 	if err != nil {
 		return err
 	}
-	latest, err := blanks.Latest(ctx, files)
+	latest, err := blanks.FromFolders.Read(ctx, files)
 	if err != nil {
 		return err
 	}
@@ -43,5 +43,5 @@ func Publish(ctx context.Context, pool *pgxpool.Pool, files storage.ObjectStore)
 	if len(latest) == known {
 		return nil
 	}
-	return blanks.SetLatest(ctx, files, latest)
+	return blanks.FromFolders.Write(ctx, files, latest)
 }

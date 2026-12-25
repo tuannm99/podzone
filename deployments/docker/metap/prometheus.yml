@@ -13,3 +13,4 @@ scrape_configs:
       - { targets: ['storefront:4002'], labels: { service: storefront } }
       - { targets: ['checkout:4004'], labels: { service: checkout } }
       - { targets: ['catalog:4006'], labels: { service: catalog } }
+      - { targets: ['catalog-page:4007'], labels: { service: catalog-page } }

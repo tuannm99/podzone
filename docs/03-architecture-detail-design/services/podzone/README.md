@@ -290,6 +290,7 @@ none.
 
 The blank products with their photos, sides and colors are the same for all workspaces. The program `catalog` has them, see
 [PZEP-0064](../../../09-pzep/PZEP-0064-catalog.md), and [Product templates](./product-templates.md) explains their folders.
+People of the platform can also add one on a [page](../../../09-pzep/PZEP-0071-page-for-blank-products.md).
 podzone reads one version by its id from the storage, and keeps it, as it never changes. So it works while `catalog` is away.
 
 `pod.mockup_templates` had them before. `podzone publish-templates` hands its rows to `catalog` at each setup, and nothing else
@@ -307,7 +308,8 @@ The storage has an S3 API. metap puts the id of the workspace before each key.
 | `images/<store>/<hash>.jpg`, `.png` | Mockups and print files |
 | `images/<store>/<hash>-small.jpg` | A mockup of 600 pixels for lists. Older mockups have none |
 | `templates/<key>/<hash>` | Photos of the templates, under an id of their own in the place of a workspace. Written by `catalog` |
-| `catalog/<id>.json`, `catalog/latest.json` | The versions of the templates, and the newest ones. Also there, and by `catalog` |
+| `catalog/<id>.json` | The versions of the templates. Also there, and by `catalog` |
+| `catalog/latest.json`, `catalog/made.json` | The newest ones, from folders and from the page. The page wins |
 
 Browsers read and write with links that end: 6 hours for an upload, one hour for a file, 7 days for a print file in a
 work sheet and for a photo in a file for another shop.

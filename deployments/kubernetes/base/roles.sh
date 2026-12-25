@@ -54,7 +54,7 @@ for name in $(
 \getenv owner OWNER_USER
 SELECT datname FROM pg_database
 WHERE datdba <> (SELECT oid FROM pg_roles WHERE rolname = :'owner')
-  AND (datname IN ('podzone', 'tenant_manager') OR datname ~ '^(tenant|moved)_[0-9a-f]{32}(_[0-9]+)?$')
+  AND (datname IN ('podzone', 'tenant_manager', 'catalog') OR datname ~ '^(tenant|moved)_[0-9a-f]{32}(_[0-9]+)?$')
 ORDER BY 1
 SQL
 ); do
@@ -92,9 +92,10 @@ SQL
   echo "$name belongs to $OWNER_USER now"
 done
 
-# tenant-manager opens the databases of workspaces, and its own, to APP_USER. This one has only podzone.
-case " $* " in *" podzone "*)
-  in_database podzone <<'SQL'
+# tenant-manager opens the databases of workspaces, and its own, to APP_USER. These have only podzone and catalog.
+for name in "$@"; do
+  [ "$name" = podzone ] || [ "$name" = catalog ] || continue
+  in_database "$name" <<'SQL'
 \getenv owner OWNER_USER
 \getenv app APP_USER
 SET ROLE :"owner";
@@ -108,5 +109,4 @@ ALTER DEFAULT PRIVILEGES GRANT USAGE ON SCHEMAS TO :"app";
 ALTER DEFAULT PRIVILEGES GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"app";
 ALTER DEFAULT PRIVILEGES GRANT USAGE, SELECT ON SEQUENCES TO :"app";
 SQL
-  ;;
-esac
+done

@@ -29,7 +29,9 @@ const (
 	// MockupSize is the width and height of every photo and every mockup.
 	MockupSize = 2000
 
-	maxLayerBytes    = 30 << 20
+	// MaxLayerBytes is the size of the largest file of a view.
+	MaxLayerBytes = 30 << 20
+
 	maxManifestBytes = 1 << 20
 	maxPrintPixels   = 50_000_000
 	maxDisplacement  = 100
@@ -82,7 +84,7 @@ func readTemplate(root *os.Root) (*design.Template, []File, error) {
 	if err := decoder.Decode(&manifest); err != nil {
 		return nil, nil, fmt.Errorf("%s: %w", ManifestName, err)
 	}
-	if err := manifest.check(); err != nil {
+	if err := manifest.Check(); err != nil {
 		return nil, nil, fmt.Errorf("%s: %w", ManifestName, err)
 	}
 
@@ -181,10 +183,15 @@ func readLayers(root *os.Root, views []design.TemplateView) (map[layerFile]*File
 }
 
 func readLayer(root *os.Root, name string, asMask bool) (*File, error) {
-	data, err := readFile(root, name, maxLayerBytes)
+	data, err := readFile(root, name, MaxLayerBytes)
 	if err != nil {
 		return nil, err
 	}
+	return Layer(data, asMask)
+}
+
+// Layer checks a file of a view. A mask is gray, and becomes an image whose opacity counts.
+func Layer(data []byte, asMask bool) (*File, error) {
 	header, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		return nil, err
@@ -230,7 +237,8 @@ func alphaFromGray(mask image.Image) *image.NRGBA {
 	return out
 }
 
-func (m Manifest) check() error {
+// Check finds what is missing or does not fit together. It does not look at the files.
+func (m Manifest) Check() error {
 	if !nameKey.MatchString(m.Key) {
 		return errors.New("key takes lower case letters, digits and hyphens")
 	}
@@ -321,15 +329,17 @@ func checkView(v design.TemplateView, sides []string, colors []string) error {
 			return fmt.Errorf("it shows an unknown side %q, or shows it twice", surface.Side)
 		}
 		shown = append(shown, surface.Side)
-		if err := checkSurface(surface.DisplacementPx, surface.Corners); err != nil {
+		if err := CheckSurface(surface); err != nil {
 			return fmt.Errorf("side %q: %w", surface.Side, err)
 		}
 	}
 	return nil
 }
 
-func checkSurface(displacementPx float64, corners [4]design.Point) error {
-	if displacementPx < 0 || displacementPx > maxDisplacement {
+// CheckSurface refuses corners that make no print area.
+func CheckSurface(surface design.Surface) error {
+	corners := surface.Corners
+	if surface.DisplacementPx < 0 || surface.DisplacementPx > maxDisplacement {
 		return fmt.Errorf("displacementPx must be between 0 and %d", maxDisplacement)
 	}
 	for index, corner := range corners {

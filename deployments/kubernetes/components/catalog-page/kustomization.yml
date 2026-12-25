@@ -1,0 +1,29 @@
+# The page where people of the platform add blank products, at https://platform.<base domain>. It needs three secrets, once:
+#
+#   dev-tools gen-jwks-key <new folder> main     and   kubectl create secret generic catalog-page-keys --from-file=<folder>
+#   kubectl create secret generic catalog-page-admin --from-literal=EMAIL=... --from-literal=PASSWORD=...
+#
+# The second one makes the first account, which should change its password and can then invite others.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - catalog-page.yml
+patches:
+  - target: { kind: Job, name: podzone-setup }
+    patch: |
+      - op: add
+        path: /spec/template/spec/initContainers/-
+        value:
+          name: catalog-page
+          image: tuannm99/podzone-catalog
+          imagePullPolicy: Always
+          command: ['sh', '-ec', 'catalog migrate up']
+          envFrom:
+            - configMapRef: { name: podzone-metap }
+          env:
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_PASSWORD } }
+            - name: DATABASE_URL
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/catalog?$(POSTGRES_OPTIONS)

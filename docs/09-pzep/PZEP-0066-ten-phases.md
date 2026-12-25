@@ -190,6 +190,11 @@ took 1.1 s and takes 3 to 36 ms after a correction in metap. History older than 
 Postgres, and answers again within a second. Tried with 1,016 workspaces, 853 of them asleep. `nextgen-gateway` in Rust replaces
 `cellproxy`: 22,200 requests a second for a core in place of 10,000. `checkout` can be part of a cell.
 
+### Phase 10
+
+[PZEP-0071](./PZEP-0071-page-for-blank-products.md). People of the platform add a product at `platform.<base domain>`: photos,
+print areas pulled over them, a test print. The editor had it 30 seconds after publishing. With this, all phases are done.
+
 ### Phase 11
 
 [PZEP-0070](./PZEP-0070-one-design-for-all-pages.md). Seven principles, and lists, records, forms and the workflow after them. The

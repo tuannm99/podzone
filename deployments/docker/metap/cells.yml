@@ -35,7 +35,7 @@ services:
       - sh
       - -ec
       - |
-        sh /roles.sh tenant_manager podzone
+        sh /roles.sh tenant_manager podzone catalog
         SERVER='postgres://postgres-b:5432/{database}?sslmode=disable' sh /roles.sh podzone
 
   pgbouncer-b:

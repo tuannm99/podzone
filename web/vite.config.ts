@@ -39,6 +39,7 @@ export default defineConfig({
       "/me/": api,
       "/preferences": api,
       "/public": api,
+      "/blank-products": api,
       "/tenant-users": api,
       "^/auth/(?!oidc/callback)": api,
       // The editor is a project of its own, with its own dev server.

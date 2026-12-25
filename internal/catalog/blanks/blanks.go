@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"sync"
 
 	"github.com/google/uuid"
@@ -20,8 +21,15 @@ var Owner = uuid.MustParse("7e3a1a5e-0000-4000-8000-000000000001")
 // ErrNotFound is returned for an unknown blank product.
 var ErrNotFound = errors.New("the product template does not exist")
 
-// latestKey has the id of the newest version by key.
-const latestKey = "catalog/latest.json"
+// A List has the id of the newest version by key. Each list has one writer, so none can lose what another one wrote.
+type List string
+
+const (
+	// FromFolders is written by `catalog import` alone.
+	FromFolders List = "catalog/latest.json"
+	// FromPages is written by `catalog manage` alone, from its database.
+	FromPages List = "catalog/made.json"
+)
 
 func versionKey(name string) string { return "catalog/" + name + ".json" }
 
@@ -91,19 +99,30 @@ func Publish(ctx context.Context, files storage.ObjectStore, template design.Tem
 	return nil
 }
 
-// Latest returns the id of the newest version by key.
+// Latest returns the id of the newest version by key, from both lists. When both have a key, that of the pages counts.
 func Latest(ctx context.Context, files storage.ObjectStore) (map[string]uuid.UUID, error) {
+	latest, err := FromFolders.Read(ctx, files)
+	if err != nil {
+		return nil, err
+	}
+	made, err := FromPages.Read(ctx, files)
+	maps.Copy(latest, made)
+	return latest, err
+}
+
+// Read returns the list. It is empty before the first Write.
+func (l List) Read(ctx context.Context, files storage.ObjectStore) (map[string]uuid.UUID, error) {
 	latest := map[string]uuid.UUID{}
-	content, ok, err := files.Get(ctx, Owner, latestKey)
+	content, ok, err := files.Get(ctx, Owner, string(l))
 	if err != nil || !ok {
 		return latest, err
 	}
 	return latest, json.Unmarshal(content, &latest)
 }
 
-// SetLatest replaces what Latest returns. Only one import may run at a time.
-func SetLatest(ctx context.Context, files storage.ObjectStore, latest map[string]uuid.UUID) error {
-	return put(ctx, files, latestKey, latest)
+// Write replaces the list.
+func (l List) Write(ctx context.Context, files storage.ObjectStore, latest map[string]uuid.UUID) error {
+	return put(ctx, files, string(l), latest)
 }
 
 func put(ctx context.Context, files storage.ObjectStore, key string, value any) error {

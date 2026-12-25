@@ -143,7 +143,7 @@ func TestManyAtOnceAskTheStorageOnce(t *testing.T) {
 
 		before := files.reads.Load()
 		assert.Equal(t, map[int]int{200: 500}, askAtOnce(t, service, slices.Repeat([]string{path}, 500)))
-		assert.EqualValues(t, 1, files.reads.Load()-before)
+		assert.EqualValues(t, 2, files.reads.Load()-before)
 
 		files.away = true
 		time.Sleep(time.Minute)
@@ -158,7 +158,7 @@ func TestManyAtOnceAskTheStorageOnce(t *testing.T) {
 		time.Sleep(3 * time.Second)
 		before = files.reads.Load()
 		assert.Equal(t, 200, ask(t, service, path, nil))
-		assert.EqualValues(t, 1, files.reads.Load()-before, "it is asked again soon")
+		assert.EqualValues(t, 2, files.reads.Load()-before, "it is asked again soon")
 	})
 }
 
@@ -224,6 +224,6 @@ func publish(t *testing.T, files *storage, key, name string) uuid.UUID {
 	latest, err := blanks.Latest(t.Context(), files)
 	require.NoError(t, err)
 	latest[key] = template.ID
-	require.NoError(t, blanks.SetLatest(t.Context(), files, latest))
+	require.NoError(t, blanks.FromFolders.Write(t.Context(), files, latest))
 	return template.ID
 }
