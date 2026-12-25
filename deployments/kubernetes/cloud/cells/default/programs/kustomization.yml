@@ -5,6 +5,7 @@ resources:
   - ../../../../programs
 components:
   - ../../../../components/cell
+  # - ../../../../components/cell-checkout
 labels:
   # So that no service, disruption budget or scaling counts the pods of another cell.
   - pairs: { cell: default }

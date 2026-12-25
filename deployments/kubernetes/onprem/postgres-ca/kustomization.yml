@@ -3,7 +3,7 @@ apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 patches:
   # CloudNativePG makes the certificate of a cell. Its secret also has the key, which no pod gets.
-  - target: { kind: Deployment, name: podzone|podzone-worker|podzone-orders|tenant-manager }
+  - target: { kind: Deployment, name: podzone|podzone-worker|podzone-orders|tenant-manager|sleeper }
     patch: |
       apiVersion: apps/v1
       kind: Deployment

@@ -26,6 +26,7 @@ help:
 
 test:
 	GOCACHE=$(GO_CACHE) $(GO) test ./...
+	cd nextgen-gateway && cargo test --locked
 
 coverage:
 	@GOCACHE=$(GO_CACHE) $(GO) test ./internal/... -coverpkg=./internal/... \
@@ -40,6 +41,7 @@ coverage:
 
 lint:
 	GOCACHE=$(GO_CACHE) $(GO) tool golangci-lint run --timeout=5m ./cmd/... ./internal/... ./pkg/...
+	cd nextgen-gateway && cargo clippy --all-targets --locked -- -D warnings
 
 vulncheck:
 	GOCACHE=$(GO_CACHE) $(GO) tool govulncheck ./cmd/... ./internal/...
@@ -47,6 +49,7 @@ vulncheck:
 fmt:
 	$(GO) tool golines -w --max-len=120 cmd internal pkg
 	$(GO) tool gofumpt -w cmd internal pkg
+	cd nextgen-gateway && cargo fmt
 
 PROTO_TOOLS := /tmp/podzone-proto
 proto:
@@ -107,6 +110,9 @@ define k8s_setup
 	kubectl wait -n $(NAMESPACE) --for=condition=complete --timeout=30m job -l step=setup
 endef
 
+# The version of the Postgres servers. pg_dump has to be of the same one.
+POSTGRES = $(if $(filter staging,$(ENV)),15,16)
+
 # Builds and pushes the images, migrates, then starts the services. The old tenant-manager may have made a workspace with the
 # old tables after the first setup, so the second one comes after it is gone. No other program may be new before that,
 # but for catalog: it has no database, and podzone-edge asks for it.
@@ -114,7 +120,7 @@ k8s: edge-image
 	docker build -t tuannm99/podzone-metap:$(ENV) -f deployments/docker/metap/Dockerfile .
 	docker build -t tuannm99/podzone-storefront:$(ENV) --target storefront -f deployments/docker/metap/Dockerfile .
 	docker build -t tuannm99/podzone-checkout:$(ENV) --target checkout -f deployments/docker/metap/Dockerfile .
-	docker build -t tuannm99/podzone-move:$(ENV) --target move -f deployments/docker/metap/Dockerfile .
+	docker build -t tuannm99/podzone-move:$(ENV) --target move --build-arg POSTGRES=$(POSTGRES)-alpine -f deployments/docker/metap/Dockerfile .
 	docker build -t tuannm99/podzone-cellproxy:$(ENV) --target cellproxy -f deployments/docker/metap/Dockerfile .
 	docker build -t tuannm99/podzone-catalog:$(ENV) --target catalog -f deployments/docker/metap/Dockerfile .
 	docker push tuannm99/podzone-metap:$(ENV)

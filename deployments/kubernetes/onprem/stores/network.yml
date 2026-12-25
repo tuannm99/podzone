@@ -12,6 +12,7 @@ spec:
         - podSelector: { matchLabels: { app: podzone-worker } }
         - podSelector: { matchLabels: { app: podzone-orders } }
         - podSelector: { matchLabels: { app: podzone-setup } }
+        - podSelector: { matchLabels: { app: sleeper } }
         - podSelector: { matchLabels: { app: offsite-backup } }
         # Browsers, with signed links.
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }

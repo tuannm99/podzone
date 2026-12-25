@@ -191,6 +191,36 @@ services:
       timeout: 5s
       retries: 20
 
+  # Puts workspaces that nobody uses into the storage, and brings them back when somebody comes. PZEP-0069.
+  sleeper:
+    image: podzone-move-dev:latest
+    build:
+      context: ../..
+      dockerfile: deployments/docker/metap/Dockerfile
+      target: move
+    entrypoint: ['tenant-manager', 'sleeper']
+    environment:
+      DATABASE_URL: postgres://podzone_owner:podzone_owner@postgres:5432/tenant_manager?sslmode=disable
+      TENANT_ADMIN_DATABASE_URL: postgres://podzone_owner:podzone_owner@postgres:5432/postgres?sslmode=disable
+      TENANT_DSN_TEMPLATE: postgres://podzone_owner:podzone_owner@postgres:5432/{database}?sslmode=disable
+      TENANT_APP_ROLE: podzone_app
+      TENANT_JOBS_DATABASE: podzone
+      TENANT_SLEEP_AFTER_DAYS: '30'
+      PRODUCT_NAME: podzone
+      PRODUCT_MIGRATIONS_DIR: /product-migrations
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_BUCKET: podzone
+      S3_ACCESS_KEY: podzone-dev
+      S3_SECRET_KEY: podzone-dev-secret
+    depends_on:
+      tenant-manager:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+    mem_limit: 256m
+    cpus: 1.0
+    restart: unless-stopped
+
   podzone:
     <<: *service
     command: ['podzone']

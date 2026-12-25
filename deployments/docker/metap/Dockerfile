@@ -1,4 +1,8 @@
 # podzone, tenant-manager and the key tool of metap for Docker dev.
+
+# The version of the Postgres servers, for the image move.
+ARG POSTGRES=16-alpine
+
 FROM golang:1.26.12 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -47,15 +51,17 @@ COPY deployments/mockup-templates /mockup-templates
 USER 65532
 ENTRYPOINT ["catalog"]
 
-FROM build AS build-cellproxy
-COPY cmd/cellproxy cmd/cellproxy
-RUN CGO_ENABLED=0 go build -o /out-cellproxy/ ./cmd/cellproxy
+FROM rust:1.97-alpine AS build-cellproxy
+WORKDIR /src
+COPY nextgen-gateway/Cargo.toml nextgen-gateway/Cargo.lock ./
+COPY nextgen-gateway/src src
+RUN cargo build --release --locked
 
 # Sends each request to the cell of its workspace, see cells.yml.
 FROM alpine:3.22 AS cellproxy
-COPY --from=build-cellproxy /out-cellproxy/ /usr/local/bin/
+COPY --from=build-cellproxy /src/target/release/nextgen-gateway /usr/local/bin/
 USER 65532
-ENTRYPOINT ["cellproxy"]
+ENTRYPOINT ["nextgen-gateway"]
 
 # Only for `make load`, so it is not in the image of the services.
 FROM build AS build-load
@@ -66,9 +72,11 @@ FROM alpine:3.22 AS load
 COPY --from=build-load /out-load/ /usr/local/bin/
 ENTRYPOINT ["podzone-load"]
 
-# Moves a workspace to another server. It needs pg_dump, and no service does.
-FROM postgres:16-alpine AS move
+# Moves a workspace to another server, and puts idle ones to sleep. Both need pg_dump of the version of the servers, and no
+# service does.
+FROM postgres:${POSTGRES} AS move
 COPY --from=build /out/tenant-manager /usr/local/bin/
+COPY internal/podzone/migrations /product-migrations
 ENTRYPOINT ["tenant-manager", "move-tenant"]
 
 FROM alpine:3.22

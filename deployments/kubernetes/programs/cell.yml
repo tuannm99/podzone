@@ -8,6 +8,8 @@ data:
   # The workspaces that they serve, or '' for all.
   CELL: ''
   PODZONE_URL: http://podzone:4001
+  # All copies of podzone, for components/checkout.
+  PODZONE_GRPC: dns:///podzone-grpc:4003
   VALKEY_URL: redis://valkey:6379
   # The database podzone, with the queue, is there, past PgBouncer.
   CELL_POSTGRES_ADDRESS: ''

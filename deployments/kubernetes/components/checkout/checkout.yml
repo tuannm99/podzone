@@ -30,13 +30,13 @@ spec:
           env:
             # All copies of podzone, so that each gets a share.
             - name: PODZONE_GRPC
-              value: dns:///podzone-grpc:4003
+              valueFrom: { configMapKeyRef: { name: podzone-cell, key: PODZONE_GRPC } }
             - name: CHECKOUT_TOKEN
               valueFrom: { secretKeyRef: { name: global-secrets, key: CHECKOUT_TOKEN } }
             - name: PAYMENTS
               value: mock
             - name: VALKEY_URL
-              value: redis://valkey:6379
+              valueFrom: { configMapKeyRef: { name: podzone-cell, key: VALKEY_URL } }
             - name: TRUSTED_PROXIES
               valueFrom: { configMapKeyRef: { name: podzone-metap, key: TRUSTED_PROXIES } }
             - name: GOMEMLIMIT

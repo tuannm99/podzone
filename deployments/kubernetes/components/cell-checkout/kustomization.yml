@@ -1,0 +1,23 @@
+# Lets buyers order in the shops of one cell, next to ../cell. All cells need it, and the environment needs
+# ../cellproxy-checkout. The payments are a mock: see ../checkout.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+components:
+  - ../checkout
+resources:
+  - scaling.yml
+patches:
+  - target: { kind: Deployment, name: checkout }
+    patch: |
+      - { op: remove, path: /spec/replicas }
+  - target: { kind: Deployment, name: checkout }
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: checkout }
+      spec:
+        template:
+          spec:
+            topologySpreadConstraints:
+              - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: checkout } } }
+              - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: checkout } } }

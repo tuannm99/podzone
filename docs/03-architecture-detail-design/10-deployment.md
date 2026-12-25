@@ -333,7 +333,11 @@ To move a workspace there, that file needs the addresses and the certificate of 
   the first cell, so it needs no more connections for them.
 - **Without `cellproxy` nobody gets in**, so it has at least 3 copies. When the list of workspaces is away, it goes on for an hour with
   what it knows.
-- `checkout` is not part of a cell in Kubernetes, as `onprem` and `cloud` do not have it.
+
+**Selling in cells.** Payments are a mock, so shops do not sell in `onprem` and `cloud` by default. To turn it on, make the entry
+`CHECKOUT_TOKEN` in `global-secrets`, then use the line `components/cell-checkout` in `programs/kustomization.yml` of **every** cell, and
+`../components/cellproxy-checkout` in the `kustomization.yml` of the environment. A cell without the first one answers 503 when a buyer
+pays.
 
 In `cloud`, the steps are the same with `cloud` in place of `onprem`, but the Postgres of the cell is another server that you
 make in the cloud:
@@ -409,6 +413,22 @@ $H check <workspace>             # reads all files, and says whether somebody ch
 
 If the history of a workspace is broken, its months stay in the database, and the job `history.archive` fails with the reason. Do not
 delete files under `audit/`: nothing else has these months, except the copies of the databases of that time.
+
+### Workspaces that sleep
+
+The program `sleeper` puts the database of a workspace that nobody used for 30 days into the storage, and brings it back with the first
+request ([PZEP-0069](../09-pzep/PZEP-0069-many-cells.md)).
+
+| Setting | |
+|---|---|
+| `TENANT_SLEEP_AFTER_DAYS` | 30 in every environment. 0: none goes to sleep, and those that sleep still wake |
+| `TENANT_SLEEP_MAX_MB` | 200. A larger one stays, as somebody would wait too long |
+
+- `tenant-manager wake-tenant <id>` wakes one by hand. `sleep` in `tm.tm_tenants` says which ones sleep.
+- **A sleeping workspace is only in the storage**, under `sleep/` in its files. The dumps of Postgres do not have it, so the copy of the
+  bucket matters.
+- `sleeper` has the tools of one version of Postgres, those of its server: `POSTGRES` in the `Makefile`. With others it puts none to
+  sleep and says so.
 
 ### Limits of a workspace
 
