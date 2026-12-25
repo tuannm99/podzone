@@ -1,4 +1,4 @@
-import type { Amount } from "./money";
+import type { Amount } from "@metap/platform-ui";
 
 /** An order that is not placed yet, as the form holds it. */
 export type OrderDraft = {

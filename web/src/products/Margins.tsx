@@ -5,6 +5,8 @@ import {
   useEntityLabels,
   useLocale,
   type ApiRecord,
+  formatAmount,
+  type Amount,
 } from "@metap/platform-ui";
 import {
   SectionCard,
@@ -18,7 +20,6 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Loading } from "../Loading";
-import { formatMoney, type Amount } from "../orders/money";
 import { CountryPicker } from "../orders/CountryPicker";
 import { useText } from "../useText";
 import { nameOfPair } from "./variants";
@@ -65,7 +66,7 @@ export function Margins({
   });
   if (!mayReadPartners) return null;
 
-  const money = (amount: Amount) => formatMoney(amount, data?.currency ?? "USD", locale);
+  const money = (amount: Amount) => formatAmount(amount, locale, data?.currency ?? "USD");
   const variantOf = (id: string) => variants.find((one) => one.id === id)?.data;
   return (
     <SectionCard title={text("expectedMargins")}>

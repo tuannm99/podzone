@@ -6,6 +6,7 @@ import {
   useCanAccessEntity,
   useNavigationAdapter,
   type ApiRecord,
+  downloadCsv,
 } from "@metap/platform-ui";
 import {
   Alert,
@@ -24,7 +25,6 @@ import {
 } from "@metap/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { download } from "../csv";
 import { everyRecord } from "../everyRecord";
 import { all, chunks, oneOf, quoted } from "../jql";
 import { Loading } from "../Loading";
@@ -93,7 +93,7 @@ export function ExportProductsPage() {
       setFailure(null);
       try {
         const listings = await readListings(wanted);
-        download("products-shopify.csv", shopifyFile(listings));
+        downloadCsv("products-shopify.csv", shopifyFile(listings));
         setWithout(listings.filter((one) => one.photos.length === 0).map((one) => one.title));
       } catch (reason) {
         setFailure(reason);

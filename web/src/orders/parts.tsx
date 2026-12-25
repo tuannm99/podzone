@@ -5,6 +5,8 @@ import {
   useLocale,
   useRecords,
   type ApiRecord,
+  formatAmount,
+  type Amount,
 } from "@metap/platform-ui";
 import {
   Button,
@@ -22,7 +24,6 @@ import {
 import { useState, type ReactNode } from "react";
 import { DesignImages } from "../designs/images";
 import { useText } from "../useText";
-import { formatMoney, type Amount } from "./money";
 
 /** Fields of a record as pairs of label and value. An amount is in the currency of the record. */
 export function Facts({
@@ -52,7 +53,7 @@ export function Facts({
             <dd className="mt-1 whitespace-pre-line break-words text-sm">
               {custom[fieldName] ??
                 (field.kind === "money" ? (
-                  formatMoney(value as Amount, currency, locale)
+                  formatAmount(value as Amount, locale, currency)
                 ) : (
                   <FieldValue
                     field={field}
@@ -113,7 +114,7 @@ export function Lines({ by, id, currency }: { by: string; id: string; currency: 
   const { data: lines = [] } = useRecords<Line>("pod.order_lines", { [by]: id }, 100, true, {
     sort: "position",
   });
-  const money = (amount: Amount) => formatMoney(amount, currency, locale);
+  const money = (amount: Amount) => formatAmount(amount, locale, currency);
   return (
     <div className="overflow-x-auto">
       <Table>
@@ -237,10 +238,10 @@ export function PartnerOptions({
             {option.eligible ? (
               <p className="mt-1 text-xs">
                 {fieldLabel("fulfillmentCost", "Fulfillment cost")}{" "}
-                {formatMoney(option.fulfillmentCost, currency, locale)} ·{" "}
+                {formatAmount(option.fulfillmentCost, locale, currency)} ·{" "}
                 {fieldLabel("shippingCost", "Shipping cost")}{" "}
-                {formatMoney(option.shippingCost, currency, locale)} ·{" "}
-                {fieldLabel("margin", "Margin")} {formatMoney(option.margin, currency, locale)}
+                {formatAmount(option.shippingCost, locale, currency)} ·{" "}
+                {fieldLabel("margin", "Margin")} {formatAmount(option.margin, locale, currency)}
               </p>
             ) : null}
           </div>

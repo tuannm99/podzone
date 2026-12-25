@@ -1,4 +1,4 @@
-import { plain, readAmount, readTable, type Row } from "../csv";
+import { plainHeading, readAmount, readCsv, type CsvRow } from "@metap/platform-ui";
 import { freeSku, MOST_VARIANTS, type Pair } from "./variants";
 
 /** Reads products from a file of another shop. The rules of a product are on the server. */
@@ -63,13 +63,14 @@ export type Refusal = "notProducts" | "tooManyProducts";
 
 /** `kind` is the type of the products whose rows name none. */
 export function readProducts(file: string, kind: string): FileProduct[] | Refusal {
-  const { headings, rows } = readTable(file);
-  const shopify = SHOPIFY.group.some((name) => headings.includes(plain(name)));
+  const { headings, rows } = readCsv(file);
+  const shopify = SHOPIFY.group.some((name) => headings.includes(plainHeading(name)));
   const columns = shopify ? SHOPIFY : COLUMNS;
-  const has = (column: Column) => columns[column].some((name) => headings.includes(plain(name)));
+  const has = (column: Column) =>
+    columns[column].some((name) => headings.includes(plainHeading(name)));
   if (rows.length === 0 || !has("group") || !(has("sku") || has("price"))) return "notProducts";
 
-  const groups = new Map<string, Row[]>();
+  const groups = new Map<string, CsvRow[]>();
   for (const row of rows) {
     const key = row.get(...columns.group) || `row ${row.number}`;
     groups.set(key, [...(groups.get(key) ?? []), row]);
@@ -81,7 +82,7 @@ export function readProducts(file: string, kind: string): FileProduct[] | Refusa
 }
 
 function readProduct(
-  rows: Row[],
+  rows: CsvRow[],
   columns: Record<Column, string[]>,
   shopify: boolean,
   kind: string,
@@ -103,7 +104,7 @@ function readProduct(
   }
 
   const pairOf = shopify ? shopifyPairs(rows, problems) : givenPair;
-  const amount = (row: Row, column: "price" | "cost") => {
+  const amount = (row: CsvRow, column: "price" | "cost") => {
     const value = row.get(...columns[column]);
     if (!value) return null;
     const read = readAmount(value);
@@ -141,20 +142,20 @@ function readProduct(
   return { ...product, variants, problems };
 }
 
-const givenPair = (row: Row): Pair => ({
+const givenPair = (row: CsvRow): Pair => ({
   color: row.get("color", "colour"),
   size: row.get("size"),
 });
 
 /** Shopify names its options once for each product. Only a color and a size are known here. */
-function shopifyPairs(rows: Row[], problems: Problem[]): (row: Row) => Pair {
+function shopifyPairs(rows: CsvRow[], problems: Problem[]): (row: CsvRow) => Pair {
   const place: Partial<Record<keyof Pair, string>> = {};
   for (const number of [1, 2, 3]) {
     const value = `Option${number} Value`;
     const values = new Set(rows.map((row) => row.get(value)).filter(Boolean));
     if (values.size === 0 || (values.size === 1 && values.has("Default Title"))) continue;
     const name = rows.map((row) => row.get(`Option${number} Name`)).find(Boolean) ?? "";
-    const known = plain(name);
+    const known = plainHeading(name);
     if (COLOR.has(known) && !place.color) place.color = value;
     else if (SIZE.has(known) && !place.size) place.size = value;
     // An option with one value makes no difference between the variants.

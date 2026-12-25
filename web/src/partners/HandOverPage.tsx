@@ -1,3 +1,4 @@
+import { isId, nameOf } from "./steps";
 import {
   ApiErrorMessage,
   formatDateTime,
@@ -9,6 +10,10 @@ import {
   useNavigationAdapter,
   useRecords,
   type ApiRecord,
+  downloadCsv,
+  CsvUpload,
+  BatchResults,
+  useBatch,
 } from "@metap/platform-ui";
 import {
   Button,
@@ -29,12 +34,9 @@ import {
   toast,
 } from "@metap/ui";
 import { useState } from "react";
-import { download } from "../csv";
-import { CsvUpload } from "../CsvUpload";
 import { countryName } from "../orders/draft";
 import { StoreChoice, useStores } from "../stores";
 import { useText } from "../useText";
-import { ID, nameOf, Results, useMany } from "../many";
 import { PrintedSheet } from "./PrintedSheet";
 import { isRounded, readTracking, sheetFile, type SheetWork, type Tracking } from "./sheet";
 
@@ -57,7 +59,7 @@ export function HandOverPage() {
   const text = useText();
   const { locale } = useLocale();
   const nav = useNavigationAdapter();
-  const { busy, run, each, results, clear } = useMany();
+  const { busy, run, each, results, clear } = useBatch();
   const mayWork = useCanAccessEntity(WORK, "update");
   const [status, setStatus] = useState("queued");
   const [partner, setPartner] = useState<string | null>(null);
@@ -137,7 +139,7 @@ export function HandOverPage() {
         toast(text(numbers ? "noTracking" : "notATracking"), { variant: "destructive" });
         return;
       }
-      const ids = numbers.map((one) => one.id).filter((id) => ID.test(id));
+      const ids = numbers.map((one) => one.id).filter(isId);
       const records = await getRecordsByIds<Work>(WORK, ids);
       const known = new Map(records.map((one) => [one.id, one.data]));
       await each(
@@ -195,7 +197,7 @@ export function HandOverPage() {
                 onClick={() =>
                   void run(async () => {
                     const day = new Date().toISOString().slice(0, 10);
-                    download(`${current?.name} ${day}.csv`, sheetFile(await sheet()));
+                    downloadCsv(`${current?.name} ${day}.csv`, sheetFile(await sheet()));
                   })
                 }
               >
@@ -288,7 +290,7 @@ export function HandOverPage() {
           />
         </SectionCard>
       ) : null}
-      <Results entity={WORK} results={results} />
+      <BatchResults entity={WORK} results={results} />
       {printed ? <PrintedSheet work={printed} onDone={() => setPrinted(null)} /> : null}
     </div>
   );

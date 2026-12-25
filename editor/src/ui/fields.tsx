@@ -1,3 +1,4 @@
+import { ColorInput, CommitInput } from "@metap/ui";
 import { Pipette, X } from "lucide-react";
 import { MAX_STOPS, colorsOfFill, solid, type Fill, type Line } from "../core/art";
 import { t } from "../texts";
@@ -10,7 +11,6 @@ import {
   Row,
   TextButton,
   ToolButton,
-  TypedInput,
   type Choice,
 } from "./controls";
 
@@ -50,26 +50,27 @@ export function ColorField({
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
       <div className="flex items-center gap-1.5">
-        <input
-          type="color"
-          className="h-8 w-11 flex-none cursor-pointer rounded-md border border-input bg-transparent p-0.5"
+        <ColorInput
+          density="compact"
           aria-label={label}
           value={color}
           disabled={disabled}
-          onChange={(event) => onChange(event.target.value, true)}
+          onValueChange={(value) => onChange(value, true)}
         />
-        <TypedInput
-          type="text"
-          maxLength={7}
-          spellCheck={false}
-          aria-label={t("{label} as a number", { label })}
-          shown={color}
-          disabled={disabled}
-          onDone={(text) => {
-            const typed = colorIn(text);
-            if (typed) onChange(typed, false);
-          }}
-        />
+        <div className="min-w-0 flex-1">
+          <CommitInput
+            density="compact"
+            maxLength={7}
+            spellCheck={false}
+            aria-label={t("{label} as a number", { label })}
+            value={color}
+            disabled={disabled}
+            onCommit={(text) => {
+              const typed = colorIn(text);
+              if (typed) onChange(typed, false);
+            }}
+          />
+        </div>
         {EyeDropper && (
           <ToolButton
             icon={Pipette}

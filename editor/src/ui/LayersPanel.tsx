@@ -1,3 +1,4 @@
+import { Input } from "@metap/ui";
 import {
   ArrowDown,
   ArrowUp,
@@ -278,18 +279,21 @@ function Thumb({ layer }: { layer: Exclude<Layer, { type: "group" }> }) {
 
 function NameInput({ layer, onDone }: { layer: Layer; onDone: (name: string) => void }) {
   return (
-    <input
-      className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"
-      aria-label={t("Name of the layer")}
-      autoFocus
-      maxLength={MAX_NAME}
-      defaultValue={layer.name}
-      onKeyDown={(event) => {
-        const input = event.currentTarget;
-        if (event.key === "Escape") input.value = layer.name;
-        if (event.key === "Escape" || event.key === "Enter") input.blur();
-      }}
-      onBlur={(event) => onDone(event.target.value.trim().slice(0, MAX_NAME))}
-    />
+    <div className="min-w-0 flex-1">
+      {" "}
+      <Input
+        density="compact"
+        aria-label={t("Name of the layer")}
+        autoFocus
+        maxLength={MAX_NAME}
+        defaultValue={layer.name}
+        onKeyDown={(event) => {
+          const input = event.currentTarget;
+          if (event.key === "Escape") input.value = layer.name;
+          if (event.key === "Escape" || event.key === "Enter") input.blur();
+        }}
+        onBlur={(event) => onDone(event.target.value.trim().slice(0, MAX_NAME))}
+      />
+    </div>
   );
 }

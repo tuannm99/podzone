@@ -9,6 +9,8 @@ import {
   useRecord,
   useRecords,
   type ApiRecord,
+  formatAmount,
+  type Amount,
 } from "@metap/platform-ui";
 import {
   Badge,
@@ -26,7 +28,6 @@ import {
 import { Loading } from "../Loading";
 import { useText } from "../useText";
 import { countryName } from "./draft";
-import { formatMoney, type Amount } from "./money";
 import { CancelOrder } from "./CancelOrder";
 import { Contact } from "./Contact";
 import { Notes } from "./Notes";
@@ -51,7 +52,7 @@ export function OrderPage({ id }: { id: string }) {
     order.capabilities.canUpdate &&
     parts.some((part) => part.data.status !== "cancelled") &&
     parts.every((part) => !["in_production", "shipped"].includes(String(part.data.status)));
-  const money = (name: string) => formatMoney(order.data[name] as Amount, currency, locale);
+  const money = (name: string) => formatAmount(order.data[name] as Amount, locale, currency);
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
@@ -176,7 +177,7 @@ function Work({ parts, currency }: { parts: ApiRecord[]; currency: string }) {
                   <Value entity={WORK} record={part} field="shipmentStatus" />
                 </TableCell>
                 <TableCell className="text-right">
-                  {formatMoney(part.data.margin as Amount, currency, locale)}
+                  {formatAmount(part.data.margin as Amount, locale, currency)}
                 </TableCell>
               </TableRow>
             ))}

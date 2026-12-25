@@ -1,4 +1,4 @@
-import { toCsv } from "../csv";
+import { toCsv } from "@metap/platform-ui";
 import { plainSku } from "./variants";
 
 /** A file with products for a shop of Shopify. What it calls a product is several rows here. */

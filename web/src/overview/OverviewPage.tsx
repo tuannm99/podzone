@@ -9,8 +9,10 @@ import {
   useNavigationAdapter,
   useRecords,
   type ApiRecord,
+  formatAmount,
 } from "@metap/platform-ui";
 import {
+  ColumnChart,
   Table,
   TableBody,
   TableCell,
@@ -26,8 +28,6 @@ import {
 } from "@metap/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { Columns } from "../Columns";
-import { formatMoney } from "../orders/money";
 import { Value } from "../orders/parts";
 import { StoreChoice, useStores } from "../stores";
 import { useText } from "../useText";
@@ -171,10 +171,10 @@ export function OverviewPage() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <SectionCard title={text("ordersPerDay")}>
               {perDay.data ? (
-                <Columns
-                  columns={daysOf(perDay.data, DAYS, now).map(({ day, orders }) => ({
+                <ColumnChart
+                  data={daysOf(perDay.data, DAYS, now).map(({ day, orders }) => ({
                     key: day,
-                    name: new Date(`${day}T00:00:00Z`).toLocaleDateString(locale, {
+                    label: new Date(`${day}T00:00:00Z`).toLocaleDateString(locale, {
                       day: "numeric",
                       month: "short",
                       timeZone: "UTC",
@@ -182,8 +182,8 @@ export function OverviewPage() {
                     value: orders,
                     shown: orders.toLocaleString(locale),
                   }))}
-                  label={text("ordersPerDay")}
-                  format={(value) => value.toLocaleString(locale)}
+                  ariaLabel={text("ordersPerDay")}
+                  formatValue={(value) => value.toLocaleString(locale)}
                 />
               ) : null}
             </SectionCard>
@@ -205,10 +205,10 @@ export function OverviewPage() {
                         {row.orders.toLocaleString(locale)}
                       </TableCell>
                       <TableCell className="text-right font-medium">
-                        {formatMoney(row.income, row.currency, locale)}
+                        {formatAmount(row.income, locale, row.currency)}
                       </TableCell>
                       <TableCell className="text-right">
-                        {formatMoney(row.margin, row.currency, locale)}
+                        {formatAmount(row.margin, locale, row.currency)}
                       </TableCell>
                     </TableRow>
                   ))}

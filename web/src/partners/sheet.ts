@@ -1,4 +1,4 @@
-import { readTable, toCsv } from "../csv";
+import { readCsv, toCsv } from "@metap/platform-ui";
 
 /** What the action `sheet` answers. */
 export type SheetWork = {
@@ -86,7 +86,7 @@ export function isRounded(trackingNumber: string): boolean {
 
 /** The tracking numbers in a file that a partner filled in, or null when it is another file. */
 export function readTracking(file: string): Tracking[] | null {
-  const { headings, rows } = readTable(file);
+  const { headings, rows } = readCsv(file);
   if (!headings.includes("reference") || !headings.includes("trackingnumber")) return null;
   const found = new Map<string, Tracking>();
   for (const row of rows) {

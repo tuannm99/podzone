@@ -4,12 +4,12 @@ import {
   useLocale,
   useRecord,
   type ApiRecord,
+  formatAmount,
+  errorReason,
 } from "@metap/platform-ui";
 import { Alert, Button, Input, SectionCard, Select, toast } from "@metap/ui";
 import { useState } from "react";
 import { countryName } from "../orders/draft";
-import { formatMoney } from "../orders/money";
-import { reasonOf } from "../reason";
 import { useText } from "../useText";
 
 /** As in internal/podzone/domain/money. */
@@ -118,7 +118,9 @@ function Prices({ store }: { store: ApiRecord<Store> }) {
               </Button>
             </div>
           ))}
-          {error ? <Alert variant="destructive">{reasonOf(error) ?? text("failed")}</Alert> : null}
+          {error ? (
+            <Alert variant="destructive">{errorReason(error) ?? text("failed")}</Alert>
+          ) : null}
           <div className="flex gap-2">
             <Button type="submit" loading={busy} disabled={busy}>
               {text("save")}
@@ -144,7 +146,7 @@ function Prices({ store }: { store: ApiRecord<Store> }) {
         <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
           {kept.map((one) => (
             <li key={one.region + one.currency}>
-              {nameOf(one.region)}: {formatMoney(one.price, one.currency, locale)}
+              {nameOf(one.region)}: {formatAmount(one.price, locale, one.currency)}
             </li>
           ))}
         </ul>

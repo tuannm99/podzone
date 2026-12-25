@@ -1,5 +1,5 @@
 import { useSignals } from "@preact/signals-react/runtime";
-import { Button, Spinner } from "@metap/ui";
+import { Button, Spinner, SelectableItem } from "@metap/ui";
 import {
   History,
   Image,
@@ -346,16 +346,16 @@ function Steps() {
       {steps
         .map(({ label }, index) => (
           <li key={index}>
-            <button
-              type="button"
-              className="min-h-8 w-full rounded-md px-2 text-left text-sm enabled:hover:bg-accent aria-[current]:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+            <SelectableItem
+              className="min-h-8 rounded-md px-2 py-1"
               style={index > at ? { opacity: 0.55 } : undefined}
+              selected={index === at}
               aria-current={index === at ? "step" : undefined}
               disabled={readOnly}
               onClick={() => editor.goTo(index)}
             >
               {label}
-            </button>
+            </SelectableItem>
           </li>
         ))
         .reverse()}

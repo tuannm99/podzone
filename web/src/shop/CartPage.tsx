@@ -1,4 +1,4 @@
-import { ApiError, apiFetch, useLocale } from "@metap/platform-ui";
+import { ApiError, apiFetch, useLocale, formatAmount, errorReason } from "@metap/platform-ui";
 import {
   Alert,
   Button,
@@ -13,8 +13,6 @@ import { useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { CountryPicker } from "../orders/CountryPicker";
 import { BUYER_FIELDS, EMPTY_BUYER, REQUIRED_BUYER_FIELDS, type BuyerField } from "../orders/draft";
-import { formatMoney } from "../orders/money";
-import { reasonOf } from "../reason";
 import { useText } from "../useText";
 import { MOST, piecesOf, requestFor, toOrder, useCart, withQuantity } from "./cart";
 import { Frame, useTitle } from "./public";
@@ -76,7 +74,7 @@ export function CartPage() {
   const fields = wrong instanceof ApiError ? (wrong.fieldErrors ?? {}) : {};
   const price = quote.error ? undefined : quote.data;
   const money = (amount: string | undefined) =>
-    price && amount ? formatMoney(amount, price.currency, locale) : "—";
+    price && amount ? formatAmount(amount, locale, price.currency) : "—";
 
   async function order() {
     if (!price) return;
@@ -225,7 +223,7 @@ export function CartPage() {
                 ? text("priceChanged")
                 : messageOf(wrong) === "notSelling"
                   ? text("notSelling")
-                  : (reasonOf(wrong) ?? text("failed"))}
+                  : (errorReason(wrong) ?? text("failed"))}
             </Alert>
           ) : null}
           <Button

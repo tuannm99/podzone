@@ -5,6 +5,8 @@ import {
   useCanAccessEntity,
   useNavigationAdapter,
   type ApiRecord,
+  BatchResults,
+  useBatch,
 } from "@metap/platform-ui";
 import {
   Badge,
@@ -20,7 +22,6 @@ import { useState } from "react";
 import { Loading } from "../Loading";
 import { everyRecord } from "../everyRecord";
 import { all, chunks, oneOf } from "../jql";
-import { Results, useMany } from "../many";
 import { useText } from "../useText";
 import { DesignImages, imagesOf, Needs } from "./images";
 import { waitingRevisions } from "./waiting";
@@ -36,7 +37,7 @@ export function ApproveDesignsPage() {
   const text = useText();
   const nav = useNavigationAdapter();
   const mayApprove = useCanAccessEntity(REVISIONS, "update");
-  const { busy, run, each, results } = useMany();
+  const { busy, run, each, results } = useBatch();
   const [shown, setShown] = useState(AT_ONCE);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const { data, error } = useQuery({
@@ -95,7 +96,7 @@ export function ApproveDesignsPage() {
           </>
         }
       />
-      <Results entity={PRODUCTS} results={results} />
+      <BatchResults entity={PRODUCTS} results={results} />
       {error ? <ApiErrorMessage error={error} /> : null}
       {!data && !error ? <Loading /> : null}
       {data?.waiting.length === 0 ? (

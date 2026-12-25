@@ -1,5 +1,5 @@
+import { readCsv } from "@metap/platform-ui";
 import { expect, test } from "vitest";
-import { readTable } from "../csv";
 import { shippedFile } from "./shipped";
 import { readTracking } from "./sheet";
 
@@ -23,7 +23,7 @@ test("a shop gets its own number, and one row for each line of a parcel", () => 
       { fulfillmentId: "other", sku: "NO", quantity: 1 },
     ],
   );
-  const { rows } = readTable(file);
+  const { rows } = readCsv(file);
   expect(rows.map((row) => [row.get("reference"), row.get("sku"), row.get("quantity")])).toEqual([
     ["1001", "TEE", "2"],
     ["1001", "CAP", "1"],

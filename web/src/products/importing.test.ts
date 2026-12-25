@@ -1,5 +1,5 @@
+import { toCsv } from "@metap/platform-ui";
 import { expect, test } from "vitest";
-import { toCsv } from "../csv";
 import { EXAMPLE, missingVariants, readProducts, textOf, type FileProduct } from "./importing";
 
 const read = (file: string, kind = "") => {

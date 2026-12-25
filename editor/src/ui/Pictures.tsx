@@ -1,6 +1,5 @@
-import { Button } from "@metap/ui";
+import { FileButton, IconButton, SelectableItem } from "@metap/ui";
 import { Trash2, Upload } from "lucide-react";
-import { useRef } from "react";
 import { nameOfPlace } from "../names";
 import type { Picture } from "../state/home";
 import { PICTURE_TYPES } from "../state/importPicture";
@@ -24,7 +23,6 @@ function useBlocked() {
 /** Puts a file on the shown side. */
 export function UploadPicture({ onUploaded }: { onUploaded?: () => void }) {
   const { editor } = useDesk();
-  const input = useRef<HTMLInputElement>(null);
   const conflicts = useConflicts();
   const blocked = useBlocked();
   return (
@@ -37,30 +35,20 @@ export function UploadPicture({ onUploaded }: { onUploaded?: () => void }) {
           )}
         </Note>
       )}
-      <Button
+      <FileButton
         variant="outline"
         size="sm"
         className="flex-none"
         loading={editor.busy.value === "upload"}
         disabled={blocked}
-        onClick={() => input.current?.click()}
+        accept={PICTURE_TYPES}
+        onFiles={async ([file]) => {
+          if (file && (await editor.upload(file))) onUploaded?.();
+        }}
       >
         <Upload className="mr-2 h-4 w-4" aria-hidden />
         {t("Upload a picture")}
-      </Button>
-      <input
-        ref={input}
-        type="file"
-        hidden
-        accept={PICTURE_TYPES}
-        aria-label={t("Picture file")}
-        onChange={async (event) => {
-          const file = event.target.files?.[0];
-          // So that choosing the same file again is noticed.
-          event.target.value = "";
-          if (file && (await editor.upload(file))) onUploaded?.();
-        }}
-      />
+      </FileButton>
     </>
   );
 }
@@ -78,9 +66,9 @@ export function PictureGrid({
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
       {pictures.map((picture) => (
         <li key={picture.id} className="group relative">
-          <button
-            type="button"
-            className="flex w-full flex-col gap-1 rounded-lg border border-border p-1.5 text-xs enabled:hover:border-primary disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+          <SelectableItem
+            variant="tile"
+            className="flex flex-col gap-1 border border-border p-1.5"
             disabled={blocked}
             title={picture.name}
             onClick={() => editor.addPicture(picture)}
@@ -94,18 +82,19 @@ export function PictureGrid({
               loading="lazy"
             />
             <span className="w-full truncate">{picture.name}</span>
-          </button>
+          </SelectableItem>
           {onDelete && !editor.readOnly.value && (
-            <button
+            <IconButton
               type="button"
-              className="absolute right-1 top-1 rounded bg-background/90 p-1 text-muted-foreground opacity-0 hover:text-destructive focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
+              variant="ghost"
+              size="xs"
+              className="absolute right-1 top-1 bg-background/90 text-muted-foreground opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
               disabled={blocked}
               aria-label={t("Delete {name}", { name: picture.name })}
               title={t("Delete {name}", { name: picture.name })}
               onClick={() => onDelete(picture)}
-            >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden />
-            </button>
+              icon={<Trash2 className="h-3.5 w-3.5" aria-hidden />}
+            />
           )}
         </li>
       ))}

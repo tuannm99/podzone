@@ -7,11 +7,11 @@ import {
   useLocale,
   useNavigationAdapter,
   useRecord,
+  errorReason,
 } from "@metap/platform-ui";
 import { Alert, Button, buttonVariants, PageHeader, SectionCard } from "@metap/ui";
 import { useState } from "react";
 import { Loading } from "../Loading";
-import { reasonOf } from "../reason";
 import { useText } from "../useText";
 import { Facts, Value } from "./parts";
 
@@ -73,7 +73,9 @@ export function CheckoutRecordPage({ id }: { id: string }) {
           {text("checkoutStuck")} {String(problem ?? "")}
         </Alert>
       ) : null}
-      {failure ? <Alert variant="destructive">{reasonOf(failure) ?? text("failed")}</Alert> : null}
+      {failure ? (
+        <Alert variant="destructive">{errorReason(failure) ?? text("failed")}</Alert>
+      ) : null}
       <SectionCard title={text("amounts")}>
         <Facts
           entity={CHECKOUTS}

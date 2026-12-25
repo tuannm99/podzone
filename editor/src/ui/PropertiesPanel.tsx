@@ -13,6 +13,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { Slider } from "@metap/ui";
 import { useState } from "react";
 import { distribute, flip, moveBy, scaleBy, setBox, turnBy, type Edge } from "../core/commands";
 import { BLENDS, findLayer, type Art, type Box, type Guide, type Layer } from "../core/document";
@@ -21,16 +22,7 @@ import { capital, nameOfBlend, nameOfPlace } from "../names";
 import { coverOf } from "../state/editor";
 import { t } from "../texts";
 import { useDesk } from "./context";
-import {
-  Check,
-  Choose,
-  Field,
-  Note,
-  NumberInput,
-  Slider,
-  TextButton,
-  ToolButton,
-} from "./controls";
+import { Check, Choose, Field, Note, NumberInput, TextButton, ToolButton } from "./controls";
 import { AdjustSection } from "./sections/AdjustSection";
 import { CropSection } from "./sections/CropSection";
 import { EffectsSection } from "./sections/EffectsSection";
@@ -229,12 +221,12 @@ function LayerFields({ layer }: { layer: Layer }) {
         </Field>
         <div className="col-span-3">
           <Slider
-            label={t("Opacity")}
+            aria-label={t("Opacity")}
             min={0}
             max={100}
             value={percent}
             disabled={readOnly}
-            onChange={setOpacity}
+            onValueChange={setOpacity}
           />
         </div>
         {sides.length > 0 && (

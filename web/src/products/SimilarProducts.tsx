@@ -6,12 +6,13 @@ import {
   useCanAccessEntity,
   useRecord,
   useRecords,
+  BatchResults,
+  useBatch,
 } from "@metap/platform-ui";
 import { Alert, Button, Checkbox, EmptyState, SectionCard, Textarea } from "@metap/ui";
 import { useRef, useState } from "react";
 import { Loading } from "../Loading";
 import { all, chunks, oneOf, quoted } from "../jql";
-import { Results, useMany } from "../many";
 import { useText } from "../useText";
 import { LONGEST_TITLE, MOST_SIMILAR, readTitles, variantsFor } from "./similar";
 import { MOST_VARIANTS } from "./variants";
@@ -46,7 +47,7 @@ export function SimilarProducts({ product: id }: { product: string }) {
   const { data: product, error } = useRecord<Product>(PRODUCTS, id);
   const { data: variants } = useRecords<Variant>(VARIANTS, { productId: id }, MOST_VARIANTS);
   const designs = useRecords<Design>(DESIGNS, { productId: id }, 1, mayDesign);
-  const many = useMany();
+  const many = useBatch();
   const [written, setWritten] = useState("");
   const [withDesign, setWithDesign] = useState(true);
   // What a try that failed halfway has made, so that the next one goes on there.
@@ -184,7 +185,7 @@ export function SimilarProducts({ product: id }: { product: string }) {
           </div>
         </div>
       </SectionCard>
-      <Results entity={PRODUCTS} results={many.results} />
+      <BatchResults entity={PRODUCTS} results={many.results} />
     </div>
   );
 }

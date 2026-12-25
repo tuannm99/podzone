@@ -6,6 +6,11 @@ import {
   useLocale,
   useNavigationAdapter,
   useRecords,
+  downloadCsv,
+  CsvUpload,
+  formatAmount,
+  BatchResults,
+  useBatch,
 } from "@metap/platform-ui";
 import {
   Button,
@@ -28,14 +33,10 @@ import {
 } from "@metap/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { download } from "../csv";
-import { CsvUpload } from "../CsvUpload";
-import { formatMoney } from "../orders/money";
 import { Value } from "../orders/parts";
 import { StoreChoice, useStores } from "../stores";
 import { useText } from "../useText";
 import { Amounts, Strange, verdictText } from "./invoiceParts";
-import { nameOf, Results, useMany } from "../many";
 import {
   costsOf,
   match,
@@ -46,14 +47,14 @@ import {
   withNote,
   type Matched,
 } from "./settling";
-import { findWork, readStep, SHOWN, STEPS, WORK, type Step, type Work } from "./steps";
+import { findWork, nameOf, readStep, SHOWN, STEPS, WORK, type Step, type Work } from "./steps";
 
 /** Compares invoices of partners with our costs and notes what was paid. */
 export function SettlePage() {
   const text = useText();
   const { locale } = useLocale();
   const nav = useNavigationAdapter();
-  const { busy, run, each, results, clear } = useMany();
+  const { busy, run, each, results, clear } = useBatch();
   const mayWork = useCanAccessEntity(WORK, "update");
   const { stores, store } = useStores();
   const [step, setStep] = useState<Step>("pending");
@@ -110,7 +111,7 @@ export function SettlePage() {
     });
 
   const today = () => new Date().toISOString().slice(0, 10);
-  const money = (amount: number, currency: string) => formatMoney(amount, currency, locale);
+  const money = (amount: number, currency: string) => formatAmount(amount, locale, currency);
 
   const settle = (one: Work, costs: ReturnType<typeof costsOf>, status: Step, note?: string) => {
     if (!costs) throw new Error(text("costUnknown"));
@@ -236,7 +237,7 @@ export function SettlePage() {
                 variant="outline"
                 disabled={busy || chosen.length === 0}
                 onClick={() =>
-                  download(`${current?.data.name} ${today()}.csv`, statementFile(chosen))
+                  downloadCsv(`${current?.data.name} ${today()}.csv`, statementFile(chosen))
                 }
               >
                 {text("downloadSheet")}
@@ -391,7 +392,7 @@ export function SettlePage() {
           ) : null}
         </SectionCard>
       ) : null}
-      <Results entity={WORK} results={results} />
+      <BatchResults entity={WORK} results={results} />
     </div>
   );
 }

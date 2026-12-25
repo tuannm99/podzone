@@ -5,11 +5,13 @@ import {
   useInvalidateRecords,
   useRecord,
   type ApiRecord,
+  errorReason,
 } from "@metap/platform-ui";
 import {
   Alert,
   Button,
   Checkbox,
+  ColorInput,
   Input,
   NumberInput,
   SectionCard,
@@ -19,7 +21,6 @@ import {
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { Loading } from "../Loading";
-import { reasonOf } from "../reason";
 import { HIDDEN } from "./hidden";
 import { useLinks } from "./files";
 import { Photos } from "./Photos";
@@ -87,7 +88,7 @@ function Page({ record }: { record: ApiRecord<Product> }) {
   }
 
   const problem = error ? (
-    <Alert variant="destructive">{reasonOf(error) ?? text("failed")}</Alert>
+    <Alert variant="destructive">{errorReason(error) ?? text("failed")}</Alert>
   ) : null;
   return (
     <>
@@ -255,18 +256,15 @@ function Colors({ content, onChange }: PartProps) {
       <div className="flex flex-col gap-2">
         {content.colors.map((color, index) => (
           <div key={index} className="flex items-center gap-2">
-            <input
-              type="color"
+            <ColorInput
               aria-label={text("colorValue")}
               value={color.hex}
-              className="h-9 w-10 shrink-0 cursor-pointer rounded-md border border-input bg-background p-1"
-              onChange={(event) => {
-                const hex = event.currentTarget.value;
+              onValueChange={(hex) =>
                 onChange((before) => ({
                   ...before,
                   colors: before.colors.map((one, at) => (at === index ? { ...one, hex } : one)),
-                }));
-              }}
+                }))
+              }
             />
             <Input
               aria-label={text("colorName")}
