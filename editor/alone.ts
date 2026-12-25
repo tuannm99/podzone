@@ -4,7 +4,7 @@ import { crc32, deflateSync, inflateSync } from "node:zlib";
 import type { Plugin } from "vite";
 import type { Template, TemplateSummary, TemplateView } from "./src/core/template.ts";
 
-/** `pnpm dev:alone`: the trial of the editor without a server. The blank products come from their folders. */
+/** `pnpm dev:alone`: the editor without a server. The blank products come from their folders, and `src/alone` has a store. */
 
 const BLANKS = "/public/product-templates";
 const FILES = "/alone/";
@@ -107,6 +107,16 @@ function paeth(left: number, up: number, corner: number): number {
   return toUp <= toCorner ? up : corner;
 }
 
+const startPage = (
+  blanks: Template[],
+) => `<!doctype html><meta name="color-scheme" content="light dark">
+<title>Podzone – editor alone</title>
+<h1>The editor without a server</h1>
+<p>The app in web/ does not run here. Everything stays in this browser.</p>
+<p><a href="/editor/try">The trial</a></p>
+<p>A product of a store:</p>
+<ul>${blanks.map(({ id, name }) => `<li><a href="/editor/products/${id}">${name}</a></li>`).join("")}</ul>`;
+
 export function alone(folder: string): Plugin {
   const masks = new Map<string, Buffer>();
   return {
@@ -143,9 +153,10 @@ export function alone(folder: string): Plugin {
           // MinDPI and WarnDPI in internal/podzone/domain/design.
           return answer(200, { data: { ...blank, minDpi: 100, warnDpi: 150, expiresAt } });
         }
-        if (/^\/(api|auth|me|metadata|preferences|public)(\/|$)/.test(url.pathname)) {
-          const message = "The editor runs alone, without a server.";
-          return answer(401, { error: { code: "unauthorized", message } });
+        // Pages of `web/`, such as that of a product, which the editor goes back to.
+        if (/^\/(records\/.*|login|signup)?$/.test(url.pathname)) {
+          response.setHeader("Content-Type", "text/html; charset=utf-8");
+          return void response.end(startPage(readBlanks(folder)));
         }
         next();
       });
