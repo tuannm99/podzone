@@ -11,6 +11,7 @@ components:
   - postgres-ca
   # Several cells: these lines, TENANT_CELLS in config.yml and the line in stores/kustomization.yml.
   # - ../components/cellproxy
+  # - ../components/cellproxy-checkout
   # - cells/b
 patches:
   - path: config.yml
@@ -34,3 +35,5 @@ images:
   - { name: tuannm99/podzone-catalog, newTag: onprem }
   - { name: tuannm99/podzone-edge, newTag: onprem }
   - { name: tuannm99/podzone-cellproxy, newTag: onprem }
+  - { name: tuannm99/podzone-checkout, newTag: onprem }
+  - { name: tuannm99/podzone-move, newTag: onprem }

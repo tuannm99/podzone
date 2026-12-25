@@ -2,9 +2,9 @@
 
 ## Status
 
-Implemented for steps 1 to 4, 2026-12-24. Steps 1 to 3 were tried with two cells in
-[Docker](../../deployments/docker/metap/cells.yml). The files of step 4 are valid, but nobody has run them on a cluster yet. Step 5 is
-open.
+Implemented, steps 1 to 4 on 2026-12-24 and step 5 with [PZEP-0069](./PZEP-0069-many-cells.md) on 2026-12-25. Steps 1 to 3 were
+tried with two cells in [Docker](../../deployments/docker/metap/cells.yml). The files of step 4 are valid, but nobody has run them
+on a cluster yet.
 
 ## Requirement sources
 
@@ -57,7 +57,7 @@ a new cell changes nothing for the others. A new workspace goes to the open cell
 | 2 | The edge finds the cell of a workspace by its address or `X-Tenant-ID`, and remembers it. A 421 makes it ask again | With step 1 |
 | 3 | The database `podzone`, with the queue, for each cell | With step 1 |
 | 4 | Kustomize makes a whole cell from one folder. HPA and KEDA count for each cell | With step 1 |
-| 5 | Workspaces that nobody used for months go to the object storage, and come back with the first request | When idle ones cost more than busy ones |
+| 5, see [PZEP-0069](./PZEP-0069-many-cells.md) | Workspaces that nobody used for months go to the object storage, and come back with the first request | When idle ones cost more than busy ones |
 
 ## How steps 1 to 3 work
 
@@ -65,7 +65,7 @@ a new cell changes nothing for the others. A new workspace goes to the open cell
 |---|---|
 | `CELL=b` | Tells `podzone`, its workers and `storefront` their cell. `DATABASE_URL` and `TENANT_DSN_TEMPLATE` are then those of the cell. Without `CELL` a process has all cells, as before |
 | Another cell's workspace | `podzone` answers 421 with `X-Tenant-Elsewhere: <id>`. The storefront passes this on and does not keep it |
-| `cmd/cellproxy` | Stands between the edge and the cells. It finds the workspace by the session, `X-Tenant-ID` or the address, and remembers its cell. After 30 seconds it asks again, but still uses the old answer meanwhile, for up to an hour. After a 421 it waits for the new answer and sends the request once more, if the body has at most 1 MB. Each copy sends at most 1,000 requests at a time to one service of a cell, and refuses more with 503 |
+| `cellproxy`, now [`nextgen-gateway`](../../nextgen-gateway/README.md) in Rust, see [PZEP-0069](./PZEP-0069-many-cells.md) | Stands between the edge and the cells. It finds the workspace by the session, `X-Tenant-ID` or the address, and remembers its cell. After 30 seconds it asks again, but still uses the old answer meanwhile, for up to an hour. After a 421 it waits for the new answer and sends the request once more, if the body has at most 1 MB. Each copy sends at most 1,000 requests at a time to one service of a cell, and refuses more with 503 |
 | Queue | In the database `podzone` of each cell. `move-tenant` takes the waiting jobs along, with `TENANT_JOBS_DATABASE=podzone` |
 | Kafka | One for all. The topics of the cell `b` begin with `b.`, those of the first cell have the names they had |
 | Photos of blank products | Each cell has its own rows. A new version has the same id in every cell, and is also written to the storage, where a cell finds one that it does not have. So a design still opens after its workspace moved |

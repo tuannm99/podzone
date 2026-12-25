@@ -6,6 +6,8 @@ resources:
   - ../../../../programs
 components:
   - ../../../../components/cell
+  # Shops sell, with mock payments: see "Selling in cells" in docs/03-architecture-detail-design/10-deployment.md.
+  # - ../../../../components/cell-checkout
   - ../../../../components/new-cell
 labels:
   # So that no service, disruption budget or scaling counts the pods of another cell.
@@ -20,7 +22,7 @@ labels:
 patches:
   - path: config.yml
   # The certificate of the cloud is the same for all of its servers.
-  - target: { kind: Deployment, name: podzone|podzone-worker }
+  - target: { kind: Deployment, name: podzone|podzone-worker|podzone-orders }
     patch: |
       apiVersion: apps/v1
       kind: Deployment

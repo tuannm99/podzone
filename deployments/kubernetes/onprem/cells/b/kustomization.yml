@@ -9,7 +9,9 @@ patches:
     patch: |
       - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: PODZONE_URL_B, value: 'http://podzone-b:4001' } }
       - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: STOREFRONT_URL_B, value: 'http://storefront-b:4002' } }
-  - target: { kind: Deployment, name: tenant-manager }
+      # Only used with components/cellproxy-checkout.
+      - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: CHECKOUT_URL_B, value: 'http://checkout-b:4004' } }
+  - target: { kind: Deployment, name: tenant-manager|sleeper }
     patch: |
       - op: add
         path: /spec/template/spec/containers/0/env/-

@@ -1,0 +1,61 @@
+# Puts workspaces that nobody used for 30 days into the storage, and brings them back when somebody comes. Without it those
+# that sleep answer 503, and all others go on. See docs/09-pzep/PZEP-0069-many-cells.md.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sleeper
+  labels:
+    app: sleeper
+spec:
+  replicas: 1
+  # An old one next to a new one could wake a workspace with the old tables, as with tenant-manager.
+  strategy: { type: Recreate }
+  selector:
+    matchLabels:
+      app: sleeper
+  template:
+    metadata:
+      labels:
+        app: sleeper
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      # One that is told to stop opens the workspace again that it was at.
+      terminationGracePeriodSeconds: 90
+      securityContext:
+        runAsUser: 65532
+        runAsNonRoot: true
+      containers:
+        - name: sleeper
+          # It has pg_dump and pg_restore, of the version of the servers.
+          image: tuannm99/podzone-move
+          imagePullPolicy: Always
+          command: ['tenant-manager', 'sleeper']
+          envFrom:
+            - configMapRef: { name: podzone-metap }
+          env:
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_PASSWORD } }
+            # Not through PgBouncer: it listens for workspaces that have to wake up.
+            - name: DATABASE_URL
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/tenant_manager?$(POSTGRES_OPTIONS)
+            - name: TENANT_ADMIN_DATABASE_URL
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/postgres?$(POSTGRES_OPTIONS)
+            - name: TENANT_DSN_TEMPLATE
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/{database}?$(POSTGRES_OPTIONS)
+            - name: TENANT_APP_ROLE
+              valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_USER } }
+            - name: S3_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: global-secrets, key: S3_ACCESS_KEY } }
+            - name: S3_SECRET_KEY
+              valueFrom: { secretKeyRef: { name: global-secrets, key: S3_SECRET_KEY } }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: '1', memory: 256Mi }
+      volumes:
+        - name: tmp
+          emptyDir: {}

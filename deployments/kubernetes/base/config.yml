@@ -35,5 +35,7 @@ data:
   TENANT_DROP_AFTER_SECONDS: '604800'
   # Months of history that stay in the databases. podzone puts older ones into the storage, tenant-manager removes them.
   AUDIT_KEEP_MONTHS: '12'
+  # The database of a workspace that nobody used for so long goes to the storage. The next request brings it back.
+  TENANT_SLEEP_AFTER_DAYS: '30'
   # Still answers for this long after it was told to stop, until nobody sends it requests.
   SHUTDOWN_DELAY_SECONDS: '5'

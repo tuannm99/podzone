@@ -15,6 +15,7 @@ components:
   - ../components/production
   # Several cells: these lines, TENANT_CELLS in config.yml and the line in stores/kustomization.yml.
   # - ../components/cellproxy
+  # - ../components/cellproxy-checkout
   # - cells/b
 patches:
   - path: config.yml
@@ -44,6 +45,34 @@ patches:
             serviceAccountName: podzone
             containers:
               - name: podzone-worker
+                env:
+                  - { name: S3_ACCESS_KEY, $patch: delete }
+                  - { name: S3_SECRET_KEY, $patch: delete }
+  - target: { kind: Deployment, name: sleeper }
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: any }
+      spec:
+        template:
+          spec:
+            serviceAccountName: podzone
+            containers:
+              - name: sleeper
+                env:
+                  - { name: S3_ACCESS_KEY, $patch: delete }
+                  - { name: S3_SECRET_KEY, $patch: delete }
+  - target: { kind: Deployment, name: podzone-orders }
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: any }
+      spec:
+        template:
+          spec:
+            serviceAccountName: podzone
+            containers:
+              - name: podzone-orders
                 env:
                   - { name: S3_ACCESS_KEY, $patch: delete }
                   - { name: S3_SECRET_KEY, $patch: delete }
@@ -89,3 +118,5 @@ images:
   - { name: tuannm99/podzone-catalog, newTag: cloud }
   - { name: tuannm99/podzone-edge, newTag: cloud }
   - { name: tuannm99/podzone-cellproxy, newTag: cloud }
+  - { name: tuannm99/podzone-checkout, newTag: cloud }
+  - { name: tuannm99/podzone-move, newTag: cloud }

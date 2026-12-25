@@ -3,6 +3,7 @@ bin
 tmp
 **/node_modules
 **/dist
+**/target
 !web/dist
 !editor/dist
 **/.env

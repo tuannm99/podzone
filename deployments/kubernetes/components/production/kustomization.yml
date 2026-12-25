@@ -39,7 +39,7 @@ patches:
               - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: catalog } } }
               - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: catalog } } }
   # The certificate that signed those of Postgres, at /postgres-ca/ca.crt. POSTGRES_OPTIONS names it.
-  - target: { kind: Deployment, name: podzone|podzone-worker|podzone-orders|tenant-manager }
+  - target: { kind: Deployment, name: podzone|podzone-worker|podzone-orders|tenant-manager|sleeper }
     patch: |
       - { op: add, path: /spec/template/spec/volumes/-, value: { name: postgres-ca, secret: { secretName: postgres-ca, items: [{ key: ca.crt, path: ca.crt }] } } }
       - { op: add, path: /spec/template/spec/containers/0/volumeMounts/-, value: { name: postgres-ca, mountPath: /postgres-ca, readOnly: true } }

@@ -5,6 +5,7 @@ metadata:
 data:
   CELL: b
   PODZONE_URL: http://podzone-b:4001
+  PODZONE_GRPC: dns:///podzone-grpc-b:4003
   VALKEY_URL: redis://valkey-b:6379
   # Yours: the server of this cell.
   CELL_POSTGRES_ADDRESS: CHANGE-ME-b.rds.amazonaws.com:5432

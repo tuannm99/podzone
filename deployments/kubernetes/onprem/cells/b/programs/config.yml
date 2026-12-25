@@ -5,6 +5,7 @@ metadata:
 data:
   CELL: b
   PODZONE_URL: http://podzone-b:4001
+  PODZONE_GRPC: dns:///podzone-grpc-b:4003
   VALKEY_URL: redis://valkey-b:6379
   CELL_POSTGRES_ADDRESS: pg-b-rw:5432
   CELL_POSTGRES_OPTIONS: sslmode=verify-full&sslrootcert=/postgres-ca-cell/ca.crt

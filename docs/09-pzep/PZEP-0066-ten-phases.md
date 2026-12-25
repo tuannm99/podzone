@@ -53,6 +53,7 @@ until a program asks for it, so waap stays as it is.
 | 8 | **Data that grows for years**: old history and finished jobs go to the storage in files, orders stay readable, and a restore is tried | metap, podzone | A workspace with 1 million orders lists, reports and restores in known times |
 | 9 | **Many cells**: workspaces that nobody uses go to the storage and come back (step 5 of [PZEP-0063](./PZEP-0063-pods-of-a-cell.md)), `checkout` in a cell, `cellproxy` faster | tenant-manager, podzone | 1,000 workspaces on this computer, and one that sleeps answers again within seconds |
 | 10 | **A page for blank products**: people of the platform add a product, its photos and print areas without a new version of podzone | catalog, web | A new product is in the editor a minute later. `catalog` gets a database and a login for this |
+| 11 | **One design for all pages**, asked for by the owner on 2026-12-25: principles for the shared parts, then lists, forms, records and the workflow after them | design-system, platform-ui, web | Pictures before and after. The same thing is at the same place on every page |
 
 ### Order
 
@@ -182,6 +183,12 @@ These numbers differ between runs, as they depend on what was under way. What wa
 [PZEP-0068](./PZEP-0068-data-for-years.md). With 1 million orders the list answers in 5 ms and the report of a year in 0.4 s. A search
 took 1.1 s and takes 3 to 36 ms after a correction in metap. History older than 12 months goes to the storage, which made the database
 2.3 GB smaller. At 4.9 GB the database is dumped in 1 minute and is back after 3.
+
+### Phase 9
+
+[PZEP-0069](./PZEP-0069-many-cells.md). A workspace that nobody used for 30 days takes 0.25 MB in the storage in place of 11 MB in
+Postgres, and answers again within a second. Tried with 1,016 workspaces, 853 of them asleep. `nextgen-gateway` in Rust replaces
+`cellproxy`: 22,200 requests a second for a core in place of 10,000. `checkout` can be part of a cell.
 
 ## Not in here
 

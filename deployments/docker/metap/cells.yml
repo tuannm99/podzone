@@ -68,6 +68,9 @@ services:
       TENANT_DSN_TEMPLATE_B: *direct
       TENANT_ADMIN_DATABASE_URL_B: postgres://podzone_owner:podzone_owner@postgres-b:5432/postgres?sslmode=disable&connect_timeout=5
 
+  sleeper:
+    environment: *manager-cells
+
   move:
     image: podzone-move-dev:latest
     build:
@@ -168,7 +171,6 @@ services:
       STOREFRONT_URL_B: http://storefront-b:4002
       CHECKOUT_URL: http://checkout:4004
       CHECKOUT_URL_B: http://checkout-b:4004
-      GOMEMLIMIT: 80MiB
     healthcheck:
       test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:4005/health']
       interval: 3s

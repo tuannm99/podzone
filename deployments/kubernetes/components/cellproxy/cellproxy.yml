@@ -43,8 +43,6 @@ spec:
               value: http://podzone:4001
             - name: STOREFRONT_URL
               value: http://storefront:4002
-            - name: GOMEMLIMIT
-              value: '220MiB'
             - name: SHUTDOWN_DELAY_SECONDS
               value: '5'
           resources:

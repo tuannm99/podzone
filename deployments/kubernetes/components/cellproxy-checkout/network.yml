@@ -1,0 +1,73 @@
+# Besides the rules of ../production. The selectors have no cell, so they count for the pods of all cells.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cellproxy-checkout
+spec:
+  podSelector: { matchLabels: { app: cellproxy } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 4004 }]
+      from:
+        - podSelector: { matchLabels: { app: podzone-edge } }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: podzone-edge-checkout
+spec:
+  podSelector: { matchLabels: { app: podzone-edge } }
+  policyTypes: [Egress]
+  egress:
+    - ports: [{ port: 4004 }]
+      to:
+        - podSelector: { matchLabels: { app: cellproxy } }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: checkout
+spec:
+  podSelector: { matchLabels: { app: checkout } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 4004 }]
+      from:
+        - podSelector: { matchLabels: { app: cellproxy } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: podzone-orders
+spec:
+  podSelector: { matchLabels: { app: podzone-orders } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 4001 }]
+      from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: podzone-grpc
+spec:
+  podSelector: { matchLabels: { app: podzone } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 4003 }]
+      from:
+        - podSelector: { matchLabels: { app: checkout } }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: valkey-checkout
+spec:
+  podSelector: { matchLabels: { app: valkey } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 6379 }]
+      from:
+        - podSelector: { matchLabels: { app: checkout } }

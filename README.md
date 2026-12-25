@@ -55,14 +55,13 @@ says. There is no demo account: sign up at <http://localhost:5180/signup>.
 | `cmd/checkout`, `internal/checkout` | [orders of buyers](docs/09-pzep/PZEP-0053-checkout.md) and their payments, which are a mock |
 | `internal/checkoutpb` | the gRPC contract between it and the service: `make proto` |
 | `internal/stream` | the [events](docs/09-pzep/PZEP-0050-events-through-kafka.md) that both exchange through Kafka |
-| `cmd/cellproxy` | sends each request to the [cell](docs/09-pzep/PZEP-0063-pods-of-a-cell.md) of its workspace, when each cell has its own programs |
 | `cmd/podzone-load` | puts load on the dev: `make load` |
 | `pkg/testkit` | a Postgres and a Kafka for tests |
 | `web/` | the web app (React) |
 | `editor/` | the design editor (React), built on its own |
 | `deployments/` | Docker Compose, Kubernetes, the proxy with the web pages (`edge/`), photos of the blank products |
 | `scripts/` | the check of the development stack, and the 3D scenes of the blank products |
-| `nextgen-gateway/` | an experiment with a gateway in Rust, not in use |
+| [`nextgen-gateway/`](nextgen-gateway/README.md) | Rust. Sends each request to the [cell](docs/09-pzep/PZEP-0063-pods-of-a-cell.md) of its workspace, when each cell has its own programs. Deployments call it `cellproxy` |
 
 ## Development
 
