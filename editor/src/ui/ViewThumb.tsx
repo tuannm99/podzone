@@ -1,4 +1,5 @@
 import { useEffect, useRef, type Ref, useImperativeHandle } from "react";
+import { THUMB } from "../state/photos";
 import { showThumb } from "../state/thumb";
 import { useDesk } from "./context";
 
@@ -7,7 +8,7 @@ export type ThumbHandle = { picture: () => Promise<Blob | null> };
 /** A photo of the product with the present design, made in the browser. */
 export function ViewThumb({
   view,
-  size = 240,
+  size = THUMB,
   mark = "",
   ref,
 }: {

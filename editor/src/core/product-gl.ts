@@ -76,7 +76,11 @@ type Loaded = {
   mask: WebGLTexture;
   shading: WebGLTexture;
   surfaces: { mask: WebGLTexture; folds: WebGLTexture }[];
+  inks: Map<number, Ink>;
 };
+
+// How long pictures are taken in until the page may show something again.
+const SLICE_MS = 5;
 
 // While the camera moves, a design is drawn for more than is seen, by this part of the screen.
 const AROUND = 0.4;
@@ -111,8 +115,7 @@ export class GlPainter {
   private readonly gl: WebGL2RenderingContext;
   private readonly product: Program;
   private readonly print: Program;
-  private loaded: Loaded | undefined;
-  private inks = new Map<number, Ink>();
+  private readonly loaded = new Map<Photo, Loaded>();
   private lost = false;
 
   /** Undefined without a graphics card. Then ProductPainter is faster. */
@@ -202,38 +205,60 @@ export class GlPainter {
     return texture;
   }
 
-  private load(photo: Photo): Loaded {
-    if (this.loaded?.photo === photo) return this.loaded;
-    this.forget();
-    this.loaded = {
-      photo,
-      base: this.upload(photo.base, "rgba"),
-      mask: this.upload(photo.mask, "alpha"),
-      shading: this.upload(photo.shading, "red"),
-      surfaces: photo.surfaces.map(({ mask, displacement }) => ({
-        mask: this.upload(mask, "alpha"),
-        folds: this.upload(displacement, "both"),
-      })),
-    };
-    return this.loaded;
+  /** Takes in a photo piece by piece. After that it can be shown at once, and its pictures can go. */
+  async take(photo: Photo): Promise<void> {
+    const steps = this.loading(photo);
+    for (let from = performance.now(), step = steps.next(); !step.done; step = steps.next()) {
+      if (performance.now() - from < SLICE_MS) continue;
+      await new Promise((resolve) => setTimeout(resolve));
+      from = performance.now();
+    }
   }
 
-  private forget() {
-    const { gl } = this;
-    if (this.loaded) {
-      const { base, mask, shading, surfaces } = this.loaded;
-      const all = [base, mask, shading, ...surfaces.flatMap((item) => [item.mask, item.folds])];
-      all.forEach((texture) => gl.deleteTexture(texture));
+  private load(photo: Photo): Loaded {
+    const known = this.loaded.get(photo);
+    if (known) return known;
+    const steps = this.loading(photo);
+    let step = steps.next();
+    while (!step.done) step = steps.next();
+    return step.value;
+  }
+
+  // Stops after each picture.
+  private *loading(photo: Photo): Generator<undefined, Loaded> {
+    const base = this.upload(photo.base, "rgba");
+    yield;
+    const mask = this.upload(photo.mask, "alpha");
+    yield;
+    const shading = this.upload(photo.shading, "red");
+    const surfaces: Loaded["surfaces"] = [];
+    for (const surface of photo.surfaces) {
+      yield;
+      const inside = this.upload(surface.mask, "alpha");
+      yield;
+      surfaces.push({ mask: inside, folds: this.upload(surface.displacement, "both") });
     }
-    this.inks.forEach(({ texture }) => gl.deleteTexture(texture));
-    this.inks.clear();
-    this.loaded = undefined;
+    const loaded = { photo, base, mask, shading, surfaces, inks: new Map<number, Ink>() };
+    this.loaded.set(photo, loaded);
+    return loaded;
+  }
+
+  /** The photo is not shown any more. */
+  drop(photo: Photo) {
+    const { gl } = this;
+    const loaded = this.loaded.get(photo);
+    if (!loaded) return;
+    this.loaded.delete(photo);
+    const { base, mask, shading, surfaces, inks } = loaded;
+    const all = [base, mask, shading, ...surfaces.flatMap((item) => [item.mask, item.folds])];
+    all.forEach((texture) => gl.deleteTexture(texture));
+    inks.forEach(({ texture }) => gl.deleteTexture(texture));
   }
 
   /** Gives the memory back. */
   close() {
     this.lost = true;
-    this.forget();
+    [...this.loaded.keys()].forEach((photo) => this.drop(photo));
     this.gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
 
@@ -250,12 +275,13 @@ export class GlPainter {
     if (this.lost || this.gl.isContextLost()) return false;
     const { gl, canvas } = this;
     const { view, colored } = photo;
-    const { base, mask, shading, surfaces } = this.load(photo);
+    const loaded = this.load(photo);
+    const { base, mask, shading, surfaces } = loaded;
     const size = { width: onto.width, height: onto.height };
     const inks = view.surfaces.map((surface, index) => {
       const print = printOf(surface.side);
       if (!print || print.layers.length === 0) return undefined;
-      return this.inkFor(index, photo, camera, size, print, sources, stamp, rests);
+      return this.inkFor(index, loaded, camera, size, print, sources, stamp, rests);
     });
 
     if (canvas.width !== size.width) canvas.width = size.width;
@@ -304,7 +330,7 @@ export class GlPainter {
 
   private inkFor(
     index: number,
-    photo: Photo,
+    { photo, inks }: Loaded,
     camera: Camera,
     size: { width: number; height: number },
     print: Print,
@@ -335,7 +361,7 @@ export class GlPainter {
     });
     const part = partFor(0);
     if (part.width === 0 || part.height === 0) return undefined;
-    const kept = this.inks.get(index);
+    const kept = inks.get(index);
     const same = kept?.layers === print.layers && kept.stamp === stamp;
     if (same) {
       const seen = onPhoto(part);
@@ -372,7 +398,7 @@ export class GlPainter {
     const { scale } = camera;
     const { layers } = print;
     const ink = { context, texture, rect: onPhoto(drawn), scale, layers, stamp, still };
-    this.inks.set(index, ink);
+    inks.set(index, ink);
     return ink;
   }
 }

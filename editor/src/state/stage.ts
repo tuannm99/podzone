@@ -35,7 +35,7 @@ import {
   type Matrix,
   type Point,
 } from "../core/geometry";
-import { ProductPainter, loadPhoto } from "../core/product";
+import { ProductPainter, loadPhoto, type Camera, type Photo } from "../core/product";
 import { GRID_MM, snap, targetsOf, type Targets } from "../core/snapping";
 import { distanceTo } from "../core/pixels";
 import { flatten, nodesInPlace, pulled, corner, type Node, type NodePart } from "../core/path";
@@ -46,8 +46,9 @@ import { t } from "../texts";
 import { areaOf, type Editor } from "./editor";
 import type { NodeDrag, PenTool } from "./penTool";
 import { areaBetween, type MaskKind, type PixelTools } from "./pixelTools";
+import { LargePhotos, loadBitmap, photoKey, type LargePhoto } from "./photos";
 import { loadImage } from "./previews";
-import { Loader, linked } from "./signals";
+import { linked } from "./signals";
 
 export type StageMode = "flat" | "product";
 export type StageTool =
@@ -72,6 +73,10 @@ const MAX_PIXELS = 1_400_000;
 const MOST_PIXELS = 4_200_000;
 // After the last drawing.
 const RESTS_AFTER_MS = 160;
+// Before that, the pointer only passes a photo.
+const POINTS_AFTER_MS = 60;
+// The longest side of what is drawn while the large photo is on its way.
+const ROUGH = 640;
 // The least that a wheel turns at once, in pixels.
 const WHEEL_STEP = 40;
 // The part of the way that a zoom goes in each frame.
@@ -135,6 +140,12 @@ function cursorOf({ x, y }: Handle, rotation: number): string {
 }
 
 const roundPoint = ({ x, y }: Point): Point => ({ x: round(x), y: round(y) });
+
+// The card has them, and they are large.
+const closeAll = ({ base, mask, shading, surfaces }: Photo) =>
+  [base, mask, shading, ...surfaces.flatMap((item) => [item.mask, item.displacement])].forEach(
+    (picture) => picture instanceof ImageBitmap && picture.close(),
+  );
 
 const LINE_MM = 2;
 
@@ -216,17 +227,55 @@ export class Stage {
     this.viewName.value = view.name;
   }
 
-  readonly photo = new Loader(
-    () => {
-      const view = this.view.value;
-      return view ? { view, color: this.editor.colorName.value } : undefined;
+  // Somebody points at it.
+  private expected: ReturnType<typeof setTimeout> | undefined;
+
+  /** Loads the photo that the pointer rests on. */
+  expectView(view: TemplateView | undefined) {
+    clearTimeout(this.expected);
+    const blank = this.editor.template.peek();
+    if (!view || !blank) return;
+    this.expected = setTimeout(
+      () => this.photos.want(blank.id, view, this.editor.colorName.value),
+      POINTS_AFTER_MS,
+    );
+  }
+
+  private readonly photos = new LargePhotos(
+    async (view, color, stop) => {
+      const card = this.card.peek();
+      const load = (url: string) => (card ? loadBitmap(url, stop) : loadImage(url));
+      const photo = await loadPhoto(await this.editor.photoOf(view), color, load);
+      if (!card || stop.aborted) return photo;
+      await card.take(photo);
+      closeAll(photo);
+      return photo;
     },
-    async ({ view, color }) =>
-      new ProductPainter(await loadPhoto(await this.editor.photoOf(view), color, loadImage)),
+    (photo) => {
+      this.card.peek()?.drop(photo);
+      closeAll(photo);
+    },
   );
+  private readonly large = signal<LargePhoto | undefined>(undefined);
+  private readonly photo = computed(() => {
+    const [blank, view, large] = [this.editor.template.value, this.view.value, this.large.value];
+    if (!blank || !view) return undefined;
+    const color = this.editor.colorName.value;
+    return {
+      large: large?.key === photoKey(blank.id, view, color) ? large : undefined,
+      small: this.editor.photos.get(blank.id, view, color),
+    };
+  });
+  private showPhoto() {
+    const [blank, view] = [this.editor.template.value, this.view.value];
+    const color = this.editor.colorName.value;
+    untracked(() => {
+      this.large.value = blank && view && this.photos.show(blank.id, view, color);
+    });
+  }
   readonly failure = computed(
     () =>
-      this.photo.error?.message ||
+      this.photo.value?.large?.error.value?.message ||
       this.editor.previews.failure.value ||
       this.editor.fonts.failure.value,
   );
@@ -674,7 +723,15 @@ export class Stage {
     frame.addEventListener("dblclick", this.enter, { signal: until });
     const stops = [
       () => listening.abort(),
-      this.photo.start(),
+      effect(() => {
+        // Another card has none of the photos.
+        void this.card.value;
+        return () => this.photos.clear();
+      }),
+      effect(() => {
+        void this.card.value;
+        this.showPhoto();
+      }),
       effect(() => this.drawSoon()),
       // Another side has other places, and another tool ends the path.
       effect(() => {
@@ -689,6 +746,7 @@ export class Stage {
       observer.disconnect();
       stops.forEach((stop) => stop());
       this.stopGliding();
+      clearTimeout(this.expected);
       this.card.value = undefined;
       card?.close();
     };
@@ -717,6 +775,36 @@ export class Stage {
     };
   }
 
+  private painted: ProductPainter | undefined;
+  private readonly rough = newContext(1, 1);
+  private roughPainter: ProductPainter | undefined;
+
+  // The small photo, for the moment until the large one is there. Few pixels, so that it takes no time.
+  private drawRough(
+    canvas: HTMLCanvasElement,
+    camera: Camera,
+    photo: Photo | undefined,
+    paint: (painter: ProductPainter, camera: Camera) => void,
+  ) {
+    const context = canvas.getContext("2d")!;
+    context.resetTransform();
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    if (!photo) return;
+    if (this.roughPainter?.photo !== photo) this.roughPainter = new ProductPainter(photo);
+    const part = Math.min(1, ROUGH / Math.max(canvas.width, canvas.height));
+    this.rough.canvas.width = Math.ceil(canvas.width * part);
+    this.rough.canvas.height = Math.ceil(canvas.height * part);
+    paint(this.roughPainter, {
+      scale: camera.scale * part,
+      x: camera.x * part,
+      y: camera.y * part,
+    });
+    context.imageSmoothingQuality = "high";
+    context.scale(1 / part, 1 / part);
+    context.drawImage(this.rough.canvas, 0, 0);
+    context.resetTransform();
+  }
+
   // Undefined when there is nothing to draw yet.
   private drawing(): ((rests: boolean) => void) | undefined {
     const { width, height } = this.size.value;
@@ -734,8 +822,8 @@ export class Stage {
     };
     const sources = this.editor.sources;
     if (this.mode.value === "product") {
-      const painter = this.photo.value;
-      if (!painter) return;
+      const painter = this.photo.value?.large?.painter.value;
+      const small = this.photo.value?.small;
       const { x, y } = this.origin.value;
       const camera = { scale: this.scale.value * density, x: x * density, y: y * density };
       const template = this.editor.template.value;
@@ -745,7 +833,7 @@ export class Stage {
         return side && { area: areaOf(side), layers: placeOf(document, name).layers };
       };
       // Read now, so that a change of them draws again.
-      const prints = new Map(painter.sides.map((name) => [name, printOf(name)]));
+      const prints = new Map(template?.sides.map(({ name }) => [name, printOf(name)]));
       const print = (name: string) => prints.get(name);
       const card = this.card.value;
       const side = this.editor.sideName.value;
@@ -753,7 +841,20 @@ export class Stage {
       return (rests) => {
         fit();
         const moment = { stamp, rests };
-        if (card?.paint(canvas, painter.photo, camera, color, print, sources, moment)) return;
+        // The canvas shows what another one has drawn.
+        if (this.painted !== painter) painter?.forget();
+        this.painted = painter;
+        if (!painter) {
+          if (rests) return;
+          this.drawRough(canvas, camera, small, (rough, camera) =>
+            rough.paint(this.rough.canvas, camera, color, print, sources),
+          );
+          return;
+        }
+        if (card) {
+          card.paint(canvas, painter.photo, camera, color, print, sources, moment);
+          return;
+        }
         painter.paint(canvas, camera, color, print, sources, moment);
         if (rests) painter.prepare(side);
       };
@@ -761,11 +862,10 @@ export class Stage {
     const { a, b, c, d, e, f } = this.toScreen.value;
     const area = this.editor.area.value;
     const { layers } = this.editor.place.value;
-    const painter = this.photo.value;
     const looks = this.looks.value;
     return (rests) => {
       fit();
-      painter?.forget();
+      this.painted = undefined;
       const context = canvas.getContext("2d")!;
       // Alone first: layers blend with each other and not with the product, as in the print.
       const flat = (this.flat ??= newContext(1, 1));

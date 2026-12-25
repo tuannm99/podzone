@@ -1,24 +1,10 @@
 import { effect, signal } from "@preact/signals-react";
 import { placeOf } from "../core/document";
-import { ProductPainter, loadPhoto } from "../core/product";
-import type { TemplateView } from "../core/template";
+import { ProductPainter } from "../core/product";
 import { areaOf, type Editor } from "./editor";
-import { loadImage } from "./previews";
 import { Loader } from "./signals";
 
 const DRAW_AFTER_MS = 150;
-
-// A small copy, since a page has many of these photos.
-async function loadSmall(url: string, size: number): Promise<HTMLCanvasElement> {
-  const image = await loadImage(url);
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = Math.round((size * image.naturalHeight) / image.naturalWidth);
-  const context = canvas.getContext("2d")!;
-  context.imageSmoothingQuality = "high";
-  context.drawImage(image, 0, 0, canvas.width, canvas.height);
-  return canvas;
-}
 
 // Across the picture, so that it cannot be cut off.
 function drawMark(canvas: HTMLCanvasElement, text: string) {
@@ -35,14 +21,6 @@ function drawMark(canvas: HTMLCanvasElement, text: string) {
   context.fillText(text, 0, 0);
   context.strokeText(text, 0, 0);
   context.resetTransform();
-}
-
-// One photo after the other, so that the large one of the editor is not slowed down.
-let queue: Promise<unknown> = Promise.resolve();
-function inTurn<T>(work: () => Promise<T>): Promise<T> {
-  const result = queue.then(work);
-  queue = result.catch(() => undefined);
-  return result;
 }
 
 // One drawing for each picture of the screen, so that all of them together do not stop the page.
@@ -80,23 +58,19 @@ export function showThumb(
     observer.disconnect();
   });
   observer.observe(canvas);
-  let stopped = false;
   const photo = new Loader(
     () => {
-      const view = editor.template.value?.views.find((item) => item.name === name);
-      return seen.value && view ? { view, color: editor.colorName.value } : undefined;
+      const blank = editor.template.value;
+      const view = blank?.views.find((item) => item.name === name);
+      return seen.value && view
+        ? { id: blank!.id, view, color: editor.colorName.value }
+        : undefined;
     },
-    ({ view, color }) =>
-      inTurn(async () => {
-        const load = (url: string) => loadSmall(url, size);
-        if (stopped) throw new Error("Nobody looks at it any more.");
-        return {
-          view,
-          painter: new ProductPainter(await loadPhoto(await editor.photoOf(view), color, load)),
-        };
-      }),
+    async ({ id, view, color }) =>
+      new ProductPainter(await editor.photos.load(id, view, color, size)),
   );
-  function draw(view: TemplateView, painter: ProductPainter) {
+  function draw(painter: ProductPainter) {
+    const { view } = painter.photo;
     const color = editor.color.peek();
     if (!color) return;
     const { document } = editor.committed.peek();
@@ -124,7 +98,7 @@ export function showThumb(
       if (!loaded || editor.dragging.value) return;
       let cancel = () => {};
       const timer = setTimeout(() => {
-        cancel = drawInTurn(() => draw(loaded.view, loaded.painter));
+        cancel = drawInTurn(() => draw(loaded));
       }, DRAW_AFTER_MS);
       return () => {
         clearTimeout(timer);
@@ -133,7 +107,6 @@ export function showThumb(
     }),
   ];
   return () => {
-    stopped = true;
     observer.disconnect();
     stops.forEach((stop) => stop());
   };
