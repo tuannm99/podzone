@@ -249,7 +249,7 @@ func TestAShopOfAnotherCell(t *testing.T) {
 	for range 2 {
 		got := get(s, shop)
 		require.Equal(t, http.StatusMisdirectedRequest, got.Code)
-		require.Equal(t, "its-workspace", got.Header().Get("X-Tenant-Elsewhere"), "for cellproxy")
+		require.Equal(t, "its-workspace", got.Header().Get("X-Tenant-Elsewhere"), "for switchyard")
 		require.Equal(t, "no-store", got.Header().Get("Cache-Control"))
 	}
 	require.EqualValues(t, 2, p.asked.Load(), "nobody remembers it")

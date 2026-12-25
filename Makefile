@@ -26,7 +26,7 @@ help:
 
 test:
 	GOCACHE=$(GO_CACHE) $(GO) test ./...
-	cd nextgen-gateway && cargo test --locked
+	cd switchyard && cargo test --locked
 
 coverage:
 	@GOCACHE=$(GO_CACHE) $(GO) test ./internal/... -coverpkg=./internal/... \
@@ -41,7 +41,7 @@ coverage:
 
 lint:
 	GOCACHE=$(GO_CACHE) $(GO) tool golangci-lint run --timeout=5m ./cmd/... ./internal/... ./pkg/...
-	cd nextgen-gateway && cargo clippy --all-targets --locked -- -D warnings
+	cd switchyard && cargo clippy --all-targets --locked -- -D warnings
 
 vulncheck:
 	GOCACHE=$(GO_CACHE) $(GO) tool govulncheck ./cmd/... ./internal/...
@@ -49,7 +49,7 @@ vulncheck:
 fmt:
 	$(GO) tool golines -w --max-len=120 cmd internal pkg
 	$(GO) tool gofumpt -w cmd internal pkg
-	cd nextgen-gateway && cargo fmt
+	cd switchyard && cargo fmt
 
 PROTO_TOOLS := /tmp/podzone-proto
 proto:
@@ -129,14 +129,14 @@ k8s: edge-image
 	docker build -t tuannm99/podzone-storefront:$(ENV) --target storefront -f deployments/docker/metap/Dockerfile .
 	docker build -t tuannm99/podzone-checkout:$(ENV) --target checkout -f deployments/docker/metap/Dockerfile .
 	docker build -t tuannm99/podzone-move:$(ENV) --target move --build-arg POSTGRES=$(POSTGRES)-alpine -f deployments/docker/metap/Dockerfile .
-	docker build -t tuannm99/podzone-cellproxy:$(ENV) --target cellproxy -f deployments/docker/metap/Dockerfile .
+	docker build -t tuannm99/podzone-switchyard:$(ENV) --target switchyard -f deployments/docker/metap/Dockerfile .
 	docker build -t tuannm99/podzone-catalog:$(ENV) --target catalog -f deployments/docker/metap/Dockerfile .
 	docker push tuannm99/podzone-metap:$(ENV)
 	docker push tuannm99/podzone-catalog:$(ENV)
 	docker push tuannm99/podzone-storefront:$(ENV)
 	docker push tuannm99/podzone-checkout:$(ENV)
 	docker push tuannm99/podzone-move:$(ENV)
-	docker push tuannm99/podzone-cellproxy:$(ENV)
+	docker push tuannm99/podzone-switchyard:$(ENV)
 	docker push tuannm99/podzone-edge:$(ENV)
 	kubectl apply -k deployments/kubernetes/$(ENV) -l step=config
 	$(k8s_setup)
@@ -146,7 +146,7 @@ k8s: edge-image
 	$(k8s_setup)
 	kubectl apply -k deployments/kubernetes/$(ENV) -l 'step notin (config, setup)'
 	kubectl rollout restart -n $(NAMESPACE) deployment \
-		-l 'app in (podzone, podzone-worker, podzone-orders, storefront, checkout, podzone-edge, cellproxy, catalog-page)'
+		-l 'app in (podzone, podzone-worker, podzone-orders, storefront, checkout, podzone-edge, switchyard, catalog-page)'
 
 portfw:
 	@trap 'kill 0' EXIT INT TERM; \

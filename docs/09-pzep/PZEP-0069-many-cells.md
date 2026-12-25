@@ -37,7 +37,7 @@ Implemented, 2026-12-25.
 
 ## Results
 
-### nextgen-gateway
+### nextgen-gateway, now `switchyard`
 
 Both programs with the same list in Postgres, one core, and the same service behind them, which answers with a page of 11 KB. Each
 number is from two runs of 8 seconds:

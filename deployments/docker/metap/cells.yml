@@ -153,12 +153,12 @@ services:
         condition: service_healthy
 
   # Knows the cell of each workspace. It needs none of the cells to start.
-  cellproxy:
-    image: podzone-cellproxy-dev:latest
+  switchyard:
+    image: podzone-switchyard-dev:latest
     build:
       context: ../..
       dockerfile: deployments/docker/metap/Dockerfile
-      target: cellproxy
+      target: switchyard
     depends_on:
       tenant-manager:
         condition: service_healthy
@@ -182,17 +182,17 @@ services:
 
   edge:
     environment:
-      PODZONE: cellproxy:4001
-      STOREFRONT: cellproxy:4002
-      CHECKOUT: cellproxy:4004
+      PODZONE: switchyard:4001
+      STOREFRONT: switchyard:4002
+      CHECKOUT: switchyard:4004
 
   ingress:
     environment:
-      PODZONE: cellproxy:4001
-      STOREFRONT: cellproxy:4002
-      CHECKOUT: cellproxy:4004
+      PODZONE: switchyard:4001
+      STOREFRONT: switchyard:4002
+      CHECKOUT: switchyard:4004
     depends_on:
-      cellproxy:
+      switchyard:
         condition: service_healthy
 
 volumes:

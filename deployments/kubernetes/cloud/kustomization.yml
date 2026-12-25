@@ -16,8 +16,8 @@ components:
   # The page for blank products. It needs secrets of its own, see there.
   # - ../components/catalog-page
   # Several cells: these lines, TENANT_CELLS in config.yml and the line in stores/kustomization.yml.
-  # - ../components/cellproxy
-  # - ../components/cellproxy-checkout
+  # - ../components/switchyard
+  # - ../components/switchyard-checkout
   # - cells/b
 patches:
   - path: config.yml
@@ -119,6 +119,6 @@ images:
   - { name: tuannm99/podzone-storefront, newTag: cloud }
   - { name: tuannm99/podzone-catalog, newTag: cloud }
   - { name: tuannm99/podzone-edge, newTag: cloud }
-  - { name: tuannm99/podzone-cellproxy, newTag: cloud }
+  - { name: tuannm99/podzone-switchyard, newTag: cloud }
   - { name: tuannm99/podzone-checkout, newTag: cloud }
   - { name: tuannm99/podzone-move, newTag: cloud }

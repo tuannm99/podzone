@@ -1,5 +1,5 @@
 # Lets buyers order in the shops of one cell, next to ../cell. All cells need it, and the environment needs
-# ../cellproxy-checkout. The payments are a mock: see ../checkout.
+# ../switchyard-checkout. The payments are a mock: see ../checkout.
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 components:

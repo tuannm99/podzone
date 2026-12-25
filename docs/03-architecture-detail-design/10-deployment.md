@@ -15,7 +15,7 @@ Ports, databases and keys are for this computer only.
 ### A second cell
 
 `deployments/docker/metap/cells.yml` adds the cell `b`: a second PostgreSQL with its PgBouncer, and its own `podzone`, workers,
-`storefront`, `checkout` and queue. `cellproxy` sends each request to the cell of its workspace. New workspaces go to the cell
+`storefront`, `checkout` and queue. `switchyard` sends each request to the cell of its workspace. New workspaces go to the cell
 that has fewer. Give both files to every command, or the services forget the cell:
 
 ```bash
@@ -369,13 +369,13 @@ moment of the last two weeks makes a new cluster next to the old one, see
 `pg_dump` and restore it as below. Try this once before you need it.
 
 **A second cell.** `onprem/cells/b` is a whole cell: `stores` has its Postgres and PgBouncer, `programs` its podzone,
-worker, storefront, Valkey and scaling. `cellproxy` then sends each request to the cell of its workspace.
+worker, storefront, Valkey and scaling. `switchyard` then sends each request to the cell of its workspace.
 
 1. Set the archive in `onprem/cells/b/stores/kustomization.yml`, and use the line `../cells/b/stores` in
    `onprem/stores/kustomization.yml`. Apply `onprem/stores`, and wait until `pg-b` is ready.
 2. Make the secret `podzone-queue-b`, as `podzone-queue` above but with the host `pg-b-rw.podzone.svc`. KEDA counts the jobs of
    the cell with it.
-3. Use the lines `../components/cellproxy` and `cells/b` in `onprem/kustomization.yml`, and `TENANT_CELLS` and
+3. Use the lines `../components/switchyard` and `cells/b` in `onprem/kustomization.yml`, and `TENANT_CELLS` and
    `TENANT_NEW_CELLS` in `onprem/config.yml`. Run `make k8s ENV=onprem`. New workspaces then go to the cell that has fewer. For a
    cell of one customer, leave it out of `TENANT_NEW_CELLS`.
 4. To move a workspace, set its id in `postgres/move-workspace.yml` (`cloud/move-workspace.yml` in a cloud) and `kubectl create -f` it. Its waiting jobs go along.
@@ -392,12 +392,12 @@ To move a workspace there, that file needs the addresses and the certificate of 
 
 - **Connections:** the programs of a new cell use their own Postgres. They read the list of workspaces through the PgBouncer of
   the first cell, so it needs no more connections for them.
-- **Without `cellproxy` nobody gets in**, so it has at least 3 copies. When the list of workspaces is away, it goes on for an hour with
+- **Without `switchyard` nobody gets in**, so it has at least 3 copies. When the list of workspaces is away, it goes on for an hour with
   what it knows.
 
 **Selling in cells.** Payments are a mock, so shops do not sell in `onprem` and `cloud` by default. To turn it on, make the entry
 `CHECKOUT_TOKEN` in `global-secrets`, then use the line `components/cell-checkout` in `programs/kustomization.yml` of **every** cell, and
-`../components/cellproxy-checkout` in the `kustomization.yml` of the environment. A cell without the first one answers 503 when a buyer
+`../components/switchyard-checkout` in the `kustomization.yml` of the environment. A cell without the first one answers 503 when a buyer
 pays.
 
 In `cloud`, the steps are the same with `cloud` in place of `onprem`, but the Postgres of the cell is another server that you
@@ -433,7 +433,7 @@ an order has no history, when a buyer gave up, or when something does not go on 
 buyers see errors there that several copies hide. `make break BREAK="postgres kafka-hangs"` tries only these.
 `make break ALERTS=1`, next to `make watch`, keeps each part away until its [alert](#alerts) fires. That takes 40 minutes.
 
-**A program takes 500 requests at once** (podzone: `REQUESTS_AT_ONCE`; `cellproxy`: 1,000 for each service of each cell, so that one cell takes no place of another), and one more gets a 503 with
+**A program takes 500 requests at once** (podzone: `REQUESTS_AT_ONCE`; `switchyard`: 1,000 for each service of each cell, so that one cell takes no place of another), and one more gets a 503 with
 `too_busy`. While a database hangs, each request waits for seconds and takes about 60 KB. Without the limit `checkout` had no memory left after a
 minute, and the edge died with it.
 

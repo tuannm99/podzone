@@ -16,7 +16,7 @@ static MEMORY: mimalloc::MiMalloc = mimalloc::MiMalloc;
 #[tokio::main]
 async fn main() {
     if let Err(error) = app::run().await {
-        log::error("nextgen-gateway", &error);
+        log::error("switchyard", &error);
         std::process::exit(1);
     }
 }

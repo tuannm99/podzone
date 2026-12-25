@@ -51,17 +51,17 @@ COPY deployments/mockup-templates /mockup-templates
 USER 65532
 ENTRYPOINT ["catalog"]
 
-FROM rust:1.97-alpine AS build-cellproxy
+FROM rust:1.97-alpine AS build-switchyard
 WORKDIR /src
-COPY nextgen-gateway/Cargo.toml nextgen-gateway/Cargo.lock ./
-COPY nextgen-gateway/src src
+COPY switchyard/Cargo.toml switchyard/Cargo.lock ./
+COPY switchyard/src src
 RUN cargo build --release --locked
 
 # Sends each request to the cell of its workspace, see cells.yml.
-FROM alpine:3.22 AS cellproxy
-COPY --from=build-cellproxy /src/target/release/nextgen-gateway /usr/local/bin/
+FROM alpine:3.22 AS switchyard
+COPY --from=build-switchyard /src/target/release/switchyard /usr/local/bin/
 USER 65532
-ENTRYPOINT ["nextgen-gateway"]
+ENTRYPOINT ["switchyard"]
 
 # Only for `make load`, so it is not in the image of the services.
 FROM build AS build-load

@@ -11,7 +11,7 @@ import (
 	"github.com/tuannm99/podzone/internal/checkoutpb"
 )
 
-// checkout answers with this status, so cellproxy asks for the cell again.
+// checkout answers with this status, so switchyard asks for the cell again.
 func TestAWorkspaceOfAnotherCell(t *testing.T) {
 	err := asStatus(t.Context(), "Quote", &tenancy.RouterError{Kind: tenancy.ErrTenantElsewhere})
 	details := status.Convert(err).Details()

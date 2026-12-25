@@ -123,7 +123,7 @@ func (s *Service) measure() {
 // elsewhereHeader is that of metap (web.HeaderTenantElsewhere), which would bring all of metap in here.
 const elsewhereHeader = "X-Tenant-Elsewhere"
 
-// elsewhere is a workspace that podzone does not serve, as it is in another cell. cellproxy sends the request there.
+// elsewhere is a workspace that podzone does not serve, as it is in another cell. switchyard sends the request there.
 type elsewhere string
 
 func (e elsewhere) Error() string { return "the workspace " + string(e) + " is in another cell" }

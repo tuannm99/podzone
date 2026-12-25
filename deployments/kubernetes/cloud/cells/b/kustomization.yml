@@ -5,11 +5,11 @@ kind: Component
 resources:
   - programs
 patches:
-  - target: { kind: Deployment, name: cellproxy }
+  - target: { kind: Deployment, name: switchyard }
     patch: |
       - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: PODZONE_URL_B, value: 'http://podzone-b:4001' } }
       - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: STOREFRONT_URL_B, value: 'http://storefront-b:4002' } }
-      # Only used with components/cellproxy-checkout.
+      # Only used with components/switchyard-checkout.
       - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: CHECKOUT_URL_B, value: 'http://checkout-b:4004' } }
   - target: { kind: Deployment, name: tenant-manager|sleeper }
     patch: |

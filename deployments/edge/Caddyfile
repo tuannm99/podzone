@@ -37,7 +37,7 @@
 	}
 }
 
-# With programs of their own for each cell, all three are cellproxy: PODZONE=cellproxy:4001 and so on.
+# With programs of their own for each cell, all three are switchyard: PODZONE=switchyard:4001 and so on.
 (services) {
 	# The page for blank products has an address of its own, and accounts of its own. An environment without it answers 502.
 	@blanks {
