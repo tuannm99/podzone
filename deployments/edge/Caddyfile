@@ -34,7 +34,11 @@
 (keep) {
 	transport http {
 		keepalive_idle_conns_per_host 512
+		dial_timeout 2s
 	}
+	# The address of a service can lead to a pod on a node that is gone, until Kubernetes knows. The next try gets another
+	# one. Only what reached no pod goes again, and what only reads.
+	lb_retries 3
 }
 
 # With programs of their own for each cell, all three are switchyard: PODZONE=switchyard:4001 and so on.

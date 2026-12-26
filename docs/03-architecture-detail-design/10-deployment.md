@@ -502,7 +502,7 @@ its log. To run without Kafka, remove `KAFKA_BROKERS` from `config.yml` and set 
 ### Several nodes
 
 `onprem` and `cloud` are for at least three nodes, in the namespace `podzone`. [PZEP-0052](../09-pzep/PZEP-0052-kubernetes-for-several-nodes.md)
-says why they are as they are. **Nobody has run them on a cluster yet.**
+says why they are as they are. `onprem` was [rehearsed](#rehearsed-with-three-nodes) with three nodes in Docker. `cloud` and a second cell have not run on a cluster yet.
 
 The cluster needs:
 
@@ -514,6 +514,21 @@ The cluster needs:
 | metrics server, KEDA in the namespace `keda` | more copies under load | yes | yes |
 | Strimzi, which must watch the namespace `podzone` | Kafka | yes | yes |
 | CloudNativePG in `cnpg-system`, with its Barman Cloud plugin | Postgres and its archive | yes | no, the Postgres of the cloud |
+
+Each of these works with one copy, and **each then stops the cluster from helping itself when its node goes away.** So run two copies on different nodes of
+Envoy Gateway, CloudNativePG, its Barman plugin, and the DNS of the cluster. Look with `kubectl get pods -A -o wide`: k3s starts one CoreDNS only.
+Without the plugin no standby takes over, and without DNS nothing finds anything.
+
+```bash
+for x in "envoy-gateway-system envoy-gateway" "cnpg-system cnpg-controller-manager" "cnpg-system barman-cloud" "kube-system coredns"; do
+  set -- $x
+  labels=$(kubectl get deployment -n "$1" "$2" -o jsonpath='{.spec.selector.matchLabels}')
+  kubectl patch deployment -n "$1" "$2" --type merge -p '{"spec":{"replicas":2,"template":{"spec":{"affinity":{"podAntiAffinity":{
+    "requiredDuringSchedulingIgnoredDuringExecution":[{"topologyKey":"kubernetes.io/hostname","labelSelector":{"matchLabels":'"$labels"'}}]}}}}}}'
+done
+```
+
+A node needs room for the programs of another one. With 4 CPUs each, three nodes were full at 90 % of what the programs ask for, and pods found no place.
 
 1. Replace every `example.com` and `CHANGE-ME` in the folder. The archive of Postgres must go outside of the cluster.
 2. Make the secrets, below. In `cloud` also `postgres-ca`, whose `ca.crt` is the certificate of the cloud, and
@@ -582,6 +597,40 @@ make in the cloud:
   there. The certificate `postgres-ca` is that of the first server, as a cloud has one for all of a region. For a server in another
   region, put both certificates into its `ca.crt`.
 
+#### Rehearsed with three nodes
+
+On 2026-12-26, with `onprem` in k3s in Docker: three nodes that all run etcd, the real operators, selling turned on, an archive outside of the cluster and an own certificate.
+The CPU that `podzone` and `storefront` ask for was cut to 200m. All checks of `make dev-check` passed. "Off" is a node that loses its power while buyers order:
+
+| Tried | Pages of shops | Nobody could order for | Paid orders that were made |
+|---|---|---|---|
+| Another Postgres becomes the primary, as planned | no error | 9 s | 15 of 15 |
+| Node of the primary off, as the files were | errors until the end, after 3.5 minutes | 143 s | 12 of 12 |
+| The same after the repairs, with Valkey, the worker and both copies of `podzone-orders` on that node too | 7 s | 81 s | 30 of 30 |
+| Node of the primary, the storage and the Barman plugin off, with one copy of the plugin and of DNS | most failed | until the node was back | 5 of 5 |
+| The same with two copies of both | no error | 81 s | 31 of 31 |
+| The storage away, and all copies of podzone started anew | no error | 0 s | 5 of 5 |
+| Postgres from the archive, as a new cluster | | | all 101 orders were the same, after 43 s |
+
+A node that came back was part of all again within half a minute. Pictures of shops that no cache has are missing while the node of the storage is off.
+
+Of the 81 seconds, Kubernetes needs 50 until it calls a silent node away, and Postgres 20 to change. `node-monitor-grace-period` of the controller manager makes the first
+shorter, but a node with a slow network is then away more often. Not tried.
+
+It found these, which are repaired:
+
+- **Nobody could set it up:** the job for the databases gave up when its network policy was half a second late, CloudNativePG 1.31 lets our logins into no database that it
+  makes, Kafka's exporter had no place on three nodes, and the policy of the storage had forgotten `catalog`.
+- **Everybody waited for a dead machine:** connections to it stay open for minutes. Postgres, PgBouncer and `switchyard` now leave them after 10 seconds, and the gateway and
+  the edge try another pod.
+- **No order without the storage:** a copy of podzone that started while the storage was away ended at once.
+- Single programs started on another node after 5 minutes. Now it is half a minute.
+
+A new Postgres cluster has no copy to go back to until the first nightly one. Make one by hand (`kind: Backup`) after making or restoring a cluster. A restored one with another name also needs a
+network policy like that of `pg`, or its operator does not reach it.
+
+Not rehearsed: `cloud`, a second cell, moving a workspace between cells, more copies under load, real machines and networks, and a network that splits.
+
 ### When a part is away
 
 | Away | What happens |
@@ -592,7 +641,7 @@ make in the cloud:
 | podzone, or the database of a workspace | Buyers see shops as they were, for up to a day, if somebody opened that page in the last day. All else fails |
 | Valkey | Each copy of the storefront asks podzone itself, and each copy of `checkout` counts its limits alone |
 | `checkout` | Nobody orders. All else goes on |
-| A node, with several of them | [PZEP-0052](../09-pzep/PZEP-0052-kubernetes-for-several-nodes.md) has a table |
+| A node, with several of them | [Measured](#rehearsed-with-three-nodes). With the primary of Postgres nobody orders for about 80 seconds, and shops stay open |
 | Kafka | Nobody notices. Changes of shops show within a minute, and views count later. Each copy of the storefront keeps 20,000 of them. After more than a week, metap cleans no event that nobody took, so the outboxes grow |
 | The storage | No uploads and new images, and pictures of shops that nobody keeps are missing. Jobs for images wait, for up to a day |
 | The worker | No images, paid orders of buyers wait, and views count later, for up to a week |
@@ -756,7 +805,7 @@ had their real waiting times:
 It found four things, which are repaired: a second program that failed was told after 4 minutes, as it waited for the message about the first. `GatewayFails` called
 somebody right after a program was back. `sleeper` ended without its database, and started later and later. And staging had no way to turn https on.
 
-Not rehearsed: certificates from Let's Encrypt, several nodes, the copy outside of the cluster, real Telegram, Slack, mail and SMS, and `onprem` or `cloud`.
+Not rehearsed: certificates from Let's Encrypt, the copy outside of the cluster, real Telegram, Slack, mail and SMS, and `cloud`.
 
 - It needs DNS for every name under `podzone.tuannm.uk`. `/etc/hosts` cannot do that.
 - PgBouncer ran with the settings, the user and the stop command of `pgbouncer.yml` in Docker, with two copies and three of

@@ -2,7 +2,7 @@
 
 ## Status
 
-Files are written and checked without a cluster, 2026-12-24. The owner tests Kubernetes. It is step 7 of
+Files are written, 2026-12-24. `onprem` was [rehearsed with three nodes](../03-architecture-detail-design/10-deployment.md#rehearsed-with-three-nodes) in Docker, 2026-12-26, and repaired. The owner tests Kubernetes on real machines. It is step 7 of
 [PZEP-0048](./PZEP-0048-architecture-for-high-load.md), whose owner approved it and asked for work without questions. The
 choices marked below are the agent's, and each can be changed.
 
@@ -66,8 +66,8 @@ No program changed.
 - In Docker, with the files that came out: PgBouncer reaches a Postgres that only takes TLS and checks its name, the setup job
   makes its databases twice without an error, and a server with another name is refused.
 
-**Not checked: anything on a cluster.** So not that a primary changes under load, that the archive can be restored, that
-the network policies let everything needed through, and that copies grow.
+On 2026-12-26 on three nodes: a primary changes under load, the archive can be restored, and the network policies let everything needed
+through. **Not checked:** that copies grow, and `cloud`.
 
 ## Not in here
 
@@ -82,6 +82,6 @@ the network policies let everything needed through, and that copies grow.
 |---|---|---|
 | 1 | Staging does not change | compared before and after |
 | 2 | Every object is valid, also with a second cell | kubeconform |
-| 3 | A node goes away under load, and no order is lost | open, on a cluster: `make load`, then stop the node of the primary, and compare orders with answers |
-| 4 | A database comes back from the archive | open, on a cluster |
+| 3 | A node goes away under load, and no order is lost | three nodes, 2026-12-26: 78 of 78 paid orders were made, over four times without a node |
+| 4 | A database comes back from the archive | three nodes, 2026-12-26: all 101 orders were the same |
 | 5 | Copies grow and go | open, on a cluster |

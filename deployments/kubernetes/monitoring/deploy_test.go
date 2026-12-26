@@ -13,6 +13,7 @@ import (
 
 var (
 	deployment = regexp.MustCompile(`(?m)^kind: Deployment\nmetadata:(?: \{|\n) *name: ([a-z-]+)`)
+	appLabel   = regexp.MustCompile(`(?m)^ +app: ([a-z-]+)$`)
 	restarted  = regexp.MustCompile(`(?m)^(?:FIRST|THEN) = (.+)$`)
 )
 
@@ -47,4 +48,33 @@ func TestNewVersionsReachAll(t *testing.T) {
 		return nil
 	}))
 	require.GreaterOrEqual(t, ours, len(restarts))
+}
+
+// On several nodes, who is not named in the policy of the storage gets no connection.
+func TestStorageLetsItsProgramsIn(t *testing.T) {
+	policy, err := os.ReadFile(filepath.Join("..", "onprem", "stores", "network.yml"))
+	require.NoError(t, err)
+	_, rest, found := strings.Cut(string(policy), "\n  name: seaweedfs\n")
+	require.True(t, found)
+	rest, _, _ = strings.Cut(rest, "\n---\n")
+	users := map[string]bool{}
+	for _, folder := range []string{"base", "programs", "components"} {
+		require.NoError(t, filepath.WalkDir(filepath.Join("..", folder), func(path string, _ fs.DirEntry, err error) error {
+			if err != nil || filepath.Ext(path) != ".yml" {
+				return err
+			}
+			text, err := os.ReadFile(path) //nolint:gosec // files of this repository
+			if err != nil {
+				return err
+			}
+			for part := range strings.SplitSeq(string(text), "\n---\n") {
+				if name := appLabel.FindStringSubmatch(part); name != nil && strings.Contains(part, "key: S3_ACCESS_KEY") {
+					users[name[1]] = true
+					require.Contains(t, rest, "{ app: "+name[1]+" }", "%s uses the storage", path)
+				}
+			}
+			return nil
+		}))
+	}
+	require.Greater(t, len(users), 5)
 }

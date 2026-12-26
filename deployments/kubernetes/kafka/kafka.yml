@@ -49,7 +49,8 @@ spec:
       affinity:
         podAntiAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
-            - labelSelector: { matchLabels: { strimzi.io/cluster: kafka, strimzi.io/kind: Kafka } }
+            # Only the brokers. The exporter has the other labels too, and with three nodes it would find none.
+            - labelSelector: { matchLabels: { strimzi.io/cluster: kafka, strimzi.io/component-type: kafka } }
               topologyKey: kubernetes.io/hostname
   storage:
     type: jbod
