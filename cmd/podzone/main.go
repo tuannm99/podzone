@@ -52,6 +52,7 @@ import (
 	"github.com/metap-org/metap/pkg/action"
 	"github.com/metap-org/metap/pkg/app"
 	"github.com/metap-org/metap/pkg/config"
+	"github.com/metap-org/metap/pkg/db"
 	"github.com/metap-org/metap/pkg/jobs/queue"
 	"github.com/metap-org/metap/pkg/kit/env"
 	"github.com/metap-org/metap/pkg/messaging/outbox"
@@ -145,7 +146,9 @@ func main() {
 				}()
 				wait = append(wait, counted)
 			}
-			store, err := openStorage(context.Background())
+			// It is not asked for anything here. Without it there are no uploads and no new images, but a copy that starts then
+			// still has to take orders. publish-templates makes the bucket.
+			store, err := files.Open(context.Background())
 			if err != nil {
 				return err
 			}
@@ -292,6 +295,7 @@ func publishTemplates(ctx context.Context) error {
 	return templates.Publish(ctx, pool, store)
 }
 
+// openStorage is for commands. It makes the bucket if there is none.
 func openStorage(ctx context.Context) (*s3store.S3ObjectStore, error) {
 	store, err := files.Open(ctx)
 	if err != nil {
@@ -306,7 +310,7 @@ func useWorkspaces(ctx context.Context, options *app.Options) error {
 	if err != nil {
 		return err
 	}
-	pool, err := pgxpool.New(ctx, url)
+	pool, err := db.Connect(ctx, url)
 	if err != nil {
 		return err
 	}

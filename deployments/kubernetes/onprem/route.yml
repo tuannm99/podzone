@@ -17,7 +17,12 @@ metadata:
 spec:
   targetRefs:
     - { group: gateway.networking.k8s.io, kind: HTTPRoute, name: podzone-edge }
+  # A node that loses its power says nothing. Kubernetes takes its pods out of the list after about 50 seconds, and until then
+  # every third request would go to one of them. So Envoy goes to the next pod when one does not take the connection, and
+  # leaves it out for a while. An answer of a program, also an error, is not asked for again.
   timeout:
+    tcp:
+      connectTimeout: 2s
     http:
       # How long an answer or a body may stand still. There is no limit for all of it.
       requestTimeout: 0s
@@ -33,6 +38,18 @@ spec:
           limit: { requests: 3000, unit: Minute }
         # Only with IPv6 in the cluster, the same for '::/0'. Without it that rule ends each Envoy when it starts.
   # Envoy sends 1,024 requests at once to a service if nothing else is said, and answers 503 to the others.
+  retry:
+    numRetries: 2
+    retryOn: { triggers: [connect-failure] }
+  healthCheck:
+    passive:
+      splitExternalLocalOriginErrors: true
+      consecutiveLocalOriginFailures: 1
+      consecutive5XxErrors: 0
+      interval: 1s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 50
+  tcpKeepalive: { idleTime: 10s, interval: 5s, probes: 2 }
   circuitBreaker:
     maxConnections: 10000
     maxParallelRequests: 10000

@@ -28,12 +28,12 @@ Connections to marketplaces, shipping companies and print partners have no PZEP 
 How the system gets ready for high load is in [PZEP-0048](./09-pzep/PZEP-0048-architecture-for-high-load.md). Steps 1 to 6
 of 8 are done: PgBouncer, `make load` with metrics, podzone goes on when the list of workspaces is away, a storefront answers
 buyers from a cache, Kafka has the changes of shops and the views of products, and workspaces can be on several Postgres
-servers. For step 7 the files for Kubernetes on several nodes are written, and wait for a test on a cluster. Step 8, the checkout, works. It needs half of the CPU for an order that it needed
+servers. For step 7, `onprem` ran on three nodes in Docker, and lost no paid order when a node went off. It waits for real machines. Step 8, the checkout, works. It needs half of the CPU for an order that it needed
 before ([PZEP-0073](./09-pzep/PZEP-0073-orders-made-together.md)). Its target of 500 orders a second is not shown yet: it needs a
 larger computer than the one for development, and `make orders-target` is ready for it.
 
 [PZEP-0075](./09-pzep/PZEP-0075-monitoring-and-gateway.md) plans how services and infrastructure are watched. All seven steps are
-built: Gateway API with Envoy Gateway in place of Ingress, tried in k3s in Docker with https and not yet on a cluster of several nodes, logs in which one
+built: Gateway API with Envoy Gateway in place of Ingress, tried in k3s in Docker with https and with three nodes, logs in which one
 search finds all lines about an order, rules and a dashboard in metap, and measures and
 alerts of nodes, Postgres, PgBouncer, Kafka, Valkey, storage, gateway and copies, tried in k3s in Docker. Alerts go to Telegram, Slack, mail and SMS, tried with mockhub in Docker
 and not yet with real keys. All logs are in Loki, and an alert leads to those of its program. A trace shows how long an order was in each

@@ -17,6 +17,14 @@ in_database() {
   psql "$(echo "$SERVER" | sed "s/{database}/$1/")" -qAtX -v ON_ERROR_STOP=1
 }
 
+# A cluster can take a second to let a new pod through its network policies.
+tries=0
+until pg_isready -q -t 2 -d "$(echo "$SERVER" | sed 's/{database}/postgres/')"; do
+  tries=$((tries + 1))
+  [ "$tries" -lt 30 ] || break # and the first command says what is wrong
+  sleep 1
+done
+
 if [ "$PGUSER" != "$OWNER_USER" ]; then
   in_database postgres <<'SQL'
 \getenv owner OWNER_USER
@@ -95,10 +103,14 @@ done
 # tenant-manager opens the databases of workspaces, and its own, to APP_USER. These have only podzone and catalog.
 for name in "$@"; do
   [ "$name" = podzone ] || [ "$name" = catalog ] || continue
+  export NAME="$name"
   in_database "$name" <<'SQL'
 \getenv owner OWNER_USER
 \getenv app APP_USER
+\getenv name NAME
 SET ROLE :"owner";
+-- CloudNativePG lets nobody else into the database that it makes.
+GRANT CONNECT ON DATABASE :"name" TO :"app";
 SELECT format('GRANT USAGE ON SCHEMA %1$I TO %2$I;
   GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %1$I TO %2$I;
   GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA %1$I TO %2$I', nspname, :'app')

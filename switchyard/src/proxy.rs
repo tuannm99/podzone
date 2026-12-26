@@ -84,6 +84,10 @@ impl Proxy {
         let mut connector = HttpConnector::new();
         connector.set_connect_timeout(Some(Duration::from_secs(3)));
         connector.set_keepalive(Some(Duration::from_secs(30)));
+        // A pod whose node lost its power says nothing, and its connections would stay for minutes. The kernel of the pod
+        // answers this and not the program, so a slow request does not count.
+        #[cfg(target_os = "linux")]
+        connector.set_tcp_user_timeout(Some(Duration::from_secs(10)));
         connector.set_nodelay(true);
         let client = Client::builder(TokioExecutor::new())
             .pool_timer(TokioTimer::new())

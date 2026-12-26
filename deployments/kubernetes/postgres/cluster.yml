@@ -17,6 +17,8 @@ spec:
       database: podzone
       owner: podzone_owner
       secret: { name: postgres-owner }
+      # CloudNativePG lets only itself into this database. The owner makes the other databases from there.
+      postInitSQL: ['GRANT CONNECT ON DATABASE postgres TO podzone_owner']
   managed:
     roles:
       # tenant-manager makes a database for each workspace. It needs no more rights than that, and ends the connections of

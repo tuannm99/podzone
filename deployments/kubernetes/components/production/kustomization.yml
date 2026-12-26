@@ -10,6 +10,15 @@ patches:
   - target: { kind: Deployment, name: podzone-edge|catalog }
     patch: |
       - { op: remove, path: /spec/replicas }
+  # After a node is gone, its programs start on another one within half a minute, and not after five as by default. For the
+  # single ones: tenant-manager, sleeper, valkey.
+  - target: { kind: Deployment }
+    patch: |
+      - op: add
+        path: /spec/template/spec/tolerations
+        value:
+          - { key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }
+          - { key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }
   # What a copy gets for sure. scaling.yml adds copies at 70 % of it.
   - target: { kind: Deployment, name: podzone-edge }
     patch: |
