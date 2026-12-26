@@ -23,7 +23,7 @@ require (
 	github.com/metap-org/metap v1.3.1-0.20261226111611-fb85562b511b
 	github.com/metap-org/tenant-manager v0.1.0
 	github.com/moby/moby/api v1.56.1
-	github.com/redis/go-redis/v9 v9.23.0
+	github.com/redis/go-redis/v9 v9.24.1
 	github.com/stretchr/testify v1.12.1
 	github.com/testcontainers/testcontainers-go v0.45.0
 	github.com/twmb/franz-go v1.22.5
