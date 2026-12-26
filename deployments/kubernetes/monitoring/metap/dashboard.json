@@ -186,14 +186,14 @@
       },
       "gridPos": {
         "h": 5,
-        "w": 24,
+        "w": 12,
         "x": 0,
         "y": 6
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "count by (alertname, service, name, kind) (ALERTS{alertstate=\"firing\"})",
+          "expr": "count by (alertname, service, name, kind) (ALERTS{alertstate=\"firing\", severity!=\"none\"})",
           "legendFormat": "{{alertname}} {{service}} {{name}} {{kind}}"
         }
       ],
@@ -217,6 +217,70 @@
         "tooltip": {
           "mode": "multi",
           "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 26,
+      "type": "stat",
+      "title": "What may still be broken in 30 days",
+      "description": "Of what the promises of the product allow: 100 % is all of it, and below 0 the promise is broken. Empty for a product without promises. See promise:asked:rate5m in the rules.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 12,
+        "y": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "min by (promise) (promise:left:30d)",
+          "legendFormat": "{{promise}}",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "no promises",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.25
+              },
+              {
+                "color": "green",
+                "value": 0.5
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
         }
       }
     },

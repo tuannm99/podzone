@@ -1,0 +1,38 @@
+# promtool test rules rules_test.yml
+rule_files: [rules.yml]
+evaluation_interval: 30s
+tests:
+  - name: a shop that is away, a slow one, and a certificate
+    interval: 30s
+    input_series:
+      - { series: 'probe_success{instance="https://a/shop",check="page"}', values: '1x10 0x200' }
+      - { series: 'probe_success{instance="https://b/shop",check="shop"}', values: '1x10 0 1x200' }
+      - { series: 'probe_duration_seconds{instance="https://b/shop",check="shop"}', values: '4x200' }
+      - { series: 'probe_ssl_earliest_cert_expiry{instance="https://b/shop",check="shop"}', values: '868800x200' }
+    alert_rule_test:
+      - { eval_time: 6m, alertname: ShopAway, exp_alerts: [] }
+      - eval_time: 8m
+        alertname: ShopAway
+        exp_alerts:
+          - exp_labels: { severity: critical, instance: https://a/shop, check: page }
+            exp_annotations: { summary: 'Seen from outside, https://a/shop does not work (page).' }
+      - eval_time: 30m
+        alertname: ShopSlow
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: https://b/shop, check: shop }
+            exp_annotations: { summary: 'Seen from outside, https://b/shop takes 4s.' }
+      - eval_time: 80m
+        alertname: CertificateEnds
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: 'The certificate that buyers get ends in 10d 0h 0m 0s.' }
+      - { eval_time: 30m, alertname: NothingChecked, exp_alerts: [] }
+  - name: no answers at all
+    interval: 30s
+    input_series: []
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: NothingChecked
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: 'The check from outside checks nothing.' }

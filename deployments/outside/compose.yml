@@ -1,0 +1,44 @@
+# Looks at the shops as a buyer does, from another place than the cluster: a small computer of another provider is enough.
+# ../../docs/03-architecture-detail-design/10-deployment.md says how to set it up.
+#
+#   cp targets.example.yml targets.yml && cp alerts.example.env alerts.env      and fill in both
+#   docker compose up -d
+name: podzone-outside
+
+services:
+  # Asks each address and says what came back.
+  blackbox:
+    image: prom/blackbox-exporter:v0.28.0
+    command: ['--config.file=/etc/blackbox/blackbox.yml']
+    volumes: ['./blackbox.yml:/etc/blackbox/blackbox.yml:ro']
+    mem_limit: 64m
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command: ['--config.file=/etc/prometheus/prometheus.yml', '--storage.tsdb.path=/prometheus', '--storage.tsdb.retention.time=90d', '--storage.tsdb.retention.size=1GB']
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./rules.yml:/etc/prometheus/rules.yml:ro
+      - ./targets.yml:/etc/prometheus/targets.yml:ro
+      - prometheus_data:/prometheus
+    ports: ['127.0.0.1:9095:9090']
+    mem_limit: 256m
+    restart: unless-stopped
+
+  # The same as in the cluster, with the same channels.
+  alertmanager:
+    image: prom/alertmanager:v0.35.0
+    entrypoint: ['sh', '/etc/alertmanager/alertmanager.sh']
+    env_file: [alerts.env]
+    volumes:
+      - ../kubernetes/monitoring/alertmanager.sh:/etc/alertmanager/alertmanager.sh:ro
+      - ../kubernetes/monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ../kubernetes/monitoring/alertmanager.tmpl:/etc/alertmanager/alertmanager.tmpl:ro
+      - alertmanager_data:/alertmanager
+    mem_limit: 64m
+    restart: unless-stopped
+
+volumes:
+  prometheus_data:
+  alertmanager_data:

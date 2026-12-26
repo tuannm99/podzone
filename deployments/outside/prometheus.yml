@@ -1,0 +1,16 @@
+global:
+  scrape_interval: 30s
+  scrape_timeout: 15s
+  evaluation_interval: 30s
+rule_files: [/etc/prometheus/rules.yml]
+alerting:
+  alertmanagers: [{ static_configs: [{ targets: ['alertmanager:9093'] }] }]
+scrape_configs:
+  - job_name: outside
+    metrics_path: /probe
+    file_sd_configs: [{ files: [/etc/prometheus/targets.yml] }]
+    relabel_configs:
+      - { source_labels: [check], target_label: __param_module }
+      - { source_labels: [__address__], target_label: __param_target }
+      - { source_labels: [__address__], target_label: instance }
+      - { target_label: __address__, replacement: 'blackbox:9115' }

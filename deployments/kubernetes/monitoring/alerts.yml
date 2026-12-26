@@ -31,3 +31,63 @@ groups:
         for: 5m
         labels: { severity: warning }
         annotations: { summary: 'Views of products are not counted, as Kafka does not take them.' }
+
+  # What podzone promises over 30 days. metap/alerts.yml makes alerts of these numbers: PromiseBreaks and PromiseSlips.
+  - name: podzone-promises
+    rules:
+      - { record: promise:allowed, labels: { promise: pages }, expr: vector(0.001) }
+      - { record: promise:allowed, labels: { promise: checkouts }, expr: vector(0.001) }
+      - { record: promise:allowed, labels: { promise: quick checkouts }, expr: vector(0.01) }
+      - { record: promise:allowed, labels: { promise: orders in a minute }, expr: vector(0.001) }
+
+      # Pages of shops answer without an error.
+      - record: promise:asked:rate5m
+        labels: { promise: pages }
+        expr: sum by (namespace, cell) (rate(http_requests_total{service="storefront",route!~".*/(health|ready|metrics)"}[5m]))
+      - record: promise:broken:rate5m
+        labels: { promise: pages }
+        expr: |
+          sum by (namespace, cell) (rate(http_requests_total{service="storefront",status=~"5..",route!~".*/(health|ready|metrics)"}[5m]))
+            or 0 * sum by (namespace, cell) (rate(http_requests_total{service="storefront",route!~".*/(health|ready|metrics)"}[5m]))
+
+      # Carts, orders and payments of buyers answer without an error.
+      - record: promise:asked:rate5m
+        labels: { promise: checkouts }
+        expr: sum by (namespace, cell) (rate(http_requests_total{service="checkout",route!~".*/(health|ready|metrics)"}[5m]))
+      - record: promise:broken:rate5m
+        labels: { promise: checkouts }
+        expr: |
+          sum by (namespace, cell) (rate(http_requests_total{service="checkout",status=~"5..",route!~".*/(health|ready|metrics)"}[5m]))
+            or 0 * sum by (namespace, cell) (rate(http_requests_total{service="checkout",route!~".*/(health|ready|metrics)"}[5m]))
+
+      # And within 2.5 seconds, as that is where the measure has a step.
+      - record: promise:asked:rate5m
+        labels: { promise: quick checkouts }
+        expr: sum by (namespace, cell) (rate(http_request_duration_seconds_count{service="checkout",route!~".*/(health|ready|metrics)"}[5m]))
+      - record: promise:broken:rate5m
+        labels: { promise: quick checkouts }
+        expr: |
+          clamp_min(sum by (namespace, cell) (rate(http_request_duration_seconds_count{service="checkout",route!~".*/(health|ready|metrics)"}[5m]))
+            - sum by (namespace, cell) (rate(http_request_duration_seconds_bucket{service="checkout",le="2.5",route!~".*/(health|ready|metrics)"}[5m])), 0)
+
+      # A paid order is made within a minute. One that still waits is not in here, OrdersLate tells of it.
+      - record: promise:asked:rate5m
+        labels: { promise: orders in a minute }
+        expr: |
+          sum by (namespace, cell) (rate(metap_job_age_seconds_count{kind="checkout.place"}[5m]))
+            + sum by (namespace, cell) (rate(metap_jobs_total{kind="checkout.place",outcome="failed"}[5m]))
+      - record: promise:broken:rate5m
+        labels: { promise: orders in a minute }
+        expr: |
+          clamp_min(sum by (namespace, cell) (rate(metap_job_age_seconds_count{kind="checkout.place"}[5m]))
+            - sum by (namespace, cell) (rate(metap_job_age_seconds_bucket{kind="checkout.place",le=~"60(\\.0)?"}[5m])), 0)
+            + sum by (namespace, cell) (rate(metap_jobs_total{kind="checkout.place",outcome="failed"}[5m]))
+
+  # Always there. Alertmanager sends it to HEARTBEAT_URL, and whoever is there tells you when it stops: nothing in here can say
+  # that all of it is gone.
+  - name: heartbeat
+    rules:
+      - alert: Heartbeat
+        expr: vector(1)
+        labels: { severity: none }
+        annotations: { summary: 'Prometheus and Alertmanager work.' }

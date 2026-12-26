@@ -93,7 +93,8 @@ All runs on one computer, so the network between nodes and the second copy of ea
 
 ## Watching it
 
-Each of our programs answers `GET /metrics` for Prometheus. The edge does not pass this on. No measure names a workspace.
+Each of our programs answers `GET /metrics` for Prometheus. In a cluster that, `/health` and `/ready` are on port 4000 (`INTERNAL_PORT`), which no service
+and no route has, and the port of the program answers 404 to them. Only the monitoring and the kubelet reach it. No measure names a workspace.
 
 `make watch` starts Prometheus and Grafana beside the running dev: http://localhost:9090/alerts shows what is wrong, and http://localhost:3000 has
 four dashboards: one for any program on metap, one for shops and orders, one for what they run on, and the logs. A cluster gets the same from
@@ -191,6 +192,7 @@ again after 2 hours for a critical one and 12 for a warning, and when it is over
 | Telegram | `TELEGRAM_BOT_TOKEN` from @BotFather, `TELEGRAM_CHAT_ID` of the person or group. The bot must be in the group |
 | Slack | `SLACK_WEBHOOK_URL`, an "incoming webhook" of a channel |
 | Mail | `MAIL_TO`, `MAIL_FROM`, `SMTP_ADDRESS` as `host:port`, `SMTP_USER`, `SMTP_PASSWORD` |
+| When all of it is gone | `HEARTBEAT_URL`, see [from outside](#from-outside) |
 | Link to the logs | `GRAFANA_URL`, such as `https://grafana.example.com`. Without it the messages have no link |
 | SMS | `SMS_URL`, `SMS_TO`, `SMS_PAYLOAD` such as `{"to": "TO", "body": "TEXT"}`, and `SMS_TOKEN` or `SMS_USER` with `SMS_PASSWORD`. The provider must take JSON, as Alertmanager cannot send forms, which Twilio wants |
 
@@ -207,6 +209,7 @@ Without `make alerts-try` before it, mockhub is not there, and `make watch` only
 
 | Alert | What to do |
 |---|---|
+| `PromiseBreaks`, `PromiseSlips` | [Promises](#promises). Look for what fails with the dashboard "Logs" and the traces, as for `RequestsFail` |
 | `ServiceDown`, `CopyDown` | look why the pods do not run |
 | `DependencyDown` | bring back what `name` says. All goes on by itself after that, see [when a part is away](#when-a-part-is-away) |
 | `RequestsFail`, `RequestsSlow` | look for "internal error" and "slow query" in the log of the service |
@@ -231,6 +234,44 @@ Without `make alerts-try` before it, mockhub is not there, and `make watch` only
 
 A service that was taken away on purpose stays in `ServiceDown` for up to 6 hours. Silence it at http://localhost:9093, in a cluster with
 `kubectl port-forward -n monitoring svc/alertmanager 9093`.
+
+### Promises
+
+What buyers and sellers may count on, over 30 days. Prometheus keeps no more than that:
+
+| Promise | Kept when |
+|---|---|
+| `pages` | 99.9 % of what a shop is asked for comes without an error (5xx) |
+| `checkouts` | 99.9 % of carts, orders and payments come without an error |
+| `quick checkouts` | 99 % of them within 2.5 seconds |
+| `orders in a minute` | 99.9 % of paid orders are made within a minute after the payment |
+
+So 1 of 1,000 may be broken. `PromiseBreaks` wakes somebody when the errors of 30 days would be used up in 2 days, and `PromiseSlips` writes when it takes 5. Few errors
+in a quiet night say nothing. The dashboard "metap" shows how much is left. When little is left, repair before you build something new.
+
+`RequestsFail` and `OrdersLate` stay, as they tell of a sudden trouble minutes earlier. Each environment and cell counts alone. A cluster that is
+away serves nothing and so counts nothing: the check from outside sees that.
+
+### From outside
+
+Nothing in the cluster can say that the cluster is gone. Two things do, and both are off until somebody sets them up:
+
+1. **A heartbeat.** Make a check at a service such as healthchecks.io that expects a request every minute and waits 5 more. Put its address into the
+   secret `alertmanager` as `HEARTBEAT_URL`. Alertmanager asks it while it and Prometheus work, and the service tells you when that stops. It takes a request
+   with any body.
+2. **`deployments/outside`** on a small computer of another provider, with Docker. It asks for the page of a shop, for what that shop sells, and for an order that
+   does not exist, which only podzone and its database can know. It has its own alerts and channels, and a heartbeat of its own.
+
+```bash
+cd deployments/outside
+cp targets.example.yml targets.yml && cp alerts.example.env alerts.env      # fill in both, neither is for git
+docker compose up -d
+docker compose logs alertmanager | grep "alerts go to"
+curl -s 'localhost:9095/api/v1/query?query=probe_success'                   # 1 for each address
+```
+
+Tried by stopping all of Docker dev, its Prometheus and Alertmanager too: the heartbeat of the cluster stopped at once, and "ShopAway" came from outside after 2 minutes
+and 20 seconds. Not tried yet with a real cluster, a real service for heartbeats or real certificates.
 
 ### From a complaint to its statement
 

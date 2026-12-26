@@ -482,8 +482,8 @@ github.com/mattn/go-isatty v0.0.24 h1:tGZZoVgT/KiqK1c8ocVLeDS8BSWMRd47J3Lbz7vsRe
 github.com/mattn/go-isatty v0.0.24/go.mod h1:nMCL3Zebbrt45jsMDgnfIwz6ydEQApk5oEI3HqDio6A=
 github.com/mattn/go-runewidth v0.0.31 h1:1oCV4ReTlosDBc6rYRw5cL8S/4y8iv5oRl4SJ5IBgwo=
 github.com/mattn/go-runewidth v0.0.31/go.mod h1:3qAiGCV4Koz/yuveO58qUefmUTRm8r0IGEXZ9jeHp/8=
-github.com/metap-org/metap v1.3.1-0.20261226050243-8808db157a28 h1:ZIDgJ/ALa22hIpo/txuxo9ta+nRpgsYcUbTmXzX0dc0=
-github.com/metap-org/metap v1.3.1-0.20261226050243-8808db157a28/go.mod h1:I3IOMnLAZEXH4Vvu4MmEuezgWsOV3w+C/p1mcV2XiTk=
+github.com/metap-org/metap v1.3.1-0.20261226111611-fb85562b511b h1:uFzJIx/OScwxp2l47gBDnZKeOCzFa2U74j+//utayOY=
+github.com/metap-org/metap v1.3.1-0.20261226111611-fb85562b511b/go.mod h1:I3IOMnLAZEXH4Vvu4MmEuezgWsOV3w+C/p1mcV2XiTk=
 github.com/metap-org/tenant-manager v0.1.0 h1:obvba2pqrcM3xpouDuBAzXKUoLeOfED9AwKuRah+6yg=
 github.com/metap-org/tenant-manager v0.1.0/go.mod h1:DGMsVh8K28Osd5w6p4vjY7opeMw/Qed01N0Ge6xY/NM=
 github.com/mgechev/revive v1.15.0 h1:vJ0HzSBzfNyPbHKolgiFjHxLek9KUijhqh42yGoqZ8Q=

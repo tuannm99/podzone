@@ -30,6 +30,8 @@ spec:
           ports:
             - containerPort: 4001
               name: http
+            - containerPort: 4000
+              name: internal
           envFrom:
             - configMapRef: { name: podzone-metap }
             - configMapRef: { name: podzone-cell }
@@ -82,10 +84,10 @@ spec:
               cpu: '1'
               memory: '256Mi'
           readinessProbe:
-            httpGet: { path: /ready, port: http }
+            httpGet: { path: /ready, port: internal }
             periodSeconds: 5
           livenessProbe:
-            httpGet: { path: /health, port: http }
+            httpGet: { path: /health, port: internal }
             initialDelaySeconds: 15
             periodSeconds: 30
       volumes:

@@ -1,0 +1,35 @@
+# rules_test.yml checks these: `make alerts-check`.
+groups:
+  - name: outside
+    rules:
+      # Four bad answers in a row.
+      - alert: ShopAway
+        expr: probe_success == 0
+        for: 90s
+        labels: { severity: critical }
+        annotations: { summary: 'Seen from outside, {{ $labels.instance }} does not work ({{ $labels.check }}).' }
+
+      - alert: ShopSlow
+        expr: avg_over_time(probe_duration_seconds[10m]) > 3 and probe_success == 1
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'Seen from outside, {{ $labels.instance }} takes {{ $value | humanizeDuration }}.' }
+
+      - alert: CertificateEnds
+        expr: min(probe_ssl_earliest_cert_expiry) - time() < 14 * 86400
+        for: 1h
+        labels: { severity: warning }
+        annotations: { summary: 'The certificate that buyers get ends in {{ $value | humanizeDuration }}.' }
+
+      # Else no answer would look like a good one.
+      - alert: NothingChecked
+        expr: absent(probe_success)
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: 'The check from outside checks nothing.' }
+
+      # To HEARTBEAT_URL, as nobody else sees when this computer is gone.
+      - alert: Heartbeat
+        expr: vector(1)
+        labels: { severity: none }
+        annotations: { summary: 'The check from outside works.' }

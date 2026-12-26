@@ -57,6 +57,8 @@ spec:
       from:
         - podSelector: { matchLabels: { app: podzone-edge } }
         - podSelector: { matchLabels: { app: switchyard } }
+    - ports: [{ port: 4000 }]
+      from:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
   egress:
     - ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
@@ -88,6 +90,8 @@ spec:
         - podSelector: { matchLabels: { app: podzone-edge } }
         - podSelector: { matchLabels: { app: switchyard } }
         - podSelector: { matchLabels: { app: storefront } }
+    - ports: [{ port: 4000 }]
+      from:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
 ---
 apiVersion: networking.k8s.io/v1
@@ -98,7 +102,7 @@ spec:
   podSelector: { matchLabels: { app: podzone-worker } }
   policyTypes: [Ingress]
   ingress:
-    - ports: [{ port: 4001 }]
+    - ports: [{ port: 4000 }]
       from:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
 ---
@@ -113,6 +117,8 @@ spec:
     - ports: [{ port: 4001 }]
       from:
         - podSelector: { matchLabels: { app: podzone-edge } }
+    - ports: [{ port: 4000 }]
+      from:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
 ---
 apiVersion: networking.k8s.io/v1
@@ -141,4 +147,6 @@ spec:
     - ports: [{ port: 4006 }]
       from:
         - podSelector: { matchLabels: { app: podzone-edge } }
+    - ports: [{ port: 4000 }]
+      from:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }

@@ -27,7 +27,10 @@ spec:
           ports:
             - containerPort: 4004
               name: http
+            - containerPort: 4000
+              name: internal
           env:
+            - { name: INTERNAL_PORT, value: '4000' }
             # All copies of podzone, so that each gets a share.
             - name: PODZONE_GRPC
               valueFrom: { configMapKeyRef: { name: podzone-cell, key: PODZONE_GRPC } }
@@ -55,10 +58,10 @@ spec:
               cpu: '1'
               memory: '128Mi'
           readinessProbe:
-            httpGet: { path: /ready, port: http }
+            httpGet: { path: /ready, port: internal }
             periodSeconds: 5
           livenessProbe:
-            httpGet: { path: /health, port: http }
+            httpGet: { path: /health, port: internal }
             initialDelaySeconds: 15
             periodSeconds: 30
 ---

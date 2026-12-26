@@ -31,6 +31,8 @@ spec:
           ports:
             - containerPort: 4007
               name: http
+            - containerPort: 4000
+              name: internal
           envFrom:
             - configMapRef: { name: podzone-metap }
           env:
@@ -74,10 +76,10 @@ spec:
               cpu: '1'
               memory: '512Mi'
           readinessProbe:
-            httpGet: { path: /ready, port: http }
+            httpGet: { path: /ready, port: internal }
             periodSeconds: 5
           livenessProbe:
-            httpGet: { path: /health, port: http }
+            httpGet: { path: /health, port: internal }
             initialDelaySeconds: 15
             periodSeconds: 30
       volumes:
@@ -110,4 +112,6 @@ spec:
     - ports: [{ port: 4007 }]
       from:
         - podSelector: { matchLabels: { app: podzone-edge } }
+    - ports: [{ port: 4000 }]
+      from:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }

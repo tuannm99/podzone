@@ -81,3 +81,48 @@ groups:
         for: 5m
         labels: { severity: warning }
         annotations: { summary: '{{ $labels.service }} waits {{ $value | humanizeDuration }} for a connection ({{ $labels.pool }}).' }
+
+  # What a product promises its users over 30 days, such as "99.9 % of orders are made within a minute". Its own rules record
+  # three things for each promise, and these do the rest:
+  #   promise:asked:rate5m{promise}    how much was asked for in a second
+  #   promise:broken:rate5m{promise}   how much of that was not as promised, 0 if nothing was
+  #   promise:allowed{promise}         the part that may be broken, such as 0.001
+  # speed: 1 uses up in 30 days what may be broken in 30 days, and 15 does it in 2.
+  - name: metap-promises
+    rules:
+      - record: promise:speed:5m
+        expr: promise:broken:rate5m / promise:asked:rate5m / on (promise) group_left () promise:allowed
+      - record: promise:speed:30m
+        expr: avg_over_time(promise:broken:rate5m[30m]) / avg_over_time(promise:asked:rate5m[30m]) / on (promise) group_left () promise:allowed
+      - record: promise:speed:1h
+        expr: avg_over_time(promise:broken:rate5m[1h]) / avg_over_time(promise:asked:rate5m[1h]) / on (promise) group_left () promise:allowed
+      - record: promise:speed:6h
+        expr: avg_over_time(promise:broken:rate5m[6h]) / avg_over_time(promise:asked:rate5m[6h]) / on (promise) group_left () promise:allowed
+
+      # The short time ends the alert soon after all is well again. The ten are for a quiet night, in which one error is a lot.
+      - alert: PromiseBreaks
+        expr: |
+          30 * 86400 / (promise:speed:1h > 14.4)
+            and promise:speed:5m > 14.4
+            and avg_over_time(promise:broken:rate5m[1h]) * 3600 > 10
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: 'Promise "{{ $labels.promise }}": what may be broken in 30 days is used up in {{ $value | humanizeDuration }}.' }
+
+      - alert: PromiseSlips
+        expr: |
+          30 * 86400 / (promise:speed:6h > 6)
+            and promise:speed:30m > 6
+            and avg_over_time(promise:broken:rate5m[6h]) * 6 * 3600 > 10
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'Promise "{{ $labels.promise }}": what may be broken in 30 days is used up in {{ $value | humanizeDuration }}.' }
+
+  - name: metap-promises-month
+    interval: 5m
+    rules:
+      # 1 is all of it, 0 none, and below that the promise is broken.
+      - record: promise:left:30d
+        expr: |
+          1 - avg_over_time(promise:broken:rate5m[30d]) / avg_over_time(promise:asked:rate5m[30d])
+            / on (promise) group_left () promise:allowed

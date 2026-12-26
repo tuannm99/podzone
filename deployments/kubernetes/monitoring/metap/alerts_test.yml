@@ -86,3 +86,36 @@ tests:
         exp_alerts:
           - exp_labels: { severity: warning, service: orders, pool: tenant }
             exp_annotations: { summary: 'orders waits 100ms for a connection (tenant).' }
+  - name: promises
+    interval: 1m
+    input_series:
+      - { series: 'promise:allowed{promise="pages"}', values: '0.001x800' }
+      - { series: 'promise:allowed{promise="orders"}', values: '0.001x800' }
+      - { series: 'promise:asked:rate5m{promise="pages",namespace="shop"}', values: '100x800' }
+      # 2 % for an hour, and then all is well.
+      - { series: 'promise:broken:rate5m{promise="pages",namespace="shop"}', values: '0x100 2x60 0x640' }
+      # 0.8 % all the time.
+      - { series: 'promise:asked:rate5m{promise="orders",namespace="shop"}', values: '100x800' }
+      - { series: 'promise:broken:rate5m{promise="orders",namespace="shop"}', values: '0.8x800' }
+      # One error of three requests in a quiet night.
+      - { series: 'promise:asked:rate5m{promise="pages",namespace="quiet"}', values: '0.001x800' }
+      - { series: 'promise:broken:rate5m{promise="pages",namespace="quiet"}', values: '0.0003x800' }
+    alert_rule_test:
+      - { eval_time: 100m, alertname: PromiseBreaks, exp_alerts: [] }
+      - eval_time: 160m
+        alertname: PromiseBreaks
+        exp_alerts:
+          - exp_labels: { severity: critical, promise: pages, namespace: shop }
+            exp_annotations: { summary: 'Promise "pages": what may be broken in 30 days is used up in 1d 12h 0m 0s.' }
+      - { eval_time: 166m, alertname: PromiseBreaks, exp_alerts: [] }
+      - eval_time: 700m
+        alertname: PromiseSlips
+        exp_alerts:
+          - exp_labels: { severity: warning, promise: orders, namespace: shop }
+            exp_annotations: { summary: 'Promise "orders": what may be broken in 30 days is used up in 3d 18h 0m 0s.' }
+    promql_expr_test:
+      - expr: round(promise:left:30d{namespace="shop"}, 0.1)
+        eval_time: 800m
+        exp_samples:
+          - { labels: '{promise="orders",namespace="shop"}', value: -7 }
+          - { labels: '{promise="pages",namespace="shop"}', value: -0.5 }

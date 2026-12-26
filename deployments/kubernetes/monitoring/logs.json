@@ -308,7 +308,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max by (alertname, namespace, cell, service) (ALERTS{alertstate=\"firing\", alertname!~\"NothingMeasured|MeasuresMissing\"})",
+          "expr": "max by (alertname, namespace, cell, service) (ALERTS{alertstate=\"firing\", alertname!~\"NothingMeasured|MeasuresMissing|Heartbeat\"})",
           "format": "table",
           "instant": true
         }

@@ -118,7 +118,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "count by (alertname, service, name, kind) (ALERTS{alertstate=\"firing\"})",
+          "expr": "count by (alertname, service, name, kind) (ALERTS{alertstate=\"firing\", severity!=\"none\"})",
           "legendFormat": "{{alertname}} {{service}} {{name}} {{kind}}"
         }
       ],

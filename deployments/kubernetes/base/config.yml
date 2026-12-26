@@ -7,6 +7,8 @@ metadata:
 data:
   NODE_ENV: production
   PORT: '4001'
+  # /metrics, /health and /ready are only here. No service and no route has this port.
+  INTERNAL_PORT: '4000'
   JWKS_KEYS_DIR: /keys
   # The accounts of a workspace are in its own database.
   IDENTITY_IN_TENANT_DATABASE: 'true'
