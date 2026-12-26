@@ -1,0 +1,14 @@
+# The addresses without TLS. Browsers offer no passkeys then, and everybody on the way can read passwords.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - patch: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: { name: podzone-metap }
+      data:
+        PUBLIC_APP_URL: http://podzone.tuannm.uk
+        # Signed links are for this host.
+        S3_PUBLIC_ENDPOINT: http://s3.tuannm.uk
+        # Else cookies are for https only.
+        COOKIE_SECURE: 'false'

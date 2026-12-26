@@ -1,0 +1,25 @@
+# TLS ends at the gateway, and http goes to https. ../../tls has the other half, for podzone.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - certificate.yml
+components:
+  - ../../../components/https-redirect
+patches:
+  - target: { kind: Gateway, name: podzone }
+    patch: |
+      # The redirect comes from the namespace gateway. Of podzone nothing is on http any more, only SonarQube in devops.
+      - op: replace
+        path: /spec/listeners/0/allowedRoutes/namespaces/selector/matchExpressions/0/values
+        value: [gateway, devops]
+      # One for all names of the certificate, see ../../../onprem/gateway/gateway.yml.
+      - op: add
+        path: /spec/listeners/-
+        value:
+          name: https
+          port: 443
+          protocol: HTTPS
+          tls:
+            certificateRefs: [{ name: podzone-tls }]
+          allowedRoutes:
+            namespaces: { from: Selector, selector: { matchLabels: { kubernetes.io/metadata.name: default } } }

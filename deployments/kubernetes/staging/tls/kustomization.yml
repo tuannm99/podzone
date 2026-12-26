@@ -1,0 +1,15 @@
+# The addresses with https, in place of ../http. It needs ../gateway/tls.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - patch: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: { name: podzone-metap }
+      data:
+        PUBLIC_APP_URL: https://podzone.tuannm.uk
+        # Signed links are for this host.
+        S3_PUBLIC_ENDPOINT: https://s3.tuannm.uk
+  - target: { kind: HTTPRoute }
+    patch: |
+      - { op: replace, path: /spec/parentRefs/0/sectionName, value: https }

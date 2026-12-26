@@ -1,0 +1,15 @@
+# *.podzone.tuannm.uk needs an issuer that proves the domain by DNS: "letsencrypt" is yours to make, see
+# https://cert-manager.io/docs/configuration/acme/dns01/. That of ../../cert.yml asks over http and cannot do this name. Without cert-manager
+# make the secret by hand, and leave this file out: kubectl create secret tls podzone-tls -n gateway --cert=... --key=...
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: podzone
+  namespace: gateway
+spec:
+  secretName: podzone-tls
+  issuerRef: { kind: ClusterIssuer, name: letsencrypt }
+  dnsNames:
+    - podzone.tuannm.uk
+    - '*.podzone.tuannm.uk'
+    - s3.tuannm.uk

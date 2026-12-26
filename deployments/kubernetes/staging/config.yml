@@ -3,22 +3,18 @@ kind: ConfigMap
 metadata:
   name: podzone-metap
 data:
+  # The addresses that browsers use are in http/ and tls/.
   # For migrations, new databases and the database of tenant-manager.
   POSTGRES_ADDRESS: postgres.default.svc.cluster.local:5432
   POSTGRES_OPTIONS: sslmode=disable
   # A workspace "acme" is at acme.podzone.tuannm.uk. web/ is built with the same VITE_BASE_DOMAIN.
   TENANT_BASE_DOMAIN: podzone.tuannm.uk
-  PUBLIC_APP_URL: http://podzone.tuannm.uk
   # The pods of the cluster, so the edge and the gateway. The address of a caller comes from them.
   TRUSTED_PROXIES: 10.0.0.0/8
   # podzone puts changes of shops there and counts the views that come from there. Without this line nothing goes
   # there, and then OUTBOX_EVENTS_UNUSED has to be 'true' for podzone too.
   KAFKA_BROKERS: kafka.default.svc.cluster.local:9092
-  # Staging has no TLS. Remove this line with TLS: cookies are then for https only.
-  COOKIE_SECURE: 'false'
   S3_ENDPOINT: http://seaweedfs.default.svc.cluster.local:8333
-  # The address that browsers use. Signed links are for this host.
-  S3_PUBLIC_ENDPOINT: http://s3.tuannm.uk
   S3_REGION: us-east-1
   S3_BUCKET: podzone
   # Without a host nobody can finish a sign-up, as it needs a link from a mail.

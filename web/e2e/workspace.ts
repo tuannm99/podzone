@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 
 /** Makes a workspace through the API, as signing up is no part of these tests. */
 
-const API = process.env.API_URL ?? "http://localhost:8090";
+/** Of an environment that serves its pages itself, such as https://podzone.example.com. */
+const PAGES = process.env.PAGES_URL;
+const API = process.env.API_URL ?? PAGES ?? "http://localhost:8090";
 const MAIL = process.env.MAILPIT_URL ?? "http://localhost:8026";
 
 export type Workspace = {
@@ -96,5 +98,7 @@ export async function makeWorkspace(): Promise<Workspace> {
     },
     token,
   );
-  return { url: `http://${address}.localhost:5180`, email, password, shop: "tees" };
+  const url = new URL(PAGES ?? "http://localhost:5180");
+  url.hostname = `${address}.${url.hostname}`;
+  return { url: url.origin, email, password, shop: "tees" };
 }

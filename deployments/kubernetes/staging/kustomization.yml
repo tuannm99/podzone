@@ -10,6 +10,8 @@ components:
   - ../components/checkout
   # The page for blank products. It needs secrets of its own, see there.
   # - ../components/catalog-page
+  # One of http and tls. For tls first turn it on in gateway/.
+  - http
 patches:
   - path: config.yml
 images:
