@@ -35,6 +35,8 @@ spec:
               valueFrom: { secretKeyRef: { name: global-secrets, key: CHECKOUT_TOKEN } }
             - name: LOG_FORMAT
               value: json
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              valueFrom: { configMapKeyRef: { name: podzone-metap, key: OTEL_EXPORTER_OTLP_ENDPOINT } }
             - name: PAYMENTS
               value: mock
             - name: VALKEY_URL

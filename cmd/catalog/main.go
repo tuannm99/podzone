@@ -122,6 +122,7 @@ func serve() error {
 	}
 	service := catalog.New(store)
 	return observe.Serve(context.Background(), observe.Program{
+		Name: "catalog",
 		Addr: ":" + cmp.Or(os.Getenv("PORT"), "4006"), Handler: service.Handler(), Metrics: service.Metrics,
 		Checks: map[string]func(context.Context) error{"storage": store.Ping}, Stopping: &service.Stopping,
 	})

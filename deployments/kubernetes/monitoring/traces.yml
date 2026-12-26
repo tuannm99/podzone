@@ -1,0 +1,104 @@
+# The traces of requests, for 7 days. Programs send their spans to one Alloy, which gives Tempo those that somebody will look at.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: tempo }
+spec:
+  serviceName: tempo
+  selector: { matchLabels: { app: tempo } }
+  template:
+    metadata: { labels: { app: tempo } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsUser: 10001, runAsNonRoot: true, fsGroup: 10001 }
+      containers:
+        - name: tempo
+          image: grafana/tempo:2.9.5
+          args: [-config.file=/etc/tempo/tempo.yml]
+          ports: [{ name: metrics, containerPort: 3200 }, { name: otlp, containerPort: 4317 }]
+          readinessProbe: { httpGet: { path: /ready, port: metrics } }
+          livenessProbe: { httpGet: { path: /ready, port: metrics }, initialDelaySeconds: 120, periodSeconds: 30, failureThreshold: 10 }
+          resources: { requests: { cpu: 100m, memory: 512Mi }, limits: { memory: 2Gi } }
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: config, mountPath: /etc/tempo, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: config, configMap: { name: tempo } }
+        - { name: tmp, emptyDir: {} }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 30Gi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: tempo }
+spec:
+  selector: { app: tempo }
+  ports: [{ name: http, port: 3200 }, { name: otlp, port: 4317 }]
+---
+# It asks nobody for a password. People look at traces in Grafana.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: tempo }
+spec:
+  podSelector: { matchLabels: { app: tempo } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 3200 }]
+      from: [{ podSelector: { matchExpressions: [{ key: app, operator: In, values: [grafana, prometheus] }] } }]
+    - ports: [{ port: 4317 }]
+      from: [{ podSelector: { matchLabels: { app: traces } } }]
+---
+# What it has not sent yet is in memory, so a restart loses the last ten seconds.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: traces }
+spec:
+  # Two would each see only a part of a trace.
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: traces } }
+  template:
+    metadata: { labels: { app: traces } }
+    spec:
+      serviceAccountName: alloy
+      securityContext: { runAsUser: 473, runAsNonRoot: true, fsGroup: 473 }
+      containers:
+        - name: alloy
+          image: grafana/alloy:v1.23.0
+          args: [run, /etc/alloy, --storage.path=/data, --server.http.listen-addr=0.0.0.0:12345, --server.http.disable-support-bundle, --disable-reporting]
+          env:
+            # Of the traces that are neither slow nor failed.
+            - { name: KEEP_PERCENT, value: '1' }
+            - { name: GOMEMLIMIT, value: 900MiB }
+          ports: [{ name: metrics, containerPort: 12345 }, { name: grpc, containerPort: 4317 }, { name: http, containerPort: 4318 }]
+          readinessProbe: { httpGet: { path: /-/ready, port: metrics } }
+          resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: config, mountPath: /etc/alloy, readOnly: true }
+      volumes:
+        - { name: data, emptyDir: {} }
+        - { name: config, configMap: { name: traces } }
+---
+# OTEL_EXPORTER_OTLP_ENDPOINT of all programs, and the gateway.
+apiVersion: v1
+kind: Service
+metadata: { name: traces }
+spec:
+  selector: { app: traces }
+  ports: [{ name: grpc, port: 4317, appProtocol: grpc }, { name: http, port: 4318 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: traces }
+spec:
+  podSelector: { matchLabels: { app: traces } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 4317 }, { port: 4318 }]
+      from: [{ namespaceSelector: {} }]
+    - ports: [{ port: 12345 }]
+      from: [{ podSelector: { matchLabels: { app: prometheus } } }]

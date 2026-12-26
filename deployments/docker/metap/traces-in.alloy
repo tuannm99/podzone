@@ -1,0 +1,10 @@
+// Spans of the programs of this stack. ../../kubernetes/monitoring/traces-in.alloy does it in a cluster.
+otelcol.receiver.otlp "programs" {
+	http {
+		endpoint = "0.0.0.0:4318"
+	}
+
+	output {
+		traces = [otelcol.processor.attributes.secrets.input]
+	}
+}

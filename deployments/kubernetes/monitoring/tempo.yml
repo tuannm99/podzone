@@ -1,0 +1,9 @@
+# Tempo as one program, with the traces in its own volume, as loki.yml.
+server: { http_listen_port: 3200, log_level: warn }
+distributor:
+  receivers: { otlp: { protocols: { grpc: { endpoint: 0.0.0.0:4317 } } } }
+storage:
+  trace: { backend: local, wal: { path: /data/wal }, local: { path: /data/blocks } }
+compactor:
+  compaction: { block_retention: 168h }
+usage_report: { reporting_enabled: false }

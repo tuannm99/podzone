@@ -1,0 +1,19 @@
+# Traces begin at the gateway, and show how long a request was there. Add it to the `components` of a gateway once `monitoring`
+# runs: without a ready pod of `traces` the gateway goes on, but calls itself not accepted. Each start of that pod makes the
+# gateway close its connections, one after the other.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - patch: |
+      apiVersion: gateway.envoyproxy.io/v1alpha1
+      kind: EnvoyProxy
+      metadata: { name: podzone, namespace: gateway }
+      spec:
+        telemetry:
+          tracing:
+            samplingRate: 100
+            provider:
+              type: OpenTelemetry
+              serviceName: gateway
+              backendRefs:
+                - { name: traces, namespace: monitoring, port: 4317 }

@@ -1,4 +1,4 @@
-# Prometheus, Loki and Grafana for all environments of a cluster, by hand and once:
+# Prometheus, Loki, Tempo and Grafana for all environments of a cluster, by hand and once:
 #
 #   kubectl create namespace monitoring
 #   kubectl create secret generic grafana -n monitoring --from-literal=password=<yours>
@@ -11,10 +11,12 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: monitoring
-resources: [monitoring.yml, exporters.yml, logs.yml]
+resources: [monitoring.yml, exporters.yml, logs.yml, traces.yml]
 configMapGenerator:
   - { name: prometheus, files: [prometheus.yml, alerts.yml, infrastructure.yml, metap-alerts.yml=metap/alerts.yml] }
   - { name: alertmanager, files: [alertmanager.sh, alertmanager.yml, alertmanager.tmpl] }
   - { name: grafana, files: [grafana-source.yml, grafana-dashboards.yml, podzone.json=dashboard.json, infrastructure.json, logs.json, metap.json=metap/dashboard.json] }
   - { name: loki, files: [loki.yml] }
   - { name: alloy, files: [alloy.alloy] }
+  - { name: tempo, files: [tempo.yml] }
+  - { name: traces, files: [traces.alloy, traces-in.alloy] }

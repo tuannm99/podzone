@@ -158,3 +158,9 @@ groups:
         for: 5m
         labels: { severity: warning }
         annotations: { summary: '{{ $value | humanize }} lines of logs were lost in 15 minutes.' }
+      # Tempo was away for too long, or there is no memory for the spans that wait.
+      - alert: TracesLost
+        expr: sum by (job) (increase(otelcol_exporter_send_failed_spans_total[15m]) or increase(otelcol_receiver_refused_spans_total[15m])) > 1000
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $value | humanize }} spans of traces were lost in 15 minutes.' }

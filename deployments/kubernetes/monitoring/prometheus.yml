@@ -67,13 +67,13 @@ scrape_configs:
     relabel_configs: *pod
     metric_relabel_configs:
       - { source_labels: [__name__], regex: SeaweedFS_(s3_request_total|volumeServer_total_disk_size|volumeServer_volumes|volumeServer_max_volumes), action: keep }
-  # Loki, and those that send it the lines.
-  - job_name: logs
-    kubernetes_sd_configs: [{ role: pod, selectors: [{ role: pod, label: 'app in (loki, alloy)' }] }]
+  # Loki and Tempo, and those that send them lines and spans.
+  - job_name: logs-and-traces
+    kubernetes_sd_configs: [{ role: pod, selectors: [{ role: pod, label: 'app in (loki, tempo, alloy, traces)' }] }]
     relabel_configs: *pod
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: loki_(write_dropped_entries_total|write_sent_entries_total|discarded_samples_total|distributor_bytes_received_total)
+        regex: loki_(write_dropped_entries_total|write_sent_entries_total|discarded_samples_total|distributor_bytes_received_total)|otelcol_(exporter_(sent|send_failed)|receiver_(accepted|refused))_spans_total|tempo_discarded_spans_total
         action: keep
   # The proxies of the gateway.
   - job_name: gateway
