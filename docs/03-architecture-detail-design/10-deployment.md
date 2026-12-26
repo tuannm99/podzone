@@ -464,10 +464,13 @@ done
 make k8s ENV=staging
 ```
 
-Then remove `tmp/keys`. For a new version run only the last line.
+Then remove `tmp/keys`. For a new version run only the last line. It ends with an error when a new program does not start.
+
+To check it, with a mailbox such as Mailpit as `SMTP_HOST`: `scripts/dev/check_metap_path.py` signs up, makes a store and a product, orders and pays through
+the gateway. Its head says how.
 
 `make k8s` migrates two times. Somebody can sign up while the first time runs, and the old `tenant-manager` makes that workspace
-with the old tables. So it is replaced next, then everything is migrated again, and only then the other programs are replaced.
+with the old tables. So it is replaced next, with `sleeper`, then everything is migrated again, and only then the other programs are replaced.
 Nobody can sign up for some seconds. All else goes on. When you deploy without `make k8s`, keep this order. A workspace that was
 left behind answers with 500, and running the job `podzone-setup` again repairs it.
 
@@ -707,10 +710,20 @@ rclone copy there:$OFFSITE_BUCKET/pictures here:$S3_BUCKET
 Keep copies of `global-secrets` and of the two secrets with keys (`podzone-keys`, `tenant-manager-keys`) in a password
 manager. They are in no copy, and `SECRETS_ENCRYPTION_KEYS` cannot be made again.
 
-**Status on 2026-12-24: not applied to a cluster.** The job and the services were run with Docker, with the commands,
-users and variables of these files, on an empty Postgres 15. Sign-up, the design editor, images, an order and a trial
-worked in a browser. The script of the copies ran against Postgres 15 and 16, and a workspace was restored from one
-while the services ran. The script of the copy outside ran between two SeaweedFS, and a deleted picture came back.
+**Status on 2026-12-26: not applied to the cluster of the owner, but rehearsed from nothing to the end in k3s in Docker,** with one node, all of this part, `make k8s`
+and images from a registry:
+
+| Tried | What came out |
+|---|---|
+| First deployment, then sign-up, designs, a shop, an order and a payment through the gateway | all checks passed |
+| A new version under load, with an order every 4 seconds | none of 18,800 requests failed, and all 38 orders were made |
+| One workspace from a copy, while buyers came | 2 seconds. Members of that workspace got 7 times 503, and what came after the copy was gone |
+| An empty server from a copy | all databases and logins. "role postgres already exists" is no problem |
+| The node killed and started again | all answered after 28 seconds |
+| Port 4000 with the network policies of `production` | only the namespace `monitoring` reaches it |
+
+It found three mistakes, which are repaired: `tenant-manager` did not start without TLS, `make k8s` left the old `sleeper` running, and `podzone-edge` closed connections
+that the gateway still used. Not rehearsed: TLS, several nodes, the copy outside of the cluster, `monitoring/`, and `onprem` or `cloud`.
 
 - It needs DNS for every name under `podzone.tuannm.uk`. `/etc/hosts` cannot do that.
 - With TLS: a wildcard certificate, which needs a DNS challenge, `https` in `PUBLIC_APP_URL` and `S3_PUBLIC_ENDPOINT`, and
