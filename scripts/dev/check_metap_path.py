@@ -4,6 +4,10 @@
     make dev          in one terminal
     make dev-check    in another
 
+Or on staging, with a mailbox such as Mailpit in SMTP_HOST:
+
+    BASE_URL=http://podzone.example.com BASE_DOMAIN=podzone.example.com MAILPIT_URL=http://localhost:8025 make dev-check
+
 It signs up two workspaces with the same email, makes stores and a partner in the first, and tries
 to reach them from the second, also with the first one named in the X-Tenant-ID header or by its
 address. Then a member with a role in one store tries to reach the other.
@@ -24,6 +28,7 @@ import zlib
 
 BASE = os.environ.get("BASE_URL", "http://localhost:8090")
 MAIL = os.environ.get("MAILPIT_URL", "http://localhost:8026")
+DOMAIN = os.environ.get("BASE_DOMAIN", "localhost")
 failed = 0
 
 
@@ -128,7 +133,7 @@ def workspace(name, password):
     status, got = call("POST", "/signup/verify", {"token": token})
     need(f"{name}: the link makes the workspace", status == 201, (status, got))
     tenant, host = got["data"]["tenantId"], got["data"]["hostname"]
-    check(f"{name}: it has its address", host == address + ".localhost", got)
+    check(f"{name}: it has its address", host == address + "." + DOMAIN, got)
     status, got = sign_in(None, email, password, host)
     need(f"{name}: sign in at the address", status == 200, (status, got))
     return tenant, host, got["data"]["token"]
@@ -195,7 +200,7 @@ for path in (STORES, PARTNERS):
         check(f"B{header} lists 0 in {path}", status == 200 and got["data"] == [], (status, got))
 check("a page knows that it is at the address of a workspace",
       call("GET", "/public/workspace", host=host_a)[0] == 200)
-check("and that another address is none", call("GET", "/public/workspace", host="nobody.localhost")[0] == 404)
+check("and that another address is none", call("GET", "/public/workspace", host="nobody." + DOMAIN)[0] == 404)
 check("B at the address of A cannot open the store", call("GET", store_path, token=token_b, host=host_a)[0] == 404)
 for tenant in (None, a):
     header = " with the header of A" if tenant else ""
@@ -436,7 +441,7 @@ shown = [one["id"] for one in got["data"]["products"]]
 check("with the shirt and a photo", shirt["id"] in shown and any(one["photo"] for one in got["data"]["products"]), got)
 photo = next(one["photo"] for one in got["data"]["products"] if one["photo"])
 check("anybody can keep the photo for ever", public_photo(photo["url"], host_a) == (200, "image/jpeg", True), photo)
-check("another workspace has no such photo", public_photo(photo["url"], "nobody.localhost")[0] == 404)
+check("another workspace has no such photo", public_photo(photo["url"], "nobody." + DOMAIN)[0] == 404)
 status, got = call("GET", shop + "/products/" + shirt["id"], **guest)
 check("a product has no cost and no SKU", status == 200 and set(got["data"]["variants"][0]) == {"id", "color", "size", "price"}, got)
 views = PRODUCTS + "/" + shirt["id"]
@@ -510,61 +515,64 @@ check("B cannot remove a buyer", act(share, "forgetBuyer", {}, token_b)[0] in (4
 check("sign out", call("POST", "/auth/logout", token=token_a)[0] == 204)
 check("the token no longer works", call("GET", STORES, token=token_a)[0] == 401)
 
+
 # People of the platform add a blank product. PZEP-0071.
-PLATFORM, BLANKS = "platform.localhost", "/api/cat.products"
-status, got = call("GET", "/public/workspace", host=PLATFORM)
-check("the page for blank products has its address", status == 200 and got["data"].get("blankProducts"), (status, got))
-check("an owner of a workspace is nobody there", sign_in(None, email, "correct horse b", PLATFORM)[0] == 401)
-check("nor with a token", call("GET", BLANKS, token=token_b, host=PLATFORM)[0] == 401)
-status, got = sign_in(None, "admin@podzone.dev", "podzone-dev-admin", PLATFORM)
-need("sign in at the platform", status == 200, (status, got))
-platform = got["data"]["token"]
-check("its token opens no workspace", call("GET", STORES, token=platform, host=host_b)[0] == 401)
+def blank_products():
+    PLATFORM, BLANKS = "platform." + DOMAIN, "/api/cat.products"
+    status, got = call("GET", "/public/workspace", host=PLATFORM)
+    check("the page for blank products has its address", status == 200 and got["data"].get("blankProducts"), (status, got))
+    check("an owner of a workspace is nobody there", sign_in(None, email, "correct horse b", PLATFORM)[0] == 401)
+    check("nor with a token", call("GET", BLANKS, token=token_b, host=PLATFORM)[0] == 401)
+    status, got = sign_in(None, "admin@podzone.dev", "podzone-dev-admin", PLATFORM)
+    need("sign in at the platform", status == 200, (status, got))
+    platform = got["data"]["token"]
+    check("its token opens no workspace", call("GET", STORES, token=platform, host=host_b)[0] == 401)
+
+    def upload_photo(kind, data, token):
+        ask = urllib.request.Request(f"{BASE}/blank-products/files?kind={kind}", data, method="POST")
+        ask.add_header("Host", PLATFORM)
+        ask.add_header("Content-Type", "image/png")
+        if token:
+            ask.add_header("Authorization", "Bearer " + token)
+        try:
+            with urllib.request.urlopen(ask, timeout=60) as response:
+                return response.status, json.loads(response.read())
+        except urllib.error.HTTPError as error:
+            return error.code, error.read()
+
+    check("a photo needs a login", upload_photo("photo", png(2000), None)[0] in (401, 403))
+    check("a photo has one size", 400 <= upload_photo("photo", png(1000), platform)[0] < 500)
+    status, got = upload_photo("photo", png(2000), platform)
+    need("add a photo", status == 201, (status, got))
+    layers, key = got["data"], f"check-{uuid.uuid4().hex[:8]}"
+    corners = [{"x": x, "y": y} for x, y in ((600, 600), (1400, 600), (1400, 1400), (600, 1400))]
+    surface = {"side": "front", "corners": corners, "mask": "", "displacement": layers["displacement"], "displacementPx": 6}
+    blank = {
+        "key": key, "name": "Check", "productType": "t-shirt", "source": "a test", "license": "a test",
+        "colors": [{"name": "White", "hex": "#ffffff"}],
+        "sides": [{"name": "front", "widthMm": 300, "heightMm": 300, "view": "front"}],
+        "views": [{"name": "front", "kind": "angle", "base": layers["file"], "mask": "", "shading": layers["shading"],
+                   "surfaces": [surface]}],
+    }
+    status, got = call("POST", BLANKS, {"data": blank}, platform, host=PLATFORM)
+    need("add a blank product", status in (200, 201), (status, got))
+    blank_path = f'{BLANKS}/{got["data"]["id"]}/actions/'
+
+    def blank_keys():
+        return [one["key"] for one in call("GET", "/public/product-templates")[1]["data"]]
+
+    check("nobody sees it yet", key not in blank_keys())
+    status, got = call("POST", blank_path + "publish", {"input": {}}, platform, host=PLATFORM)
+    check("publish it", status == 200, (status, got))
+    check("everybody sees it within a minute", key in soon(blank_keys, lambda keys: key in keys, 60))
+    status, got = call("POST", blank_path + "withdraw", {"input": {}}, platform, host=PLATFORM)
+    check("withdraw it", status == 200, (status, got))
+    check("it is gone within a minute", key not in soon(blank_keys, lambda keys: key not in keys, 60))
 
 
-def upload_photo(kind, data, token):
-    ask = urllib.request.Request(f"{BASE}/blank-products/files?kind={kind}", data, method="POST")
-    ask.add_header("Host", PLATFORM)
-    ask.add_header("Content-Type", "image/png")
-    if token:
-        ask.add_header("Authorization", "Bearer " + token)
-    try:
-        with urllib.request.urlopen(ask, timeout=60) as response:
-            return response.status, json.loads(response.read())
-    except urllib.error.HTTPError as error:
-        return error.code, error.read()
-
-
-check("a photo needs a login", upload_photo("photo", png(2000), None)[0] in (401, 403))
-check("a photo has one size", 400 <= upload_photo("photo", png(1000), platform)[0] < 500)
-status, got = upload_photo("photo", png(2000), platform)
-need("add a photo", status == 201, (status, got))
-layers, key = got["data"], f"check-{uuid.uuid4().hex[:8]}"
-corners = [{"x": x, "y": y} for x, y in ((600, 600), (1400, 600), (1400, 1400), (600, 1400))]
-surface = {"side": "front", "corners": corners, "mask": "", "displacement": layers["displacement"], "displacementPx": 6}
-blank = {
-    "key": key, "name": "Check", "productType": "t-shirt", "source": "a test", "license": "a test",
-    "colors": [{"name": "White", "hex": "#ffffff"}],
-    "sides": [{"name": "front", "widthMm": 300, "heightMm": 300, "view": "front"}],
-    "views": [{"name": "front", "kind": "angle", "base": layers["file"], "mask": "", "shading": layers["shading"],
-               "surfaces": [surface]}],
-}
-status, got = call("POST", BLANKS, {"data": blank}, platform, host=PLATFORM)
-need("add a blank product", status in (200, 201), (status, got))
-blank_path = f'{BLANKS}/{got["data"]["id"]}/actions/'
-
-
-def blank_keys():
-    return [one["key"] for one in call("GET", "/public/product-templates")[1]["data"]]
-
-
-check("nobody sees it yet", key not in blank_keys())
-status, got = call("POST", blank_path + "publish", {"input": {}}, platform, host=PLATFORM)
-check("publish it", status == 200, (status, got))
-check("everybody sees it within a minute", key in soon(blank_keys, lambda keys: key in keys, 60))
-status, got = call("POST", blank_path + "withdraw", {"input": {}}, platform, host=PLATFORM)
-check("withdraw it", status == 200, (status, got))
-check("it is gone within a minute", key not in soon(blank_keys, lambda keys: key not in keys, 60))
+# The account is that of Docker dev, and other environments are without the page.
+if DOMAIN == "localhost":
+    blank_products()
 
 # The owner deletes the second workspace and comes back with the link of the mail. PZEP-0058.
 name = call("GET", "/admin/owner", token=token_b)[1]["workspaceName"]

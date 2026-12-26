@@ -136,9 +136,13 @@ endef
 # The version of the Postgres servers. pg_dump has to be of the same one.
 POSTGRES = $(if $(filter staging,$(ENV)),15,16)
 
+# Those that make or wake workspaces, and catalog: podzone-edge asks for it, and it needs no database.
+FIRST = tenant-manager, sleeper, catalog
+THEN = podzone, podzone-worker, podzone-orders, storefront, checkout, podzone-edge, switchyard, catalog-page
+
 # Builds and pushes the images, migrates, then starts the services. The old tenant-manager may have made a workspace with the
-# old tables after the first setup, so the second one comes after it is gone. No other program may be new before that,
-# but for catalog: it needs no database, and podzone-edge asks for it.
+# old tables after the first setup, and the old sleeper may have brought one back, so the second one comes after both are gone.
+# No other program may be new before that, but for catalog. Fails when a new program does not start.
 k8s: edge-image
 	docker build --build-arg VERSION=$(VERSION) -t tuannm99/podzone-metap:$(ENV) -f deployments/docker/metap/Dockerfile .
 	docker build --build-arg VERSION=$(VERSION) -t tuannm99/podzone-storefront:$(ENV) --target storefront -f deployments/docker/metap/Dockerfile .
@@ -155,13 +159,13 @@ k8s: edge-image
 	docker push tuannm99/podzone-edge:$(ENV)
 	kubectl apply -k deployments/kubernetes/$(ENV) -l step=config
 	$(k8s_setup)
-	kubectl apply -k deployments/kubernetes/$(ENV) -l 'app in (tenant-manager, catalog)'
-	kubectl rollout restart -n $(NAMESPACE) deployment/tenant-manager deployment/catalog
-	kubectl rollout status -n $(NAMESPACE) --timeout=10m deployment/tenant-manager deployment/catalog
+	kubectl apply -k deployments/kubernetes/$(ENV) -l 'app in ($(FIRST))'
+	kubectl rollout restart -n $(NAMESPACE) deployment -l 'app in ($(FIRST))'
+	kubectl rollout status -n $(NAMESPACE) --timeout=10m deployment -l 'app in ($(FIRST))'
 	$(k8s_setup)
 	kubectl apply -k deployments/kubernetes/$(ENV) -l 'step notin (config, setup)'
-	kubectl rollout restart -n $(NAMESPACE) deployment \
-		-l 'app in (podzone, podzone-worker, podzone-orders, storefront, checkout, podzone-edge, switchyard, catalog-page)'
+	kubectl rollout restart -n $(NAMESPACE) deployment -l 'app in ($(THEN))'
+	kubectl rollout status -n $(NAMESPACE) --timeout=10m deployment -l 'app in ($(THEN))'
 
 portfw:
 	@trap 'kill 0' EXIT INT TERM; \
