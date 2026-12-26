@@ -5,7 +5,7 @@
 Accepted by the owner, 2026-12-25. Step 1, Gateway API, is built and tried in k3s in Docker, not on the owner's cluster. Step 2, logs with
 ids, is built, see [what came out](#logs-what-came-out). Step 3, rules and dashboard, and step 4,
 [alerts](#alerts-what-came-out) and [infrastructure](#infrastructure-what-came-out), are built too. So is step 5,
-[logs in Loki](#loki-what-came-out), and step 6, [traces](#traces-what-came-out). Promises and the check from outside are next.
+[logs in Loki](#loki-what-came-out), and step 6, [traces](#traces-what-came-out). Step 7, [promises and the check from outside](#promises-and-outside-what-came-out), is the last. All of it is built.
 
 ## Requirement sources
 
@@ -122,7 +122,7 @@ Alerts of the infrastructure are warnings, unless data can be lost. A person is 
 | Promise, over 30 days | Woken when |
 |---|---|
 | 99.9 % of the pages of shops without an error | the errors that a month may have are gone in 2 days |
-| 99.9 % of orders and payments without an error, 99 % within 2 s | the same |
+| 99.9 % of orders and payments without an error, 99 % within 2.5 s | the same |
 | 99.9 % of paid orders made within a minute | the same, or one fails for good |
 
 ## What goes into metap
@@ -146,7 +146,7 @@ All of it is off or adds only, so that waap changes nothing. metap is tested wit
   record it is about.
 - **An order has the id of its checkout.** Else a search for the order would not find what happened before there was one. The buyer does not see it.
 - **Lines of small programs have the route and not the path**, as the path of a checkout has a key in it that lets anybody see the order.
-- **Exemplars come with step 6.** Without traces they lead nowhere. `INTERNAL_PORT` is not built yet either.
+- **Exemplars came with step 6,** and `INTERNAL_PORT` with step 7.
 - **Cost:** 3 µs of a CPU for each request, 0.5 % of a read of one record, measured alone. In `make load`, old and new in
   turns, nine runs gave 2,145 and 2,162 reads a second on average. Two runs of the same version differ by up to 20 %.
 
@@ -198,6 +198,16 @@ All of it is off or adds only, so that waap changes nothing. metap is tested wit
 
 Not in metap: Prometheus, Loki, Tempo, exporters, `Gateway`. Those belong to a cluster and not to a program. podzone keeps its manifests until a
 second product runs on the cluster, and then they get a repository of their own.
+
+### Promises and outside, what came out
+
+- **The rules of promises are in metap.** A product records three numbers for each promise, and metap makes the alerts and the dashboard of them. podzone has four promises.
+- **2.5 seconds and not 2,** as the histogram of requests has a step there.
+- **"Or one fails for good" needs no rule here:** `OrdersFail` already wakes somebody.
+- **Orders need a new measure,** `metap_job_age_seconds`: from when a job was asked for until it was done. It has no order that still waits, which `OrdersLate` has.
+- **Two signs of life.** `Heartbeat` always fires and goes to `HEARTBEAT_URL`, a service outside. `deployments/outside` asks for a shop and an order from another
+  computer, and has a heartbeat of its own.
+- **`INTERNAL_PORT` is 4000 in clusters.** Docker dev does without it.
 
 ## Steps
 

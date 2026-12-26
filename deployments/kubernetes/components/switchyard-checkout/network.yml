@@ -34,6 +34,8 @@ spec:
     - ports: [{ port: 4004 }]
       from:
         - podSelector: { matchLabels: { app: switchyard } }
+    - ports: [{ port: 4000 }]
+      from:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
 ---
 apiVersion: networking.k8s.io/v1
@@ -44,7 +46,7 @@ spec:
   podSelector: { matchLabels: { app: podzone-orders } }
   policyTypes: [Ingress]
   ingress:
-    - ports: [{ port: 4001 }]
+    - ports: [{ port: 4000 }]
       from:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
 ---

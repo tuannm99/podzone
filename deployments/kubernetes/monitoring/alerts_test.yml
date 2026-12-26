@@ -38,3 +38,26 @@ tests:
         exp_alerts:
           - exp_labels: { severity: warning }
             exp_annotations: { summary: 'Views of products are not counted, as Kafka does not take them.' }
+  - name: promises
+    interval: 1m
+    input_series:
+      - { series: 'http_requests_total{service="storefront",namespace="a",instance="1",route="GET /shop",status="200"}', values: '0+990x30' }
+      - { series: 'http_requests_total{service="storefront",namespace="a",instance="2",route="GET /shop",status="503"}', values: '0+10x30' }
+      - { series: 'http_requests_total{service="storefront",namespace="a",instance="2",route="GET /health",status="200"}', values: '0+9999x30' }
+      - { series: 'http_requests_total{service="storefront",namespace="b",instance="1",route="GET /shop",status="200"}', values: '0+60x30' }
+      - { series: 'http_request_duration_seconds_count{service="checkout",route="POST /public/checkouts",instance="1"}', values: '0+600x30' }
+      - { series: 'http_request_duration_seconds_bucket{service="checkout",route="POST /public/checkouts",instance="1",le="2.5"}', values: '0+540x30' }
+      - { series: 'metap_job_age_seconds_count{kind="checkout.place",instance="1"}', values: '0+540x30' }
+      - { series: 'metap_job_age_seconds_bucket{kind="checkout.place",instance="1",le="60.0"}', values: '0+480x30' }
+      - { series: 'metap_jobs_total{kind="checkout.place",outcome="failed",instance="1"}', values: '0+60x30' }
+    promql_expr_test:
+      - expr: round(promise:broken:rate5m / promise:asked:rate5m, 0.001)
+        eval_time: 20m
+        exp_samples:
+          - { labels: '{promise="pages",namespace="a"}', value: 0.01 }
+          - { labels: '{promise="pages",namespace="b"}', value: 0 }
+          - { labels: '{promise="quick checkouts"}', value: 0.1 }
+          - { labels: '{promise="orders in a minute"}', value: 0.2 }
+      - expr: count(promise:allowed)
+        eval_time: 20m
+        exp_samples: [{ labels: '{}', value: 4 }]

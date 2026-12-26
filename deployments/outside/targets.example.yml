@@ -1,0 +1,8 @@
+# Copy to targets.yml. Take a shop of your own that is always there, so that nobody closes it.
+- labels: { check: page }
+  targets: ['https://CHANGE-ME.example.com/shop/CHANGE-ME']
+- labels: { check: shop }
+  targets: ['https://CHANGE-ME.example.com/public/shops/CHANGE-ME']
+# Only with components/checkout.
+- labels: { check: checkout }
+  targets: ['https://CHANGE-ME.example.com/public/checkouts/nobody']

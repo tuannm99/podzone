@@ -11,7 +11,7 @@ scrape_configs:
     relabel_configs:
       # The app and the port that has /metrics.
       - source_labels: [__meta_kubernetes_pod_label_app, __meta_kubernetes_pod_container_port_number]
-        regex: (podzone|podzone-worker|podzone-orders|tenant-manager);4001|storefront;4002|checkout;4004|switchyard;4005|catalog;4006|catalog-page;4007
+        regex: (podzone|podzone-worker|podzone-orders|tenant-manager|storefront|checkout|catalog|catalog-page);4000|switchyard;4005
         action: keep
       # A pod that ended is not down.
       - { source_labels: [__meta_kubernetes_pod_phase], regex: Succeeded|Failed, action: drop }

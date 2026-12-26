@@ -1,0 +1,27 @@
+# What a good answer is. targets.yml names one of these for each address.
+modules:
+  # The page of a shop, which the edge serves.
+  page:
+    prober: http
+    timeout: 10s
+    http:
+      headers: { Accept: text/html }
+      valid_status_codes: [200]
+      fail_if_body_not_matches_regexp: ['id="root"']
+      preferred_ip_protocol: ip4
+  # What is for sale: the storefront, and podzone with its database when it is not in the cache.
+  shop:
+    prober: http
+    timeout: 10s
+    http:
+      valid_status_codes: [200]
+      fail_if_body_not_matches_regexp: ['"products"']
+      preferred_ip_protocol: ip4
+  # An order that does not exist. To know that, the checkout has to ask podzone and that its database, and nothing is ordered.
+  checkout:
+    prober: http
+    timeout: 10s
+    http:
+      valid_status_codes: [404]
+      fail_if_body_not_matches_regexp: ['"record_not_found"']
+      preferred_ip_protocol: ip4

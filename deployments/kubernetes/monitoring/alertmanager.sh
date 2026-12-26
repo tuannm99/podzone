@@ -9,6 +9,9 @@
 #             alerts, and not when they end. SMS_PAYLOAD is the JSON that the provider wants, with "TO" and "TEXT" where the
 #             number and the text go: {"to": "TO", "body": "TEXT"}
 #
+# HEARTBEAT_URL is asked (POST) every minute while Prometheus and Alertmanager work. It belongs to a service outside of
+# the cluster that tells you when nobody asks any more, such as a check of healthchecks.io.
+#
 # GRAFANA_URL, such as https://grafana.example.com, puts a link to the logs of that program and time into the messages.
 set -eu
 umask 077
@@ -41,6 +44,11 @@ case ${GRAFANA_URL:-} in
 '') ;;
 http://* | https://*) case $GRAFANA_URL in *[\"\\\`{}\ ]*) echo "GRAFANA_URL has a sign that no address has" >&2; exit 1 ;; esac ;;
 *) echo "GRAFANA_URL begins with https://" >&2; exit 1 ;;
+esac
+
+case ${HEARTBEAT_URL:-} in
+'' | http://* | https://*) ;;
+*) echo "HEARTBEAT_URL begins with https://" >&2; exit 1 ;;
 esac
 
 receiver() {
@@ -78,6 +86,7 @@ receiver() {
         echo "        auth_password: $(text "${SMTP_PASSWORD:-}")"
       fi
       ;;
+    heartbeat) printf '    webhook_configs: [{ url: %s, send_resolved: false }]\n' "$(text "$HEARTBEAT_URL")" ;;
     sms)
       echo "    webhook_configs:"
       echo "      - url: $(text "$SMS_URL")"
@@ -102,6 +111,8 @@ receiver() {
   receiver warning $channels
   # shellcheck disable=SC2086
   receiver critical $channels$sms
+  # shellcheck disable=SC2086
+  receiver heartbeat ${HEARTBEAT_URL:+heartbeat}
 } >"$to"
 
 # Templates cannot read the environment.
@@ -112,4 +123,5 @@ printf '{{ define "grafana" }}%s{{ end }}{{ define "logs" }}%s{{ end }}\n' "${GR
 amtool check-config "$to" >&2
 echo "alerts go to:${channels:- nobody}, and critical ones to:$channels$sms" >&2
 [ -n "$channels$sms" ] || echo "NOBODY IS TOLD: give a channel its settings, see alertmanager.sh" >&2
+[ -n "${HEARTBEAT_URL:-}" ] || echo "no HEARTBEAT_URL: nobody hears of it when all of this is gone" >&2
 exec alertmanager --config.file="$to" --storage.path=/alertmanager --cluster.listen-address= "$@"
