@@ -343,7 +343,7 @@
       "id": 8,
       "type": "timeseries",
       "title": "99 of 100 are faster than",
-      "description": "",
+      "description": "A dot is a slow or failed request, and leads to its trace. There are dots when the programs send spans.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -358,7 +358,8 @@
         {
           "refId": "A",
           "expr": "histogram_quantile(0.99, sum by (service, le) (rate(http_request_duration_seconds_bucket{route!~\".*/(health|ready|metrics)\"}[1m])))",
-          "legendFormat": "{{service}}"
+          "legendFormat": "{{service}}",
+          "exemplar": true
         }
       ],
       "fieldConfig": {

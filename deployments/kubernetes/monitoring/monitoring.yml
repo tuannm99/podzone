@@ -39,6 +39,8 @@ spec:
             - --storage.tsdb.path=/prometheus
             - --storage.tsdb.retention.time=30d
             - --storage.tsdb.retention.size=18GB
+            # Which trace a slow request belongs to.
+            - --enable-feature=exemplar-storage
           ports: [{ name: http, containerPort: 9090 }]
           readinessProbe: { httpGet: { path: /-/ready, port: http } }
           livenessProbe: { httpGet: { path: /-/healthy, port: http }, initialDelaySeconds: 60, periodSeconds: 30 }

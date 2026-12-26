@@ -1,0 +1,71 @@
+// Spans of all programs of the cluster. The pod that sent them says who it is, with the names that alloy.alloy gives to lines.
+logging {
+	level = "warn"
+}
+
+otelcol.receiver.otlp "programs" {
+	grpc {
+		endpoint = "0.0.0.0:4317"
+	}
+
+	http {
+		endpoint = "0.0.0.0:4318"
+	}
+
+	output {
+		traces = [otelcol.processor.memory_limiter.programs.input]
+	}
+}
+
+// Rather lose spans than stop.
+otelcol.processor.memory_limiter "programs" {
+	check_interval = "1s"
+	limit          = "800MiB"
+	spike_limit    = "200MiB"
+
+	output {
+		traces = [otelcol.processor.k8sattributes.pods.input]
+	}
+}
+
+otelcol.processor.k8sattributes "pods" {
+	extract {
+		metadata = ["k8s.namespace.name", "k8s.pod.name"]
+
+		label {
+			from     = "pod"
+			key      = "app"
+			tag_name = "app"
+		}
+
+		label {
+			from     = "pod"
+			key      = "cell"
+			tag_name = "cell"
+		}
+	}
+
+	pod_association {
+		source {
+			from = "connection"
+		}
+	}
+
+	output {
+		traces = [otelcol.processor.transform.names.input]
+	}
+}
+
+// podzone, podzone-worker and podzone-orders are one program.
+otelcol.processor.transform "names" {
+	error_mode = "ignore"
+
+	trace_statements {
+		context    = "resource"
+		statements = [`set(attributes["service.name"], attributes["app"]) where attributes["app"] != nil`]
+	}
+
+	output {
+		traces = [otelcol.processor.attributes.secrets.input]
+	}
+}

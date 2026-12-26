@@ -23,6 +23,30 @@ spec:
       envoyService:
         # Keeps the address of the caller, which the limit for each address needs. Only nodes with a proxy get requests.
         externalTrafficPolicy: Local
+  telemetry:
+    accessLog:
+      settings:
+        # Without the path: that of a checkout has a key in it, and a signed link works for whoever reads it.
+        - format:
+            type: JSON
+            json:
+              start_time: '%START_TIME%'
+              method: '%REQ(:METHOD)%'
+              host: '%REQ(:AUTHORITY)%'
+              route: '%ROUTE_NAME%'
+              status: '%RESPONSE_CODE%'
+              details: '%RESPONSE_CODE_DETAILS%'
+              flags: '%RESPONSE_FLAGS%'
+              failure: '%UPSTREAM_TRANSPORT_FAILURE_REASON%'
+              latency_ms: '%DURATION%'
+              bytes_received: '%BYTES_RECEIVED%'
+              bytes_sent: '%BYTES_SENT%'
+              upstream: '%UPSTREAM_HOST%'
+              caller: '%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%'
+              user_agent: '%REQ(USER-AGENT)%'
+              request_id: '%REQ(X-REQUEST-ID)%'
+          sinks:
+            - { type: File, file: { path: /dev/stdout } }
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: ClientTrafficPolicy

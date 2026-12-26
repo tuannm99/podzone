@@ -28,6 +28,8 @@ data:
   LOG_SLOW_QUERIES_MS: '500'
   # Each line has the ids of its request, workspace and job as fields.
   LOG_FORMAT: json
+  # Where the time of each request went. Without monitoring/ nobody takes it, and a warning says so once a minute.
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://traces.monitoring:4318
   # Workspaces that were used go on for 15 minutes when the list of workspaces is away.
   TENANT_REGISTRY_STALE_SECONDS: '900'
   # Looks for audit entries and jobs right after its own writes, and else once a minute.

@@ -43,6 +43,13 @@ spec:
               value: '220MiB'
             - name: LOG_FORMAT
               value: json
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              valueFrom: { configMapKeyRef: { name: podzone-metap, key: OTEL_EXPORTER_OTLP_ENDPOINT } }
+            # Pages of shops are too many for spans of each.
+            - name: OTEL_TRACES_SAMPLER
+              value: traceidratio
+            - name: OTEL_TRACES_SAMPLER_ARG
+              value: '0.05'
             # Pages of shops are too many for a line each.
             - name: LOG_REQUESTS
               value: failed

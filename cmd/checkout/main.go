@@ -76,6 +76,7 @@ func run() error {
 		checks["valkey"] = limit.Ping
 	}
 	return observe.Serve(context.Background(), observe.Program{
+		Name: "checkout",
 		Addr: ":" + cmp.Or(os.Getenv("PORT"), "4004"), Handler: service.Handler(), Metrics: service.Metrics,
 		Checks: checks, Stopping: &service.Stopping,
 	})

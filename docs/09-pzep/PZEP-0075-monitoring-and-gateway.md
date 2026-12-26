@@ -5,7 +5,7 @@
 Accepted by the owner, 2026-12-25. Step 1, Gateway API, is built and tried in k3s in Docker, not on the owner's cluster. Step 2, logs with
 ids, is built, see [what came out](#logs-what-came-out). Step 3, rules and dashboard, and step 4,
 [alerts](#alerts-what-came-out) and [infrastructure](#infrastructure-what-came-out), are built too. So is step 5,
-[logs in Loki](#loki-what-came-out). Traces are next.
+[logs in Loki](#loki-what-came-out), and step 6, [traces](#traces-what-came-out). Promises and the check from outside are next.
 
 ## Requirement sources
 
@@ -180,7 +180,23 @@ All of it is off or adds only, so that waap changes nothing. metap is tested wit
 - **Tried:** in Docker, stopping a program and following its alert to its lines, and stopping Loki for 40 seconds, after which no line was missing. In k3s, lines from
   before Loki was there and from a job that had ended, and a restart of Alloy, which sent nothing twice.
 
-Not in metap: Prometheus, Loki, exporters, `Gateway`. Those belong to a cluster and not to a program. podzone keeps its manifests until a
+### Traces: what came out
+
+- **One trace goes from the checkout through podzone to the job that made the order.** It ends where an event begins: what the storefront does with it is
+  not in there.
+- **The gateway is in it only on request,** with `components/gateway-traces`. Without a ready pod of `traces` Envoy Gateway calls the gateway not accepted, though
+  it goes on, and each start of that pod makes it close its connections. Watching must not do that to shops unasked.
+- **The gateway wrote whole addresses**, in its spans and in its log, and that of a checkout has a key in it. Alloy takes them out of the spans, and the log
+  now has the route.
+- **Statements are only sent for work that failed or took 100 ms.** Sending all made reading one record cost about 11 % more CPU.
+- **Cost:** two copies of podzone with the same load at the same time, one with traces. Requests a second fell by 1 to 2 %, which keeps the promise of 3 %.
+  The CPU of podzone for reading a record rose by 6 %, and by 4 % for a list. Two copies without traces differed by up to 5 %. Placing orders varied too much
+  to say.
+- **One Alloy chooses**, as it must see all spans of a trace. When that is too much for it, a second row that sends each trace to the same one comes before it.
+- **Tried:** all of it in Docker, with an order and the ways from a dot to its trace and from a trace to its log. In k3s the gateway, with and without
+  `monitoring`, Tempo and Alloy.
+
+Not in metap: Prometheus, Loki, Tempo, exporters, `Gateway`. Those belong to a cluster and not to a program. podzone keeps its manifests until a
 second product runs on the cluster, and then they get a repository of their own.
 
 ## Steps

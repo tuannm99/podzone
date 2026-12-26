@@ -1,0 +1,116 @@
+// Chooses which traces Tempo gets: those that failed or took long, and few of the others. traces-in.alloy says where the
+// spans come from. All spans of a trace have to come to the same Alloy, so there is one.
+otelcol.processor.tail_sampling "keep" {
+	// The orders of buyers are made after the answer. What comes later than this is judged as a trace of its own, unless the
+	// first part was kept.
+	decision_wait               = "10s"
+	num_traces                  = 100000
+	expected_new_traces_per_sec = 2000
+
+	decision_cache = {
+		sampled_cache_size = 100000,
+	}
+
+	// When all fails, some of it says as much as all of it.
+	policy {
+		name = "failed"
+		type = "and"
+
+		and {
+			and_sub_policy {
+				name = "failed"
+				type = "status_code"
+
+				status_code {
+					status_codes = ["ERROR"]
+				}
+			}
+
+			and_sub_policy {
+				name = "not-too-many-failed"
+				type = "rate_limiting"
+
+				rate_limiting {
+					spans_per_second = 300
+				}
+			}
+		}
+	}
+
+	// As TRACE_SLOW_MS of metap: a dot in the dashboard leads to its trace.
+	policy {
+		name = "slow"
+		type = "and"
+
+		and {
+			and_sub_policy {
+				name = "slow"
+				type = "latency"
+
+				latency {
+					threshold_ms = 500
+				}
+			}
+
+			and_sub_policy {
+				name = "not-too-many-slow"
+				type = "rate_limiting"
+
+				rate_limiting {
+					spans_per_second = 300
+				}
+			}
+		}
+	}
+
+	policy {
+		name = "others"
+		type = "probabilistic"
+
+		probabilistic {
+			sampling_percentage = encoding.from_json(sys.env("KEEP_PERCENT"))
+		}
+	}
+
+	output {
+		traces = [otelcol.processor.batch.tempo.input]
+	}
+}
+
+otelcol.processor.batch "tempo" {
+	output {
+		traces = [otelcol.exporter.otlp.tempo.input]
+	}
+}
+
+otelcol.exporter.otlp "tempo" {
+	client {
+		endpoint = "tempo:4317"
+
+		tls {
+			insecure = true
+		}
+	}
+}
+
+// The gateway writes whole addresses, and that of a checkout or of a signed link is a key. Who asked is in its log.
+otelcol.processor.attributes "secrets" {
+	action {
+		key    = "http.url"
+		action = "delete"
+	}
+
+	action {
+		key    = "peer.address"
+		action = "delete"
+	}
+
+	action {
+		key    = "user_agent"
+		action = "delete"
+	}
+
+	output {
+		traces = [otelcol.processor.tail_sampling.keep.input]
+	}
+}

@@ -1,4 +1,24 @@
 apiVersion: 1
 datasources:
-  - { name: Prometheus, uid: prometheus, type: prometheus, access: proxy, url: 'http://prometheus:9090', isDefault: true }
-  - { name: Loki, uid: loki, type: loki, access: proxy, url: 'http://loki:3100' }
+  - { name: Prometheus, uid: prometheus, type: prometheus, access: proxy, url: 'http://prometheus:9090', isDefault: true, jsonData: { exemplarTraceIdDestinations: [{ name: trace_id, datasourceUid: tempo }] } }
+  # A line leads to the trace of its request, and a trace to its lines.
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    jsonData:
+      derivedFields:
+        - { name: Trace, matcherRegex: '\btrace_id"?[=:]"?([0-9a-f]{32})', datasourceUid: tempo, url: '$${__value.raw}' }
+  - name: Tempo
+    uid: tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200
+    jsonData:
+      tracesToLogsV2:
+        datasourceUid: loki
+        customQuery: true
+        query: '{service=~".+"} |= "$${__trace.traceId}"'
+        spanStartTimeShift: -10m
+        spanEndTimeShift: 10m

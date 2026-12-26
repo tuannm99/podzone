@@ -151,6 +151,31 @@ Click an alert in it for the lines of that program. A message about an alert has
   (`retention_period`). Loki does not delete sooner when the disk is full, but `DiskFills` tells it before.
 - Loki asks for no password. Only Grafana, Alloy and Prometheus reach it, and the lines have ids of customers, so be careful who gets the password of Grafana.
 
+### Traces
+
+A trace shows where the time of one request went: each call to another program, each statement, each wait for a connection, and the job that made the
+order. Tempo has them for 7 days. The ways to one, all in Grafana:
+
+- a dot in the chart "99 of 100 are faster than" is a slow or failed request. Click it;
+- open a line in the dashboard "Logs", then "Trace";
+- in "Explore" with Tempo, `{name="job checkout.place" && duration>1s}` finds the slow ones. Each line of a trace leads back to its log.
+
+What to know before you read one:
+
+- **Most traces are not kept.** Alloy waits 10 seconds, then keeps those that failed, those that took 500 ms or longer, and 1 % of the others
+  (`KEEP_PERCENT`). It keeps at most 300 spans a second of the failed ones, and as many of the slow ones. A trace is slow too when its job came late.
+- `storefront` makes spans of only 5 % of its pages, as it has thousands a second. The gateway has none, unless you add
+  `components/gateway-traces`, which says what that costs.
+- **The statements of quick work are not there.** A program only sends them when its request or job failed or took 100 ms (`TRACE_PARTS_MS`), as they are most of the
+  spans and of the cost. A trace of 600 ms can so have a part of 80 ms without its statements.
+- Orders that were made together have the same time in each of their traces. The statements are in the trace that the link of the job leads to.
+- A statement has no values, a request has its route and not its path, and a failed statement has its code and not its text.
+- What the storefront does with an event of Kafka, and files that go to the storage, are not in a trace.
+- When nobody takes the spans, they are lost, and a program says so in its log once a minute. No request waits for them. `TracesLost` tells it when Tempo or
+  Alloy refuse some.
+- Without `monitoring/`, remove `OTEL_EXPORTER_OTLP_ENDPOINT` from `base/config.yml`. In Docker dev `make watch` sets it, and keeps all traces with all statements.
+- There is one Alloy for them, as it must see all spans of a trace. While it starts again, about ten seconds of traces are lost.
+
 ### Alerts
 
 `alerts.yml` has the rules about shops and orders, and `infrastructure.yml` those about what it runs on. Those that every program needs are in metap, and `metap/` has a copy: after a change of
@@ -200,6 +225,7 @@ Without `make alerts-try` before it, mockhub is not there, and `make watch` only
 | `CopyOld` | the log of the last job, or the status of the archive (`kubectl describe objectstore`). A run by hand counts too |
 | `KafkaCopiesMissing`, `KafkaReaderBehind` | a broker is away, or the worker is too slow or down |
 | `LogsLost` | see whether Loki runs and has room. Else the dashboard "Logs" shows which program writes so much |
+| `TracesLost` | see whether Tempo and `traces` run, and have room and memory |
 | `GatewayDown`, `GatewayFails` | the pods in `envoy-gateway-system`, then those of `podzone-edge`, which has no measures of its own |
 | `CertificateEnds` | `kubectl describe certificate -n gateway`. cert-manager should have made a new one two weeks ago |
 

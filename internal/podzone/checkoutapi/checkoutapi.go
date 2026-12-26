@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"runtime/debug"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -17,6 +18,7 @@ import (
 	"github.com/metap-org/metap/pkg/kit/httpx"
 	"github.com/metap-org/metap/pkg/kit/logs"
 	"github.com/metap-org/metap/pkg/kit/standard"
+	"github.com/metap-org/metap/pkg/observe/spans"
 	"github.com/metap-org/metap/pkg/tenancy"
 	"github.com/metap-org/metap/pkg/tenancy/remember"
 	"github.com/metap-org/metap/pkg/tenancy/tenantctx"
@@ -117,10 +119,13 @@ func (s *Server) around(
 			ctx = httpx.WithTraceContext(ctx, trace)
 		}
 	}
+	ctx, span := spans.Enter(ctx, spans.Server, info.FullMethod)
 	ctx, found := logs.Collect(ctx)
 	started := time.Now()
 	out, err = next(ctx, in)
 	err = asStatus(ctx, info.FullMethod, err)
+	span.Set(append(slices.Clone(found()), slog.String("rpc.status", status.Code(err).String()))...)
+	span.End(checkoutpb.Broken(status.Code(err)))
 	slog.LogAttrs(ctx, slog.LevelInfo, "call completed", append([]slog.Attr{
 		slog.String("method", info.FullMethod), slog.String("status", status.Code(err).String()),
 		slog.Int64(standard.LogLatencyMs, time.Since(started).Milliseconds()),

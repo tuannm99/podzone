@@ -81,9 +81,11 @@ orders-target:
 	python3 scripts/dev/measure_orders.py $(TARGET)
 
 # Prometheus on :9090 and Grafana on :3000, beside a running `make dev`.
+# The programs start again, as they now send their spans.
 watch:
-	docker compose -f deployments/docker/metap.yml --profile watch up -d --no-deps prometheus alertmanager grafana \
-	  postgres-exporter pgbouncer-exporter kafka-exporter valkey-exporter loki alloy
+	TRACES_URL=http://alloy:4318 docker compose -f deployments/docker/metap.yml --profile watch up -d --no-deps prometheus alertmanager grafana \
+	  postgres-exporter pgbouncer-exporter kafka-exporter valkey-exporter loki tempo alloy \
+	  podzone podzone-worker podzone-orders storefront checkout catalog catalog-page
 
 alerts-check:
 	docker run --rm -v $(CURDIR)/deployments/kubernetes/monitoring:/rules:ro --entrypoint promtool \

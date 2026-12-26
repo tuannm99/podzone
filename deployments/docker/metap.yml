@@ -40,6 +40,10 @@ x-env: &env
   SMTP_FROM: no-reply@podzone.dev
   # Links in mails open the web app: `pnpm dev` in web/.
   PUBLIC_APP_URL: http://localhost:5180
+  # Who gets the spans. `make watch` sets it.
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${TRACES_URL:-}
+  # All statements, also those of quick requests.
+  TRACE_PARTS_MS: 0
 
 x-podzone-env: &podzone-env
   <<: *env
@@ -304,6 +308,7 @@ services:
       S3_BUCKET: podzone
       S3_ACCESS_KEY: podzone-dev
       S3_SECRET_KEY: podzone-dev-secret
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${TRACES_URL:-}
     healthcheck:
       test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:4006/health']
       interval: 3s
@@ -376,6 +381,7 @@ services:
       VALKEY_URL: redis://valkey:6379
       KAFKA_BROKERS: kafka:9092
       MEMORY_MB: '32'
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${TRACES_URL:-}
       LOG_REQUESTS: failed
       GOMEMLIMIT: 80MiB
     healthcheck:
@@ -401,6 +407,7 @@ services:
       PODZONE_GRPC: dns:///podzone:4003
       CHECKOUT_TOKEN: checkout-dev-secret
       PAYMENTS: mock
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${TRACES_URL:-}
       VALKEY_URL: redis://valkey:6379
       TRUSTED_PROXIES: 172.16.0.0/12,192.168.0.0/16,10.0.0.0/8
       GOMEMLIMIT: 80MiB
@@ -423,6 +430,7 @@ services:
     environment:
       <<: *podzone-env
       JOBS_SLOTS: '1'
+      OTEL_SERVICE_NAME: podzone-worker
     volumes:
       - podzone_keys:/keys
     # Large pictures need about 360 MB, see PZEP-0056.
@@ -439,6 +447,7 @@ services:
     environment:
       <<: *podzone-env
       JOBS_KINDS: checkout.place
+      OTEL_SERVICE_NAME: podzone-orders
       # To place an order is mostly waiting for the database.
       JOBS_SLOTS: '4'
       # When it crashes, the orders that it was at wait so long.
@@ -497,6 +506,7 @@ services:
   prometheus:
     image: prom/prometheus:v3.5.0
     profiles: [watch]
+    command: ['--config.file=/etc/prometheus/prometheus.yml', '--storage.tsdb.path=/prometheus', '--enable-feature=exemplar-storage']
     volumes:
       - ./metap/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ../kubernetes/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
@@ -572,14 +582,30 @@ services:
     mem_limit: 512m
     cpus: 0.5
 
+  tempo:
+    image: grafana/tempo:2.9.5
+    profiles: [watch]
+    user: '0'
+    command: ['-config.file=/etc/tempo/tempo.yml']
+    volumes:
+      - ../kubernetes/monitoring/tempo.yml:/etc/tempo/tempo.yml:ro
+      - tempo_data:/data
+    mem_limit: 512m
+    cpus: 0.5
+
   alloy:
     image: grafana/alloy:v1.23.0
     profiles: [watch]
-    command: [run, /etc/alloy/alloy.alloy, --storage.path=/data, '--server.http.listen-addr=0.0.0.0:12345', --disable-reporting]
+    # Its image has an example in /etc/alloy.
+    command: [run, /config, --storage.path=/data, '--server.http.listen-addr=0.0.0.0:12345', --disable-reporting]
     environment:
       PROJECT: ${COMPOSE_PROJECT_NAME:-podzone-metap}
+      # Of the traces that are neither slow nor failed. In a cluster it is 1.
+      KEEP_PERCENT: ${KEEP_PERCENT:-100}
     volumes:
-      - ./metap/alloy.alloy:/etc/alloy/alloy.alloy:ro
+      - ./metap/alloy.alloy:/config/alloy.alloy:ro
+      - ./metap/traces-in.alloy:/config/traces-in.alloy:ro
+      - ../kubernetes/monitoring/traces.alloy:/config/traces.alloy:ro
       # Whoever has this can do all with the containers of the computer. So Alloy has no port here, and this is only for dev.
       - /var/run/docker.sock:/var/run/docker.sock:ro
     mem_limit: 256m
@@ -637,6 +663,8 @@ services:
     profiles: [watch]
     environment:
       GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      # A trace opens in Explore, which a viewer may not use.
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Editor
       GF_LOG_LEVEL: warn
       GF_ANALYTICS_REPORTING_ENABLED: 'false'
       GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
@@ -661,4 +689,5 @@ volumes:
   seaweedfs_data:
   kafka_data:
   loki_data:
+  tempo_data:
   load_state:
