@@ -1,5 +1,5 @@
 # promtool test rules infrastructure_test.yml
-rule_files: [infrastructure.yml]
+rule_files: [infrastructure.yml, metap/alerts.yml]
 evaluation_interval: 1m
 tests:
   - name: a node goes away, and its copy of Postgres finds no other
@@ -189,6 +189,23 @@ tests:
         exp_alerts:
           - exp_labels: { severity: warning }
             exp_annotations: { summary: 'A certificate of the gateway ends in 9 days.' }
+
+  - name: a program was away, and the gateway says nothing about it, also not right after
+    interval: 15s
+    input_series:
+      - { series: 'up{service="storefront",instance="a"}', values: '1x20 0x20 1x60' }
+      - { series: 'envoy_http_downstream_rq_xx{envoy_http_conn_manager_prefix="https-443",envoy_response_code_class="2"}', values: '0+9x100' }
+      # Fails for as long as the program is away, and once more later for another reason.
+      - { series: 'envoy_http_downstream_rq_xx{envoy_http_conn_manager_prefix="https-443",envoy_response_code_class="5"}', values: '0x20 0+9x20 180x20 180+9x40' }
+    alert_rule_test:
+      - { eval_time: 8m, alertname: GatewayFails, exp_alerts: [] }
+      - { eval_time: 10m30s, alertname: GatewayFails, exp_alerts: [] }
+      - { eval_time: 12m, alertname: GatewayFails, exp_alerts: [] }
+      - eval_time: 22m
+        alertname: GatewayFails
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: '50% of all requests from outside fail.' }
 
   - name: an exporter that does not answer, one that is gone, and a program, which has other rules
     interval: 1m

@@ -18,6 +18,8 @@ route:
     - matchers: [severity="critical"]
       receiver: critical
       group_wait: 10s
+      # A second program that fails belongs to the message about the first, and must not wait 5 minutes for it.
+      group_interval: 1m
       repeat_interval: 2h
 # What another alert already says.
 inhibit_rules:

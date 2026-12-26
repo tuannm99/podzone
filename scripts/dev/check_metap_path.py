@@ -56,7 +56,9 @@ def call(method, path, body=None, token=None, tenant=None, base=BASE, host=None)
 
 def decide(path, decision, host):
     """Presses a button on the page for the payment."""
-    connection = http.client.HTTPConnection(BASE.split("://")[1], timeout=30)
+    scheme, server = BASE.split("://")
+    kind = http.client.HTTPSConnection if scheme == "https" else http.client.HTTPConnection
+    connection = kind(server, timeout=30)
     form = {"Host": host, "Content-Type": "application/x-www-form-urlencoded"}
     connection.request("POST", path, "decision=" + decision, form)
     answer = connection.getresponse()

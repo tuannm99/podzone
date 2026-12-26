@@ -127,11 +127,13 @@ groups:
         labels: { severity: critical }
         annotations: { summary: 'No proxy of the gateway answers, so nobody gets in.' }
 
-      # Also when podzone-edge is away, which has no measures of its own.
+      # Also when podzone-edge is away, which has no measures of its own. One of the three others has told it already, and when that
+      # is over, the requests that failed are still counted for 2 minutes: nobody should get up for them again.
       - alert: GatewayFails
         expr: |
           sum(rate(envoy_http_downstream_rq_xx{envoy_response_code_class="5",envoy_http_conn_manager_prefix!~"admin|eg-.*"}[2m]))
             / sum(rate(envoy_http_downstream_rq_xx{envoy_http_conn_manager_prefix!~"admin|eg-.*"}[2m])) > 0.05
+            unless on () count(max_over_time(ALERTS{alertname=~"GatewayDown|RequestsFail|ServiceDown",alertstate="firing"}[3m]))
         for: 2m
         labels: { severity: critical }
         annotations: { summary: '{{ $value | humanizePercentage }} of all requests from outside fail.' }

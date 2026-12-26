@@ -183,7 +183,8 @@ What to know before you read one:
 metap in `go.mod`, run `make metap-rules`. A test fails without that. `make alerts-check` tests all.
 
 Alertmanager tells Telegram, Slack and a mailbox about all alerts, and sends an SMS for the critical ones. It says it once for an environment,
-again after 2 hours for a critical one and 12 for a warning, and when it is over, but that not by SMS.
+again after 2 hours for a critical one and 12 for a warning, and when it is over, but that not by SMS. When a second program fails, the same message comes
+again with both, after a minute for a critical one and 5 for a warning.
 
 **In a cluster nobody is told until the secret `alertmanager` is there.** A channel without its settings is off, so it can begin with one:
 
@@ -370,6 +371,15 @@ kubectl get gateway -n gateway     # its address, for DNS
 | Requests of one address | `route.yml`, not in staging | 500 in a second and 3,000 in a minute, for each copy of Envoy. More get 429 |
 | Size of a body | `deployments/edge/Caddyfile` | 8 MB. Uploads to the storage are signed for one size |
 | An answer or body that stands still | `route.yml` | 60 seconds |
+
+**https in staging.** `onprem` and `cloud` always have it. Staging starts without: everybody on the way can read passwords then, and browsers offer no passkeys.
+
+1. Install cert-manager with a `ClusterIssuer` named `letsencrypt` that proves the domain by DNS, or make the secret `podzone-tls` in the namespace `gateway` by hand.
+   `gateway/tls/certificate.yml` says how. The certificate is for `podzone.tuannm.uk`, `*.podzone.tuannm.uk` and `s3.tuannm.uk`.
+2. Turn on `components: [tls]` in `staging/gateway/kustomization.yml`, and apply the folder. All of podzone goes from http to https now, and nothing answers there until the next step.
+3. In `staging/kustomization.yml` put `tls` in place of `http`, then `make k8s`. Who was signed in without TLS signs in again.
+
+A new certificate in the secret is in use at once, without a start.
 
 **From ingress-nginx to it, without a break:**
 
@@ -723,11 +733,32 @@ and images from a registry:
 | Port 4000 with the network policies of `production` | only the namespace `monitoring` reaches it |
 
 It found three mistakes, which are repaired: `tenant-manager` did not start without TLS, `make k8s` left the old `sleeper` running, and `podzone-edge` closed connections
-that the gateway still used. Not rehearsed: TLS, several nodes, the copy outside of the cluster, `monitoring/`, and `onprem` or `cloud`.
+that the gateway still used.
+
+**On the same day a second time, with https, `monitoring/` and buyers all the time.** The certificate was one of our own, and Slack was a program that wrote down what came. The alerts
+had their real waiting times:
+
+| Tried | What came out |
+|---|---|
+| The same check, and `make e2e`, by https | all passed, with a passkey that was added and used to sign in |
+| http | goes to https, also for the storage |
+| A new certificate in the secret | in use after a second, without a start |
+| `storefront` away | `ServiceDown` after 116 seconds |
+| `podzone-orders` away as well | in the message after 117 seconds. `podzone-worker` makes the orders meanwhile, so none is late |
+| `podzone-orders` and `podzone-worker` away | `OrdersLate` after 147 seconds |
+| Postgres away | `DependencyDown` after 97 seconds |
+| The gateway away | `GatewayDown` after 122 seconds |
+| Kafka away | `DependencyDown` after 81 seconds. Orders go on |
+| Prometheus away | the heartbeat to the outside stops 2 minutes later |
+| One order in Grafana | its lines in the logs of `checkout`, `podzone` and `podzone-orders`, and a trace through all three when it was slow |
+| All paid orders after it | 598 of 598 were made. Nobody could order without the gateway or Postgres, and no paid one was lost |
+
+It found four things, which are repaired: a second program that failed was told after 4 minutes, as it waited for the message about the first. `GatewayFails` called
+somebody right after a program was back. `sleeper` ended without its database, and started later and later. And staging had no way to turn https on.
+
+Not rehearsed: certificates from Let's Encrypt, several nodes, the copy outside of the cluster, real Telegram, Slack, mail and SMS, and `onprem` or `cloud`.
 
 - It needs DNS for every name under `podzone.tuannm.uk`. `/etc/hosts` cannot do that.
-- With TLS: a wildcard certificate, which needs a DNS challenge, `https` in `PUBLIC_APP_URL` and `S3_PUBLIC_ENDPOINT`, and
-  no `COOKIE_SECURE`.
 - PgBouncer ran with the settings, the user and the stop command of `pgbouncer.yml` in Docker, with two copies and three of
   podzone. The spreading over nodes was not tried.
 - A workspace without data takes 19 MB of disk, so the 20 GB of Postgres are for some hundred workspaces.

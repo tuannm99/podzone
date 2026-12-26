@@ -1,8 +1,8 @@
 # For a gateway on several nodes with TLS: more copies under load, on different nodes, and http goes to https.
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
-resources:
-  - redirect.yml
+components:
+  - ../https-redirect
 patches:
   - patch: |
       apiVersion: gateway.envoyproxy.io/v1alpha1

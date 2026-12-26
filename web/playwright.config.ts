@@ -28,5 +28,6 @@ export default defineConfig({
     trace: "retain-on-failure",
     launchOptions: executablePath ? { executablePath } : {},
   },
-  webServer: [server(".", 5180), server("../editor", 5181)],
+  // An environment with a PAGES_URL has its own.
+  webServer: process.env.PAGES_URL ? undefined : [server(".", 5180), server("../editor", 5181)],
 });
