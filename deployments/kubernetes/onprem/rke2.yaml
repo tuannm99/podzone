@@ -1,0 +1,22 @@
+# /etc/rancher/rke2/config.yaml of the first node, which then starts with `systemctl enable --now rke2-server`.
+# The others get the same with `server:` and the token of the first, one after the other. Three nodes, or five, never two or four.
+token: CHANGE-ME
+# server: https://<the first node>:9345
+tls-san: [CHANGE-ME.example.com]
+
+# We use Gateway API.
+disable: [rke2-ingress-nginx]
+
+# What the watching asks, see docs/03-architecture-detail-design/10-deployment.md, "The cluster itself". Without these lines
+# etcd has no measures, and the other two give them only to their own node.
+etcd-expose-metrics: true
+supervisor-metrics: true
+kube-controller-manager-arg: [bind-address=0.0.0.0]
+kube-scheduler-arg: [bind-address=0.0.0.0]
+
+# Copies of etcd: each 12 hours on the disk of each node. A cluster that is gone takes them with it, so they also go to a
+# storage outside. The secret in kube-system has its keys, see the same place.
+etcd-snapshot-schedule-cron: 0 */12 * * *
+etcd-snapshot-retention: 14
+# etcd-s3: true
+# etcd-s3-config-secret: etcd-copies

@@ -1,0 +1,11 @@
+# When RKE2 made each copy of etcd, for kube-state-metrics.
+kind: CustomResourceStateMetrics
+spec:
+  resources:
+    - groupVersionKind: { group: k3s.cattle.io, version: v1, kind: ETCDSnapshotFile }
+      metricNamePrefix: kube_customresource
+      metrics:
+        - name: etcd_copy_created
+          help: When a copy of etcd was made.
+          each: { type: Gauge, gauge: { path: [status, creationTime] } }
+          labelsFromPath: { copy: [metadata, name], node: [spec, nodeName] }

@@ -2,7 +2,9 @@
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
-rule_files: [/etc/prometheus/alerts.yml, /etc/prometheus/infrastructure.yml, /etc/prometheus/metap-alerts.yml]
+rule_files: [/etc/prometheus/alerts.yml, /etc/prometheus/infrastructure.yml, /etc/prometheus/*-alerts.yml]
+# A folder for each technology, such as rke2/.
+scrape_config_files: [/etc/prometheus/*-jobs.yml]
 alerting:
   alertmanagers: [{ static_configs: [{ targets: ['alertmanager:9093'] }] }]
 scrape_configs:
@@ -119,7 +121,10 @@ scrape_configs:
     kubernetes_sd_configs: [{ role: node }]
     relabel_configs: *node
     metric_relabel_configs:
-      - { source_labels: [__name__], regex: container_(cpu_usage_seconds_total|memory_working_set_bytes), action: keep }
+      - { source_labels: [__name__], regex: container_(cpu_usage_seconds_total|memory_working_set_bytes|network_(receive|transmit)_(bytes|errors|packets_dropped)_total), action: keep }
       # Rows without a container are sums of the others.
-      - { source_labels: [container], regex: '', action: drop }
+      - { source_labels: [__name__, container], regex: 'container_(cpu|memory)_.+;', action: drop }
+      # The network of the node, and not of each pod.
+      - { source_labels: [__name__, id], regex: 'container_network_.+;/.+', action: drop }
+      - { source_labels: [interface], regex: (cali|veth|flannel|cni|kube|docker|br-).*, action: drop }
       - { regex: id|image|name, action: labeldrop }

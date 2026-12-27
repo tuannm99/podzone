@@ -89,7 +89,7 @@ watch:
 
 alerts-check:
 	docker run --rm -v $(CURDIR)/deployments/kubernetes/monitoring:/rules:ro --entrypoint promtool \
-	  prom/prometheus:v3.5.0 test rules /rules/alerts_test.yml /rules/infrastructure_test.yml /rules/metap/alerts_test.yml
+	  prom/prometheus:v3.5.0 test rules /rules/alerts_test.yml /rules/infrastructure_test.yml /rules/metap/alerts_test.yml /rules/rke2/alerts_test.yml
 	docker run --rm -v $(CURDIR)/deployments/outside:/rules:ro --entrypoint promtool prom/prometheus:v3.5.0 \
 	  test rules /rules/rules_test.yml
 

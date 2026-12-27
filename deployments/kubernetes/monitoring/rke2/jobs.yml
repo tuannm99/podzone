@@ -1,0 +1,70 @@
+# The parts of a cluster of RKE2, see docs/03-architecture-detail-design/10-deployment.md, "The cluster itself".
+# Another kind of cluster has none of these pods, so nothing is asked there.
+scrape_configs:
+  # Without a password, as etcd wants none here. The firewall of the nodes lets only them in.
+  - job_name: etcd
+    kubernetes_sd_configs:
+      - { role: pod, namespaces: { names: [kube-system] }, selectors: [{ role: pod, label: component=etcd }] }
+    relabel_configs: &part
+      - { source_labels: [__meta_kubernetes_pod_container_port_name], regex: metrics|tcp-9153, action: keep }
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Succeeded|Failed, action: drop }
+      - { source_labels: [__meta_kubernetes_pod_node_name], target_label: node }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: etcd_(server_(has_leader|is_leader|leader_changes_seen_total|proposals_(pending|failed_total)|quota_backend_bytes)|mvcc_db_total_size_in(_use_in)?_bytes|disk_(wal_fsync|backend_commit)_duration_seconds_bucket|network_peer_round_trip_time_seconds_bucket)
+        action: keep
+  - job_name: control-plane
+    scheme: https
+    # They have certificates for localhost and not for the node, of the same authority.
+    tls_config: &tls { ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt, server_name: localhost }
+    authorization: &token { credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token }
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: { names: [kube-system] }
+        selectors: [{ role: pod, label: 'component in (kube-apiserver, kube-controller-manager, kube-scheduler)' }]
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_container_port_name], regex: metrics|apiserver, action: keep }
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Succeeded|Failed, action: drop }
+      - { source_labels: [__meta_kubernetes_pod_node_name], target_label: node }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
+      - { source_labels: [__meta_kubernetes_pod_label_component], target_label: component }
+    metric_relabel_configs:
+      # The API server has 27,000 rows. These are some hundred.
+      - source_labels: [__name__]
+        regex: apiserver_(request_total|request_sli_duration_seconds_(sum|count)|current_inflight_requests)|leader_election_master_status|scheduler_pending_pods|process_resident_memory_bytes
+        action: keep
+      # Long ones by nature, which would hide the others.
+      - { source_labels: [__name__, verb], regex: 'apiserver_request_.+;(WATCH|CONNECT)', action: drop }
+      - { regex: dry_run|group|version|subresource|scope, action: labeldrop }
+  # RKE2 itself, which knows its certificates.
+  - job_name: rke2
+    scheme: https
+    tls_config: *tls
+    authorization: *token
+    kubernetes_sd_configs: [{ role: node, selectors: [{ role: node, label: node-role.kubernetes.io/control-plane=true }] }]
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_node_annotationpresent_rke2_io_node_args], regex: 'true', action: keep }
+      - { source_labels: [__meta_kubernetes_node_address_InternalIP], regex: (.+), replacement: '$1:9345', target_label: __address__ }
+      - { source_labels: [__meta_kubernetes_node_name], target_label: node }
+      - { source_labels: [__meta_kubernetes_node_name], target_label: instance }
+    metric_relabel_configs:
+      - { source_labels: [__name__], regex: rke2_(certificate_expiration_seconds|etcd_snapshot_save_duration_seconds_count), action: keep }
+      - { regex: usages, action: labeldrop }
+  - job_name: dns
+    kubernetes_sd_configs:
+      - { role: pod, namespaces: { names: [kube-system] }, selectors: [{ role: pod, label: k8s-app=kube-dns }] }
+    relabel_configs: *part
+    metric_relabel_configs:
+      - { source_labels: [__name__], regex: coredns_(dns_responses_total|dns_request_duration_seconds_bucket|panics_total), action: keep }
+  # Canal: the policies of the network on each node.
+  - job_name: network
+    kubernetes_sd_configs:
+      - { role: pod, namespaces: { names: [kube-system] }, selectors: [{ role: pod, label: k8s-app=canal }] }
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_container_port_name], regex: healthz, action: keep }
+      - { source_labels: [__meta_kubernetes_pod_host_ip], regex: (.+), replacement: '$1:9091', target_label: __address__ }
+      - { source_labels: [__meta_kubernetes_pod_node_name], target_label: node }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
+    metric_relabel_configs:
+      - { source_labels: [__name__], regex: felix_(int_dataplane_failures|cluster_num_hosts), action: keep }

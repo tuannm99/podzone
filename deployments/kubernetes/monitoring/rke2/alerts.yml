@@ -1,0 +1,75 @@
+groups:
+  - name: rke2
+    rules:
+      # etcd holds all that Kubernetes knows. Without more than half of its members nothing can be changed, and no pod moves.
+      - alert: EtcdStopped
+        expr: |
+          max(etcd_server_has_leader) == 0
+            or (count(up{job="etcd"} == 1) or vector(0)) <= count(up{job="etcd"}) / 2
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: 'etcd has no leader or too few members. Pods go on as they are, but nothing starts or moves.' }
+      - alert: EtcdMemberAway
+        expr: up{job="etcd"} == 0 or etcd_server_has_leader == 0
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'etcd on {{ $labels.node }} is away. With three nodes, the next one that goes stops the cluster.' }
+      # RKE2 waits half a second between two signs of life of a leader. 0.256 is a step of the measure.
+      - alert: EtcdSlow
+        expr: histogram_quantile(0.99, sum by (node, le) (rate(etcd_disk_wal_fsync_duration_seconds_bucket[5m]))) > 0.256
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'The disk of etcd on {{ $labels.node }} needs {{ $value | humanizeDuration }} for a write. etcd wants 10 ms.' }
+      - alert: EtcdChangesLeader
+        expr: max(increase(etcd_server_leader_changes_seen_total[1h])) > 3
+        labels: { severity: warning }
+        annotations: { summary: 'etcd took a new leader {{ $value | printf "%.0f" }} times in an hour.' }
+      # When it is full it takes no writes at all.
+      - alert: EtcdFull
+        expr: etcd_mvcc_db_total_size_in_bytes / etcd_server_quota_backend_bytes > 0.8
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: 'etcd on {{ $labels.node }} uses {{ $value | humanizePercentage }} of the room that it may have.' }
+      # RKE2 makes one on each node each 12 hours, and puts it in a storage outside if it has one. Its name begins with the place.
+      - alert: EtcdCopyOld
+        expr: |
+          time() - max by (node, place) (label_replace(kube_customresource_etcd_copy_created, "place", "$1", "copy", "(local|s3)-.+")) > 26 * 3600
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'The last copy of etcd from {{ $labels.node }} ({{ $labels.place }}) is {{ $value | humanizeDuration }} old.' }
+
+      - alert: ClusterApiFails
+        expr: |
+          sum(rate(apiserver_request_total{code=~"5.."}[5m])) / sum(rate(apiserver_request_total[5m])) > 0.03
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $value | humanizePercentage }} of the requests to the API of Kubernetes fail.' }
+      # RKE2 makes new ones when it starts, if they have less than 120 days. Those that made them live for 10 years.
+      - alert: ClusterCertificateEnds
+        expr: min by (node) (rke2_certificate_expiration_seconds) < 30 * 86400
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: 'A certificate of RKE2 on {{ $labels.node }} ends in {{ $value | humanizeDuration }}. After that the node is out.' }
+
+      # Programs find nothing any more.
+      - alert: DnsAway
+        expr: |
+          (count(up{job="dns"} == 1) or vector(0)) == 0 and on () count(max_over_time(up{job="dns"}[6h])) > 0
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: 'No DNS runs in the cluster, so programs do not find each other.' }
+      - alert: DnsAlone
+        expr: count(up{job="dns"} == 1) == 1 and on () count(kube_node_status_condition{condition="Ready",status="true"} == 1) > 1
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: 'Only one DNS runs in the cluster. When its node goes, nothing finds anything.' }
+      - alert: DnsFails
+        expr: |
+          sum(rate(coredns_dns_responses_total{rcode="SERVFAIL"}[5m])) / sum(rate(coredns_dns_responses_total[5m])) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $value | humanizePercentage }} of the questions to the DNS of the cluster fail.' }
+      - alert: NetworkFails
+        expr: increase(felix_int_dataplane_failures[15m]) > 3
+        labels: { severity: warning }
+        annotations: { summary: 'The network of {{ $labels.node }} does not take changes, so new pods or policies may not work there.' }
