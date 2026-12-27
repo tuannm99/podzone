@@ -27,6 +27,9 @@ const (
 // StoreAddress is where everybody can see the products of the store. The page is closed without one.
 const StoreAddress = "shopAddress"
 
+// SMSWhenShipped turns on the SMS to buyers whose order is on its way.
+const SMSWhenShipped = "smsWhenShipped"
+
 // StoreEntity is one shop of a workspace.
 func StoreEntity() metadata.EntityDefinition {
 	name := metadata.NewField("name", "Name", metadata.KindString).Require().Uniq().Sort().Search()
@@ -43,6 +46,7 @@ func StoreEntity() metadata.EntityDefinition {
 			description,
 			short(StoreAddress, "Address of the public page", 60).Uniq(),
 			metadata.NewField(ShippingPrices, "Shipping prices for buyers", metadata.KindJSON),
+			metadata.NewField(SMSWhenShipped, "SMS to the buyer with the tracking number", metadata.KindBoolean),
 			metadata.EnumField("status", "Status", StoreDraft, StoreActive, StoreInactive).Index(),
 		},
 		ListViews: []metadata.EntityListView{{

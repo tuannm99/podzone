@@ -194,6 +194,7 @@ export function CartPage() {
                     setBuyer((before) => ({ ...before, [field]: value }));
                   }}
                   error={fields[field]?.join(", ")}
+                  helperText={field === "phone" ? text("phoneHint") : undefined}
                 />
               ))}
               <CountryPicker

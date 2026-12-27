@@ -13,13 +13,17 @@ import (
 )
 
 // Store keeps the address of the public page and the shipping prices in one form.
-type Store struct{ action.Backend }
+type Store struct {
+	action.Backend
+	// Texts is whether the service can send SMS.
+	Texts bool
+}
 
 // Create implements action.Backend.
 func (g Store) Create(
 	ctx context.Context, entity string, data action.Object, rc *permission.RequestContext, reason *string,
 ) (action.Record, error) {
-	data, err := storeForm(entity, data)
+	data, err := g.form(entity, data)
 	if err != nil {
 		return action.Record{}, err
 	}
@@ -36,7 +40,7 @@ func (g Store) Update(
 	rc *permission.RequestContext,
 	reason *string,
 ) (action.Record, error) {
-	data, err := storeForm(entity, data)
+	data, err := g.form(entity, data)
 	if err != nil {
 		return action.Record{}, err
 	}
@@ -53,17 +57,20 @@ func (g Store) Transition(
 	rc *permission.RequestContext,
 	reason *string,
 ) (action.Record, error) {
-	data, err := storeForm(entity, data)
+	data, err := g.form(entity, data)
 	if err != nil {
 		return action.Record{}, err
 	}
 	return g.Backend.Transition(ctx, entity, id, move, data, rc, reason)
 }
 
-func storeForm(entity string, in action.Object) (action.Object, error) {
+func (g Store) form(entity string, in action.Object) (action.Object, error) {
 	data, err := storeAddress(entity, in)
 	if err != nil || entity != entities.Stores {
 		return data, err
+	}
+	if string(data[entities.SMSWhenShipped]) == "true" && !g.Texts {
+		return nil, invalid(entities.SMSWhenShipped, "SMS is not set up on this server")
 	}
 	sent, has := data[entities.ShippingPrices]
 	if !has || string(sent) == "null" {

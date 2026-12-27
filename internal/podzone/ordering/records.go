@@ -178,6 +178,8 @@ type fulfillmentData struct {
 
 	SettlementStatus string   `json:"settlementStatus"`
 	SettlementNotes  optional `json:"settlementNotes"`
+
+	BuyerSMS optional `json:"buyerSms"`
 }
 
 func (d fulfillmentData) fulfillment() *orders.Fulfillment {

@@ -44,6 +44,7 @@ type Data = {
   shipmentStatus: string;
   shippedAt?: string | null;
   trackingUrl?: string | null;
+  buyerSms?: string | null;
 } & Record<string, unknown>;
 
 /** The forms of this page, by the action that each sends. */
@@ -167,6 +168,7 @@ export function FulfillmentPage({ id }: { id: string }) {
               "shippedAt",
               "deliveredAt",
               "shipmentNotes",
+              ...(data.buyerSms ? ["buyerSms"] : []),
             ]}
             custom={{ trackingUrl: <TrackingLink url={data.trackingUrl} /> }}
           />

@@ -663,8 +663,8 @@ it, and people stayed signed in. Workspaces that were made in each step of it wo
 
 ### SMS of the products
 
-metap can send SMS since [step 6](../09-pzep/PZEP-0076-watching-everything-on-rke2.md#steps). **podzone sends none yet**, as nobody has decided which.
-In dev and staging they go to mockhub. `onprem` and `cloud` have no settings, and then it is off.
+metap can send SMS since [step 6](../09-pzep/PZEP-0076-watching-everything-on-rke2.md#steps). podzone sends one: the tracking
+number to the buyer, for stores that [turn it on](../09-pzep/PZEP-0077-sms-when-shipped.md). A store cannot where SMS is off. In dev and staging they go to mockhub. `onprem` and `cloud` have no settings, and then it is off.
 
 | Setting | Meaning |
 |---|---|
