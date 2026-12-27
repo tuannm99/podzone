@@ -98,7 +98,7 @@ and no route has, and the port of the program answers 404 to them. Only the moni
 
 `make watch` starts Prometheus and Grafana beside the running dev: http://localhost:9090/alerts shows what is wrong, and http://localhost:3000 has
 dashboards for any program on metap, shops and orders, what they run on, each technology, and the logs. A cluster gets the same from
-`deployments/kubernetes/monitoring`, once for all environments. Its `kustomization.yml` says how. It finds pods of all namespaces.
+`deployments/kubernetes/monitoring`, once for all environments, or from [`monitoring-three-nodes`](#watching-with-three-nodes). Their `kustomization.yml` say how. It finds pods of all namespaces.
 
 | Measure | Look at it when |
 |---|---|
@@ -233,11 +233,12 @@ Click an alert in it for the lines of that program. A message about an alert has
 Loki and Tempo write to an S3 of their own, and have only the last hour on their own disks. It is not the storage of the shops, whose lines are wanted when it is away.
 
 - **`cold` in `monitoring/` is that S3:** SeaweedFS with one copy, on the disk of one node. When that disk dies, all old lines and traces are gone.
-- **An S3 outside of the cluster is better.** Make two buckets and a login for them, put the login in the secret `cold`, and in `kustomization.yml` set the
+- **An S3 outside of the cluster is better.** Make three buckets and a login for them, put the login in the secret `cold`, and in `kustomization.yml` set the
   literals of `cold` (address without `https://`, `S3_INSECURE=false`, region, buckets) and take `cold.yml` out. The buckets need no rule that deletes: Loki and Tempo do it.
 - **When Loki or its node dies with its disk, up to about 75 minutes of lines are lost:** a line goes to the S3 after an hour at the latest, and the index
-  that finds it every 15 minutes. For Tempo it is about half an hour. A restart alone loses nothing. Two copies come with step 4 of
-  [PZEP-0076](../09-pzep/PZEP-0076-watching-everything-on-rke2.md).
+  that finds it every 15 minutes. For Tempo it is about half an hour. A restart alone loses nothing. With
+  [three nodes](#watching-with-three-nodes) no line is lost.
+- **Loki, Tempo and what packs old measures do not start while the S3 is away.** Those that run go on.
 - **When the S3 is away nothing is lost,** as long as the disks of Loki and Tempo have room. The lines of the last hour can still be searched, and `LogsOnlyHere` tells it.
   **Older lines are then missing in a search without an error,** and come back up to 5 minutes after the S3 does.
 
@@ -253,6 +254,30 @@ How much room: an order made 17 lines in dev, about 5 KB, which Loki packs to an
 | 500 orders a second | 2.4 TB. Take an S3 outside, or fewer days (`retention_period` in `loki.yml`) |
 
 Nothing is deleted sooner when the disk is full, but `DiskFills` tells it before.
+
+### Watching with three nodes
+
+`monitoring-three-nodes` is `monitoring` with copies on other nodes. Take it when the cluster has three nodes or more:
+
+| Part | Copies | While one node is off |
+|---|---|---|
+| Prometheus | 2, which each see all | Grafana shows both as one, through Thanos |
+| Alertmanager | 2, which agree on who tells it | an alert still comes, and once |
+| Loki | 3, which each have all lines | lines come in and are found. Without two of them no line is taken, and Alloy waits |
+| Grafana, `kube-state-metrics`, the Alloy for traces | 1 | they start elsewhere, a minute and a half after the node is gone |
+| Tempo, `cold` | 1 | no traces and no old lines and measures until their node is back. An S3 outside keeps the last two |
+
+- **Measures stay for a year.** Prometheus has 30 days itself. Beside it Thanos copies them every 2 hours to the bucket `measures`, and Grafana finds them as before.
+  All stay as they are: with fewer measures for old times the dashboards were empty, as they ask for the rate of 1 to 5 minutes.
+- **Room for them:** about 8 GB a year for 1,000 series with both copies, guessed with 2 bytes for each measure. `count({__name__!=""})` says how many series there are.
+- **After two faults within an hour a search can miss lines for a while.** Loki answers when two of three did, and those may be the two that were away. The third
+  still has the lines, and they are found again when it wrote them to the S3, after 75 minutes at the latest.
+- `MeasuresOnlyHere` and `MeasuresNotPacked` tell when Thanos cannot work, `AlertmanagersApart` when messages would come twice.
+- There must be one `thanos-compact` for a bucket. So two clusters need two buckets.
+
+Tried on 2026-12-27 in k3s in Docker with three nodes. The one with a Prometheus, an Alertmanager, a Loki, `cold` and `kube-state-metrics` was killed: no line and no
+heartbeat was missing, and `NodeAway` came once, 5 minutes later. A year of measures of our making was drawn in a quarter of a second. All of it together took 0.2 CPUs
+and 1.4 GB of memory, without programs of ours to watch.
 
 ### Traces
 
@@ -349,6 +374,9 @@ Without `make alerts-try` before it, mockhub is not there, and `make watch` only
 | `ClickHouseReadOnly`, `ClickHouseReplicaBehind` | whether Keeper answers, then `system.replicas` |
 | `KafkaCopiesMissing`, `KafkaReaderBehind` | a broker is away, or the worker is too slow or down |
 | `LogsLost` | see whether Loki runs and has room. Else the dashboard "Logs" shows which program writes so much |
+| `AlertmanagersApart` | the network between the nodes, port 9094 with TCP and UDP |
+| `MeasuresOnlyHere` | as `LogsOnlyHere`. There is time for 30 days |
+| `MeasuresNotPacked` | the log of `thanos-compact-0` says which block is wrong. Move it out of the bucket, then start the pod again |
 | `LogsOnlyHere` | whether `cold` runs and has room, or the S3 outside answers and takes the login. There is time until the disks of Loki and Tempo are full |
 | `TracesLost` | see whether Tempo and `traces` run, and have room and memory |
 | `GatewayDown`, `GatewayFails` | the pods in `envoy-gateway-system`, then those of `podzone-edge`, which has no measures of its own |

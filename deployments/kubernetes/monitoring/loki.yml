@@ -4,8 +4,9 @@ auth_enabled: false
 server: { http_listen_port: 3100, log_level: warn }
 common:
   path_prefix: /loki
-  replication_factor: 1
-  ring: { instance_addr: 127.0.0.1, kvstore: { store: inmemory } }
+  # Three copies on three nodes have each line three times, see ../monitoring-three-nodes.
+  replication_factor: ${COPIES:-1}
+  ring: { instance_addr: '${POD_IP:-127.0.0.1}', kvstore: { store: '${RING:-inmemory}' } }
   storage: { filesystem: { chunks_directory: /loki/chunks, rules_directory: /loki/rules } }
 storage_config:
   aws:
@@ -19,6 +20,7 @@ storage_config:
 ingester:
   # A line is in the S3 after so long at the latest. Those since then are lost with the disk of Loki.
   max_chunk_age: 1h
+memberlist: { join_members: ['${PEERS:-127.0.0.1}'] }
 schema_config:
   configs:
     - { from: 2026-01-01, store: tsdb, object_store: '${STORE:-s3}', schema: v13, index: { prefix: index_, period: 24h } }

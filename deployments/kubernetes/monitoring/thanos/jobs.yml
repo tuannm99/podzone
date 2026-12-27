@@ -1,0 +1,12 @@
+# The parts of Thanos: beside each Prometheus, and those of ../../monitoring-three-nodes/thanos.yml.
+scrape_configs:
+  - job_name: thanos
+    kubernetes_sd_configs:
+      - { role: pod, selectors: [{ role: pod, label: watch=thanos }] }
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_container_port_name], regex: metrics, action: keep }
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Succeeded|Failed, action: drop }
+      - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
+    metric_relabel_configs:
+      - { source_labels: [__name__], regex: thanos_(shipper_(uploads|upload_failures)_total|compact_halted|compact_iterations_total), action: keep }

@@ -36,6 +36,7 @@ spec:
       containers:
         - name: prometheus
           image: prom/prometheus:v3.5.0
+          env: [{ name: POD_NAME, valueFrom: { fieldRef: { fieldPath: metadata.name } } }]
           args:
             - --config.file=/etc/prometheus/prometheus.yml
             - --storage.tsdb.path=/prometheus
@@ -80,6 +81,7 @@ spec:
           env:
             - name: GF_SECURITY_ADMIN_PASSWORD
               valueFrom: { secretKeyRef: { name: grafana, key: password } }
+            - { name: PROMETHEUS_URL, value: 'http://prometheus:9090' }
             # Else it writes down each search, and the next search for the same text finds that too.
             - { name: GF_LOG_LEVEL, value: warn }
             - { name: GF_ANALYTICS_REPORTING_ENABLED, value: 'false' }
@@ -103,7 +105,7 @@ spec:
   selector: { app: grafana }
   ports: [{ name: http, port: 3000 }]
 ---
-# One copy. It keeps which alerts are silenced and what was told, so a restart does not tell all again.
+# It keeps which alerts are silenced and what was told, so a restart does not tell all again.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata: { name: alertmanager }
@@ -163,4 +165,4 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - ports: [{ port: 9090 }]
-      from: [{ podSelector: { matchLabels: { app: grafana } } }]
+      from: [{ podSelector: { matchExpressions: [{ key: app, operator: In, values: [grafana, prometheus] }] } }]
