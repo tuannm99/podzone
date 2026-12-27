@@ -573,7 +573,8 @@ services:
   loki:
     image: grafana/loki:3.6.24
     profiles: [watch]
-    command: ['-config.file=/etc/loki/loki.yml']
+    command: ['-config.file=/etc/loki/loki.yml', '-config.expand-env=true']
+    environment: { STORE: filesystem }
     volumes:
       - ../kubernetes/monitoring/loki.yml:/etc/loki/loki.yml:ro
       - loki_data:/loki
@@ -584,7 +585,8 @@ services:
     image: grafana/tempo:2.9.5
     profiles: [watch]
     user: '0'
-    command: ['-config.file=/etc/tempo/tempo.yml']
+    command: ['-config.file=/etc/tempo/tempo.yml', '-config.expand-env=true']
+    environment: { STORE: local }
     volumes:
       - ../kubernetes/monitoring/tempo.yml:/etc/tempo/tempo.yml:ro
       - tempo_data:/data

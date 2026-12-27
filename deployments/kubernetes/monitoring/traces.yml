@@ -1,4 +1,4 @@
-# The traces of requests, for 7 days. Programs send their spans to one Alloy, which gives Tempo those that somebody will look at.
+# The traces of requests, for 14 days. Programs send their spans to one Alloy, which gives Tempo those that somebody will look at.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata: { name: tempo }
@@ -13,7 +13,8 @@ spec:
       containers:
         - name: tempo
           image: grafana/tempo:2.9.5
-          args: [-config.file=/etc/tempo/tempo.yml]
+          args: [-config.file=/etc/tempo/tempo.yml, -config.expand-env=true]
+          envFrom: [{ configMapRef: { name: cold } }, { secretRef: { name: cold } }]
           ports: [{ name: metrics, containerPort: 3200 }, { name: otlp, containerPort: 4317 }]
           readinessProbe: { httpGet: { path: /ready, port: metrics } }
           livenessProbe: { httpGet: { path: /ready, port: metrics }, initialDelaySeconds: 120, periodSeconds: 30, failureThreshold: 10 }
@@ -28,7 +29,7 @@ spec:
         - { name: tmp, emptyDir: {} }
   volumeClaimTemplates:
     - metadata: { name: data }
-      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 30Gi } } }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 10Gi } } }
 ---
 apiVersion: v1
 kind: Service

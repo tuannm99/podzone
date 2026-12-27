@@ -2,8 +2,9 @@
 
 ## Status
 
-Accepted, 2026-12-27, with the four [proposals](#to-decide). Steps 1 and 2 are built and tried, step 1 on RKE2 1.35, see
-[the cluster itself](../03-architecture-detail-design/10-deployment.md#the-cluster-itself) and [what it runs on](../03-architecture-detail-design/10-deployment.md#what-it-runs-on). Until `metap-org/watch` exists, all of it is in `deployments/kubernetes/monitoring` here,
+Accepted, 2026-12-27, with the four [proposals](#to-decide). Steps 1 to 3 are built and tried, step 1 on RKE2 1.35, see
+[the cluster itself](../03-architecture-detail-design/10-deployment.md#the-cluster-itself) and [what it runs on](../03-architecture-detail-design/10-deployment.md#what-it-runs-on) and
+[where logs and traces are](../03-architecture-detail-design/10-deployment.md#where-logs-and-traces-are). Until `metap-org/watch` exists, all of it is in `deployments/kubernetes/monitoring` here,
 with a folder for each technology that can move as it is.
 
 ## Requirement sources
@@ -70,7 +71,7 @@ Each is a change of its own, tried on RKE2 in Docker or virtual machines with th
 |---|---|---|
 | 1, done | **RKE2:** its settings, measures of etcd, API server, scheduler, controller manager, DNS and network, with rules and a dashboard | etcd stopped on one node, its disk made slow, a certificate near its end and DNS away each bring an alert |
 | 2, done | **Technologies:** the label, the folders, and those we have moved into them. RabbitMQ and ClickHouse new | nothing is lost against today, and a queue that grows and a ClickHouse with too many parts bring an alert |
-| 3 | **Cold:** a storage for it, Loki and Tempo write there | a line of yesterday is found after the pod and its disk are gone. Costs measured |
+| 3, done | **Cold:** a storage for it, Loki and Tempo write there | a line of yesterday is found after the pod and its disk are gone. Costs measured |
 | 4 | **Long time and two copies:** Thanos, two of Prometheus and of Alertmanager | one node off, and alerts still come, once and not twice |
 | 5 | **mockhub in staging** for alerts and mail, with a check that a test alert arrived in all four channels | the check fails when a channel is wrong |
 | 6 | **SMS in metap,** as mail is there: a sender by HTTP that is off without its settings, limits against abuse, and mockhub in dev | a product sends an SMS with one call. Which messages podzone sends is decided then |

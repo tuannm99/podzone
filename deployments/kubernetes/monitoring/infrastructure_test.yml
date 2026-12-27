@@ -110,6 +110,31 @@ tests:
           - exp_labels: { severity: warning, job: logs-and-traces }
             exp_annotations: { summary: '4.5k spans of traces were lost in 15 minutes.' }
 
+  - name: Loki does not reach the storage, and Tempo did not once
+    interval: 1m
+    input_series:
+      - { series: 'loki_ingester_chunks_flush_failures_total{job="logs-and-traces",instance="loki-0"}', values: '0+3x60' }
+      - { series: 'tempo_ingester_failed_flushes_total{job="logs-and-traces",instance="tempo-0"}', values: '0x10 1x50' }
+    alert_rule_test:
+      - { eval_time: 10m, alertname: LogsOnlyHere, exp_alerts: [] }
+      - eval_time: 40m
+        alertname: LogsOnlyHere
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: loki-0 }
+            exp_annotations: { summary: 'loki-0 cannot write to the storage of logs and traces.' }
+
+  - name: the storage of a shop is gone, and another one is there
+    interval: 1m
+    input_series:
+      - { series: 'up{job="storage",namespace="staging",instance="seaweedfs-0"}', values: '1x10 stale' }
+      - { series: 'up{job="storage",namespace="monitoring",instance="cold-0"}', values: '1x60' }
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: MeasuresMissing
+        exp_alerts:
+          - exp_labels: { severity: warning, job: storage, namespace: staging }
+            exp_annotations: { summary: 'Prometheus gets no measures of storage in staging.' }
+
   - name: a node short of memory, and one whose clock nobody sets
     interval: 1m
     input_series:
