@@ -271,12 +271,13 @@ Nothing is deleted sooner when the disk is full, but `DiskFills` tells it before
   All stay as they are: with fewer measures for old times the dashboards were empty, as they ask for the rate of 1 to 5 minutes.
 - **Room for them:** about 8 GB a year for 1,000 series with both copies, guessed with 2 bytes for each measure. `count({__name__!=""})` says how many series there are.
 - **After two faults within an hour a search can miss lines for a while.** Loki answers when two of three did, and those may be the two that were away. The third
-  still has the lines, and they are found again when it wrote them to the S3, after 75 minutes at the latest.
+  still has the lines, and they are found again when it wrote them to the S3, after 80 minutes at the latest.
 - `MeasuresOnlyHere` and `MeasuresNotPacked` tell when Thanos cannot work, `AlertmanagersApart` when messages would come twice.
 - There must be one `thanos-compact` for a bucket. So two clusters need two buckets.
 
 Tried on 2026-12-27 in k3s in Docker with three nodes. The one with a Prometheus, an Alertmanager, a Loki, `cold` and `kube-state-metrics` was killed: no line and no
-heartbeat was missing, and `NodeAway` came once, 5 minutes later. A year of measures of our making was drawn in a quarter of a second. All of it together took 0.2 CPUs
+heartbeat was missing, and `NodeAway` came once, 5 minutes later. Then
+a second Loki lost its disk: a third of the lines was not found at first, and all of them were once the third had written. A year of measures of our making was drawn in a quarter of a second. All of it together took 0.2 CPUs
 and 1.4 GB of memory, without programs of ours to watch.
 
 ### Traces
