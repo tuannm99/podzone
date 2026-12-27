@@ -217,7 +217,7 @@ look at their measures, but were not caused.
 
 ### Logs
 
-The dashboard "Logs" has the lines of all programs and of what they run on, for 14 days. It filters by environment, cell, program, level and text.
+The dashboard "Logs" has the lines of all programs and of what they run on, for 90 days. It filters by environment, cell, program, level and text.
 Click an alert in it for the lines of that program. A message about an alert has a link that does the same, if `GRAFANA_URL` is in the secret
 `alertmanager`.
 
@@ -225,15 +225,35 @@ Click an alert in it for the lines of that program. A message about an alert has
   program. In Docker dev it reads from Docker instead.
 - Good answers to `/health`, `/ready` and `/metrics` are left out, as they are most of the lines of a quiet program.
 - When Loki is away, Alloy waits for it and sends the lines later. After some minutes it gives up, and `LogsLost` tells it. No program waits for Loki.
-- Loki takes 4 MB of lines a second at most, so that one broken program cannot fill the disk in a night. Its volume has 50 GB. An order made 17 lines
-  in dev, about 5 KB, which Loki packs to an eighth. So **500 orders a second all day would fill it in two days**. Then give it more, or keep lines for fewer days
-  (`retention_period`). Loki does not delete sooner when the disk is full, but `DiskFills` tells it before.
+- Loki takes 4 MB of lines a second at most, so that one broken program cannot fill the disk in a night.
 - Loki asks for no password. Only Grafana, Alloy and Prometheus reach it, and the lines have ids of customers, so be careful who gets the password of Grafana.
+
+### Where logs and traces are
+
+Loki and Tempo write to an S3 of their own, and have only the last hour on their own disks. It is not the storage of the shops, whose lines are wanted when it is away.
+
+- **`cold` in `monitoring/` is that S3:** SeaweedFS with one copy, on the disk of one node. When that disk dies, all old lines and traces are gone.
+- **An S3 outside of the cluster is better.** Make two buckets and a login for them, put the login in the secret `cold`, and in `kustomization.yml` set the
+  literals of `cold` (address without `https://`, `S3_INSECURE=false`, region, buckets) and take `cold.yml` out. The buckets need no rule that deletes: Loki and Tempo do it.
+- **When Loki or its node dies with its disk, up to about 75 minutes of lines are lost:** a line goes to the S3 after an hour at the latest, and the index
+  that finds it every 15 minutes. For Tempo it is about half an hour. A restart alone loses nothing. Two copies come with step 4 of
+  [PZEP-0076](../09-pzep/PZEP-0076-watching-everything-on-rke2.md).
+- **When the S3 is away nothing is lost,** as long as the disks of Loki and Tempo have room. The lines of the last hour can still be searched, and `LogsOnlyHere` tells it.
+
+How much room: an order made 17 lines in dev, about 5 KB, which Loki packs to an eighth.
+
+| All day | For 90 days |
+|---|---|
+| 1 order a second | 5 GB |
+| 20 orders a second | 100 GB, the volume of `cold` |
+| 500 orders a second | 2.4 TB. Take an S3 outside, or fewer days (`retention_period` in `loki.yml`) |
+
+Nothing is deleted sooner when the disk is full, but `DiskFills` tells it before.
 
 ### Traces
 
 A trace shows where the time of one request went: each call to another program, each statement, each wait for a connection, and the job that made the
-order. Tempo has them for 7 days. The ways to one, all in Grafana:
+order. Tempo has them for 14 days. The ways to one, all in Grafana:
 
 - a dot in the chart "99 of 100 are faster than" is a slow or failed request. Click it;
 - open a line in the dashboard "Logs", then "Trace";
@@ -325,6 +345,7 @@ Without `make alerts-try` before it, mockhub is not there, and `make watch` only
 | `ClickHouseReadOnly`, `ClickHouseReplicaBehind` | whether Keeper answers, then `system.replicas` |
 | `KafkaCopiesMissing`, `KafkaReaderBehind` | a broker is away, or the worker is too slow or down |
 | `LogsLost` | see whether Loki runs and has room. Else the dashboard "Logs" shows which program writes so much |
+| `LogsOnlyHere` | whether `cold` runs and has room, or the S3 outside answers and takes the login. There is time until the disks of Loki and Tempo are full |
 | `TracesLost` | see whether Tempo and `traces` run, and have room and memory |
 | `GatewayDown`, `GatewayFails` | the pods in `envoy-gateway-system`, then those of `podzone-edge`, which has no measures of its own |
 | `CertificateEnds` | `kubectl describe certificate -n gateway`. cert-manager should have made a new one two weeks ago |

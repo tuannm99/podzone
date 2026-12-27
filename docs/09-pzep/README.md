@@ -94,7 +94,7 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0073](./PZEP-0073-orders-made-together.md) | Orders that wait are made together | Implemented | 2026-12-25 |
 | [PZEP-0074](./PZEP-0074-tests-in-a-browser.md) | The way of an order is tested in a browser | Implemented | 2026-12-25 |
 | [PZEP-0075](./PZEP-0075-monitoring-and-gateway.md) | Watching services and infrastructure, Gateway API, no mesh | Accepted, built | 2026-12-25 |
-| [PZEP-0076](./PZEP-0076-watching-everything-on-rke2.md) | Watching the whole cluster, each technology and all products, on RKE2 | Accepted, steps 1 and 2 built | 2026-12-26 |
+| [PZEP-0076](./PZEP-0076-watching-everything-on-rke2.md) | Watching the whole cluster, each technology and all products, on RKE2 | Accepted, steps 1 to 3 built | 2026-12-26 |
 
 ## Links Back To Delivery
 

@@ -72,10 +72,10 @@ groups:
       - alert: MeasuresMissing
         expr: |
           up{service=""} == 0
-            or group by (job) (max_over_time(up{service=""}[6h])) unless on (job) group by (job) (up{service=""})
+            or group by (job, namespace) (max_over_time(up{service=""}[6h])) unless on (job, namespace) group by (job, namespace) (up{service=""})
         for: 10m
         labels: { severity: warning }
-        annotations: { summary: 'Prometheus gets no measures of {{ $labels.job }}{{ with $labels.instance }} ({{ . }}){{ end }}.' }
+        annotations: { summary: 'Prometheus gets no measures of {{ $labels.job }}{{ with $labels.namespace }} in {{ . }}{{ end }}{{ with $labels.instance }} ({{ . }}){{ end }}.' }
 
       # Loki was away for too long, or a program writes more than it may. Lines that Loki refuses for a while are sent again,
       # so only what Alloy gave up counts.
@@ -84,6 +84,13 @@ groups:
         for: 5m
         labels: { severity: warning }
         annotations: { summary: '{{ $value | humanize }} lines of logs were lost in 15 minutes.' }
+
+      # The storage is away or refuses. Nothing is lost yet: Loki and Tempo keep it on their own disks until those are full.
+      - alert: LogsOnlyHere
+        expr: sum by (instance) (increase(loki_ingester_chunks_flush_failures_total[15m]) or increase(tempo_ingester_failed_flushes_total[15m])) > 0
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $labels.instance }} cannot write to the storage of logs and traces.' }
 
       # Tempo was away for too long, or there is no memory for the spans that wait.
       - alert: TracesLost

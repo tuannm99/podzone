@@ -33,7 +33,7 @@ scrape_configs:
       - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: loki_(write_dropped_entries_total|write_sent_entries_total|discarded_samples_total|distributor_bytes_received_total)|otelcol_(exporter_(sent|send_failed)|receiver_(accepted|refused))_spans_total|tempo_discarded_spans_total
+        regex: loki_(ingester_chunks_flush_failures_total|write_dropped_entries_total|write_sent_entries_total|discarded_samples_total|distributor_bytes_received_total)|otelcol_(exporter_(sent|send_failed)|receiver_(accepted|refused))_spans_total|tempo_(discarded_spans|ingester_failed_flushes)_total
         action: keep
   # Disks, memory and CPU of the nodes.
   - job_name: nodes
