@@ -68,97 +68,6 @@ groups:
         labels: { severity: warning }
         annotations: { summary: '{{ $labels.pod }} does not get ready.' }
 
-      - alert: PostgresConnections
-        expr: postgres_connections_used / postgres_connections_allowed > 0.8
-        for: 5m
-        labels: { severity: warning }
-        annotations: { summary: '{{ $value | humanizePercentage }} of the connections that {{ $labels.instance }} may have are open.' }
-
-      - alert: PostgresReplicaBehind
-        expr: postgres_replica_behind_seconds > 60
-        for: 5m
-        labels: { severity: warning }
-        annotations: { summary: 'The replica {{ $labels.instance }} is {{ $value | humanizeDuration }} behind.' }
-
-      # The log stays on its disk meanwhile, and Postgres stops when that is full.
-      - alert: PostgresArchiveFails
-        expr: postgres_archive_failing == 1
-        for: 15m
-        labels: { severity: critical }
-        annotations: { summary: 'The log of {{ $labels.instance }} does not reach the archive.' }
-
-      # At about 2 billion it takes no more writes.
-      - alert: PostgresTransactionIds
-        expr: postgres_transaction_ids_oldest > 1e9
-        for: 1h
-        labels: { severity: warning }
-        annotations: { summary: 'Vacuum does not keep up on {{ $labels.instance }}: {{ $value | humanize }} transactions.' }
-
-      # The nightly jobs of staging, also when one never worked, and the archive of CloudNativePG, which says 0 then.
-      - alert: CopyOld
-        expr: |
-          time() - max by (namespace, cronjob) (
-              kube_cronjob_status_last_successful_time{cronjob=~"postgres-backup|offsite-backup"}
-                or kube_cronjob_created{cronjob=~"postgres-backup|offsite-backup"}) > 26 * 3600
-            or time() - max by (namespace, cell) (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp) > 26 * 3600
-        for: 1h
-        labels: { severity: critical }
-        annotations: { summary: 'The last good copy ({{ with $labels.cronjob }}{{ . }}{{ else }}archive of Postgres{{ end }}) is older than a day.' }
-
-      - alert: PgBouncerWaits
-        expr: max by (namespace, cell) (pgbouncer_pools_client_maxwait_seconds) > 5
-        for: 2m
-        labels: { severity: warning }
-        annotations: { summary: 'Requests wait {{ $value | humanizeDuration }} for a connection to the database of a workspace.' }
-
-      # It has one thread, so more CPUs do not help. More copies do.
-      - alert: PgBouncerBusy
-        expr: sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{container="pgbouncer"}[5m])) > 0.8
-        for: 10m
-        labels: { severity: warning }
-        annotations: { summary: '{{ $labels.pod }} uses {{ $value | humanizePercentage }} of the one CPU it can use.' }
-
-      - alert: KafkaCopiesMissing
-        expr: sum by (namespace) (kafka_topic_partition_under_replicated_partition) > 0
-        for: 10m
-        labels: { severity: warning }
-        annotations: { summary: '{{ $value }} partitions have too few copies.' }
-
-      # It needs more than 5 minutes for what waits, at its speed of now.
-      - alert: KafkaReaderBehind
-        expr: |
-          sum by (namespace, consumergroup) (kafka_consumergroup_lag) > 1000
-            and sum by (namespace, consumergroup) (kafka_consumergroup_lag)
-              > 300 * sum by (namespace, consumergroup) (rate(kafka_consumergroup_current_offset[5m]))
-        for: 10m
-        labels: { severity: warning }
-        annotations: { summary: '{{ $value | humanize }} messages wait for {{ $labels.consumergroup }}.' }
-
-      # Of gateways that were there in the last 6 hours.
-      - alert: GatewayDown
-        expr: group(max_over_time(up{job="gateway"}[6h]) == 1) unless group(up{job="gateway"} == 1)
-        for: 1m
-        labels: { severity: critical }
-        annotations: { summary: 'No proxy of the gateway answers, so nobody gets in.' }
-
-      # Also when podzone-edge is away, which has no measures of its own. One of the three others has told it already, and when that
-      # is over, the requests that failed are still counted for 2 minutes: nobody should get up for them again.
-      - alert: GatewayFails
-        expr: |
-          sum(rate(envoy_http_downstream_rq_xx{envoy_response_code_class="5",envoy_http_conn_manager_prefix!~"admin|eg-.*"}[2m]))
-            / sum(rate(envoy_http_downstream_rq_xx{envoy_http_conn_manager_prefix!~"admin|eg-.*"}[2m])) > 0.05
-            unless on () count(max_over_time(ALERTS{alertname=~"GatewayDown|RequestsFail|ServiceDown",alertstate="firing"}[3m]))
-        for: 2m
-        labels: { severity: critical }
-        annotations: { summary: '{{ $value | humanizePercentage }} of all requests from outside fail.' }
-
-      # Asked of the proxy that serves it. cert-manager makes a new one 30 days before the end.
-      - alert: CertificateEnds
-        expr: min(envoy_server_days_until_first_cert_expiring) < 14
-        for: 1h
-        labels: { severity: warning }
-        annotations: { summary: 'A certificate of the gateway ends in {{ $value }} days.' }
-
       # Rules without measures are silent.
       - alert: MeasuresMissing
         expr: |
@@ -167,6 +76,7 @@ groups:
         for: 10m
         labels: { severity: warning }
         annotations: { summary: 'Prometheus gets no measures of {{ $labels.job }}{{ with $labels.instance }} ({{ . }}){{ end }}.' }
+
       # Loki was away for too long, or a program writes more than it may. Lines that Loki refuses for a while are sent again,
       # so only what Alloy gave up counts.
       - alert: LogsLost
@@ -174,6 +84,7 @@ groups:
         for: 5m
         labels: { severity: warning }
         annotations: { summary: '{{ $value | humanize }} lines of logs were lost in 15 minutes.' }
+
       # Tempo was away for too long, or there is no memory for the spans that wait.
       - alert: TracesLost
         expr: sum by (job) (increase(otelcol_exporter_send_failed_spans_total[15m]) or increase(otelcol_receiver_refused_spans_total[15m])) > 1000

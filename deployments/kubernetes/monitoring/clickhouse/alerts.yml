@@ -1,0 +1,33 @@
+groups:
+  - name: clickhouse
+    rules:
+      # Each write makes a part, and it joins them later. With 1000 in one partition it slows writes down, with 3000 it refuses them.
+      - alert: ClickHouseManyParts
+        expr: ClickHouseAsyncMetrics_MaxPartCountForPartition > 500
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: 'A partition of {{ $labels.instance }} has {{ $value }} parts. Writes come too often and with too few rows.' }
+      - alert: ClickHouseRefusesWrites
+        expr: increase(ClickHouseProfileEvents_RejectedInserts[5m]) > 0
+        labels: { severity: critical }
+        annotations: { summary: '{{ $labels.instance }} refuses writes, as a partition has too many parts.' }
+
+      - alert: ClickHouseWritesFail
+        expr: |
+          rate(ClickHouseProfileEvents_FailedInsertQuery[5m]) / rate(ClickHouseProfileEvents_InsertQuery[5m]) > 0.05
+            unless increase(ClickHouseProfileEvents_RejectedInserts[5m]) > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $value | humanizePercentage }} of the writes to {{ $labels.instance }} fail.' }
+
+      # It lost Keeper or its own files do not fit.
+      - alert: ClickHouseReadOnly
+        expr: ClickHouseMetrics_ReadonlyReplica > 0
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: '{{ $value }} tables of {{ $labels.instance }} take no writes.' }
+      - alert: ClickHouseReplicaBehind
+        expr: ClickHouseAsyncMetrics_ReplicasMaxAbsoluteDelay > 300
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $labels.instance }} is {{ $value | humanizeDuration }} behind the others.' }

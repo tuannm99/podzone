@@ -1,0 +1,16 @@
+# ClickHouse itself. It needs this in config.d, and the port with the name metrics. It has 2,300 measures, and these are some.
+#   <clickhouse><prometheus><endpoint>/metrics</endpoint><port>9363</port></prometheus></clickhouse>
+scrape_configs:
+  - job_name: clickhouse
+    kubernetes_sd_configs:
+      - { role: pod, selectors: [{ role: pod, label: watch=clickhouse }] }
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_container_port_name], regex: metrics, action: keep }
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Succeeded|Failed, action: drop }
+      - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+      - { source_labels: [__meta_kubernetes_pod_label_cell], target_label: cell }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: ClickHouse(Metrics_(Query|MemoryTracking|ReadonlyReplica|BackgroundMergesAndMutationsPool(Task|Size)|TCPConnection|HTTPConnection)|ProfileEvents_(Query|SelectQuery|InsertQuery|Failed(Select|Insert)Query|(Select|Insert)QueryTimeMicroseconds|InsertedRows|SelectedRows|DelayedInserts|RejectedInserts|QueryMemoryLimitExceeded)|AsyncMetrics_(MaxPartCountForPartition|TotalPartsOfMergeTreeTables|TotalBytesOfMergeTreeTables|ReplicasMaxAbsoluteDelay|Uptime|Disk(Available|Total)_.+))
+        action: keep

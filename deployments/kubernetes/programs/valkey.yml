@@ -14,6 +14,8 @@ spec:
     metadata:
       labels:
         app: valkey
+        # Finds it for monitoring/.
+        watch: valkey
     spec:
       enableServiceLinks: false
       automountServiceAccountToken: false

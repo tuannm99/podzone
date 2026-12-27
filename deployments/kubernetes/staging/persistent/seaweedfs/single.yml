@@ -13,6 +13,8 @@ spec:
     metadata:
       labels:
         app: seaweedfs
+        # Finds it for monitoring/.
+        watch: seaweedfs
     spec:
       enableServiceLinks: false
       containers:

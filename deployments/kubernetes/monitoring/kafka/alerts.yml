@@ -1,0 +1,18 @@
+groups:
+  - name: kafka
+    rules:
+      - alert: KafkaCopiesMissing
+        expr: sum by (namespace) (kafka_topic_partition_under_replicated_partition) > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $value }} partitions have too few copies.' }
+
+      # It needs more than 5 minutes for what waits, at its speed of now.
+      - alert: KafkaReaderBehind
+        expr: |
+          sum by (namespace, consumergroup) (kafka_consumergroup_lag) > 1000
+            and sum by (namespace, consumergroup) (kafka_consumergroup_lag)
+              > 300 * sum by (namespace, consumergroup) (rate(kafka_consumergroup_current_offset[5m]))
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $value | humanize }} messages wait for {{ $labels.consumergroup }}.' }

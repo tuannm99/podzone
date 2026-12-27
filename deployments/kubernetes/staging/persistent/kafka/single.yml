@@ -99,6 +99,8 @@ spec:
     metadata:
       labels:
         app: kafka-exporter
+        # Finds it for monitoring/.
+        watch: kafka
     spec:
       enableServiceLinks: false
       automountServiceAccountToken: false

@@ -1,0 +1,76 @@
+# promtool test rules alerts_test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: Postgres
+    interval: 1m
+    input_series:
+      - { series: 'postgres_connections_used{instance="pg-1"}', values: '300x120' }
+      - { series: 'postgres_connections_allowed{instance="pg-1"}', values: '357x120' }
+      - { series: 'postgres_replica_behind_seconds{instance="pg-1"}', values: '0x120' }
+      - { series: 'postgres_replica_behind_seconds{instance="pg-2"}', values: '90x120' }
+      - { series: 'postgres_archive_failing{instance="pg-1"}', values: '1x120' }
+      # One that worked in between.
+      - { series: 'postgres_archive_failing{instance="pg-b-1"}', values: '1x10 0x2 1x107' }
+      - { series: 'postgres_transaction_ids_oldest{instance="pg-1"}', values: '1200000000x120' }
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: PostgresConnections
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: pg-1 }
+            exp_annotations: { summary: '84.03% of the connections that pg-1 may have are open.' }
+      - eval_time: 6m
+        alertname: PostgresReplicaBehind
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: pg-2 }
+            exp_annotations: { summary: 'The replica pg-2 is 1m 30s behind.' }
+      - eval_time: 16m
+        alertname: PostgresArchiveFails
+        exp_alerts:
+          - exp_labels: { severity: critical, instance: pg-1 }
+            exp_annotations: { summary: 'The log of pg-1 does not reach the archive.' }
+      - eval_time: 70m
+        alertname: PostgresTransactionIds
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: pg-1 }
+            exp_annotations: { summary: 'Vacuum does not keep up on pg-1: 1.2G transactions.' }
+
+  - name: copies. One works each night, one stopped, one never worked, and an archive that is empty
+    interval: 5m
+    input_series:
+      - { series: 'kube_cronjob_status_last_successful_time{namespace="a",cronjob="postgres-backup"}', values: '0x287 86400x287 172800x100' }
+      - { series: 'kube_cronjob_status_last_successful_time{namespace="b",cronjob="postgres-backup"}', values: '0x620' }
+      - { series: 'kube_cronjob_created{namespace="b",cronjob="postgres-backup"}', values: '0x620' }
+      - { series: 'kube_cronjob_created{namespace="c",cronjob="offsite-backup"}', values: '0x620' }
+      - { series: 'kube_cronjob_created{namespace="c",cronjob="something-else"}', values: '0x620' }
+      - { series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="d",cell="b",instance="pg-b-1"}', values: '0x620' }
+    alert_rule_test:
+      - { eval_time: 25h, alertname: CopyOld, exp_alerts: [] }
+      - eval_time: 50h
+        alertname: CopyOld
+        exp_alerts:
+          - exp_labels: { severity: critical, namespace: b, cronjob: postgres-backup }
+            exp_annotations: { summary: 'The last good copy (postgres-backup) is older than a day.' }
+          - exp_labels: { severity: critical, namespace: c, cronjob: offsite-backup }
+            exp_annotations: { summary: 'The last good copy (offsite-backup) is older than a day.' }
+          - exp_labels: { severity: critical, namespace: d, cell: b }
+            exp_annotations: { summary: 'The last good copy (archive of Postgres) is older than a day.' }
+
+  - name: PgBouncer
+    interval: 1m
+    input_series:
+      - { series: 'pgbouncer_pools_client_maxwait_seconds{namespace="podzone",cell="b",database="x"}', values: '8x20' }
+      - { series: 'pgbouncer_pools_client_maxwait_seconds{namespace="podzone",cell="b",database="y"}', values: '0x20' }
+      - { series: 'container_cpu_usage_seconds_total{namespace="podzone",pod="pgbouncer-1",container="pgbouncer"}', values: '0+54x20' }
+      - { series: 'container_cpu_usage_seconds_total{namespace="podzone",pod="podzone-1",container="podzone"}', values: '0+90x20' }
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: PgBouncerWaits
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: podzone, cell: b }
+            exp_annotations: { summary: 'Requests wait 8s for a connection to the database of a workspace.' }
+      - eval_time: 15m
+        alertname: PgBouncerBusy
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: podzone, pod: pgbouncer-1 }
+            exp_annotations: { summary: 'pgbouncer-1 uses 90% of the one CPU it can use.' }
