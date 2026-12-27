@@ -109,7 +109,7 @@ func main() {
 		Migrations:    migrations.FS,
 		MigrationsDir: "internal/podzone/migrations",
 		WrapBackend: func(state *web.State) (action.Backend, error) {
-			return guard.All(state.Crud, state.Router), nil
+			return guard.All(state.Crud, state.Router, state.SMS.Configured()), nil
 		},
 		// The actions write orders behind the guards, which refuse every other write to them.
 		Actions: func(state *web.State, registry *action.Registry) error {
@@ -122,10 +122,13 @@ func main() {
 			}
 			return designs.Register(registry, deps)
 		},
-		Jobs: func(*web.State) (map[string]queue.Handler, error) {
+		Jobs: func(state *web.State) (map[string]queue.Handler, error) {
 			jobs := designs.Jobs()
 			maps.Copy(jobs, checkouts.Jobs())
 			maps.Copy(jobs, old.Jobs())
+			maps.Copy(jobs, (&ordering.Teller{
+				Records: state.Crud.Trusted(), Sink: action.NewSink(state.Router), Locker: state.Router, Texts: state.SMS,
+			}).Jobs())
 			return jobs, nil
 		},
 		Schedules: append(ordering.Schedules(), history.Schedules()...),

@@ -48,9 +48,11 @@ func (s service) alone(
 	ctx context.Context, a *action.Ctx, order uuid.UUID, fn func(ctx context.Context) error,
 ) error {
 	return a.Step(ctx, a.Name, func(ctx context.Context) error {
-		return s.locker.WithKeyLock(ctx, a.Tenant, "podzone:order:"+order.String(), fn)
+		return s.locker.WithKeyLock(ctx, a.Tenant, orderLock(order), fn)
 	})
 }
+
+func orderLock(order uuid.UUID) string { return "podzone:order:" + order.String() }
 
 func apply[In any](
 	ctx context.Context, a *action.Ctx, in In, fn func(context.Context, *action.Ctx, *work, In) error,
@@ -68,6 +70,9 @@ func apply[In any](
 	if w.Status == orders.StatusShipped && w.data.DaysToShip == nil && data.Status != w.Status {
 		took, late := orders.Timing(a.Current.CreatedAt, now(), w.data.ShipBy)
 		w.data.DaysToShip, w.data.DaysLate = &took, late
+	}
+	if err := tellLater(ctx, a, data.fulfillment(), w); err != nil {
+		return changed{}, err
 	}
 	after := records.Object(w.data.with(w.Fulfillment))
 	if err := update(ctx, a, entities.Fulfillments, a.ID, a.Current.Version, before, after); err != nil {

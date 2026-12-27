@@ -75,7 +75,7 @@ Each is a change of its own, tried on RKE2 in Docker or virtual machines with th
 | 3, done | **Cold:** a storage for it, Loki and Tempo write there | a line of yesterday is found after the pod and its disk are gone. Costs measured |
 | 4, done | **Long time and two copies:** Thanos, two of Prometheus and of Alertmanager | one node off, and alerts still come, once and not twice |
 | 5, done | **mockhub in staging** for alerts and mail, with a check that a test alert arrived in all four channels | the check fails when a channel is wrong |
-| 6, done | **SMS in metap,** as mail is there: a sender by HTTP that is off without its settings, limits against abuse, and mockhub in dev | a product sends an SMS with one call. Which messages podzone sends is still to decide |
+| 6, done | **SMS in metap,** as mail is there: a sender by HTTP that is off without its settings, limits against abuse, and mockhub in dev | a product sends an SMS with one call. podzone sends [one](./PZEP-0077-sms-when-shipped.md) |
 | 7 | **ClickHouse for wide lines:** table, days on the disk, days in S3, a view in Grafana | a search by any field over 30 days, with its time and cost measured against Loki |
 | 8 | **waap** joins: newer metap, the label and the lines. In the session for waap | a request is followed from its edge to its management in one trace |
 

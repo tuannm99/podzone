@@ -15,6 +15,7 @@ import (
 	"github.com/metap-org/metap/pkg/audit"
 	"github.com/metap-org/metap/pkg/db/migrate"
 	"github.com/metap-org/metap/pkg/jobs/queue"
+	"github.com/metap-org/metap/pkg/messaging/sms"
 	"github.com/metap-org/metap/pkg/metadata"
 	"github.com/metap-org/metap/pkg/permission"
 	"github.com/metap-org/metap/pkg/permission/policypg"
@@ -54,10 +55,27 @@ type Shop struct {
 	// Checkouts is how buyers order.
 	Checkouts *ordering.Checkouts
 	Router    *tenancy.Router
+	// Texts has the SMS to buyers.
+	Texts *Texts
 	// Limits are those of this workspace alone.
 	Limits map[string]int64
 
 	worker *queue.Worker
+}
+
+// Texts keeps SMS instead of sending them.
+type Texts struct {
+	Sent []sms.Message
+	// Fails is what the provider answers.
+	Fails error
+}
+
+// Send implements ordering.Texts.
+func (t *Texts) Send(_ context.Context, m sms.Message) error {
+	if t.Fails == nil {
+		t.Sent = append(t.Sent, m)
+	}
+	return t.Fails
 }
 
 // own gives the workspace its Limits.
@@ -96,7 +114,7 @@ func New(t *testing.T, database string) *Shop {
 		T: t, Tenant: uuid.New(), Actions: action.NewRegistry(),
 		Files: files, Blanks: &blanks.Reader{Files: files}, Pool: pool,
 	}
-	s.Records = guard.All(service, own{router, s})
+	s.Records = guard.All(service, own{router, s}, true)
 	deps := action.Deps{Records: service, Sink: action.NewSink(router)}
 	designs := &media.Service{
 		Files: s.Files, Templates: s.Blanks, Locker: router, Limits: own{router, s}, Records: service.Trusted(),
@@ -109,6 +127,10 @@ func New(t *testing.T, database string) *Shop {
 	s.Checkouts = &ordering.Checkouts{Records: service.Trusted(), Sink: action.NewSink(router)}
 	jobs := designs.Jobs()
 	maps.Copy(jobs, s.Checkouts.Jobs())
+	s.Texts = &Texts{}
+	maps.Copy(jobs, (&ordering.Teller{
+		Records: service.Trusted(), Sink: action.NewSink(router), Locker: router, Texts: s.Texts,
+	}).Jobs())
 	s.worker = &queue.Worker{Pool: pool, Handlers: jobs, RetryPause: time.Millisecond}
 	for _, entity := range registry.Definitions() {
 		for _, declared := range entity.Actions {
@@ -236,6 +258,17 @@ func (s *Shop) Work() {
 			return
 		}
 	}
+}
+
+// Later does all jobs, also those that wait for a later time.
+func (s *Shop) Later() {
+	s.T.Helper()
+	ctx := context.Background()
+	_, err := queue.Move(ctx, s.Pool, s.Pool, 100)
+	require.NoError(s.T, err)
+	_, err = s.Pool.Exec(ctx, `UPDATE meta_queue_jobs SET available_at = now() WHERE available_at > now()`)
+	require.NoError(s.T, err)
+	s.Work()
 }
 
 // Product makes an active product with one variant for each color, and returns the variants after it.

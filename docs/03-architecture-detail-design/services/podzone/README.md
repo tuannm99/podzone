@@ -106,6 +106,7 @@ All tables are in the schema `pod`. metap adds `id`, `version`, `deleted`, and w
 | `name` | text | Required, up to 200 characters, unique in the workspace |
 | `description` | text | Up to 2,000 characters |
 | `shopAddress` | text | Up to 60 characters, unique in the workspace. Kept as a to z, digits and dashes. With one, everybody sees the products on sale while the store is active |
+| `smsWhenShipped` | true or false | The buyer gets an [SMS](../../../09-pzep/PZEP-0077-sms-when-shipped.md) with the tracking number. `true` is refused where the service has no SMS settings |
 | `shippingPrices` | list of `region`, `currency`, `price` | What a buyer pays for the shipping of an order. A region is a country, `eu`, `uk` or `worldwide`, and the most exact one counts. Without any, buyers cannot order |
 | `status` | `draft`, `active`, `inactive` | Starts as `draft`. `activate`, `deactivate`, `reactivate` |
 
@@ -233,6 +234,7 @@ make.
 | `shipmentStatus` | `awaiting_label`, `label_ready`, `in_transit`, `delivered`, `delivery_issue` | |
 | `carrier`, `trackingNumber`, `trackingUrl`, `shipmentNotes`, `shippedAt`, `deliveredAt` | text, time | The link is http or https |
 | `settlementStatus`, `settlementNotes` | `pending`, `reconciled`, `paid`, `disputed` | |
+| `buyerSms` | `waiting`, `sent`, `no_number`, `failed` | What became of the [SMS](../../../09-pzep/PZEP-0077-sms-when-shipped.md) to the buyer. Empty when none was asked for |
 
 ### `pod.pictures`
 
@@ -331,6 +333,7 @@ skipped. See [PZEP-0062](../../../09-pzep/PZEP-0062-jobs-at-a-time-for-all-works
 | `image.render` | Makes one image, or uses an equal one of the store |
 | `store.clean` | 30 days after images were asked for: removes those of revisions that were never approved |
 | `checkout.place` | Places the order of a paid checkout. Up to 20 of a workspace that wait are done [together](../../../09-pzep/PZEP-0073-orders-made-together.md). It is tried five times, and then the checkout is `stuck` |
+| `fulfillment.tell` | Sends the buyer an [SMS](../../../09-pzep/PZEP-0077-sms-when-shipped.md), 2 minutes after the work is shipped and has a tracking number. It is tried five times, and `buyerSms` says how it ended |
 | `checkout.clean` | Ends checkouts that nobody paid for 7 days. Every open workspace gets it each night, by a [schedule](../../../09-pzep/PZEP-0062-jobs-at-a-time-for-all-workspaces.md) |
 | `history.archive` | Puts history older than `AUDIT_KEEP_MONTHS`, 12, into the storage, each night. `tenant-manager` removes it from the database then. See [PZEP-0068](../../../09-pzep/PZEP-0068-data-for-years.md) |
 

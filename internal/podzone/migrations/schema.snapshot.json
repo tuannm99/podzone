@@ -473,6 +473,14 @@
             "Backfilled": true
           }
         },
+        "buyerSms": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
         "cancelReason": {
           "SQLType": "text",
           "Nullable": true,
@@ -2944,6 +2952,14 @@
         },
         "shopAddress": {
           "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "smsWhenShipped": {
+          "SQLType": "boolean",
           "Nullable": true,
           "Origin": {
             "Kind": 1,

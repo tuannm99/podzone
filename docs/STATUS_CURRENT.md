@@ -34,7 +34,7 @@ larger computer than the one for development, and `make orders-target` is ready 
 
 [PZEP-0076](./09-pzep/PZEP-0076-watching-everything-on-rke2.md) plans to watch RKE2, more technologies and all products. Its first six
 steps are built: the cluster itself, one folder for each technology, now also RabbitMQ and ClickHouse, logs and traces in an S3 of their own,
-copies on three nodes with measures for a year, and mockhub in staging, where a job sends an alert every 6 hours and looks whether each channel has it. metap can send SMS now, and podzone does not use it yet.
+copies on three nodes with measures for a year, and mockhub in staging, where a job sends an alert every 6 hours and looks whether each channel has it. metap can send SMS now, and a store can [send the tracking number](./09-pzep/PZEP-0077-sms-when-shipped.md) to its buyers.
 
 [PZEP-0075](./09-pzep/PZEP-0075-monitoring-and-gateway.md) plans how services and infrastructure are watched. All seven steps are
 built: Gateway API with Envoy Gateway in place of Ingress, tried in k3s in Docker with https and with three nodes, logs in which one
