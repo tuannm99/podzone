@@ -1,0 +1,33 @@
+# monitoring/ for a cluster with three nodes or more. When one is off, alerts still come, and once. Lines and measures of the
+# time before are still there, and measures stay for a year:
+#
+#   Prometheus    2 copies, which each see and store all
+#   Alertmanager  2, which agree on who tells it
+#   Loki          3, which each have all lines. With two of them it goes on, with one it does not
+#   Thanos        shows the two of Prometheus as one, and keeps their measures in the S3 of the watching
+#
+# The first steps are those at the head of ../monitoring/kustomization.yml. Then
+#
+#   kubectl apply -k deployments/kubernetes/monitoring-three-nodes
+#
+# A cluster that has monitoring/ keeps its measures, but only what comes from now on goes to the S3.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [../monitoring, thanos.yml, peers.yml]
+patches:
+  # Thanos packs the blocks in the S3, so Prometheus must leave them as they are.
+  - target: { kind: StatefulSet, name: prometheus }
+    patch: |
+      - { op: test, path: /spec/template/spec/containers/0/name, value: prometheus }
+      - { op: add, path: /spec/template/spec/containers/0/args/-, value: --storage.tsdb.min-block-duration=2h }
+      - { op: add, path: /spec/template/spec/containers/0/args/-, value: --storage.tsdb.max-block-duration=2h }
+  - path: copies.yml
+  - path: network.yml
+  # What there is once finds another node after 30 seconds, and not after 5 minutes. Its data are elsewhere.
+  - target: { kind: Deployment, name: grafana|kube-state-metrics|traces }
+    patch: |
+      - op: add
+        path: /spec/template/spec/tolerations
+        value:
+          - { key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }
+          - { key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }

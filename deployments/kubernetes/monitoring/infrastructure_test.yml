@@ -135,6 +135,19 @@ tests:
           - exp_labels: { severity: warning, job: storage, namespace: staging }
             exp_annotations: { summary: 'Prometheus gets no measures of storage in staging.' }
 
+  - name: two Alertmanagers that lost each other, and before that saw each other
+    interval: 1m
+    input_series:
+      - { series: 'alertmanager_cluster_members{instance="alertmanager-0"}', values: '2x20 1x40' }
+      - { series: 'alertmanager_cluster_members{instance="alertmanager-1"}', values: '2x20 1x40' }
+    alert_rule_test:
+      - { eval_time: 20m, alertname: AlertmanagersApart, exp_alerts: [] }
+      - eval_time: 40m
+        alertname: AlertmanagersApart
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: 'The Alertmanagers do not see each other, so messages come twice.' }
+
   - name: a node short of memory, and one whose clock nobody sets
     interval: 1m
     input_series:

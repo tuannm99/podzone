@@ -6,6 +6,8 @@
 #   kubectl create secret generic cold -n monitoring --from-literal=S3_ACCESS_KEY=podzone --from-literal=S3_SECRET_KEY="$(openssl rand -hex 24)"
 #   kubectl apply -k deployments/kubernetes/monitoring
 #
+# With three nodes or more take deployments/kubernetes/monitoring-three-nodes instead.
+#
 # Each folder is about one technology: how to find it, its alerts with their tests, and its dashboard. What a cluster does not
 # have stays silent, so all are on.
 #
@@ -37,6 +39,8 @@ configMapGenerator:
       - rke2-jobs.yml=rke2/jobs.yml
       - rke2-alerts.yml=rke2/alerts.yml
       - seaweedfs-jobs.yml=seaweedfs/jobs.yml
+      - thanos-jobs.yml=thanos/jobs.yml
+      - thanos-alerts.yml=thanos/alerts.yml
       - valkey-jobs.yml=valkey/jobs.yml
   - name: dashboards
     files:
@@ -56,7 +60,7 @@ configMapGenerator:
   - { name: alertmanager, files: [alertmanager.sh, alertmanager.yml, alertmanager.tmpl] }
   - { name: kube-state-metrics, files: [rke2/copies.yml] }
   # Where logs and traces are. For an S3 outside: its address, S3_INSECURE=false, its region and buckets, and no cold.yml above.
-  - { name: cold, literals: ['S3_ENDPOINT=cold:8333', S3_INSECURE=true, S3_REGION=us-east-1, LOGS_BUCKET=logs, TRACES_BUCKET=traces] }
+  - { name: cold, literals: ['S3_ENDPOINT=cold:8333', S3_INSECURE=true, S3_REGION=us-east-1, LOGS_BUCKET=logs, TRACES_BUCKET=traces, MEASURES_BUCKET=measures] }
   - { name: loki, files: [loki.yml] }
   - { name: alloy, files: [alloy.alloy] }
   - { name: tempo, files: [tempo.yml] }

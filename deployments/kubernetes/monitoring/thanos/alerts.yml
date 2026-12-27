@@ -1,0 +1,17 @@
+# Old measures. alerts_test.yml checks it: `make alerts-check`.
+groups:
+  - name: thanos
+    rules:
+      # Nothing is lost yet: Prometheus keeps 30 days itself.
+      - alert: MeasuresOnlyHere
+        expr: increase(thanos_shipper_upload_failures_total[15m]) > 0
+        for: 1h
+        labels: { severity: warning }
+        annotations: { summary: '{{ $labels.instance }} cannot write old measures to their storage.' }
+
+      # It stops by itself when blocks contradict each other, and goes on only after somebody looked.
+      - alert: MeasuresNotPacked
+        expr: thanos_compact_halted == 1
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'Old measures are not made smaller any more and not deleted.' }

@@ -2,12 +2,18 @@
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
+  # Which of two copies it is, see ../monitoring-three-nodes. Alertmanager must not know it, or it would tell all twice.
+  external_labels: { replica: '${POD_NAME}' }
 rule_files: [/etc/prometheus/alerts.yml, /etc/prometheus/infrastructure.yml, /etc/prometheus/*-alerts.yml]
 # A folder for each technology. Its jobs.yml finds the pods with the label `watch: <technology>` and a port with the name
 # metrics, in all namespaces. So a new product needs only these two.
 scrape_config_files: [/etc/prometheus/*-jobs.yml]
 alerting:
-  alertmanagers: [{ static_configs: [{ targets: ['alertmanager:9093'] }] }]
+  alert_relabel_configs: [{ regex: replica, action: labeldrop }]
+  # Each of them, and not one through the service.
+  alertmanagers:
+    - kubernetes_sd_configs: [{ role: pod, namespaces: { own_namespace: true }, selectors: [{ role: pod, label: app=alertmanager }] }]
+      relabel_configs: [{ source_labels: [__meta_kubernetes_pod_container_port_name], regex: http, action: keep }]
 scrape_configs:
   - job_name: podzone
     kubernetes_sd_configs: [{ role: pod }]
@@ -35,6 +41,16 @@ scrape_configs:
       - source_labels: [__name__]
         regex: loki_(ingester_chunks_flush_failures_total|write_dropped_entries_total|write_sent_entries_total|discarded_samples_total|distributor_bytes_received_total)|otelcol_(exporter_(sent|send_failed)|receiver_(accepted|refused))_spans_total|tempo_(discarded_spans|ingester_failed_flushes)_total
         action: keep
+  # Those that watch.
+  - job_name: watching
+    kubernetes_sd_configs: [{ role: pod, namespaces: { own_namespace: true }, selectors: [{ role: pod, label: 'app in (prometheus, alertmanager)' }] }]
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_container_port_name], regex: http, action: keep }
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Succeeded|Failed, action: drop }
+      - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
+    metric_relabel_configs:
+      - { source_labels: [__name__], regex: alertmanager_cluster_members|prometheus_tsdb_head_series, action: keep }
   # Disks, memory and CPU of the nodes.
   - job_name: nodes
     kubernetes_sd_configs: [{ role: pod, selectors: [{ role: pod, label: app=node-exporter }] }]

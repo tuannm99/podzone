@@ -12,6 +12,8 @@
 # HEARTBEAT_URL is asked (POST) every minute while Prometheus and Alertmanager work. It belongs to a service outside of
 # the cluster that tells you when nobody asks any more, such as a check of healthchecks.io.
 #
+# CLUSTER_PEERS (host:port of them all) and POD_IP let several copies tell each alert once.
+#
 # GRAFANA_URL, such as https://grafana.example.com, puts a link to the logs of that program and time into the messages.
 set -eu
 umask 077
@@ -124,4 +126,9 @@ amtool check-config "$to" >&2
 echo "alerts go to:${channels:- nobody}, and critical ones to:$channels$sms" >&2
 [ -n "$channels$sms" ] || echo "NOBODY IS TOLD: give a channel its settings, see alertmanager.sh" >&2
 [ -n "${HEARTBEAT_URL:-}" ] || echo "no HEARTBEAT_URL: nobody hears of it when all of this is gone" >&2
-exec alertmanager --config.file="$to" --storage.path=/alertmanager --cluster.listen-address= "$@"
+if [ -n "${CLUSTER_PEERS:-}" ]; then
+  set -- --cluster.listen-address=0.0.0.0:9094 --cluster.advertise-address="$POD_IP:9094" --cluster.peer="$CLUSTER_PEERS" "$@"
+else
+  set -- --cluster.listen-address= "$@"
+fi
+exec alertmanager --config.file="$to" --storage.path=/alertmanager "$@"

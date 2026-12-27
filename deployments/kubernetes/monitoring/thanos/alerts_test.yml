@@ -1,0 +1,27 @@
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: one Prometheus does not reach the storage, the other did not once
+    interval: 1m
+    input_series:
+      - { series: 'thanos_shipper_upload_failures_total{instance="prometheus-0"}', values: '0+2x120' }
+      - { series: 'thanos_shipper_upload_failures_total{instance="prometheus-1"}', values: '0x30 1x90' }
+    alert_rule_test:
+      - { eval_time: 50m, alertname: MeasuresOnlyHere, exp_alerts: [] }
+      - eval_time: 90m
+        alertname: MeasuresOnlyHere
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: prometheus-0 }
+            exp_annotations: { summary: 'prometheus-0 cannot write old measures to their storage.' }
+
+  - name: the packing stopped
+    interval: 1m
+    input_series:
+      - { series: 'thanos_compact_halted{instance="thanos-compact-0"}', values: '0x10 1x20' }
+    alert_rule_test:
+      - { eval_time: 10m, alertname: MeasuresNotPacked, exp_alerts: [] }
+      - eval_time: 20m
+        alertname: MeasuresNotPacked
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: thanos-compact-0 }
+            exp_annotations: { summary: 'Old measures are not made smaller any more and not deleted.' }

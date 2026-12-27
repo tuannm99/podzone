@@ -1,6 +1,6 @@
 apiVersion: 1
 datasources:
-  - { name: Prometheus, uid: prometheus, type: prometheus, access: proxy, url: 'http://prometheus:9090', isDefault: true, jsonData: { exemplarTraceIdDestinations: [{ name: trace_id, datasourceUid: tempo }] } }
+  - { name: Prometheus, uid: prometheus, type: prometheus, access: proxy, url: $PROMETHEUS_URL, isDefault: true, jsonData: { exemplarTraceIdDestinations: [{ name: trace_id, datasourceUid: tempo }] } }
   # A line leads to the trace of its request, and a trace to its lines.
   - name: Loki
     uid: loki

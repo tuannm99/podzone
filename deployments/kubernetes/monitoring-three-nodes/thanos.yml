@@ -1,0 +1,154 @@
+# Whom Grafana asks: it takes the last weeks from the two of Prometheus and what is older from the S3, and leaves out what both have.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: thanos, namespace: monitoring }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: thanos } }
+  template:
+    metadata: { labels: { app: thanos, watch: thanos } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: { runAsUser: 65534, runAsNonRoot: true }
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - { topologyKey: kubernetes.io/hostname, labelSelector: { matchLabels: { app: thanos } } }
+      containers:
+        - name: thanos
+          image: quay.io/thanos/thanos:v0.41.0
+          args:
+            - query
+            - --log.level=warn
+            - --query.replica-label=replica
+            - --endpoint=dns+prometheus-peers:10901
+            - --endpoint=dns+thanos-store:10901
+          ports: [{ name: metrics, containerPort: 10902 }]
+          readinessProbe: { httpGet: { path: /-/ready, port: metrics } }
+          livenessProbe: { httpGet: { path: /-/healthy, port: metrics }, initialDelaySeconds: 30, periodSeconds: 30 }
+          resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 512Mi } }
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: thanos, namespace: monitoring }
+spec:
+  selector: { app: thanos }
+  ports: [{ name: http, port: 9090, targetPort: metrics }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: thanos, namespace: monitoring }
+spec:
+  podSelector: { matchLabels: { app: thanos } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 10902 }]
+      from: [{ podSelector: { matchExpressions: [{ key: app, operator: In, values: [grafana, prometheus] }] } }]
+---
+# Reads what is in the S3. Its volume has only what it can fetch again.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: thanos-store, namespace: monitoring }
+spec:
+  serviceName: thanos-store
+  selector: { matchLabels: { app: thanos-store } }
+  template:
+    metadata: { labels: { app: thanos-store, watch: thanos } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: { runAsUser: 65534, runAsNonRoot: true, fsGroup: 65534 }
+      containers:
+        - name: thanos
+          image: quay.io/thanos/thanos:v0.41.0
+          args:
+            - store
+            - --data-dir=/data
+            - --log.level=warn
+            - '--objstore.config={type: S3, config: {endpoint: "$(S3_ENDPOINT)", region: "$(S3_REGION)", insecure: $(S3_INSECURE), bucket: "$(MEASURES_BUCKET)"}}'
+          env:
+            - { name: AWS_ACCESS_KEY_ID, valueFrom: { secretKeyRef: { name: cold, key: S3_ACCESS_KEY } } }
+            - { name: AWS_SECRET_ACCESS_KEY, valueFrom: { secretKeyRef: { name: cold, key: S3_SECRET_KEY } } }
+          envFrom: [{ configMapRef: { name: cold } }]
+          ports: [{ name: grpc, containerPort: 10901 }, { name: metrics, containerPort: 10902 }]
+          readinessProbe: { httpGet: { path: /-/ready, port: metrics } }
+          livenessProbe: { httpGet: { path: /-/healthy, port: metrics }, initialDelaySeconds: 60, periodSeconds: 30 }
+          resources: { requests: { cpu: 20m, memory: 128Mi }, limits: { memory: 1Gi } }
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: data, mountPath: /data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 5Gi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: thanos-store, namespace: monitoring }
+spec:
+  clusterIP: None
+  selector: { app: thanos-store }
+  ports: [{ name: grpc, port: 10901 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: thanos-store, namespace: monitoring }
+spec:
+  podSelector: { matchLabels: { app: thanos-store } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 10901 }]
+      from: [{ podSelector: { matchLabels: { app: thanos } } }]
+    - ports: [{ port: 10902 }]
+      from: [{ podSelector: { matchLabels: { app: prometheus } } }]
+---
+# Packs the blocks in the S3, and deletes what is too old. There must never be two of it.
+#
+# All measures stay as they are for a year. Fewer for old times would save room, but the dashboards ask for the rate of 1 to 5
+# minutes, and were empty then.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: thanos-compact, namespace: monitoring }
+spec:
+  serviceName: thanos-compact
+  selector: { matchLabels: { app: thanos-compact } }
+  template:
+    metadata: { labels: { app: thanos-compact, watch: thanos } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: { runAsUser: 65534, runAsNonRoot: true, fsGroup: 65534 }
+      containers:
+        - name: thanos
+          image: quay.io/thanos/thanos:v0.41.0
+          args:
+            - compact
+            - --wait
+            - --downsampling.disable
+            - --retention.resolution-raw=365d
+            - --data-dir=/data
+            - --log.level=warn
+            - '--objstore.config={type: S3, config: {endpoint: "$(S3_ENDPOINT)", region: "$(S3_REGION)", insecure: $(S3_INSECURE), bucket: "$(MEASURES_BUCKET)"}}'
+          env:
+            - { name: AWS_ACCESS_KEY_ID, valueFrom: { secretKeyRef: { name: cold, key: S3_ACCESS_KEY } } }
+            - { name: AWS_SECRET_ACCESS_KEY, valueFrom: { secretKeyRef: { name: cold, key: S3_SECRET_KEY } } }
+          envFrom: [{ configMapRef: { name: cold } }]
+          ports: [{ name: metrics, containerPort: 10902 }]
+          readinessProbe: { httpGet: { path: /-/ready, port: metrics } }
+          livenessProbe: { httpGet: { path: /-/healthy, port: metrics }, initialDelaySeconds: 60, periodSeconds: 30 }
+          resources: { requests: { cpu: 20m, memory: 128Mi }, limits: { memory: 2Gi } }
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: data, mountPath: /data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 20Gi } } }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: thanos-compact, namespace: monitoring }
+spec:
+  podSelector: { matchLabels: { app: thanos-compact } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 10902 }]
+      from: [{ podSelector: { matchLabels: { app: prometheus } } }]

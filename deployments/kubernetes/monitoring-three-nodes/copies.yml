@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: prometheus, namespace: monitoring }
+spec:
+  replicas: 2
+  template:
+    metadata: { labels: { watch: thanos } }
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - { topologyKey: kubernetes.io/hostname, labelSelector: { matchLabels: { app: prometheus } } }
+      containers:
+        - name: thanos
+          image: quay.io/thanos/thanos:v0.41.0
+          args:
+            - sidecar
+            - --prometheus.url=http://127.0.0.1:9090
+            - --tsdb.path=/prometheus
+            - --log.level=warn
+            - '--objstore.config={type: S3, config: {endpoint: "$(S3_ENDPOINT)", region: "$(S3_REGION)", insecure: $(S3_INSECURE), bucket: "$(MEASURES_BUCKET)"}}'
+          env:
+            - { name: AWS_ACCESS_KEY_ID, valueFrom: { secretKeyRef: { name: cold, key: S3_ACCESS_KEY } } }
+            - { name: AWS_SECRET_ACCESS_KEY, valueFrom: { secretKeyRef: { name: cold, key: S3_SECRET_KEY } } }
+          envFrom: [{ configMapRef: { name: cold } }]
+          ports: [{ name: grpc, containerPort: 10901 }, { name: metrics, containerPort: 10902 }]
+          resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 512Mi } }
+          volumeMounts: [{ name: data, mountPath: /prometheus }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: alertmanager, namespace: monitoring }
+spec:
+  replicas: 2
+  template:
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - { topologyKey: kubernetes.io/hostname, labelSelector: { matchLabels: { app: alertmanager } } }
+      containers:
+        - name: alertmanager
+          env:
+            - { name: CLUSTER_PEERS, value: 'alertmanager-peers:9094' }
+            - { name: POD_IP, valueFrom: { fieldRef: { fieldPath: status.podIP } } }
+          ports: [{ name: peers, containerPort: 9094 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: loki, namespace: monitoring }
+spec:
+  replicas: 3
+  template:
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - { topologyKey: kubernetes.io/hostname, labelSelector: { matchLabels: { app: loki } } }
+      containers:
+        - name: loki
+          env:
+            - { name: COPIES, value: '3' }
+            - { name: RING, value: memberlist }
+            - { name: PEERS, value: loki-peers }
+            - { name: POD_IP, valueFrom: { fieldRef: { fieldPath: status.podIP } } }
+          ports: [{ name: grpc, containerPort: 9095 }, { name: peers, containerPort: 7946 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: grafana, namespace: monitoring }
+spec:
+  template:
+    spec:
+      containers:
+        - name: grafana
+          env: [{ name: PROMETHEUS_URL, value: 'http://thanos:9090' }]

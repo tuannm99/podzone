@@ -2,9 +2,10 @@
 
 ## Status
 
-Accepted, 2026-12-27, with the four [proposals](#to-decide). Steps 1 to 3 are built and tried, step 1 on RKE2 1.35, see
+Accepted, 2026-12-27, with the four [proposals](#to-decide). Steps 1 to 4 are built and tried, step 1 on RKE2 1.35, see
 [the cluster itself](../03-architecture-detail-design/10-deployment.md#the-cluster-itself) and [what it runs on](../03-architecture-detail-design/10-deployment.md#what-it-runs-on) and
-[where logs and traces are](../03-architecture-detail-design/10-deployment.md#where-logs-and-traces-are). Until `metap-org/watch` exists, all of it is in `deployments/kubernetes/monitoring` here,
+[where logs and traces are](../03-architecture-detail-design/10-deployment.md#where-logs-and-traces-are), and
+[watching with three nodes](../03-architecture-detail-design/10-deployment.md#watching-with-three-nodes). Until `metap-org/watch` exists, all of it is in `deployments/kubernetes/monitoring` here,
 with a folder for each technology that can move as it is.
 
 ## Requirement sources
@@ -32,7 +33,7 @@ with a folder for each technology that can move as it is.
 
 ```mermaid
 flowchart LR
-    N["nodes, RKE2, technologies, products"] --> P["Prometheus, 2 copies: 15 days"] -->|Thanos| S[("S3: cold")]
+    N["nodes, RKE2, technologies, products"] --> P["Prometheus, 2 copies: 30 days"] -->|Thanos| S[("S3: cold")]
     N -->|logs| A["Alloy on each node"] --> L["Loki: search"] --> S
     A -->|"many and wide lines"| C["ClickHouse: 7 days hot"] --> S
     N -->|spans| T["Tempo"] --> S
@@ -72,7 +73,7 @@ Each is a change of its own, tried on RKE2 in Docker or virtual machines with th
 | 1, done | **RKE2:** its settings, measures of etcd, API server, scheduler, controller manager, DNS and network, with rules and a dashboard | etcd stopped on one node, its disk made slow, a certificate near its end and DNS away each bring an alert |
 | 2, done | **Technologies:** the label, the folders, and those we have moved into them. RabbitMQ and ClickHouse new | nothing is lost against today, and a queue that grows and a ClickHouse with too many parts bring an alert |
 | 3, done | **Cold:** a storage for it, Loki and Tempo write there | a line of yesterday is found after the pod and its disk are gone. Costs measured |
-| 4 | **Long time and two copies:** Thanos, two of Prometheus and of Alertmanager | one node off, and alerts still come, once and not twice |
+| 4, done | **Long time and two copies:** Thanos, two of Prometheus and of Alertmanager | one node off, and alerts still come, once and not twice |
 | 5 | **mockhub in staging** for alerts and mail, with a check that a test alert arrived in all four channels | the check fails when a channel is wrong |
 | 6 | **SMS in metap,** as mail is there: a sender by HTTP that is off without its settings, limits against abuse, and mockhub in dev | a product sends an SMS with one call. Which messages podzone sends is decided then |
 | 7 | **ClickHouse for wide lines:** table, days on the disk, days in S3, a view in Grafana | a search by any field over 30 days, with its time and cost measured against Loki |
@@ -80,7 +81,7 @@ Each is a change of its own, tried on RKE2 in Docker or virtual machines with th
 
 Steps 1 to 5 do not need each other, but this order brings what hurts most first. Not in here: watching for attacks (SIEM), profiles of programs, and costs of a cloud.
 
-**Size:** about 6 CPUs and 16 GB of memory for all of it with two copies, guessed and not measured. Step 4 measures it. Small clusters leave out 4 and 7.
+**Size:** about 6 CPUs and 16 GB of memory for all of it with two copies, guessed. Measured in step 4 without anything to watch: 0.2 CPUs and 1.4 GB. Small clusters leave out 4 and 7.
 
 ## To decide
 
