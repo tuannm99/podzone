@@ -38,6 +38,10 @@ x-env: &env
   SMTP_HOST: mailpit
   SMTP_PORT: '1025'
   SMTP_FROM: no-reply@podzone.dev
+  # SMS that a program sends, for http://localhost:8686. mockhub runs with --profile mockhub.
+  SMS_URL: http://mockhub:8081/
+  SMS_PAYLOAD: '{"to": "TO", "from": "podzone", "body": "TEXT"}'
+  SMS_COUNTRIES: '+84,+1'
   # Links in mails open the web app: `pnpm dev` in web/.
   PUBLIC_APP_URL: http://localhost:5180
   # Who gets the spans. `make watch` sets it.

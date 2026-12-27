@@ -357,6 +357,8 @@ each channel the job failed and named it. It also failed when the two Alertmanag
 | Alert | What to do |
 |---|---|
 | `PromiseBreaks`, `PromiseSlips` | [Promises](#promises). Look for what fails with the dashboard "Logs" and the traces, as for `RequestsFail` |
+| `SmsFails` | the log of the service has the answer of the provider: no money left, a login that ended, or it is away |
+| `SmsLimit` | look in `meta_sms` who sends so many. Somebody abuses a page, or the [limits](#sms-of-the-products) are too low by now |
 | `ServiceDown`, `CopyDown` | look why the pods do not run |
 | `DependencyDown` | bring back what `name` says. All goes on by itself after that, see [when a part is away](#when-a-part-is-away) |
 | `RequestsFail`, `RequestsSlow` | look for "internal error" and "slow query" in the log of the service |
@@ -658,6 +660,21 @@ left behind answers with 500, and running the job `podzone-setup` again repairs 
 Tried in Docker, from the version of #67 to that of #79, with the old and the new programs next to each other for 10 seconds: 883
 requests of buyers and of a signed-in person, and none failed. All 284 written records and all 24 paid orders were there after
 it, and people stayed signed in. Workspaces that were made in each step of it work. One of 13 sign-ups got a 502.
+
+### SMS of the products
+
+metap can send SMS since [step 6](../09-pzep/PZEP-0076-watching-everything-on-rke2.md#steps). **podzone sends none yet**, as nobody has decided which.
+In dev and staging they go to mockhub. `onprem` and `cloud` have no settings, and then it is off.
+
+| Setting | Meaning |
+|---|---|
+| `SMS_URL`, `SMS_PAYLOAD` | the address of the provider and what it wants, with TO and TEXT: `{"to": "TO", "body": "TEXT"}`, or a form as Twilio wants, `To=TO&From=Shop&Body=TEXT` |
+| `SMS_COUNTRIES` | beginnings of numbers that may get one, such as `+84`. Needed: the usual fraud lets a page send to expensive numbers far away |
+| `SMS_PER_NUMBER`, `SMS_PER_TENANT`, `SMS_PER_DAY` | 5 for a number in an hour, 100 for a workspace and 1,000 for a service in 24 hours |
+| `SMS_TOKEN`, or `SMS_USER` with `SMS_PASSWORD` | the login, from a secret |
+
+A message with a `Key` is sent once in 24 hours, so a job may run again. The table `meta_sms` in the database of the service has the numbers of
+the last 24 hours, and older ones go with the next message.
 
 ### Kafka
 
