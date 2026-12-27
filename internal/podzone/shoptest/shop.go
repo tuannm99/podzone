@@ -15,6 +15,7 @@ import (
 	"github.com/metap-org/metap/pkg/audit"
 	"github.com/metap-org/metap/pkg/db/migrate"
 	"github.com/metap-org/metap/pkg/jobs/queue"
+	"github.com/metap-org/metap/pkg/messaging/outmail"
 	"github.com/metap-org/metap/pkg/messaging/sms"
 	"github.com/metap-org/metap/pkg/metadata"
 	"github.com/metap-org/metap/pkg/permission"
@@ -57,6 +58,8 @@ type Shop struct {
 	Router    *tenancy.Router
 	// Texts has the SMS to buyers.
 	Texts *Texts
+	// Mails has the mails to buyers.
+	Mails *Mails
 	// Limits are those of this workspace alone.
 	Limits map[string]int64
 
@@ -76,6 +79,21 @@ func (t *Texts) Send(_ context.Context, m sms.Message) error {
 		t.Sent = append(t.Sent, m)
 	}
 	return t.Fails
+}
+
+// Mails keeps mails instead of sending them.
+type Mails struct {
+	Sent []outmail.Message
+	// Fails is what the mail server answers.
+	Fails error
+}
+
+// Send implements ordering.Mails.
+func (m *Mails) Send(_ context.Context, one outmail.Message) error {
+	if m.Fails == nil {
+		m.Sent = append(m.Sent, one)
+	}
+	return m.Fails
 }
 
 // own gives the workspace its Limits.
@@ -114,7 +132,7 @@ func New(t *testing.T, database string) *Shop {
 		T: t, Tenant: uuid.New(), Actions: action.NewRegistry(),
 		Files: files, Blanks: &blanks.Reader{Files: files}, Pool: pool,
 	}
-	s.Records = guard.All(service, own{router, s}, true)
+	s.Records = guard.All(service, own{router, s}, guard.Sends{Texts: true, Mails: true})
 	deps := action.Deps{Records: service, Sink: action.NewSink(router)}
 	designs := &media.Service{
 		Files: s.Files, Templates: s.Blanks, Locker: router, Limits: own{router, s}, Records: service.Trusted(),
@@ -127,9 +145,9 @@ func New(t *testing.T, database string) *Shop {
 	s.Checkouts = &ordering.Checkouts{Records: service.Trusted(), Sink: action.NewSink(router)}
 	jobs := designs.Jobs()
 	maps.Copy(jobs, s.Checkouts.Jobs())
-	s.Texts = &Texts{}
+	s.Texts, s.Mails = &Texts{}, &Mails{}
 	maps.Copy(jobs, (&ordering.Teller{
-		Records: service.Trusted(), Sink: action.NewSink(router), Locker: router, Texts: s.Texts,
+		Records: service.Trusted(), Sink: action.NewSink(router), Locker: router, Texts: s.Texts, Mails: s.Mails,
 	}).Jobs())
 	s.worker = &queue.Worker{Pool: pool, Handlers: jobs, RetryPause: time.Millisecond}
 	for _, entity := range registry.Definitions() {

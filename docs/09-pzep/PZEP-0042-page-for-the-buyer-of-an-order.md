@@ -30,7 +30,7 @@ number. The same place closes the link.
 | A tracking number shows when the parcel has left | Before that it leads nowhere |
 | A link that was closed never works again. A new one has another key | The shop can take back a link that went to the wrong person |
 | Who may work on orders may make and close the link | They talk to the buyer |
-| podzone sends no mail to the buyer | The shop writes to its buyers in its own channel. Mails to them need the consent rules of the shop |
+| podzone sends no mail to the buyer | The shop writes to its buyers in its own channel. Mails to them need the consent rules of the shop. Since [PZEP-0079](./PZEP-0079-mail-when-ordered.md) a store can send the link of an order that the buyer made in the shop |
 
 ### Contract
 

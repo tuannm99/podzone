@@ -76,6 +76,7 @@ func OrderEntity() metadata.EntityDefinition {
 			short(ShareKey, "Key of the page for the buyer", 64).Index(),
 			// The payment provider, for an order that the buyer made in our shop.
 			short(PaidWith, "Paid with", 40),
+			metadata.EnumField("buyerMail", "Mail to the buyer", orders.MailStates...),
 		},
 		ListViews: []metadata.EntityListView{{
 			Name: "default", Label: "Orders",

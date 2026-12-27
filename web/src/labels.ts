@@ -52,6 +52,12 @@ export const values: Record<string, Record<string, Values>> = {
       shipped: ["Shipped", "Đã gửi"],
       cancelled: ["Cancelled", "Đã huỷ"],
     },
+    buyerMail: {
+      waiting: ["Goes out soon", "Sắp gửi"],
+      sent: ["Sent", "Đã gửi"],
+      no_address: ["The address cannot get mail", "Địa chỉ không nhận được mail"],
+      failed: ["Not sent", "Không gửi được"],
+    },
   },
   "pod.checkouts": {
     status: {
@@ -141,6 +147,7 @@ const vi: Record<string, EntityLabelOverrides> = {
       description: "Mô tả",
       shopAddress: "Địa chỉ trang công khai",
       shippingPrices: "Phí giao hàng cho người mua",
+      mailWhenOrdered: "Email link xem đơn cho người mua",
       smsWhenShipped: "SMS mã vận đơn cho người mua",
       status: "Trạng thái",
     },
@@ -228,6 +235,7 @@ const vi: Record<string, EntityLabelOverrides> = {
       reference: "Mã đơn ở shop",
       shareKey: "Link cho người mua",
       paidWith: "Thanh toán qua",
+      buyerMail: "Email link xem đơn",
     },
   },
   "pod.checkouts": {
@@ -246,6 +254,7 @@ const vi: Record<string, EntityLabelOverrides> = {
       payment: "Mã thanh toán",
       orderId: "Đơn hàng",
       problem: "Vì sao chưa có đơn",
+      origin: "Địa chỉ trong mail cho người mua",
     },
   },
   "pod.order_contacts": {

@@ -94,6 +94,14 @@
             "Backfilled": true
           }
         },
+        "origin": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
         "paidWith": {
           "SQLType": "text",
           "Nullable": true,
@@ -1775,6 +1783,14 @@
       "HasLegacyData": false,
       "LegacySyncTriggers": null,
       "Columns": {
+        "buyerMail": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
         "code": {
           "SQLType": "varchar(120)",
           "Nullable": true,
@@ -2932,6 +2948,14 @@
           "Origin": {
             "Kind": 0,
             "Backfilled": false
+          }
+        },
+        "mailWhenOrdered": {
+          "SQLType": "boolean",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
           }
         },
         "name": {

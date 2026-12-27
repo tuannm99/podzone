@@ -54,7 +54,7 @@ const token = "a-token-for-the-test"
 
 func serve(t *testing.T, s *shoptest.Shop, known *addresses, sent string) checkoutpb.CheckoutsClient {
 	t.Helper()
-	server, err := checkoutapi.New(s.Checkouts, known, token, time.Minute)
+	server, err := checkoutapi.New(s.Checkouts, known, token, "http://localhost:5180", time.Minute)
 	require.NoError(t, err)
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
@@ -337,7 +337,7 @@ func TestAnOrderThatCannotBePlacedIsVisible(t *testing.T) {
 }
 
 func TestOnlyCheckoutMayAsk(t *testing.T) {
-	_, err := checkoutapi.New(nil, nil, "", 0)
+	_, err := checkoutapi.New(nil, nil, "", "", 0)
 	require.Error(t, err, "a port that is open for all")
 
 	s := shoptest.New(t, "checkoutapi_token")

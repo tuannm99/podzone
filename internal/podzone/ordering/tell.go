@@ -26,13 +26,14 @@ type Texts interface {
 	Send(ctx context.Context, m sms.Message) error
 }
 
-// Teller tells buyers by SMS that their order is on its way. See PZEP-0077.
+// Teller tells buyers by mail that there is an order (PZEP-0079), and by SMS that it is on its way (PZEP-0077).
 type Teller struct {
 	// Records must check no permissions.
 	Records action.Backend
 	Sink    action.Sink
 	Locker  Locker
 	Texts   Texts
+	Mails   Mails
 }
 
 type tellJob struct {
@@ -67,10 +68,16 @@ func tellLater(ctx context.Context, a *action.Ctx, before *orders.Fulfillment, w
 
 // Jobs are the handlers for metap.
 func (t *Teller) Jobs() map[string]queue.Handler {
-	return map[string]queue.Handler{jobTell: {
-		Run:    func(ctx context.Context, asked queue.Job) error { return queue.WaitIfAway(t.run(ctx, asked)) },
-		Failed: t.failed, MaxAttempts: 5, Timeout: time.Minute,
-	}}
+	return map[string]queue.Handler{
+		jobTell: {
+			Run:    func(ctx context.Context, asked queue.Job) error { return queue.WaitIfAway(t.run(ctx, asked)) },
+			Failed: t.failed, MaxAttempts: 5, Timeout: time.Minute,
+		},
+		jobMail: {
+			Run:    func(ctx context.Context, asked queue.Job) error { return queue.WaitIfAway(t.mail(ctx, asked)) },
+			Failed: t.mailFailed, MaxAttempts: 5, Timeout: time.Minute,
+		},
+	}
 }
 
 func (t *Teller) run(ctx context.Context, asked queue.Job) error {
@@ -85,7 +92,7 @@ func (t *Teller) run(ctx context.Context, asked queue.Job) error {
 	shipped := work.Data.fulfillment()
 	if !shipped.TellsBuyer() || !store.Data.SMSWhenShipped {
 		// Somebody took it back in the meantime. The next time it is sent the buyer hears of it.
-		return t.mark(ctx, a, "")
+		return mark(ctx, t, a, work.Data.OrderID, told{})
 	}
 	contacts, err := records.All[contactData](ctx, a.Records, a.RC, entities.OrderContacts, "",
 		[2]string{entities.OrderField, work.Data.OrderID.String()})
@@ -97,7 +104,7 @@ func (t *Teller) run(ctx context.Context, asked queue.Job) error {
 		number = orders.SMSNumber(contacts[0].Data.Phone, work.Data.Country)
 	}
 	if number == "" {
-		return t.mark(ctx, a, orders.SMSNoNumber)
+		return mark(ctx, t, a, work.Data.OrderID, told{orders.SMSNoNumber})
 	}
 	err = t.Texts.Send(ctx, sms.Message{
 		Tenant: a.Tenant, To: number, Text: shipped.ShippedSMS(store.Data.Name, work.Data.Country),
@@ -105,13 +112,13 @@ func (t *Teller) run(ctx context.Context, asked queue.Job) error {
 	})
 	switch {
 	case errors.Is(err, sms.ErrBadNumber), errors.Is(err, sms.ErrCountry):
-		return t.mark(ctx, a, orders.SMSNoNumber)
+		return mark(ctx, t, a, work.Data.OrderID, told{orders.SMSNoNumber})
 	case errors.Is(err, sms.ErrNotConfigured), errors.Is(err, sms.ErrBadText):
 		return queue.Permanent(err)
 	case err != nil:
 		return err
 	}
-	return t.mark(ctx, a, orders.SMSSent)
+	return mark(ctx, t, a, work.Data.OrderID, told{orders.SMSSent})
 }
 
 // waiting is the work that the job is about, or nil when the buyer was told.
@@ -122,11 +129,10 @@ func (t *Teller) waiting(
 	if err := asked.Decode(&in); err != nil {
 		return nil, nil, err
 	}
-	unit, err := action.NewUnit(t.Sink, system(asked.Tenant))
+	a, err := t.context(asked.Tenant, entities.Fulfillments, in.ID)
 	if err != nil {
 		return nil, nil, err
 	}
-	a := &action.Ctx{Unit: unit, Entity: entities.Fulfillments, ID: in.ID, Records: t.Records}
 	work, err := records.One[fulfillmentData](ctx, a.Records, a.RC, entities.Fulfillments, in.ID)
 	if err != nil || work.Data.BuyerSMS != orders.SMSWaiting {
 		return a, nil, err
@@ -139,23 +145,27 @@ func (t *Teller) failed(ctx context.Context, asked queue.Job, _ error) error {
 	if err != nil || work == nil {
 		return err
 	}
-	return t.mark(ctx, a, orders.SMSFailed)
+	return mark(ctx, t, a, work.Data.OrderID, told{orders.SMSFailed})
 }
 
-// mark waits for its turn, so that a person who changes the work at this moment is not refused.
-func (t *Teller) mark(ctx context.Context, a *action.Ctx, state optional) error {
-	return a.Step(ctx, "note the SMS", func(ctx context.Context) error {
-		first, err := records.One[fulfillmentData](ctx, a.Records, a.RC, entities.Fulfillments, a.ID)
-		if err != nil {
-			return err
-		}
-		return t.Locker.WithKeyLock(ctx, a.Tenant, orderLock(first.Data.OrderID), func(ctx context.Context) error {
-			now, err := records.One[told](ctx, a.Records, a.RC, entities.Fulfillments, a.ID)
+// mark notes on the record of a what became of a message about the order. It waits for its turn, so that a person who
+// changes the order at this moment is not refused.
+func mark[T told | mailed](ctx context.Context, t *Teller, a *action.Ctx, order uuid.UUID, state T) error {
+	return a.Step(ctx, "note the message", func(ctx context.Context) error {
+		return t.Locker.WithKeyLock(ctx, a.Tenant, orderLock(order), func(ctx context.Context) error {
+			now, err := records.One[T](ctx, a.Records, a.RC, a.Entity, a.ID)
 			if err != nil {
 				return err
 			}
-			return update(ctx, a, entities.Fulfillments, a.ID, now.Version,
-				records.Object(now.Data), records.Object(told{state}))
+			return update(ctx, a, a.Entity, a.ID, now.Version, records.Object(now.Data), records.Object(state))
 		})
 	})
+}
+
+func (t *Teller) context(workspace uuid.UUID, entity string, id uuid.UUID) (*action.Ctx, error) {
+	unit, err := action.NewUnit(t.Sink, system(workspace))
+	if err != nil {
+		return nil, err
+	}
+	return &action.Ctx{Unit: unit, Entity: entity, ID: id, Records: t.Records}, nil
 }

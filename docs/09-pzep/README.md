@@ -94,9 +94,10 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0073](./PZEP-0073-orders-made-together.md) | Orders that wait are made together | Implemented | 2026-12-25 |
 | [PZEP-0074](./PZEP-0074-tests-in-a-browser.md) | The way of an order is tested in a browser | Implemented | 2026-12-25 |
 | [PZEP-0075](./PZEP-0075-monitoring-and-gateway.md) | Watching services and infrastructure, Gateway API, no mesh | Accepted, built | 2026-12-25 |
-| [PZEP-0076](./PZEP-0076-watching-everything-on-rke2.md) | Watching the whole cluster, each technology and all products, on RKE2 | Accepted, steps 1 to 6 built | 2026-12-26 |
+| [PZEP-0076](./PZEP-0076-watching-everything-on-rke2.md) | Watching the whole cluster, each technology and all products, on RKE2 | Accepted, steps 1 to 7 built | 2026-12-26 |
 | [PZEP-0077](./PZEP-0077-sms-when-shipped.md) | The buyer gets an SMS when the order is on its way | Implemented | 2026-12-27 |
 | [PZEP-0078](./PZEP-0078-pages-before-signing-in.md) | The pages before signing in | Implemented | 2026-12-27 |
+| [PZEP-0079](./PZEP-0079-mail-when-ordered.md) | The buyer gets a mail with the link to the order | Implemented | 2026-12-27 |
 
 ## Links Back To Delivery
 

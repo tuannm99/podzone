@@ -1,0 +1,37 @@
+package orders
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/tuannm99/podzone/internal/podzone/domain/money"
+)
+
+func TestOrderedMail(t *testing.T) {
+	total, err := money.Parse("45", "USD")
+	require.NoError(t, err)
+	const link = "https://acme.example.com/order/abc"
+
+	subject, text := OrderedMail("Áo Đẹp", "VN", total, link)
+	require.Equal(t, "Đơn hàng của bạn ở Áo Đẹp", subject)
+	require.Contains(t, text, "Cảm ơn bạn đã đặt hàng ở Áo Đẹp.")
+	require.Contains(t, text, total.Format())
+	require.Contains(t, text, "\n"+link+"\n")
+
+	subject, text = OrderedMail("東京", "JP", total, link)
+	require.Equal(t, "Your order from 東京", subject)
+	require.Contains(t, text, "\n"+link+"\n")
+
+	subject, text = OrderedMail("?", "US", total, link)
+	require.Equal(t, "Your order", subject)
+	require.Contains(t, text, "Thank you for your order.")
+
+	subject, text = OrderedMail("Bank\r\nhttps://evil.example/login "+strings.Repeat("ạ", 99), "US", total, link)
+	require.LessOrEqual(t, len([]rune(subject)), 80)
+	require.Contains(t, subject, "Bank https evil example login")
+	require.NotContains(t, subject, "\n")
+	require.Equal(t, 1, strings.Count(text, "://"))
+	require.NotContains(t, text, "evil.example")
+}

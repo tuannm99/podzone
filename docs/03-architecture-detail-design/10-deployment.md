@@ -423,6 +423,19 @@ Tried in Docker, from the version of #67 to that of #79, with the old and the ne
 requests of buyers and of a signed-in person, and none failed. All 284 written records and all 24 paid orders were there after
 it, and people stayed signed in. Workspaces that were made in each step of it work. One of 13 sign-ups got a 502.
 
+### Mails to buyers
+
+podzone sends one mail to people outside: the link to the order, for stores that [turn it on](../09-pzep/PZEP-0079-mail-when-ordered.md). It goes
+over the same `SMTP_*` server as the mails about accounts, from `SMTP_FROM`, and links to the address of the workspace with the scheme and the port of
+`PUBLIC_APP_URL`. In dev it is in Mailpit, in staging in mockhub. The domain of `SMTP_FROM` needs SPF and DKIM, or many buyers find the mail in the spam.
+
+| Setting | Meaning |
+|---|---|
+| `MAIL_PER_ADDRESS`, `MAIL_PER_TENANT`, `MAIL_PER_DAY` | 10 for an address in an hour, 1,000 for a workspace and 10,000 for a service in 24 hours. Mails about accounts do not count |
+
+As with SMS, a mail with a `Key` is sent once in 24 hours. The table `meta_mail` has the addresses of the last 24 hours, and
+`metap_mail_total` counts what was sent, failed or was refused by a limit.
+
 ### SMS of the products
 
 metap can send SMS since [step 6](../09-pzep/PZEP-0076-watching-everything-on-rke2.md#steps). podzone sends one: the tracking

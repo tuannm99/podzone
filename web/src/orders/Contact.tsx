@@ -72,6 +72,11 @@ export function Contact({ order, parts }: { order: ApiRecord; parts: ApiRecord[]
           fields={ADDRESS_FIELDS.filter((field) => contact.data[field])}
         />
       )}
+      {order.data.buyerMail ? (
+        <div className="mt-3 border-t pt-3">
+          <Facts entity={ORDERS} record={order} fields={["buyerMail"]} />
+        </div>
+      ) : null}
       {open ? (
         <EditContact
           order={order.id}

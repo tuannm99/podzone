@@ -11,15 +11,20 @@ import (
 	"github.com/tuannm99/podzone/internal/podzone/entities"
 )
 
-func TestSMSIsRefusedWhereNobodyCanSendIt(t *testing.T) {
-	turn := func(to string, texts bool) error {
-		_, err := Store{Backend: &store{}, Texts: texts}.Update(
-			context.Background(), entities.Stores, uuid.New(), 1, object(t, `{"smsWhenShipped":`+to+`}`), nil, nil)
-		return err
+func TestMessagesAreRefusedWhereNobodyCanSendThem(t *testing.T) {
+	for field, can := range map[string]Sends{
+		entities.SMSWhenShipped: {Texts: true}, entities.MailWhenOrdered: {Mails: true},
+	} {
+		turn := func(to string, sends Sends) error {
+			_, err := Store{Backend: &store{}, Sends: sends}.Update(
+				context.Background(), entities.Stores, uuid.New(), 1, object(t, `{"`+field+`":`+to+`}`), nil, nil)
+			return err
+		}
+		other := Sends{Texts: !can.Texts, Mails: !can.Mails}
+		refused, ok := action.AsError(turn("true", other))
+		require.True(t, ok)
+		require.Contains(t, refused.FieldErrors, field)
+		require.NoError(t, turn("false", other))
+		require.NoError(t, turn("true", can))
 	}
-	refused, ok := action.AsError(turn("true", false))
-	require.True(t, ok)
-	require.Contains(t, refused.FieldErrors, entities.SMSWhenShipped)
-	require.NoError(t, turn("false", false))
-	require.NoError(t, turn("true", true))
 }

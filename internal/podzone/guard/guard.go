@@ -6,10 +6,10 @@ import (
 	"github.com/tuannm99/podzone/internal/podzone/entities"
 )
 
-// All puts every guard of the service in front of the records. texts is whether the service can send SMS.
-func All(records action.Backend, workspaces Workspaces, texts bool) action.Backend {
+// All puts every guard of the service in front of the records.
+func All(records action.Backend, workspaces Workspaces, sends Sends) action.Backend {
 	records = Limited{Backend: records, Workspaces: workspaces}
-	records = Store{Backend: Catalog{Backend: records}, Texts: texts}
+	records = Store{Backend: Catalog{Backend: records}, Sends: sends}
 	return ActionsOnly{
 		Backend: StoreRecord{Backend: Partner{Backend: Note{Backend: records}}},
 		Entities: []string{
