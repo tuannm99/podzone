@@ -1,8 +1,7 @@
 import { LoginForm, NavigationContext, useNavigationAdapter } from "@metap/platform-ui";
 import { useSearchParams } from "react-router-dom";
-import { PublicPage } from "./PublicPage";
 
-/** The workspace is the one of the address, so the form does not ask for it. */
+/** The workspace is the one of the address, so the form shows it and does not ask for it. */
 export function LoginPage() {
   const nav = useNavigationAdapter();
   const [params] = useSearchParams();
@@ -12,10 +11,8 @@ export function LoginPage() {
     ? { ...nav, navigate: () => window.location.assign(next) }
     : nav;
   return (
-    <PublicPage>
-      <NavigationContext.Provider value={adapter}>
-        <LoginForm />
-      </NavigationContext.Provider>
-    </PublicPage>
+    <NavigationContext.Provider value={adapter}>
+      <LoginForm hint={window.location.hostname} />
+    </NavigationContext.Provider>
   );
 }
