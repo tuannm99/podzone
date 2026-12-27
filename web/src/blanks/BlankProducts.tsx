@@ -17,6 +17,7 @@ import { useText } from "../useText";
 import { BlankProductPage } from "./BlankProductPage";
 import { HIDDEN } from "./hidden";
 import { PRODUCTS } from "./product";
+import { ToLogin } from "../pages/ToLogin";
 import { useBlankText } from "./texts";
 
 /** The pages for people of the platform, see docs/09-pzep/PZEP-0071-page-for-blank-products.md. */
@@ -44,7 +45,7 @@ function Shell() {
   const { status } = useAuth();
   const isAdmin = useHasRole("admin");
   if (status === "unknown") return null;
-  if (status === "anonymous") return <Navigate to="/login" replace />;
+  if (status === "anonymous") return <ToLogin />;
   const items: ShellNavItem[] = [
     { to: `/records/${PRODUCTS}`, label: text("blankProducts"), icon: <Shirt /> },
   ];

@@ -14,7 +14,8 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { Navigate, Outlet } from "react-router-dom";
+import { Outlet } from "react-router-dom";
+import { ToLogin } from "./pages/ToLogin";
 import { StoresProvider } from "./stores";
 import { useText } from "./useText";
 
@@ -24,7 +25,7 @@ export function Shell() {
   const { status } = useAuth();
   const isAdmin = useHasRole("admin");
   if (status === "unknown") return null;
-  if (status === "anonymous") return <Navigate to="/login" replace />;
+  if (status === "anonymous") return <ToLogin />;
 
   const selling = text("selling");
   const catalog = text("catalogOfShop");
