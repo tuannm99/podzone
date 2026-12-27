@@ -1,0 +1,74 @@
+apiVersion: v1
+kind: Namespace
+metadata: { name: mockhub }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: mockhub, namespace: mockhub }
+spec:
+  serviceName: mockhub
+  selector: { matchLabels: { app: mockhub } }
+  template:
+    metadata: { labels: { app: mockhub } }
+    spec:
+      automountServiceAccountToken: false
+      # Else it takes MOCKHUB_PORT of Kubernetes for a setting of its own.
+      enableServiceLinks: false
+      securityContext: { runAsUser: 10001, runAsNonRoot: true, fsGroup: 10001 }
+      containers:
+        - name: mockhub
+          # The one that `make mockhub-image` builds, as in Docker dev.
+          image: tuannm99/podzone-mockhub:278feb3f32b5147ecfcc4f0eb857e14b827b443b
+          env:
+            - { name: MOCKHUB__AUTH__ADMIN_TOKEN, valueFrom: { secretKeyRef: { name: mockhub, key: token } } }
+            - { name: MOCKHUB__DATABASE__URL, value: 'sqlite:///data/mockhub.db' }
+            # What Telegram and Slack answer. Alertmanager sends again and again without it.
+            - { name: MOCKHUB__HTTP_MOCK__STUBS_FILE, value: /stubs/stubs.json }
+            - { name: MOCKHUB__DNS__ENABLED, value: 'false' }
+            - { name: MOCKHUB__MAIL__IMAP_PORT, value: '0' }
+            - { name: MOCKHUB__MAIL__POP3_PORT, value: '0' }
+          ports:
+            - { name: web, containerPort: 8686 }
+            - { name: smtp, containerPort: 2525 }
+            - { name: sms, containerPort: 8081 }
+            - { name: http, containerPort: 8082 }
+            - { name: api, containerPort: 8053 }
+          readinessProbe: { httpGet: { path: /health, port: api } }
+          livenessProbe: { httpGet: { path: /health, port: api }, initialDelaySeconds: 30, periodSeconds: 30 }
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 256Mi } }
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+            - { name: stubs, mountPath: /stubs, readOnly: true }
+      volumes:
+        - { name: stubs, configMap: { name: mockhub } }
+        - { name: tmp, emptyDir: {} }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 1Gi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: mockhub, namespace: mockhub }
+spec:
+  selector: { app: mockhub }
+  ports:
+    - { name: web, port: 8686 }
+    - { name: smtp, port: 2525 }
+    - { name: sms, port: 8081 }
+    - { name: http, port: 8082 }
+    - { name: api, port: 8053 }
+---
+# All may send to it. What it got has links to sign in, so only the job reads it, and who may forward a port and has the token.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: mockhub, namespace: mockhub }
+spec:
+  podSelector: { matchLabels: { app: mockhub } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 2525 }, { port: 8081 }, { port: 8082 }]
+      from: [{ namespaceSelector: {} }]
+    - ports: [{ port: 8053 }]
+      from: [{ podSelector: { matchLabels: { app: alerts-try } } }]

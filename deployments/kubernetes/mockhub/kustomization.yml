@@ -1,0 +1,18 @@
+# mockhub plays Telegram, Slack, the mail server and the SMS provider of a staging cluster. Nothing there leaves the cluster, and
+# every 6 hours a job looks whether an alert arrives in all four. Never where buyers are: their mails would end here.
+#
+#   make mockhub-image                       builds and pushes it, needed once
+#   kubectl create namespace mockhub
+#   kubectl create secret generic mockhub -n mockhub --from-literal=token="$(openssl rand -hex 32)"
+#   kubectl create secret generic alertmanager -n monitoring --from-env-file=deployments/kubernetes/mockhub/alertmanager.env
+#   kubectl apply -k deployments/kubernetes/mockhub           after monitoring/ or monitoring-three-nodes/, and always before the next line
+#   kubectl rollout restart -n monitoring statefulset/alertmanager
+#
+# To see the messages: kubectl port-forward -n mockhub svc/mockhub 8686, then http://localhost:8686 with any name and the token.
+# To try it now: kubectl create job -n mockhub --from=cronjob/alerts-try try
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [mockhub.yml, try.yml]
+configMapGenerator:
+  - { name: mockhub, namespace: mockhub, files: [stubs.json] }
+  - { name: alerts-try, namespace: mockhub, files: [try_alerts.py] }

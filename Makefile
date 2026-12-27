@@ -95,7 +95,13 @@ alerts-check:
 
 # What Telegram, Slack, the mailbox and the phone get, in mockhub.
 alerts-try:
-	python3 scripts/dev/try_alerts.py
+	python3 deployments/kubernetes/mockhub/try_alerts.py
+
+# For staging, see deployments/kubernetes/mockhub. The first build takes long.
+MOCKHUB = 278feb3f32b5147ecfcc4f0eb857e14b827b443b
+mockhub-image:
+	docker build -t tuannm99/podzone-mockhub:$(MOCKHUB) https://github.com/tuannm99/mockhub.git#$(MOCKHUB)
+	docker push tuannm99/podzone-mockhub:$(MOCKHUB)
 
 # After a change of metap in go.mod.
 metap-rules:
