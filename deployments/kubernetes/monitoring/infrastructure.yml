@@ -33,6 +33,20 @@ groups:
         annotations:
           summary: '{{ with $labels.persistentvolumeclaim }}The volume {{ . }}{{ else }}The disk {{ $labels.device }} of {{ $labels.node }}{{ end }} has only {{ $value | humanizePercentage }} left.'
 
+      # Kubernetes ends pods there, or lets no new ones in.
+      - alert: NodeShortOf
+        expr: kube_node_status_condition{condition=~"MemoryPressure|DiskPressure|PIDPressure",status="true"} == 1
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'The node {{ $labels.node }} says {{ $labels.condition }}.' }
+
+      # etcd, tokens and the times of orders need the same time on all nodes.
+      - alert: ClockWrong
+        expr: max by (node) (abs(node_timex_offset_seconds)) > 0.1 or min by (node) (node_timex_sync_status) == 0
+        for: 30m
+        labels: { severity: warning }
+        annotations: { summary: 'The clock of {{ $labels.node }} is not set by a time server.' }
+
       - alert: PodRestarts
         expr: increase(kube_pod_container_status_restarts_total[1h]) > 3
         labels: { severity: warning }

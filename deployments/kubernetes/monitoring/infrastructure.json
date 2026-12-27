@@ -438,6 +438,156 @@
     },
     {
       "id": 11,
+      "type": "timeseries",
+      "title": "Network of the nodes",
+      "description": "What came and went on the real interfaces.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (node) (rate(container_network_receive_bytes_total[5m]))",
+          "legendFormat": "{{node}} in"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (node) (rate(container_network_transmit_bytes_total[5m]))",
+          "legendFormat": "{{node}} out"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "min": 0,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Lost on the network",
+      "description": "Packets with errors or thrown away, in a second.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (node) (rate(container_network_receive_errors_total[5m]) + rate(container_network_transmit_errors_total[5m]) + rate(container_network_receive_packets_dropped_total[5m]) + rate(container_network_transmit_packets_dropped_total[5m]))",
+          "legendFormat": "{{node}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pps",
+          "min": 0,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Programs wait for",
+      "description": "The part of the time in which some program waited for CPU, disk or memory of its node.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (node) (rate(node_pressure_cpu_waiting_seconds_total[5m]))",
+          "legendFormat": "{{node}} CPU"
+        },
+        {
+          "refId": "B",
+          "expr": "max by (node) (rate(node_pressure_io_waiting_seconds_total[5m]))",
+          "legendFormat": "{{node}} disk"
+        },
+        {
+          "refId": "C",
+          "expr": "max by (node) (rate(node_pressure_memory_waiting_seconds_total[5m]))",
+          "legendFormat": "{{node}} memory"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 14,
       "type": "row",
       "title": "Postgres and PgBouncer",
       "collapsed": false,
@@ -445,12 +595,12 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 24
+        "y": 32
       },
       "panels": []
     },
     {
-      "id": 12,
+      "id": 15,
       "type": "timeseries",
       "title": "Connections",
       "description": "Of those that our logins may open.",
@@ -462,7 +612,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 25
+        "y": 33
       },
       "targets": [
         {
@@ -496,7 +646,7 @@
       }
     },
     {
-      "id": 13,
+      "id": 16,
       "type": "timeseries",
       "title": "Transactions that write",
       "description": "",
@@ -508,7 +658,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 25
+        "y": 33
       },
       "targets": [
         {
@@ -541,7 +691,7 @@
       }
     },
     {
-      "id": 14,
+      "id": 17,
       "type": "timeseries",
       "title": "Log",
       "description": "What the archive and the replicas have to take.",
@@ -553,7 +703,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 25
+        "y": 33
       },
       "targets": [
         {
@@ -586,7 +736,7 @@
       }
     },
     {
-      "id": 15,
+      "id": 18,
       "type": "timeseries",
       "title": "Longest wait at PgBouncer",
       "description": "For a connection to the database of a workspace.",
@@ -598,7 +748,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 33
+        "y": 41
       },
       "targets": [
         {
@@ -631,7 +781,7 @@
       }
     },
     {
-      "id": 16,
+      "id": 19,
       "type": "timeseries",
       "title": "Connections of PgBouncer to Postgres",
       "description": "",
@@ -643,7 +793,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 33
+        "y": 41
       },
       "targets": [
         {
@@ -676,7 +826,7 @@
       }
     },
     {
-      "id": 17,
+      "id": 20,
       "type": "timeseries",
       "title": "Replicas are behind by",
       "description": "",
@@ -688,7 +838,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 33
+        "y": 41
       },
       "targets": [
         {
@@ -721,7 +871,7 @@
       }
     },
     {
-      "id": 18,
+      "id": 21,
       "type": "timeseries",
       "title": "Age of the last good copy",
       "description": "The nightly jobs of staging, and the archive of CloudNativePG. Told after 26 hours.",
@@ -733,7 +883,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 41
+        "y": 49
       },
       "targets": [
         {
@@ -771,7 +921,7 @@
       }
     },
     {
-      "id": 19,
+      "id": 22,
       "type": "timeseries",
       "title": "Oldest transaction id",
       "description": "Postgres takes no more writes at about 2 billion.",
@@ -783,7 +933,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 41
+        "y": 49
       },
       "targets": [
         {
@@ -816,7 +966,7 @@
       }
     },
     {
-      "id": 20,
+      "id": 23,
       "type": "row",
       "title": "Kafka, Valkey and storage",
       "collapsed": false,
@@ -824,12 +974,12 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 49
+        "y": 57
       },
       "panels": []
     },
     {
-      "id": 21,
+      "id": 24,
       "type": "timeseries",
       "title": "Messages that wait for a reader",
       "description": "",
@@ -841,7 +991,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 50
+        "y": 58
       },
       "targets": [
         {
@@ -874,7 +1024,7 @@
       }
     },
     {
-      "id": 22,
+      "id": 25,
       "type": "timeseries",
       "title": "Messages",
       "description": "",
@@ -886,7 +1036,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 50
+        "y": 58
       },
       "targets": [
         {
@@ -919,7 +1069,7 @@
       }
     },
     {
-      "id": 23,
+      "id": 26,
       "type": "timeseries",
       "title": "Partitions with too few copies",
       "description": "",
@@ -931,7 +1081,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 50
+        "y": 58
       },
       "targets": [
         {
@@ -964,7 +1114,7 @@
       }
     },
     {
-      "id": 24,
+      "id": 27,
       "type": "timeseries",
       "title": "Valkey: found",
       "description": "Of what the programs asked for.",
@@ -976,7 +1126,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 58
+        "y": 66
       },
       "targets": [
         {
@@ -1010,7 +1160,7 @@
       }
     },
     {
-      "id": 25,
+      "id": 28,
       "type": "timeseries",
       "title": "Valkey: thrown out for new ones",
       "description": "Many mean that it has too little memory.",
@@ -1022,7 +1172,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 58
+        "y": 66
       },
       "targets": [
         {
@@ -1055,7 +1205,7 @@
       }
     },
     {
-      "id": 26,
+      "id": 29,
       "type": "timeseries",
       "title": "Requests to the storage",
       "description": "",
@@ -1067,7 +1217,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 58
+        "y": 66
       },
       "targets": [
         {
@@ -1100,7 +1250,7 @@
       }
     },
     {
-      "id": 27,
+      "id": 30,
       "type": "row",
       "title": "Gateway",
       "collapsed": false,
@@ -1108,12 +1258,12 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 66
+        "y": 74
       },
       "panels": []
     },
     {
-      "id": 28,
+      "id": 31,
       "type": "timeseries",
       "title": "Answers",
       "description": "All that comes from outside.",
@@ -1125,7 +1275,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 67
+        "y": 75
       },
       "targets": [
         {
@@ -1158,7 +1308,7 @@
       }
     },
     {
-      "id": 29,
+      "id": 32,
       "type": "timeseries",
       "title": "99 of 100 are faster than",
       "description": "From the first byte of a request to the last of the answer, so a slow phone counts too.",
@@ -1170,7 +1320,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 67
+        "y": 75
       },
       "targets": [
         {
@@ -1203,7 +1353,7 @@
       }
     },
     {
-      "id": 30,
+      "id": 33,
       "type": "timeseries",
       "title": "Days until a certificate ends",
       "description": "Told below 14.",
@@ -1215,7 +1365,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 67
+        "y": 75
       },
       "targets": [
         {

@@ -122,6 +122,7 @@ Each copy sees the same queue, and may see the same outboxes. So take `max` and 
 
 | Part | Who tells Prometheus |
 |---|---|
+| The cluster | its parts themselves, see [the cluster itself](#the-cluster-itself) |
 | Nodes, pods, volumes | `node-exporter`, `kube-state-metrics` and the kubelets, in `monitoring/`. Not in Docker dev |
 | Postgres | CloudNativePG itself in `onprem`, and `postgres-exporter` elsewhere. Both ask `postgres-measures/queries.yml` |
 | PgBouncer, Valkey | a second container in their pods |
@@ -136,6 +137,58 @@ Each copy sees the same queue, and may see the same outboxes. So take `max` and 
 - **Not watched:** the Postgres and the storage of a cloud beyond what our queries see. Set alarms of the cloud for their disks and copies.
 - `kubectl apply -k` of the stores starts PgBouncer again, one copy after the other, and in staging and `onprem` also the storage, which has one copy.
   Nobody can upload for some seconds then.
+
+### The cluster itself
+
+RKE2 is watched too, by `monitoring/rke2/`: etcd, API server, scheduler, controller manager, DNS, network, certificates and the copies of etcd.
+The dashboard is "The cluster itself". Another kind of cluster has none of these parts, so there it says nothing.
+
+**Each server needs some lines in its `/etc/rancher/rke2/config.yaml` for that.** [onprem/rke2.yaml](../../deployments/kubernetes/onprem/rke2.yaml) is a
+whole one. Without them `MeasuresMissing` tells about etcd, scheduler and controller manager.
+
+**The firewall of the nodes must let only the nodes and the pods to these ports**, as etcd asks nobody for a password and tells its measures to all:
+
+| Port | Of |
+|---|---|
+| 2381 | etcd |
+| 9091 | network |
+| 10257, 10259 | controller manager, scheduler |
+| 9345, 10250 | RKE2, kubelet |
+
+**A copy of etcd** is made each 12 hours on the disk of each node. To have them outside too, take the two lines at the end of that file, and make this once:
+
+```bash
+kubectl create secret generic etcd-copies -n kube-system --type etcd.rke2.cattle.io/s3-config-secret --from-literal=etcd-s3-endpoint=<host> \
+  --from-literal=etcd-s3-bucket=<bucket> --from-literal=etcd-s3-access-key=<key> --from-literal=etcd-s3-secret-key=<secret>
+```
+
+`etcd` has all secrets of the cluster, so its copies are as secret as they are. The token of the first node is needed to read one, and must be kept elsewhere.
+
+**When more than half of the servers are lost,** on one that is left:
+
+```bash
+kubectl get etcdsnapshotfiles      # before, or look into the bucket. Take the newest
+systemctl stop rke2-server
+rke2 server --cluster-reset --cluster-reset-restore-path=<name of the copy> --etcd-s3 --etcd-s3-endpoint=<host> --etcd-s3-bucket=<bucket> \
+  --etcd-s3-access-key=<key> --etcd-s3-secret-key=<secret>
+systemctl start rke2-server        # then on each other one: remove /var/lib/rancher/rke2/server/db and start it
+```
+
+This brings back what Kubernetes knows, and not the volumes. For a copy on the disk of that node leave out the lines with `s3`.
+
+**Tried** on 2026-12-27 with three nodes of RKE2 1.35 in Docker:
+
+| What was done | What came |
+|---|---|
+| All DNS off | `DnsAway` after 1 minute |
+| The disk of etcd on one node made slow, 0.8 s for a write | `EtcdSlow` after 5 minutes. Kubernetes went on |
+| So slow that etcd did not answer | RKE2 ended itself on that node, another took the lead, then `NodeAway` and `EtcdMemberAway` |
+| Certificates for only 10 days | `ClusterCertificateEnds`. After a new start of RKE2 they had a year again |
+| Two of three nodes off | `EtcdStopped` after 95 seconds. Pods on the third went on, also Prometheus |
+| etcd from its copy in the storage | the API was back after 70 seconds. That the other two join again was not tried |
+
+`DnsAlone`, `DnsFails`, `EtcdFull`, `EtcdChangesLeader`, `EtcdCopyOld`, `ClusterApiFails`, `NetworkFails`, `NodeShortOf` and `ClockWrong` have tests of their rules, or only a
+look at their measures, but were not caused.
 
 ### Logs
 
@@ -220,6 +273,17 @@ Without `make alerts-try` before it, mockhub is not there, and `make watch` only
 | `JobsFail`, `ViewsLost`, `ShopsHearNothing` | the log of the worker, or of the storefront |
 | `NothingMeasured`, `MeasuresMissing` | Prometheus finds no pods, or cannot reach them: labels, network or rights |
 | `NodeAway`, `PodNotReady` | `kubectl describe` of the node or pod. A copy of Postgres or Kafka waits for its node |
+| `NodeShortOf` | the node has too little memory, disk or processes left. `kubectl describe node` says for what |
+| `ClockWrong` | the time server of the node (`timedatectl`, `chronyc tracking`) |
+| `EtcdStopped` | bring back nodes until more than half of them run. If their disks are lost: [from a copy](#the-cluster-itself) |
+| `EtcdMemberAway` | `journalctl -u rke2-server` on the node. Do not take another one away before it is back |
+| `EtcdSlow`, `EtcdChangesLeader` | something else writes to that disk, or it is too slow. etcd wants an SSD of its own |
+| `EtcdFull` | who writes so much into Kubernetes: `kubectl get events -A`, and what operators keep. Then `etcdctl defrag` |
+| `EtcdCopyOld` | `kubectl get etcdsnapshotfiles`, and the log of `rke2-server` at the hours 0 and 12 |
+| `ClusterApiFails` | the log of `kube-apiserver` in `kube-system`. Often etcd is slow |
+| `ClusterCertificateEnds` | start `rke2-server` again on that node, one node after the other. It then makes new ones |
+| `DnsAway`, `DnsAlone`, `DnsFails` | the pods `rke2-coredns` in `kube-system` |
+| `NetworkFails` | the pod `rke2-canal` of that node |
 | `DiskFull`, `DiskFills` | make room or a larger volume. Kubernetes ends pods on a node with less than 10 % left |
 | `OutOfMemory`, `PodRestarts` | `kubectl logs --previous`. Then a higher limit, or look for the leak |
 | `PostgresArchiveFails` | the storage outside and its key. Until then the log fills its disk, and Postgres stops when that is full |
@@ -516,7 +580,8 @@ The cluster needs:
 | CloudNativePG in `cnpg-system`, with its Barman Cloud plugin | Postgres and its archive | yes | no, the Postgres of the cloud |
 
 Each of these works with one copy, and **each then stops the cluster from helping itself when its node goes away.** So run two copies on different nodes of
-Envoy Gateway, CloudNativePG, its Barman plugin, and the DNS of the cluster. Look with `kubectl get pods -A -o wide`: k3s starts one CoreDNS only.
+Envoy Gateway, CloudNativePG, its Barman plugin, and the DNS of the cluster. Look with `kubectl get pods -A -o wide`: k3s starts one CoreDNS only, and RKE2 two
+as soon as there are two nodes. On RKE2 leave it out of the lines below, which would work against its own.
 Without the plugin no standby takes over, and without DNS nothing finds anything.
 
 ```bash

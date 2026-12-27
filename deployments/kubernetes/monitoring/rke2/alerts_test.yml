@@ -1,0 +1,133 @@
+# promtool test rules alerts_test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: one member of three goes, and then a second
+    interval: 1m
+    input_series:
+      - { series: 'up{job="etcd",node="a"}', values: '1x60' }
+      - { series: 'up{job="etcd",node="b"}', values: '1x30 0x30' }
+      - { series: 'up{job="etcd",node="c"}', values: '1x10 0x50' }
+      - { series: 'etcd_server_has_leader{job="etcd",node="a"}', values: '1x31 0x29' }
+    alert_rule_test:
+      - { eval_time: 9m, alertname: EtcdMemberAway, exp_alerts: [] }
+      - eval_time: 20m
+        alertname: EtcdMemberAway
+        exp_alerts:
+          - exp_labels: { severity: warning, job: etcd, node: c }
+            exp_annotations: { summary: 'etcd on c is away. With three nodes, the next one that goes stops the cluster.' }
+      - { eval_time: 20m, alertname: EtcdStopped, exp_alerts: [] }
+      - eval_time: 40m
+        alertname: EtcdStopped
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: 'etcd has no leader or too few members. Pods go on as they are, but nothing starts or moves.' }
+
+  - name: another kind of cluster has none of it
+    interval: 1m
+    input_series: [{ series: 'up{job="nodes",node="a"}', values: '1x60' }]
+    alert_rule_test:
+      - { eval_time: 50m, alertname: EtcdStopped, exp_alerts: [] }
+      - { eval_time: 50m, alertname: DnsAway, exp_alerts: [] }
+      - { eval_time: 50m, alertname: ClusterCertificateEnds, exp_alerts: [] }
+
+  - name: a slow disk, one nearly full, and leaders that come and go
+    interval: 1m
+    input_series:
+      - { series: 'etcd_disk_wal_fsync_duration_seconds_bucket{node="a",le="0.256"}', values: '0+100x90' }
+      - { series: 'etcd_disk_wal_fsync_duration_seconds_bucket{node="a",le="0.512"}', values: '0+100x90' }
+      - { series: 'etcd_disk_wal_fsync_duration_seconds_bucket{node="a",le="+Inf"}', values: '0+100x90' }
+      - { series: 'etcd_disk_wal_fsync_duration_seconds_bucket{node="b",le="0.256"}', values: '0+0x90' }
+      - { series: 'etcd_disk_wal_fsync_duration_seconds_bucket{node="b",le="0.512"}', values: '0+100x90' }
+      - { series: 'etcd_disk_wal_fsync_duration_seconds_bucket{node="b",le="+Inf"}', values: '0+100x90' }
+      - { series: 'etcd_mvcc_db_total_size_in_bytes{node="a"}', values: '85x90' }
+      - { series: 'etcd_mvcc_db_total_size_in_bytes{node="b"}', values: '20x90' }
+      - { series: 'etcd_server_quota_backend_bytes{node="a"}', values: '100x90' }
+      - { series: 'etcd_server_quota_backend_bytes{node="b"}', values: '100x90' }
+      - { series: 'etcd_server_leader_changes_seen_total{node="a"}', values: '1x30 2+1x5 7x54' }
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: EtcdSlow
+        exp_alerts:
+          - exp_labels: { severity: warning, node: b }
+            exp_annotations: { summary: 'The disk of etcd on b needs 509.4ms for a write. etcd wants 10 ms.' }
+      - eval_time: 30m
+        alertname: EtcdFull
+        exp_alerts:
+          - exp_labels: { severity: critical, node: a }
+            exp_annotations: { summary: 'etcd on a uses 85% of the room that it may have.' }
+      - { eval_time: 30m, alertname: EtcdChangesLeader, exp_alerts: [] }
+      - eval_time: 60m
+        alertname: EtcdChangesLeader
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: 'etcd took a new leader 6 times in an hour.' }
+
+  - name: copies of etcd reach the storage no more, and old ones that are kept do not count
+    interval: 5m
+    input_series:
+      - { series: 'kube_customresource_etcd_copy_created{node="a",copy="s3-1"}', values: '0x400' }
+      - { series: 'kube_customresource_etcd_copy_created{node="b",copy="local-1"}', values: '0x400' }
+      - { series: 'kube_customresource_etcd_copy_created{node="b",copy="local-2"}', values: '_x144 43200x256' }
+      - { series: 'kube_customresource_etcd_copy_created{node="a",copy="local-2"}', values: '_x144 43200x256' }
+    alert_rule_test:
+      - { eval_time: 25h, alertname: EtcdCopyOld, exp_alerts: [] }
+      - eval_time: 30h
+        alertname: EtcdCopyOld
+        exp_alerts:
+          - exp_labels: { severity: warning, node: a, place: s3 }
+            exp_annotations: { summary: 'The last copy of etcd from a (s3) is 1d 6h 0m 0s old.' }
+
+  - name: the API fails, a certificate ends, and one node takes no changes of the network
+    interval: 1m
+    input_series:
+      - { series: 'apiserver_request_total{code="200"}', values: '0+90x60' }
+      - { series: 'apiserver_request_total{code="500"}', values: '0+10x60' }
+      - { series: 'rke2_certificate_expiration_seconds{node="a",subject="CN=x"}', values: '1728000x60' }
+      - { series: 'rke2_certificate_expiration_seconds{node="b",subject="CN=x"}', values: '31536000x60' }
+      - { series: 'felix_int_dataplane_failures{node="a"}', values: '0+1x60' }
+      - { series: 'felix_int_dataplane_failures{node="b"}', values: '3x60' }
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ClusterApiFails
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: '10% of the requests to the API of Kubernetes fail.' }
+      - eval_time: 30m
+        alertname: ClusterCertificateEnds
+        exp_alerts:
+          - exp_labels: { severity: critical, node: a }
+            exp_annotations: { summary: 'A certificate of RKE2 on a ends in 20d 0h 0m 0s. After that the node is out.' }
+      - eval_time: 30m
+        alertname: NetworkFails
+        exp_alerts:
+          - exp_labels: { severity: warning, node: a }
+            exp_annotations: { summary: 'The network of a does not take changes, so new pods or policies may not work there.' }
+
+  - name: DNS fails, then runs once, then not at all
+    interval: 1m
+    input_series:
+      - { series: 'kube_node_status_condition{node="a",condition="Ready",status="true"}', values: '1x90' }
+      - { series: 'kube_node_status_condition{node="b",condition="Ready",status="true"}', values: '1x90' }
+      - { series: 'up{job="dns",node="a"}', values: '1x60 stale' }
+      - { series: 'up{job="dns",node="b"}', values: '1x20 stale' }
+      - { series: 'coredns_dns_responses_total{rcode="NOERROR"}', values: '0+80x60' }
+      - { series: 'coredns_dns_responses_total{rcode="SERVFAIL"}', values: '0+20x60' }
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: DnsFails
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: '20% of the questions to the DNS of the cluster fail.' }
+      - { eval_time: 25m, alertname: DnsAlone, exp_alerts: [] }
+      - eval_time: 45m
+        alertname: DnsAlone
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: 'Only one DNS runs in the cluster. When its node goes, nothing finds anything.' }
+      - { eval_time: 45m, alertname: DnsAway, exp_alerts: [] }
+      - eval_time: 70m
+        alertname: DnsAway
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: 'No DNS runs in the cluster, so programs do not find each other.' }

@@ -247,3 +247,24 @@ tests:
         exp_alerts:
           - exp_labels: { severity: warning, job: logs-and-traces }
             exp_annotations: { summary: '4.5k spans of traces were lost in 15 minutes.' }
+
+  - name: a node short of memory, and one whose clock nobody sets
+    interval: 1m
+    input_series:
+      - { series: 'kube_node_status_condition{node="a",condition="MemoryPressure",status="true"}', values: '1x60' }
+      - { series: 'kube_node_status_condition{node="b",condition="MemoryPressure",status="true"}', values: '0x60' }
+      - { series: 'node_timex_sync_status{node="a"}', values: '1x60' }
+      - { series: 'node_timex_sync_status{node="b"}', values: '0x60' }
+      - { series: 'node_timex_offset_seconds{node="a"}', values: '-0.001x60' }
+      - { series: 'node_timex_offset_seconds{node="b"}', values: '0x60' }
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: NodeShortOf
+        exp_alerts:
+          - exp_labels: { severity: warning, node: a, condition: MemoryPressure, status: 'true' }
+            exp_annotations: { summary: 'The node a says MemoryPressure.' }
+      - eval_time: 40m
+        alertname: ClockWrong
+        exp_alerts:
+          - exp_labels: { severity: warning, node: b }
+            exp_annotations: { summary: 'The clock of b is not set by a time server.' }

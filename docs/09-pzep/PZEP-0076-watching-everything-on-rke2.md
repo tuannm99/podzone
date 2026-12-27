@@ -2,7 +2,9 @@
 
 ## Status
 
-Proposed, 2026-12-26. Nothing of it is built. The owner decides the four [questions](#to-decide) first.
+Accepted, 2026-12-27, with the four [proposals](#to-decide). Step 1 is built and tried on RKE2 1.35, see
+[the cluster itself](../03-architecture-detail-design/10-deployment.md#the-cluster-itself). Until `metap-org/watch` exists, all of it is in `deployments/kubernetes/monitoring` here,
+with a folder for each technology that can move as it is.
 
 ## Requirement sources
 
@@ -16,7 +18,7 @@ Proposed, 2026-12-26. Nothing of it is built. The owner decides the four [questi
 | Wanted | There | Missing |
 |---|---|---|
 | System | node-exporter and kube-state-metrics: disks, memory, CPU, nodes, pods. The kubelet: volumes, CPU and memory of each container | network and pressure of the nodes, hardware |
-| Cluster | alerts for nodes and pods | etcd, API server, scheduler, controller manager, DNS and network plugin. When etcd is slow or its disk full, nobody is told |
+| Cluster, before step 1 | alerts for nodes and pods | etcd, API server, scheduler, controller manager, DNS and network plugin. When etcd is slow or its disk full, nobody is told |
 | Technologies | Postgres, PgBouncer, Kafka, Valkey, SeaweedFS, Envoy | RabbitMQ and ClickHouse, which waap uses. MongoDB, MySQL and Elasticsearch, which no product uses today |
 | Requests through services | OpenTelemetry in metap, Alloy, Tempo, Grafana | waap is on metap 1.2, which has none of it |
 | Inside a service | `/metrics` of metap, its rules and dashboard | waap, for the same reason |
@@ -58,7 +60,7 @@ All of it runs there, and `onprem` too. What differs:
 | Volumes | brings no storage class | install local-path-provisioner. `onprem` uses that name |
 | Address of the gateway | no load balancer by itself | MetalLB, as `onprem` needs already |
 | Ingress | brings a controller that we do not use | `disable: rke2-ingress-nginx` |
-| DNS | more copies with more nodes, by itself | look that there are two. With one, a dead node stopped [our rehearsal](../03-architecture-detail-design/10-deployment.md#rehearsed-with-three-nodes) |
+| DNS | two as soon as there are two nodes, by itself | nothing. With one, a dead node stopped [our rehearsal](../03-architecture-detail-design/10-deployment.md#rehearsed-with-three-nodes) |
 
 ## Steps
 
@@ -66,7 +68,7 @@ Each is a change of its own, tried on RKE2 in Docker or virtual machines with th
 
 | # | Step | Done when |
 |---|---|---|
-| 1 | **RKE2:** its settings, measures of etcd, API server, scheduler, controller manager, DNS and network, with rules and a dashboard | etcd stopped on one node, its disk made slow, a certificate near its end and DNS away each bring an alert |
+| 1, done | **RKE2:** its settings, measures of etcd, API server, scheduler, controller manager, DNS and network, with rules and a dashboard | etcd stopped on one node, its disk made slow, a certificate near its end and DNS away each bring an alert |
 | 2 | **Technologies:** the label, the folders, and those we have moved into them. RabbitMQ and ClickHouse new | nothing is lost against today, and a queue that grows and a ClickHouse with too many parts bring an alert |
 | 3 | **Cold:** a storage for it, Loki and Tempo write there | a line of yesterday is found after the pod and its disk are gone. Costs measured |
 | 4 | **Long time and two copies:** Thanos, two of Prometheus and of Alertmanager | one node off, and alerts still come, once and not twice |
