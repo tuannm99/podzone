@@ -239,6 +239,10 @@ Loki and Tempo write to an S3 of their own, and have only the last hour on their
   that finds it every 15 minutes. For Tempo it is about half an hour. A restart alone loses nothing. Two copies come with step 4 of
   [PZEP-0076](../09-pzep/PZEP-0076-watching-everything-on-rke2.md).
 - **When the S3 is away nothing is lost,** as long as the disks of Loki and Tempo have room. The lines of the last hour can still be searched, and `LogsOnlyHere` tells it.
+  **Older lines are then missing in a search without an error,** and come back up to 5 minutes after the S3 does.
+
+Tried on 2026-12-27 in k3s in Docker: Loki and Tempo killed and their volumes deleted, and the S3 away for 16 minutes. A line of six days ago among 400,000 was found in
+half a second to a second. Not tried: an S3 outside, and the deletion after 90 and 14 days.
 
 How much room: an order made 17 lines in dev, about 5 KB, which Loki packs to an eighth.
 
