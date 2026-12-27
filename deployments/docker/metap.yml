@@ -621,6 +621,7 @@ services:
       TELEGRAM_BOT_TOKEN: 1:mock
       TELEGRAM_CHAT_ID: '1'
       TELEGRAM_API_URL: http://mockhub:8082
+      MOCKS: allowed
       SLACK_WEBHOOK_URL: http://mockhub:8082/slack
       MAIL_TO: oncall@podzone.test
       MAIL_FROM: alerts@podzone.test
@@ -641,12 +642,16 @@ services:
   # Telegram, Slack, mail and SMS of dev: http://localhost:8686 shows what came. The first build takes long, as there is no
   # image of it to load yet. MOCKHUB_IMAGE names one that is there.
   mockhub:
-    image: ${MOCKHUB_IMAGE:-podzone-mockhub-dev}
-    build: https://github.com/tuannm99/mockhub.git#30753fa62df094346406f07fa91843a4e62f1433
+    image: ${MOCKHUB_IMAGE:-podzone-mockhub-dev:278feb3}
+    build: https://github.com/tuannm99/mockhub.git#278feb3f32b5147ecfcc4f0eb857e14b827b443b
     profiles: [mockhub]
     environment:
       MOCKHUB__DATABASE__URL: 'sqlite::memory:'
       MOCKHUB__DNS__ENABLED: 'false'
+      # What Telegram and Slack answer.
+      MOCKHUB__HTTP_MOCK__STUBS_FILE: /stubs.json
+    volumes:
+      - ../kubernetes/mockhub/stubs.json:/stubs.json:ro
     ports:
       - '127.0.0.1:8686:8686'
       - '127.0.0.1:8053:8053'

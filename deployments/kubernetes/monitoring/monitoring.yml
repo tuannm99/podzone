@@ -122,7 +122,8 @@ spec:
           image: prom/alertmanager:v0.35.0
           command: [sh, /etc/alertmanager/alertmanager.sh]
           # Without the secret it runs, and nobody is told.
-          envFrom: [{ secretRef: { name: alertmanager, optional: true } }]
+          # mocks is only there with ../mockhub.
+          envFrom: [{ secretRef: { name: alertmanager, optional: true } }, { configMapRef: { name: mocks, optional: true } }]
           ports: [{ name: http, containerPort: 9093 }]
           readinessProbe: { httpGet: { path: /-/ready, port: http } }
           livenessProbe: { httpGet: { path: /-/healthy, port: http }, initialDelaySeconds: 30, periodSeconds: 30 }

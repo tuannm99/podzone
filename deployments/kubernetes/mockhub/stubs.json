@@ -1,0 +1,12 @@
+[
+  {
+    "name": "telegram",
+    "request": { "method": "POST", "path": { "type": "regex", "value": "/bot[^/]+/sendMessage" } },
+    "response": { "json": { "ok": true, "result": { "message_id": 1, "date": 0, "chat": { "id": 1, "type": "private" } } } }
+  },
+  {
+    "name": "slack",
+    "request": { "method": "POST", "path": "/slack" },
+    "response": { "body": "ok" }
+  }
+]

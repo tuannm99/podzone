@@ -17,10 +17,12 @@ data:
   S3_ENDPOINT: http://seaweedfs.default.svc.cluster.local:8333
   S3_REGION: us-east-1
   S3_BUCKET: podzone
-  # Without a host nobody can finish a sign-up, as it needs a link from a mail.
-  SMTP_HOST: ''
-  SMTP_PORT: '587'
-  SMTP_FROM: ''
+  # All mails end in ../mockhub, and no person outside gets one. A sign-up needs the link in its mail, which is there. Leave
+  # SMTP_USERNAME empty in the secret global-secrets for it, as the programs send no password without TLS. For real mails give
+  # the address of a mail server, port 587, and both SMTP_USERNAME and SMTP_PASSWORD.
+  SMTP_HOST: mockhub.mockhub.svc.cluster.local
+  SMTP_PORT: '2525'
+  SMTP_FROM: no-reply@podzone.tuannm.uk
 ---
 apiVersion: v1
 kind: ConfigMap

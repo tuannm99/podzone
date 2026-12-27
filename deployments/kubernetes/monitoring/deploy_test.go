@@ -50,6 +50,21 @@ func TestNewVersionsReachAll(t *testing.T) {
 	require.GreaterOrEqual(t, ours, len(restarts))
 }
 
+// Buyers and people who sign up would never get their mails.
+func TestMockhubIsOnlyInStaging(t *testing.T) {
+	for _, folder := range []string{"base", "programs", "components", "onprem", "cloud", "prod"} {
+		look := func(path string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() {
+				return err
+			}
+			text, err := os.ReadFile(path) //nolint:gosec // files of this repository
+			require.NotContains(t, string(text), "mockhub", path)
+			return err
+		}
+		require.NoError(t, filepath.WalkDir(filepath.Join("..", folder), look))
+	}
+}
+
 // On several nodes, who is not named in the policy of the storage gets no connection.
 func TestStorageLetsItsProgramsIn(t *testing.T) {
 	policy, err := os.ReadFile(filepath.Join("..", "onprem", "stores", "network.yml"))

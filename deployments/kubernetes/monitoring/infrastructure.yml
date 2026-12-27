@@ -84,6 +84,23 @@ groups:
         labels: { severity: warning }
         annotations: { summary: 'The Alertmanagers do not see each other, so messages come twice.' }
 
+      # The other channels tell it. "webhook" is SMS, or the heartbeat. Alertmanager tries a warning again every 5 minutes, and
+      # a channel that is away for a minute is no news.
+      - alert: ChannelFails
+        expr: sum by (integration) (increase(alertmanager_notification_requests_failed_total[6m])) > 0
+        for: 10m
+        labels: { severity: critical }
+        annotations: { summary: 'Alerts do not get through to {{ $labels.integration }}.' }
+
+      # Only where mockhub/ is. Its job sends an alert every 6 hours and looks whether it is in each channel.
+      - alert: AlertsNotSeen
+        expr: |
+          time() - max by (namespace, cronjob) (
+              kube_cronjob_status_last_successful_time{cronjob="alerts-try"} or kube_cronjob_created{cronjob="alerts-try"}) > 7 * 3600
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: 'An alert that was sent to try it did not arrive in each channel, or twice.' }
+
       # Loki was away for too long, or a program writes more than it may. Lines that Loki refuses for a while are sent again,
       # so only what Alloy gave up counts.
       - alert: LogsLost

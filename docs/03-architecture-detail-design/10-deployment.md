@@ -336,6 +336,24 @@ In Docker dev all four go to [mockhub](https://github.com/tuannm99/mockhub), wit
 critical alert and a warning and checks what arrives, and http://localhost:8686 shows the messages. The first time it builds mockhub, which takes long.
 Without `make alerts-try` before it, mockhub is not there, and `make watch` only shows the alerts.
 
+#### mockhub in staging
+
+`deployments/kubernetes/mockhub` puts mockhub into a staging cluster, in the namespace `mockhub`. The four channels and the mails of podzone end
+there, and nothing goes to a real person. The head of its `kustomization.yml` has the commands. The image has to be built once, as nobody publishes one:
+`make mockhub-image`.
+
+- **To read what came:** `kubectl port-forward -n mockhub svc/mockhub 8686`, then http://localhost:8686 with any name and the token of the secret
+  `mockhub`. All pods can send to it. Only the job below can read, as the mails have links to sign in.
+- **Every 6 hours the job `alerts-try`** gives Alertmanager a critical alert and a warning, and looks whether each channel has them once, and the SMS
+  only the critical one. Its log says which channel is wrong. When it did not succeed for 7 hours, `AlertsNotSeen` tells it.
+  To try it now: `kubectl create job -n mockhub --from=cronjob/alerts-try try`, about a minute.
+- **Not in production.** Alertmanager does not start with an address of mockhub where this folder is not applied, so a secret that was copied by mistake is
+  noticed. A test fails when the settings of `onprem` or `cloud` name mockhub. For production the real channels have to be tried by hand, as nobody else can
+  say that a phone rang: `kubectl exec -n monitoring alertmanager-0 -- amtool --alertmanager.url=http://localhost:9093 alert add Try severity=critical --annotation=summary=try`
+
+Tried on 2026-12-27 in k3s in Docker with two nodes: all four channels got both alerts, with one and with two Alertmanagers. With a wrong setting for
+each channel the job failed and named it. It also failed when the two Alertmanagers could not reach each other, and all came twice.
+
 | Alert | What to do |
 |---|---|
 | `PromiseBreaks`, `PromiseSlips` | [Promises](#promises). Look for what fails with the dashboard "Logs" and the traces, as for `RequestsFail` |
@@ -346,6 +364,8 @@ Without `make alerts-try` before it, mockhub is not there, and `make watch` only
 | `OrdersFail` | a buyer has paid and gets no order. The job in `meta_queue_jobs` has the reason in `last_error` |
 | `JobsLate`, `OutboxLate`, `PoolsWait` | more workers, or larger pools |
 | `JobsFail`, `ViewsLost`, `ShopsHearNothing` | the log of the worker, or of the storefront |
+| `ChannelFails` | the log of Alertmanager has the answer of that channel. Mostly a key that ended, or an address that changed. `webhook` is SMS or the heartbeat |
+| `AlertsNotSeen` | `kubectl logs -n mockhub -l app=alerts-try` says which channel is wrong. Only in [staging](#mockhub-in-staging) |
 | `NothingMeasured`, `MeasuresMissing` | Prometheus finds no pods, or cannot reach them: labels, network or rights |
 | `NodeAway`, `PodNotReady` | `kubectl describe` of the node or pod. A copy of Postgres or Kafka waits for its node |
 | `NodeShortOf` | the node has too little memory, disk or processes left. `kubectl describe node` says for what |
@@ -464,6 +484,7 @@ docker compose -f deployments/docker/metap.yml logs | grep <id>      # in Docker
 | `route.yml` | `podzone.tuannm.uk` and `*.podzone.tuannm.uk`, both to the edge, and `s3.tuannm.uk` to SeaweedFS |
 | `persistent/` | Postgres with PgBouncer and a copy each night, SeaweedFS, Kafka, and a copy of the first two outside of the cluster |
 | `cert.yml`, `devops/` | an issuer for certificates, and SonarQube |
+| `../mockhub/` | plays the mailbox, Telegram, Slack and SMS, [see there](#mockhub-in-staging) |
 | `../secrets.example.env` | every key of the secret `global-secrets` |
 | `../offsite.example.env` | the storage outside of the cluster, secret `offsite-backup` |
 
@@ -607,7 +628,7 @@ kubectl patch secret global-secrets -p "{\"stringData\":{\"CHECKOUT_TOKEN\":\"$(
 The secrets `postgres-owner` and `postgres-app` come first too, see [Logins of Postgres](#logins-of-postgres). Its databases
 change their owner by themselves.
 
-First time: make those two secrets, and set `SMTP_*` in `config.yml`, as a sign-up needs a mail. Then:
+First time: make those two secrets, and apply [mockhub](#mockhub-in-staging), as a sign-up needs a mail. Or set `SMTP_*` in `config.yml` for a real mail server. Then:
 
 ```bash
 kubectl create secret generic global-secrets --from-env-file=<your copy of secrets.example.env>
@@ -626,7 +647,7 @@ make k8s ENV=staging
 
 Then remove `tmp/keys`. For a new version run only the last line. It ends with an error when a new program does not start.
 
-To check it, with a mailbox such as Mailpit as `SMTP_HOST`: `scripts/dev/check_metap_path.py` signs up, makes a store and a product, orders and pays through
+To check it: `scripts/dev/check_metap_path.py` takes the mails from mockhub, signs up, makes a store and a product, orders and pays through
 the gateway. Its head says how.
 
 `make k8s` migrates two times. Somebody can sign up while the first time runs, and the old `tenant-manager` makes that workspace

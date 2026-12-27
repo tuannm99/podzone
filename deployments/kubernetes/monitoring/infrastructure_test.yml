@@ -135,6 +135,31 @@ tests:
           - exp_labels: { severity: warning, job: storage, namespace: staging }
             exp_annotations: { summary: 'Prometheus gets no measures of storage in staging.' }
 
+  - name: Slack refuses, and Telegram did once
+    interval: 1m
+    input_series:
+      - { series: 'alertmanager_notification_requests_failed_total{instance="alertmanager-0",integration="slack"}', values: '0+1x60' }
+      - { series: 'alertmanager_notification_requests_failed_total{instance="alertmanager-0",integration="telegram"}', values: '0x10 6x50' }
+    alert_rule_test:
+      - eval_time: 21m
+        alertname: ChannelFails
+        exp_alerts:
+          - exp_labels: { severity: critical, integration: slack }
+            exp_annotations: { summary: 'Alerts do not get through to slack.' }
+
+  - name: the job that tries the channels worked once and never again
+    interval: 1m
+    input_series:
+      - { series: 'kube_cronjob_created{namespace="mockhub",cronjob="alerts-try"}', values: '0x600' }
+      - { series: 'kube_cronjob_status_last_successful_time{namespace="mockhub",cronjob="alerts-try"}', values: '_x59 3600x540' }
+    alert_rule_test:
+      - { eval_time: 450m, alertname: AlertsNotSeen, exp_alerts: [] }
+      - eval_time: 510m
+        alertname: AlertsNotSeen
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: mockhub, cronjob: alerts-try }
+            exp_annotations: { summary: 'An alert that was sent to try it did not arrive in each channel, or twice.' }
+
   - name: two Alertmanagers that lost each other, and before that saw each other
     interval: 1m
     input_series:

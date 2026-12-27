@@ -14,6 +14,8 @@
 #
 # CLUSTER_PEERS (host:port of them all) and POD_IP let several copies tell each alert once.
 #
+# MOCKS=allowed comes with ../mockhub. Without it an address of mockhub is refused, or real alerts could end there unseen.
+#
 # GRAFANA_URL, such as https://grafana.example.com, puts a link to the logs of that program and time into the messages.
 set -eu
 umask 077
@@ -41,6 +43,10 @@ if whole mail MAIL_TO MAIL_FROM SMTP_ADDRESS; then channels="$channels mail"; fi
 sms=''
 case ${SMS_TO:-} in *[!0-9+]*) echo "SMS_TO is a number such as +84900000000" >&2; exit 1 ;; esac
 if whole SMS SMS_URL SMS_TO SMS_PAYLOAD; then sms=' sms'; fi
+
+[ "${MOCKS:-}" = allowed ] || case "${TELEGRAM_API_URL:-} ${SLACK_WEBHOOK_URL:-} ${SMTP_ADDRESS:-} ${SMS_URL:-}" in
+*mockhub*) echo "alerts would end in mockhub, where nobody reads them. Give real addresses, or apply deployments/kubernetes/mockhub" >&2; exit 1 ;;
+esac
 
 case ${GRAFANA_URL:-} in
 '') ;;
