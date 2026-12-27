@@ -2,10 +2,10 @@
 
 ## Status
 
-Accepted, 2026-12-27, with the four [proposals](#to-decide). Steps 1 to 5 are built and tried, step 1 on RKE2 1.35, see
+Accepted, 2026-12-27, with the four [proposals](#to-decide). Steps 1 to 6 are built and tried, step 1 on RKE2 1.35, see
 [the cluster itself](../03-architecture-detail-design/10-deployment.md#the-cluster-itself) and [what it runs on](../03-architecture-detail-design/10-deployment.md#what-it-runs-on) and
 [where logs and traces are](../03-architecture-detail-design/10-deployment.md#where-logs-and-traces-are),
-[watching with three nodes](../03-architecture-detail-design/10-deployment.md#watching-with-three-nodes) and [mockhub in staging](../03-architecture-detail-design/10-deployment.md#mockhub-in-staging). Until `metap-org/watch` exists, all of it is in `deployments/kubernetes/monitoring` here,
+[watching with three nodes](../03-architecture-detail-design/10-deployment.md#watching-with-three-nodes), [mockhub in staging](../03-architecture-detail-design/10-deployment.md#mockhub-in-staging) and [SMS](../03-architecture-detail-design/10-deployment.md#sms-of-the-products). Until `metap-org/watch` exists, all of it is in `deployments/kubernetes/monitoring` here,
 with a folder for each technology that can move as it is.
 
 ## Requirement sources
@@ -27,7 +27,7 @@ with a folder for each technology that can move as it is.
 | Logs | Loki: search in all lines, 14 days, and from a trace to its lines | on one disk, one copy. A field that is no label is searched by reading the lines, which is slow over many days |
 | Cold | nothing. Logs, traces and measures are on local disks | all of it |
 | Long time | measures of 30 days, one Prometheus | a year, and a second copy: while the only one starts, nobody is told anything but by the heartbeat |
-| mockhub | Docker dev sends Telegram, Slack, mail and SMS of alerts there | staging, there since step 5. Also, metap sends mail but has no SMS, so a product cannot send one |
+| mockhub | Docker dev sends Telegram, Slack, mail and SMS of alerts there | staging, there since step 5. metap sends SMS as it sends mail since step 6 |
 
 ## Choices of the agent
 
@@ -75,7 +75,7 @@ Each is a change of its own, tried on RKE2 in Docker or virtual machines with th
 | 3, done | **Cold:** a storage for it, Loki and Tempo write there | a line of yesterday is found after the pod and its disk are gone. Costs measured |
 | 4, done | **Long time and two copies:** Thanos, two of Prometheus and of Alertmanager | one node off, and alerts still come, once and not twice |
 | 5, done | **mockhub in staging** for alerts and mail, with a check that a test alert arrived in all four channels | the check fails when a channel is wrong |
-| 6 | **SMS in metap,** as mail is there: a sender by HTTP that is off without its settings, limits against abuse, and mockhub in dev | a product sends an SMS with one call. Which messages podzone sends is decided then |
+| 6, done | **SMS in metap,** as mail is there: a sender by HTTP that is off without its settings, limits against abuse, and mockhub in dev | a product sends an SMS with one call. Which messages podzone sends is still to decide |
 | 7 | **ClickHouse for wide lines:** table, days on the disk, days in S3, a view in Grafana | a search by any field over 30 days, with its time and cost measured against Loki |
 | 8 | **waap** joins: newer metap, the label and the lines. In the session for waap | a request is followed from its edge to its management in one trace |
 

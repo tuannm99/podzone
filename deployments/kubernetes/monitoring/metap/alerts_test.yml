@@ -56,6 +56,25 @@ tests:
         exp_alerts:
           - exp_labels: { severity: critical, service: payments }
             exp_annotations: { summary: '10% of the requests to payments fail.' }
+  - name: SMS that a provider refuses, and SMS that a limit stops
+    interval: 1m
+    input_series:
+      - { series: 'metap_sms_total{service="shop",outcome="failed",instance="a"}', values: '0x20 0+1x20' }
+      - { series: 'metap_sms_total{service="shop",outcome="refused",instance="a"}', values: '0x20 0+4x20' }
+      - { series: 'metap_sms_total{service="calm",outcome="failed",instance="a"}', values: '0x20 2x20' }
+      - { series: 'metap_sms_total{service="calm",outcome="refused",instance="a"}', values: '0x20 5x20' }
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: SmsFails
+        exp_alerts:
+          - exp_labels: { severity: warning, service: shop }
+            exp_annotations: { summary: 'shop: 15 SMS were not taken by the provider in 15 minutes.' }
+      - eval_time: 40m
+        alertname: SmsLimit
+        exp_alerts:
+          - exp_labels: { severity: warning, service: shop }
+            exp_annotations: { summary: 'shop: a limit stopped 60 SMS in 15 minutes.' }
+      - { eval_time: 22m, alertname: SmsLimit, exp_alerts: [] }
   - name: jobs that wait and fail, an outbox that is behind, and a pool that is too small
     interval: 15s
     input_series:

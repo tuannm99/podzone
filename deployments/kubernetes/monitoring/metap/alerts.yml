@@ -65,6 +65,18 @@ groups:
         labels: { severity: warning }
         annotations: { summary: 'Jobs of the kind {{ $labels.kind }} failed, and nobody tries them again.' }
 
+      # The provider refuses, or does not answer. Three are for one that was away for a moment.
+      - alert: SmsFails
+        expr: sum by (namespace, cell, service) (increase(metap_sms_total{outcome="failed"}[15m])) > 3
+        labels: { severity: warning }
+        annotations: { summary: '{{ $labels.service }}: {{ $value | humanize }} SMS were not taken by the provider in 15 minutes.' }
+
+      # Somebody lets us send to many numbers, or the business has grown and needs more.
+      - alert: SmsLimit
+        expr: sum by (namespace, cell, service) (increase(metap_sms_total{outcome="refused"}[15m])) > 10
+        labels: { severity: warning }
+        annotations: { summary: '{{ $labels.service }}: a limit stopped {{ $value | humanize }} SMS in 15 minutes.' }
+
       # audit: the history of records. job: jobs that did not reach the queue. event: what Kafka has not got.
       - alert: OutboxLate
         expr: max by (namespace, cell, kind) (metap_outbox_oldest_seconds) > 300

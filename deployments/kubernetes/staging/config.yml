@@ -23,6 +23,10 @@ data:
   SMTP_HOST: mockhub.mockhub.svc.cluster.local
   SMTP_PORT: '2525'
   SMTP_FROM: no-reply@podzone.tuannm.uk
+  # SMS end there too.
+  SMS_URL: http://mockhub.mockhub.svc.cluster.local:8081/
+  SMS_PAYLOAD: '{"to": "TO", "from": "podzone", "body": "TEXT"}'
+  SMS_COUNTRIES: '+84,+1'
 ---
 apiVersion: v1
 kind: ConfigMap
