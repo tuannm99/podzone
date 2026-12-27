@@ -32,8 +32,8 @@ servers. For step 7, `onprem` ran on three nodes in Docker, and lost no paid ord
 before ([PZEP-0073](./09-pzep/PZEP-0073-orders-made-together.md)). Its target of 500 orders a second is not shown yet: it needs a
 larger computer than the one for development, and `make orders-target` is ready for it.
 
-[PZEP-0076](./09-pzep/PZEP-0076-watching-everything-on-rke2.md) plans to watch RKE2, more technologies and all products. Its first step,
-the cluster itself, is built.
+[PZEP-0076](./09-pzep/PZEP-0076-watching-everything-on-rke2.md) plans to watch RKE2, more technologies and all products. Its first two steps
+are built: the cluster itself, and one folder for each technology, now also RabbitMQ and ClickHouse.
 
 [PZEP-0075](./09-pzep/PZEP-0075-monitoring-and-gateway.md) plans how services and infrastructure are watched. All seven steps are
 built: Gateway API with Envoy Gateway in place of Ingress, tried in k3s in Docker with https and with three nodes, logs in which one

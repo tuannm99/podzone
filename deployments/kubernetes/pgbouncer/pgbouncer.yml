@@ -71,6 +71,8 @@ spec:
     metadata:
       labels:
         app: pgbouncer
+        # Finds it for monitoring/.
+        watch: pgbouncer
     spec:
       enableServiceLinks: false
       securityContext:

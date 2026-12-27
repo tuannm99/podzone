@@ -91,13 +91,10 @@ spec:
           volumeMounts:
             - { name: config, mountPath: /etc/grafana/provisioning/datasources/podzone.yml, subPath: grafana-source.yml }
             - { name: config, mountPath: /etc/grafana/provisioning/dashboards/podzone.yml, subPath: grafana-dashboards.yml }
-            - { name: config, mountPath: /etc/grafana/dashboards/podzone.json, subPath: podzone.json }
-            - { name: config, mountPath: /etc/grafana/dashboards/metap.json, subPath: metap.json }
-            - { name: config, mountPath: /etc/grafana/dashboards/infrastructure.json, subPath: infrastructure.json }
-            - { name: config, mountPath: /etc/grafana/dashboards/logs.json, subPath: logs.json }
-            - { name: config, mountPath: /etc/grafana/dashboards/rke2.json, subPath: rke2.json }
+            - { name: dashboards, mountPath: /etc/grafana/dashboards }
       volumes:
         - { name: config, configMap: { name: grafana } }
+        - { name: dashboards, configMap: { name: dashboards } }
 ---
 apiVersion: v1
 kind: Service

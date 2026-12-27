@@ -1,0 +1,41 @@
+groups:
+  - name: rabbitmq
+    rules:
+      # It then takes nothing more from anybody who sends, until there is room again.
+      - alert: RabbitTakesNothing
+        expr: max by (namespace, instance) ({__name__=~"rabbitmq_alarms_(memory_used|free_disk_space)_watermark"}) == 1
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: 'RabbitMQ {{ $labels.instance }} has too little memory or disk, and takes no messages.' }
+
+      - alert: RabbitPeersAway
+        expr: max by (namespace) (rabbitmq_unreachable_cluster_peers_count) > 0
+        for: 2m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $value }} servers of RabbitMQ do not reach the others.' }
+
+      # metap puts there what failed each time. The queues .retry.<n> wait on purpose.
+      - alert: RabbitDeadMessages
+        expr: sum by (namespace, queue) (rabbitmq_detailed_queue_messages{queue=~".+\\.dlq"}) > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $value }} messages in {{ $labels.queue }} failed each time, and nobody works on them any more.' }
+
+      - alert: RabbitNobodyReads
+        expr: |
+          sum by (namespace, queue) (rabbitmq_detailed_queue_messages_ready{queue!~".+\\.(dlq|retry\\..+)"}) > 0
+            unless on (namespace, queue) sum by (namespace, queue) (rabbitmq_detailed_queue_consumers) > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $value | humanize }} messages wait in {{ $labels.queue }}, and nobody reads it.' }
+
+      # It needs more than 5 minutes for what waits, at its speed of now.
+      - alert: RabbitReaderBehind
+        expr: |
+          sum by (namespace, queue) (rabbitmq_detailed_queue_messages_ready{queue!~".+\\.(dlq|retry\\..+)"}) > 1000
+            and sum by (namespace, queue) (rabbitmq_detailed_queue_messages_ready)
+              > 300 * sum by (namespace, queue) (rate(rabbitmq_detailed_queue_messages_acked_total[5m]))
+            and sum by (namespace, queue) (rabbitmq_detailed_queue_consumers) > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $value | humanize }} messages wait in {{ $labels.queue }}.' }

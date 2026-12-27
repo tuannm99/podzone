@@ -97,7 +97,7 @@ Each of our programs answers `GET /metrics` for Prometheus. In a cluster that, `
 and no route has, and the port of the program answers 404 to them. Only the monitoring and the kubelet reach it. No measure names a workspace.
 
 `make watch` starts Prometheus and Grafana beside the running dev: http://localhost:9090/alerts shows what is wrong, and http://localhost:3000 has
-four dashboards: one for any program on metap, one for shops and orders, one for what they run on, and the logs. A cluster gets the same from
+dashboards for any program on metap, shops and orders, what they run on, each technology, and the logs. A cluster gets the same from
 `deployments/kubernetes/monitoring`, once for all environments. Its `kustomization.yml` says how. It finds pods of all namespaces.
 
 | Measure | Look at it when |
@@ -124,6 +124,7 @@ Each copy sees the same queue, and may see the same outboxes. So take `max` and 
 |---|---|
 | The cluster | its parts themselves, see [the cluster itself](#the-cluster-itself) |
 | Nodes, pods, volumes | `node-exporter`, `kube-state-metrics` and the kubelets, in `monitoring/`. Not in Docker dev |
+| RabbitMQ, ClickHouse | themselves. podzone has neither, but other products do |
 | Postgres | CloudNativePG itself in `onprem`, and `postgres-exporter` elsewhere. Both ask `postgres-measures/queries.yml` |
 | PgBouncer, Valkey | a second container in their pods |
 | Kafka | an exporter by Strimzi, and `kafka-exporter` in staging |
@@ -137,6 +138,30 @@ Each copy sees the same queue, and may see the same outboxes. So take `max` and 
 - **Not watched:** the Postgres and the storage of a cloud beyond what our queries see. Set alarms of the cloud for their disks and copies.
 - `kubectl apply -k` of the stores starts PgBouncer again, one copy after the other, and in staging and `onprem` also the storage, which has one copy.
   Nobody can upload for some seconds then.
+
+**Each technology has a folder in `monitoring/`,** with how to find it (`jobs.yml`), its alerts with their tests, and its dashboard. A pod of any product in any
+namespace is watched when it has these two, and nothing changes here:
+
+```yaml
+metadata: { labels: { watch: rabbitmq } }
+spec: { containers: [{ ports: [{ name: metrics, containerPort: 15692 }] }] }
+```
+
+| `watch:` | What gives the measures on that port |
+|---|---|
+| `postgres` | [postgres-exporter](../../deployments/kubernetes/postgres-exporter/postgres-exporter.yml) with our queries. CloudNativePG needs no label, but the queries |
+| `pgbouncer` | `pgbouncer-exporter` as a second container |
+| `kafka` | `kafka-exporter`. That of Strimzi needs no label |
+| `valkey` | `redis_exporter` as a second container, also for Redis |
+| `seaweedfs` | itself, with `-metricsPort` |
+| `rabbitmq` | itself, with the plugin `rabbitmq_prometheus`, port 15692 |
+| `clickhouse` | itself, port 9363, with the lines at the head of its `jobs.yml` in `config.d` |
+
+A network policy must let the namespace `monitoring` in. The proxies of Envoy Gateway and the parts of RKE2 need nothing.
+
+Tried on 2026-12-27 in k3s in Docker, with the stores of staging in one namespace and RabbitMQ and ClickHouse in another: all were found. A queue without a reader,
+one with a slow reader, messages in a `.dlq`, RabbitMQ without memory, and ClickHouse with too many parts and with writes that it refused each brought their alert.
+`RabbitPeersAway`, `ClickHouseWritesFail`, `ClickHouseReadOnly` and `ClickHouseReplicaBehind` have tests of their rules but were not caused.
 
 ### The cluster itself
 
@@ -232,7 +257,7 @@ What to know before you read one:
 
 ### Alerts
 
-`alerts.yml` has the rules about shops and orders, and `infrastructure.yml` those about what it runs on. Those that every program needs are in metap, and `metap/` has a copy: after a change of
+`alerts.yml` has the rules about shops and orders, `infrastructure.yml` those about nodes, pods and the watching itself, and each folder those about its technology. Those that every program needs are in metap, and `metap/` has a copy: after a change of
 metap in `go.mod`, run `make metap-rules`. A test fails without that. `make alerts-check` tests all.
 
 Alertmanager tells Telegram, Slack and a mailbox about all alerts, and sends an SMS for the critical ones. It says it once for an environment,
@@ -291,6 +316,13 @@ Without `make alerts-try` before it, mockhub is not there, and `make watch` only
 | `PostgresReplicaBehind` | the disk and network of that node. If its log is gone, make the replica again |
 | `PostgresTransactionIds` | a transaction that never ends, or a slot that nobody reads, stops vacuum. There are weeks left |
 | `CopyOld` | the log of the last job, or the status of the archive (`kubectl describe objectstore`). A run by hand counts too |
+| `RabbitTakesNothing` | more memory or disk for RabbitMQ, or empty the queue that is largest. Until then all who send wait |
+| `RabbitDeadMessages` | the log of the program that reads the queue says why it failed. Repair it, then move the messages back or delete them |
+| `RabbitNobodyReads`, `RabbitReaderBehind` | the program that reads the queue is away or too slow. If nobody needs it any more, delete the queue |
+| `RabbitPeersAway` | the network between its servers, or one is away |
+| `ClickHouseManyParts`, `ClickHouseRefusesWrites` | write seldom and many rows at once, or turn on `async_insert`. A finer partition than a day makes it worse |
+| `ClickHouseWritesFail` | `system.query_log`, `type != 'QueryFinish'` |
+| `ClickHouseReadOnly`, `ClickHouseReplicaBehind` | whether Keeper answers, then `system.replicas` |
 | `KafkaCopiesMissing`, `KafkaReaderBehind` | a broker is away, or the worker is too slow or down |
 | `LogsLost` | see whether Loki runs and has room. Else the dashboard "Logs" shows which program writes so much |
 | `TracesLost` | see whether Tempo and `traces` run, and have room and memory |

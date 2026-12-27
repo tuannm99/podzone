@@ -5,17 +5,52 @@
 #   kubectl create secret generic alertmanager -n monitoring --from-env-file=<yours>     who is told, see alertmanager.sh
 #   kubectl apply -k deployments/kubernetes/monitoring
 #
-# A cluster with a Prometheus of its own needs only the files of rules, the dashboards and the jobs of prometheus.yml
-# and rke2/. A Loki of its own needs the labels that alloy.alloy gives to the lines. metap/ is a copy of pkg/observe/rules of metap: `make metap-rules` takes the one that go.mod names.
+# Each folder is about one technology: how to find it, its alerts with their tests, and its dashboard. What a cluster does not
+# have stays silent, so all are on.
+#
+# A cluster with a Prometheus of its own needs only the files of rules, the dashboards and the jobs. A Loki of its own needs the labels that alloy.alloy gives to the lines. metap/ is a copy of pkg/observe/rules of metap: `make metap-rules` takes the one that go.mod names.
 # Docker uses the same files, see ../../docker/metap.yml.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: monitoring
 resources: [monitoring.yml, exporters.yml, logs.yml, traces.yml]
 configMapGenerator:
-  - { name: prometheus, files: [prometheus.yml, alerts.yml, infrastructure.yml, metap-alerts.yml=metap/alerts.yml, rke2-alerts.yml=rke2/alerts.yml, rke2-jobs.yml=rke2/jobs.yml] }
+  - name: prometheus
+    files:
+      - prometheus.yml
+      - alerts.yml
+      - infrastructure.yml
+      - metap-alerts.yml=metap/alerts.yml
+      - clickhouse-jobs.yml=clickhouse/jobs.yml
+      - clickhouse-alerts.yml=clickhouse/alerts.yml
+      - envoy-jobs.yml=envoy/jobs.yml
+      - envoy-alerts.yml=envoy/alerts.yml
+      - kafka-jobs.yml=kafka/jobs.yml
+      - kafka-alerts.yml=kafka/alerts.yml
+      - postgres-jobs.yml=postgres/jobs.yml
+      - postgres-alerts.yml=postgres/alerts.yml
+      - rabbitmq-jobs.yml=rabbitmq/jobs.yml
+      - rabbitmq-alerts.yml=rabbitmq/alerts.yml
+      - rke2-jobs.yml=rke2/jobs.yml
+      - rke2-alerts.yml=rke2/alerts.yml
+      - seaweedfs-jobs.yml=seaweedfs/jobs.yml
+      - valkey-jobs.yml=valkey/jobs.yml
+  - name: dashboards
+    files:
+      - podzone.json=dashboard.json
+      - infrastructure.json
+      - logs.json
+      - metap.json=metap/dashboard.json
+      - clickhouse.json=clickhouse/dashboard.json
+      - envoy.json=envoy/dashboard.json
+      - kafka.json=kafka/dashboard.json
+      - postgres.json=postgres/dashboard.json
+      - rabbitmq.json=rabbitmq/dashboard.json
+      - rke2.json=rke2/dashboard.json
+      - seaweedfs.json=seaweedfs/dashboard.json
+      - valkey.json=valkey/dashboard.json
+  - { name: grafana, files: [grafana-source.yml, grafana-dashboards.yml] }
   - { name: alertmanager, files: [alertmanager.sh, alertmanager.yml, alertmanager.tmpl] }
-  - { name: grafana, files: [grafana-source.yml, grafana-dashboards.yml, podzone.json=dashboard.json, infrastructure.json, logs.json, metap.json=metap/dashboard.json, rke2.json=rke2/dashboard.json] }
   - { name: kube-state-metrics, files: [rke2/copies.yml] }
   - { name: loki, files: [loki.yml] }
   - { name: alloy, files: [alloy.alloy] }

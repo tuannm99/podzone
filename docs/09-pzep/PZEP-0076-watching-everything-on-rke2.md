@@ -2,8 +2,8 @@
 
 ## Status
 
-Accepted, 2026-12-27, with the four [proposals](#to-decide). Step 1 is built and tried on RKE2 1.35, see
-[the cluster itself](../03-architecture-detail-design/10-deployment.md#the-cluster-itself). Until `metap-org/watch` exists, all of it is in `deployments/kubernetes/monitoring` here,
+Accepted, 2026-12-27, with the four [proposals](#to-decide). Steps 1 and 2 are built and tried, step 1 on RKE2 1.35, see
+[the cluster itself](../03-architecture-detail-design/10-deployment.md#the-cluster-itself) and [what it runs on](../03-architecture-detail-design/10-deployment.md#what-it-runs-on). Until `metap-org/watch` exists, all of it is in `deployments/kubernetes/monitoring` here,
 with a folder for each technology that can move as it is.
 
 ## Requirement sources
@@ -41,8 +41,8 @@ flowchart LR
 
 | Choice | Why |
 |---|---|
-| **One label for all technologies.** A pod says `watch: rabbitmq` and has a port `metrics`. One job of Prometheus finds them all | today each technology needs a job of its own, and a new product a change in podzone |
-| **A folder for each technology:** rules, their tests, a dashboard, and an exporter if the technology has no measures itself. A cluster turns on those that it has | rules for what nobody runs would only be guessed. So RabbitMQ and ClickHouse come now, and MongoDB, MySQL and Elasticsearch with the first product that uses them. It is then half a day for each, tried against a real one |
+| **One label for all technologies.** A pod says `watch: rabbitmq` and has a port `metrics`. Built with a small job for each technology in its folder, as each has its own list of measures to keep | today each technology needs a job of its own, and a new product a change in podzone |
+| **A folder for each technology:** rules, their tests, a dashboard, and an exporter if the technology has no measures itself. What a cluster does not have stays silent, so all are on | rules for what nobody runs would only be guessed. So RabbitMQ and ClickHouse come now, and MongoDB, MySQL and Elasticsearch with the first product that uses them. It is then half a day for each, tried against a real one |
 | **Loki stays for the logs of programs,** with its data in S3 | one line of settings away. It finds words in lines and joins traces with logs, which we use each day |
 | **ClickHouse for lines that are many and wide,** such as each request that waap let through or stopped. New parts on a fast disk, older ones moved to S3 by the table itself | waap has it already, and it searches by any field. Hot and cold are one table and one query |
 | **Not Elasticsearch** | it needs far more memory and disk for the same lines, and would be one more system beside ClickHouse |
@@ -69,7 +69,7 @@ Each is a change of its own, tried on RKE2 in Docker or virtual machines with th
 | # | Step | Done when |
 |---|---|---|
 | 1, done | **RKE2:** its settings, measures of etcd, API server, scheduler, controller manager, DNS and network, with rules and a dashboard | etcd stopped on one node, its disk made slow, a certificate near its end and DNS away each bring an alert |
-| 2 | **Technologies:** the label, the folders, and those we have moved into them. RabbitMQ and ClickHouse new | nothing is lost against today, and a queue that grows and a ClickHouse with too many parts bring an alert |
+| 2, done | **Technologies:** the label, the folders, and those we have moved into them. RabbitMQ and ClickHouse new | nothing is lost against today, and a queue that grows and a ClickHouse with too many parts bring an alert |
 | 3 | **Cold:** a storage for it, Loki and Tempo write there | a line of yesterday is found after the pod and its disk are gone. Costs measured |
 | 4 | **Long time and two copies:** Thanos, two of Prometheus and of Alertmanager | one node off, and alerts still come, once and not twice |
 | 5 | **mockhub in staging** for alerts and mail, with a check that a test alert arrived in all four channels | the check fails when a channel is wrong |

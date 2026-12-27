@@ -1,0 +1,50 @@
+# promtool test rules alerts_test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: too many parts, then no writes, and another one where a tenth of the writes is wrong
+    interval: 1m
+    input_series:
+      - { series: 'ClickHouseAsyncMetrics_MaxPartCountForPartition{instance="a"}', values: '600x60' }
+      - { series: 'ClickHouseAsyncMetrics_MaxPartCountForPartition{instance="b"}', values: '20x60' }
+      - { series: 'ClickHouseProfileEvents_RejectedInserts{instance="a"}', values: '0x30 1+1x30' }
+      - { series: 'ClickHouseProfileEvents_RejectedInserts{instance="b"}', values: '0x60' }
+      - { series: 'ClickHouseProfileEvents_FailedInsertQuery{instance="a"}', values: '0x30 1+1x30' }
+      - { series: 'ClickHouseProfileEvents_InsertQuery{instance="a"}', values: '0+1x60' }
+      - { series: 'ClickHouseProfileEvents_FailedInsertQuery{instance="b"}', values: '0+1x60' }
+      - { series: 'ClickHouseProfileEvents_InsertQuery{instance="b"}', values: '0+10x60' }
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ClickHouseManyParts
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: a }
+            exp_annotations: { summary: 'A partition of a has 600 parts. Writes come too often and with too few rows.' }
+      - { eval_time: 20m, alertname: ClickHouseRefusesWrites, exp_alerts: [] }
+      - eval_time: 45m
+        alertname: ClickHouseRefusesWrites
+        exp_alerts:
+          - exp_labels: { severity: critical, instance: a }
+            exp_annotations: { summary: 'a refuses writes, as a partition has too many parts.' }
+      - eval_time: 45m
+        alertname: ClickHouseWritesFail
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: b }
+            exp_annotations: { summary: '10% of the writes to b fail.' }
+
+  - name: a replica that takes no writes, and one that is behind
+    interval: 1m
+    input_series:
+      - { series: 'ClickHouseMetrics_ReadonlyReplica{instance="a"}', values: '2x20' }
+      - { series: 'ClickHouseMetrics_ReadonlyReplica{instance="b"}', values: '0x20' }
+      - { series: 'ClickHouseAsyncMetrics_ReplicasMaxAbsoluteDelay{instance="b"}', values: '600x20' }
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ClickHouseReadOnly
+        exp_alerts:
+          - exp_labels: { severity: critical, instance: a }
+            exp_annotations: { summary: '2 tables of a take no writes.' }
+      - eval_time: 10m
+        alertname: ClickHouseReplicaBehind
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: b }
+            exp_annotations: { summary: 'b is 10m 0s behind the others.' }

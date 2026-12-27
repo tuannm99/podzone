@@ -1,0 +1,24 @@
+# promtool test rules alerts_test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: Kafka. One reader stands still, and another has as much to read but is fast
+    interval: 1m
+    input_series:
+      - { series: 'kafka_topic_partition_under_replicated_partition{namespace="podzone",partition="0"}', values: '1x30' }
+      - { series: 'kafka_topic_partition_under_replicated_partition{namespace="podzone",partition="1"}', values: '1x30' }
+      - { series: 'kafka_consumergroup_lag{namespace="podzone",consumergroup="views",partition="0"}', values: '5000x30' }
+      - { series: 'kafka_consumergroup_current_offset{namespace="podzone",consumergroup="views",partition="0"}', values: '100x30' }
+      - { series: 'kafka_consumergroup_lag{namespace="podzone",consumergroup="fast",partition="0"}', values: '5000x30' }
+      - { series: 'kafka_consumergroup_current_offset{namespace="podzone",consumergroup="fast",partition="0"}', values: '0+6000x30' }
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: KafkaCopiesMissing
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: podzone }
+            exp_annotations: { summary: '2 partitions have too few copies.' }
+      - eval_time: 20m
+        alertname: KafkaReaderBehind
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: podzone, consumergroup: views }
+            exp_annotations: { summary: '5k messages wait for views.' }

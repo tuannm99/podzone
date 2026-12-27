@@ -1,0 +1,31 @@
+# RabbitMQ itself, with the plugin rabbitmq_prometheus, whose port 15692 has the name metrics.
+# Its sums, and then what each queue has.
+scrape_configs:
+  - job_name: rabbitmq
+    kubernetes_sd_configs:
+      - { role: pod, selectors: [{ role: pod, label: watch=rabbitmq }] }
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_container_port_name], regex: metrics, action: keep }
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Succeeded|Failed, action: drop }
+      - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+      - { source_labels: [__meta_kubernetes_pod_label_cell], target_label: cell }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: rabbitmq_(alarms_.+|unreachable_cluster_peers_count|connections|channels|process_resident_memory_bytes|resident_memory_limit_bytes|disk_space_available_bytes|queue_messages_(published|acked|redelivered)_total|build_info)
+        action: keep
+  - job_name: rabbitmq-queues
+    metrics_path: /metrics/detailed
+    params: { family: [queue_coarse_metrics, queue_consumer_count, queue_delivery_metrics] }
+    kubernetes_sd_configs:
+      - { role: pod, selectors: [{ role: pod, label: watch=rabbitmq }] }
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_container_port_name], regex: metrics, action: keep }
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Succeeded|Failed, action: drop }
+      - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+      - { source_labels: [__meta_kubernetes_pod_label_cell], target_label: cell }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: rabbitmq_detailed_queue_(messages|messages_ready|messages_unacked|consumers|messages_acked_total)
+        action: keep

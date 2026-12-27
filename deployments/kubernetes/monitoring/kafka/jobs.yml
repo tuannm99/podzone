@@ -1,0 +1,12 @@
+# kafka-exporter, and that of Strimzi.
+scrape_configs:
+  - job_name: kafka
+    kubernetes_sd_configs:
+      - { role: pod, selectors: [{ role: pod, label: watch=kafka }] }
+      - { role: pod, selectors: [{ role: pod, label: strimzi.io/component-type=kafka-exporter }] }
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_container_port_name], regex: metrics|tcp-prometheus, action: keep }
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Succeeded|Failed, action: drop }
+      - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+      - { source_labels: [__meta_kubernetes_pod_label_cell], target_label: cell }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }

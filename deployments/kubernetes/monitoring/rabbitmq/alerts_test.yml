@@ -1,0 +1,59 @@
+# promtool test rules alerts_test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: no room, and a server that does not reach the others
+    interval: 1m
+    input_series:
+      - { series: 'rabbitmq_alarms_memory_used_watermark{namespace="waap",instance="a"}', values: '0x20' }
+      - { series: 'rabbitmq_alarms_free_disk_space_watermark{namespace="waap",instance="a"}', values: '0x5 1x15' }
+      - { series: 'rabbitmq_alarms_memory_used_watermark{namespace="waap",instance="b"}', values: '1x20' }
+      - { series: 'rabbitmq_unreachable_cluster_peers_count{namespace="waap",instance="b"}', values: '1x20' }
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: RabbitTakesNothing
+        exp_alerts:
+          - exp_labels: { severity: critical, namespace: waap, instance: a }
+            exp_annotations: { summary: 'RabbitMQ a has too little memory or disk, and takes no messages.' }
+          - exp_labels: { severity: critical, namespace: waap, instance: b }
+            exp_annotations: { summary: 'RabbitMQ b has too little memory or disk, and takes no messages.' }
+      - eval_time: 15m
+        alertname: RabbitPeersAway
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: waap }
+            exp_annotations: { summary: '1 servers of RabbitMQ do not reach the others.' }
+
+  - name: queues. One is slow, one is fast, one has no reader, and those that wait on purpose
+    interval: 1m
+    input_series:
+      - { series: 'rabbitmq_detailed_queue_messages_ready{queue="slow"}', values: '5000x30' }
+      - { series: 'rabbitmq_detailed_queue_messages_acked_total{queue="slow"}', values: '0+60x30' }
+      - { series: 'rabbitmq_detailed_queue_consumers{queue="slow"}', values: '1x30' }
+      - { series: 'rabbitmq_detailed_queue_messages_ready{queue="fast"}', values: '5000x30' }
+      - { series: 'rabbitmq_detailed_queue_messages_acked_total{queue="fast"}', values: '0+6000x30' }
+      - { series: 'rabbitmq_detailed_queue_consumers{queue="fast"}', values: '1x30' }
+      - { series: 'rabbitmq_detailed_queue_messages_ready{queue="alone"}', values: '5000x30' }
+      - { series: 'rabbitmq_detailed_queue_messages_acked_total{queue="alone"}', values: '0x30' }
+      - { series: 'rabbitmq_detailed_queue_consumers{queue="alone"}', values: '0x30' }
+      - { series: 'rabbitmq_detailed_queue_messages_ready{queue="slow.retry.1"}', values: '5000x30' }
+      - { series: 'rabbitmq_detailed_queue_consumers{queue="slow.retry.1"}', values: '0x30' }
+      - { series: 'rabbitmq_detailed_queue_messages_ready{queue="slow.dlq"}', values: '3x30' }
+      - { series: 'rabbitmq_detailed_queue_messages{queue="slow.dlq"}', values: '3x30' }
+      - { series: 'rabbitmq_detailed_queue_messages{queue="fast.dlq"}', values: '0x30' }
+      - { series: 'rabbitmq_detailed_queue_consumers{queue="slow.dlq"}', values: '0x30' }
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: RabbitReaderBehind
+        exp_alerts:
+          - exp_labels: { severity: warning, queue: slow }
+            exp_annotations: { summary: '5k messages wait in slow.' }
+      - eval_time: 25m
+        alertname: RabbitNobodyReads
+        exp_alerts:
+          - exp_labels: { severity: warning, queue: alone }
+            exp_annotations: { summary: '5k messages wait in alone, and nobody reads it.' }
+      - eval_time: 25m
+        alertname: RabbitDeadMessages
+        exp_alerts:
+          - exp_labels: { severity: warning, queue: slow.dlq }
+            exp_annotations: { summary: '3 messages in slow.dlq failed each time, and nobody works on them any more.' }

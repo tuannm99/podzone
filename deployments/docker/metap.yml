@@ -509,9 +509,7 @@ services:
     command: ['--config.file=/etc/prometheus/prometheus.yml', '--storage.tsdb.path=/prometheus', '--enable-feature=exemplar-storage']
     volumes:
       - ./metap/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ../kubernetes/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
-      - ../kubernetes/monitoring/infrastructure.yml:/etc/prometheus/infrastructure.yml:ro
-      - ../kubernetes/monitoring/metap/alerts.yml:/etc/prometheus/metap-alerts.yml:ro
+      - ../kubernetes/monitoring:/etc/monitoring:ro
     ports:
       - '127.0.0.1:9090:9090'
     mem_limit: 256m
@@ -668,14 +666,12 @@ services:
       GF_LOG_LEVEL: warn
       GF_ANALYTICS_REPORTING_ENABLED: 'false'
       GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
-      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/metap.json
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/metap/dashboard.json
     volumes:
       - ../kubernetes/monitoring/grafana-source.yml:/etc/grafana/provisioning/datasources/podzone.yml:ro
       - ../kubernetes/monitoring/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/podzone.yml:ro
-      - ../kubernetes/monitoring/dashboard.json:/etc/grafana/dashboards/podzone.json:ro
-      - ../kubernetes/monitoring/metap/dashboard.json:/etc/grafana/dashboards/metap.json:ro
-      - ../kubernetes/monitoring/infrastructure.json:/etc/grafana/dashboards/infrastructure.json:ro
-      - ../kubernetes/monitoring/logs.json:/etc/grafana/dashboards/logs.json:ro
+      # It takes all .json below.
+      - ../kubernetes/monitoring:/etc/grafana/dashboards:ro
     ports:
       - '127.0.0.1:3000:3000'
     mem_limit: 256m

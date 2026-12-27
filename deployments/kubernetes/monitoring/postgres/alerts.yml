@@ -1,0 +1,52 @@
+groups:
+  - name: postgres
+    rules:
+      - alert: PostgresConnections
+        expr: postgres_connections_used / postgres_connections_allowed > 0.8
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $value | humanizePercentage }} of the connections that {{ $labels.instance }} may have are open.' }
+
+      - alert: PostgresReplicaBehind
+        expr: postgres_replica_behind_seconds > 60
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'The replica {{ $labels.instance }} is {{ $value | humanizeDuration }} behind.' }
+
+      # The log stays on its disk meanwhile, and Postgres stops when that is full.
+      - alert: PostgresArchiveFails
+        expr: postgres_archive_failing == 1
+        for: 15m
+        labels: { severity: critical }
+        annotations: { summary: 'The log of {{ $labels.instance }} does not reach the archive.' }
+
+      # At about 2 billion it takes no more writes.
+      - alert: PostgresTransactionIds
+        expr: postgres_transaction_ids_oldest > 1e9
+        for: 1h
+        labels: { severity: warning }
+        annotations: { summary: 'Vacuum does not keep up on {{ $labels.instance }}: {{ $value | humanize }} transactions.' }
+
+      # The nightly jobs of staging, also when one never worked, and the archive of CloudNativePG, which says 0 then.
+      - alert: CopyOld
+        expr: |
+          time() - max by (namespace, cronjob) (
+              kube_cronjob_status_last_successful_time{cronjob=~"postgres-backup|offsite-backup"}
+                or kube_cronjob_created{cronjob=~"postgres-backup|offsite-backup"}) > 26 * 3600
+            or time() - max by (namespace, cell) (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp) > 26 * 3600
+        for: 1h
+        labels: { severity: critical }
+        annotations: { summary: 'The last good copy ({{ with $labels.cronjob }}{{ . }}{{ else }}archive of Postgres{{ end }}) is older than a day.' }
+
+      - alert: PgBouncerWaits
+        expr: max by (namespace, cell) (pgbouncer_pools_client_maxwait_seconds) > 5
+        for: 2m
+        labels: { severity: warning }
+        annotations: { summary: 'Requests wait {{ $value | humanizeDuration }} for a connection to the database of a workspace.' }
+
+      # It has one thread, so more CPUs do not help. More copies do.
+      - alert: PgBouncerBusy
+        expr: sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{container="pgbouncer"}[5m])) > 0.8
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $labels.pod }} uses {{ $value | humanizePercentage }} of the one CPU it can use.' }

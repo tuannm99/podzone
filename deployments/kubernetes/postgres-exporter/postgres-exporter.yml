@@ -12,6 +12,8 @@ spec:
     metadata:
       labels:
         app: postgres-exporter
+        # Finds it for monitoring/.
+        watch: postgres
     spec:
       enableServiceLinks: false
       automountServiceAccountToken: false

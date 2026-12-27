@@ -1,0 +1,47 @@
+# promtool test rules alerts_test.yml
+rule_files: [alerts.yml, ../metap/alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: the gateway fails, then it is gone
+    interval: 15s
+    input_series:
+      - { series: 'up{job="gateway",instance="a"}', values: '1x40 0x40' }
+      - { series: 'envoy_http_downstream_rq_xx{envoy_http_conn_manager_prefix="https-443",envoy_response_code_class="2"}', values: '0+9x40' }
+      - { series: 'envoy_http_downstream_rq_xx{envoy_http_conn_manager_prefix="https-443",envoy_response_code_class="5"}', values: '0+1x40' }
+      # What Prometheus itself asks.
+      - { series: 'envoy_http_downstream_rq_xx{envoy_http_conn_manager_prefix="admin",envoy_response_code_class="2"}', values: '0+1000x40' }
+      - { series: 'envoy_server_days_until_first_cert_expiring{instance="a"}', values: '9x700' }
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: GatewayFails
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: '10% of all requests from outside fail.' }
+      - { eval_time: 9m, alertname: GatewayDown, exp_alerts: [] }
+      - eval_time: 13m
+        alertname: GatewayDown
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: 'No proxy of the gateway answers, so nobody gets in.' }
+      - eval_time: 70m
+        alertname: CertificateEnds
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: 'A certificate of the gateway ends in 9 days.' }
+
+  - name: a program was away, and the gateway says nothing about it, also not right after
+    interval: 15s
+    input_series:
+      - { series: 'up{service="storefront",instance="a"}', values: '1x20 0x20 1x60' }
+      - { series: 'envoy_http_downstream_rq_xx{envoy_http_conn_manager_prefix="https-443",envoy_response_code_class="2"}', values: '0+9x100' }
+      # Fails for as long as the program is away, and once more later for another reason.
+      - { series: 'envoy_http_downstream_rq_xx{envoy_http_conn_manager_prefix="https-443",envoy_response_code_class="5"}', values: '0x20 0+9x20 180x20 180+9x40' }
+    alert_rule_test:
+      - { eval_time: 8m, alertname: GatewayFails, exp_alerts: [] }
+      - { eval_time: 10m30s, alertname: GatewayFails, exp_alerts: [] }
+      - { eval_time: 12m, alertname: GatewayFails, exp_alerts: [] }
+      - eval_time: 22m
+        alertname: GatewayFails
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: '50% of all requests from outside fail.' }
