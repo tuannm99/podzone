@@ -1,4 +1,10 @@
-import { ApiError, apiFetch, PasswordInput } from "@metap/platform-ui";
+import {
+  ApiError,
+  apiFetch,
+  mayFocusFirst,
+  PasswordInput,
+  useFieldErrors,
+} from "@metap/platform-ui";
 import { Alert, Button, Input } from "@metap/ui";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
@@ -9,6 +15,7 @@ import { PublicPage } from "./PublicPage";
 
 export function SignUpPage() {
   const text = useText();
+  const { errors, formProps } = useFieldErrors();
   const [tenantName, setTenantName] = useState("");
   // null until typed: then it follows the name.
   const [typedAddress, setTypedAddress] = useState<string | null>(null);
@@ -52,10 +59,13 @@ export function SignUpPage() {
   return (
     <PublicPage title={text("signUpTitle")} hint={text("signUpHint")}>
       {error ? <Alert variant="destructive">{error}</Alert> : null}
-      <form onSubmit={(event) => void signUp(event)} className="flex flex-col gap-4">
+      <form {...formProps} onSubmit={(event) => void signUp(event)} className="flex flex-col gap-4">
         <Input
           label={text("workspaceName")}
+          name="workspace"
           required
+          autoFocus={mayFocusFirst()}
+          error={errors.workspace}
           value={tenantName}
           onChange={(event) => {
             setTenantName(event.currentTarget.value);
@@ -64,13 +74,15 @@ export function SignUpPage() {
         />
         <Input
           label={text("address")}
+          name="address"
+          title={text("addressHint")}
           required
           autoCapitalize="none"
           pattern="[a-z0-9][a-z0-9\-]*[a-z0-9]"
           minLength={3}
           maxLength={40}
           helperText={text("addressHint")}
-          error={taken ? text("addressTaken") : undefined}
+          error={taken ? text("addressTaken") : errors.address}
           endAdornment={<AddressEnd />}
           style={addressStyle}
           value={address}
@@ -87,6 +99,8 @@ export function SignUpPage() {
         />
         <Input
           label={text("email")}
+          name="email"
+          error={errors.email}
           type="email"
           required
           autoComplete="email"
@@ -95,6 +109,8 @@ export function SignUpPage() {
         />
         <PasswordInput
           label={text("password")}
+          name="password"
+          error={errors.password}
           required
           minLength={8}
           helperText={text("passwordHint")}

@@ -22,3 +22,11 @@ export function toAddress(text: string, domain: string): string {
 export function atHost(hostname: string, path: string, here: Location = window.location): string {
   return `${here.protocol}//${hostname}${here.port ? ":" + here.port : ""}${path}`;
 }
+
+/** Where to go once signed in. Only a page of this address: anybody can write a link with a `next`. */
+export function pathAfterLogin(next: string | null, origin: string): string {
+  if (!next?.startsWith("/") || !URL.canParse(next, origin)) return "/";
+  const url = new URL(next, origin);
+  if (url.origin !== origin || url.pathname === "/login") return "/";
+  return url.pathname + url.search;
+}

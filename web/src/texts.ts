@@ -4,7 +4,7 @@ import "./labels";
 /** The texts of this app, next to those of platform-ui. The server sends labels in English. */
 const en = {
   workspaceName: "Workspace name",
-  address: "Address",
+  address: "Workspace address",
   addressHint: "3 to 40 letters a to z, digits and dashes. It cannot be changed here later.",
   addressTaken: "Somebody has this name or address already. Choose another one.",
   yourName: "Your name",
@@ -452,7 +452,7 @@ const en = {
 
 const vi: typeof en = {
   workspaceName: "Tên workspace",
-  address: "Địa chỉ",
+  address: "Địa chỉ workspace",
   addressHint: "3 đến 40 ký tự gồm a-z, số và dấu gạch ngang. Sau này không đổi được ở đây.",
   addressTaken: "Tên hoặc địa chỉ này đã có người dùng. Hãy chọn tên khác.",
   yourName: "Tên của bạn",

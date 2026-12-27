@@ -1,3 +1,4 @@
+import { mayFocusFirst, useFieldErrors } from "@metap/platform-ui";
 import { Alert, Button, Input } from "@metap/ui";
 import { useState, type FormEvent } from "react";
 import { useLocation } from "react-router-dom";
@@ -9,6 +10,7 @@ import { PublicPage } from "./PublicPage";
 /** Asks which workspace a person wants and opens the same page there. */
 export function OpenWorkspacePage() {
   const text = useText();
+  const { errors, formProps } = useFieldErrors();
   const { pathname, search } = useLocation();
   const [typed, setTyped] = useState("");
   const missing = window.location.hostname !== baseDomain;
@@ -26,9 +28,12 @@ export function OpenWorkspacePage() {
           {text("notFoundTitle")}: {window.location.hostname}
         </Alert>
       ) : null}
-      <form onSubmit={open} className="flex flex-col gap-4">
+      <form {...formProps} onSubmit={open} className="flex flex-col gap-4">
         <Input
           label={text("address")}
+          name="address"
+          autoFocus={mayFocusFirst()}
+          error={errors.address}
           autoCapitalize="none"
           value={typed}
           onChange={(event) => setTyped(event.currentTarget.value)}
