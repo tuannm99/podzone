@@ -1,8 +1,9 @@
-# What Prometheus tells somebody about shops and orders. metap/alerts.yml has the rules that every program on metap needs.
+# What Prometheus tells somebody about shops and orders. https://github.com/metap-org/watch has all others.
 # alerts_test.yml checks these: `make alerts-check`.
 # critical: buyers or teams notice it now. warning: they will, or a part of the system hides it.
 #
 # Each copy sees the same queue, so those rules take the maximum and not the sum.
+# `instead_of` and `kind` keep the alert of metap about the same job quiet.
 groups:
   - name: podzone
     rules:
@@ -10,13 +11,13 @@ groups:
       - alert: OrdersLate
         expr: max by (namespace, cell) (metap_jobs_oldest_wait_seconds{kind="checkout.place"}) > 60
         for: 1m
-        labels: { severity: critical }
+        labels: { severity: critical, instead_of: JobsLate, kind: checkout.place }
         annotations: { summary: 'A paid order waits for {{ $value | humanizeDuration }}.' }
 
       # Nobody tries it again by itself.
       - alert: OrdersFail
         expr: sum by (namespace, cell) (increase(metap_jobs_total{kind="checkout.place",outcome="failed"}[30m])) > 0
-        labels: { severity: critical }
+        labels: { severity: critical, instead_of: JobsFail, kind: checkout.place }
         annotations: { summary: 'A buyer has paid and will get no order. Look for the job in meta_queue_jobs.' }
 
       # Shops show changes late: their pages are asked for every 10 seconds instead, which also costs podzone more.
@@ -32,7 +33,7 @@ groups:
         labels: { severity: warning }
         annotations: { summary: 'Views of products are not counted, as Kafka does not take them.' }
 
-  # What podzone promises over 30 days. metap/alerts.yml makes alerts of these numbers: PromiseBreaks and PromiseSlips.
+  # What podzone promises over 30 days. Those of metap make alerts of these numbers: PromiseBreaks and PromiseSlips.
   - name: podzone-promises
     rules:
       - { record: promise:allowed, labels: { promise: pages }, expr: vector(0.001) }

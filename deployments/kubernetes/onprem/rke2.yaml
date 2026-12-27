@@ -7,7 +7,7 @@ tls-san: [CHANGE-ME.example.com]
 # We use Gateway API.
 disable: [rke2-ingress-nginx]
 
-# What the watching asks, see docs/03-architecture-detail-design/10-deployment.md, "The cluster itself". Without these lines
+# What the watching asks, see "The cluster itself" in docs/what.md of https://github.com/metap-org/watch. Without these lines
 # etcd has no measures, and the other two give them only to their own node.
 etcd-expose-metrics: true
 supervisor-metrics: true

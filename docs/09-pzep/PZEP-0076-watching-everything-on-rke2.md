@@ -2,11 +2,9 @@
 
 ## Status
 
-Accepted, 2026-12-27, with the four [proposals](#to-decide). Steps 1 to 6 are built and tried, step 1 on RKE2 1.35, see
-[the cluster itself](../03-architecture-detail-design/10-deployment.md#the-cluster-itself) and [what it runs on](../03-architecture-detail-design/10-deployment.md#what-it-runs-on) and
-[where logs and traces are](../03-architecture-detail-design/10-deployment.md#where-logs-and-traces-are),
-[watching with three nodes](../03-architecture-detail-design/10-deployment.md#watching-with-three-nodes), [mockhub in staging](../03-architecture-detail-design/10-deployment.md#mockhub-in-staging) and [SMS](../03-architecture-detail-design/10-deployment.md#sms-of-the-products). Until `metap-org/watch` exists, all of it is in `deployments/kubernetes/monitoring` here,
-with a folder for each technology that can move as it is.
+Accepted, 2026-12-27, with the four [proposals](#to-decide). Steps 1 to 7 are built and tried, step 1 on RKE2 1.35. All of it now lives in
+[metap-org/watch](https://github.com/metap-org/watch), see [what it watches](https://github.com/metap-org/watch/blob/HEAD/docs/what.md) and [lines of requests](https://github.com/metap-org/watch/blob/HEAD/docs/lines.md), and here is only
+[what podzone knows](../03-architecture-detail-design/10-deployment.md#where-the-watching-is). [SMS](../03-architecture-detail-design/10-deployment.md#sms-of-the-products) is in metap.
 
 ## Requirement sources
 
@@ -76,7 +74,7 @@ Each is a change of its own, tried on RKE2 in Docker or virtual machines with th
 | 4, done | **Long time and two copies:** Thanos, two of Prometheus and of Alertmanager | one node off, and alerts still come, once and not twice |
 | 5, done | **mockhub in staging** for alerts and mail, with a check that a test alert arrived in all four channels | the check fails when a channel is wrong |
 | 6, done | **SMS in metap,** as mail is there: a sender by HTTP that is off without its settings, limits against abuse, and mockhub in dev | a product sends an SMS with one call. podzone sends [one](./PZEP-0077-sms-when-shipped.md) |
-| 7 | **ClickHouse for wide lines:** table, days on the disk, days in S3, a view in Grafana | a search by any field over 30 days, with its time and cost measured against Loki |
+| 7, done | **ClickHouse for wide lines:** table, days on the disk, days in S3, a view in Grafana | a search by any field over 30 days, with its time and cost measured against Loki. 1.4 s against 35 to 47 s for 10 million lines |
 | 8 | **waap** joins: newer metap, the label and the lines. In the session for waap | a request is followed from its edge to its management in one trace |
 
 Steps 1 to 5 do not need each other, but this order brings what hurts most first. Not in here: watching for attacks (SIEM), profiles of programs, and costs of a cloud.

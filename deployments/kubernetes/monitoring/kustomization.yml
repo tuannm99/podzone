@@ -1,67 +1,11 @@
-# Prometheus, Loki, Tempo and Grafana for all environments of a cluster, by hand and once:
+# Watches the cluster and all that is in it, once for all environments. All comes from https://github.com/metap-org/watch, whose
+# README says which secrets it needs first, and rules/ is what only podzone knows.
 #
-#   kubectl create namespace monitoring
-#   kubectl create secret generic grafana -n monitoring --from-literal=password=<yours>
-#   kubectl create secret generic alertmanager -n monitoring --from-env-file=<yours>     who is told, see alertmanager.sh
-#   kubectl create secret generic cold -n monitoring --from-literal=S3_ACCESS_KEY=podzone --from-literal=S3_SECRET_KEY="$(openssl rand -hex 24)"
 #   kubectl apply -k deployments/kubernetes/monitoring
 #
-# With three nodes or more take deployments/kubernetes/monitoring-three-nodes instead.
-#
-# Each folder is about one technology: how to find it, its alerts with their tests, and its dashboard. What a cluster does not
-# have stays silent, so all are on.
-#
-# A cluster with a Prometheus of its own needs only the files of rules, the dashboards and the jobs. A Loki of its own needs
-# the labels that alloy.alloy gives to the lines. metap/ is a copy of pkg/observe/rules of metap: `make metap-rules` takes the one
-# that go.mod names.
-# Docker uses the same files, see ../../docker/metap.yml.
+# With three nodes or more take ../monitoring-three-nodes instead. A newer commit of watch goes into both, and `make watch-files`
+# takes this one for Docker.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-namespace: monitoring
-resources: [monitoring.yml, exporters.yml, logs.yml, traces.yml, cold.yml]
-configMapGenerator:
-  - name: prometheus
-    files:
-      - prometheus.yml
-      - alerts.yml
-      - infrastructure.yml
-      - metap-alerts.yml=metap/alerts.yml
-      - clickhouse-jobs.yml=clickhouse/jobs.yml
-      - clickhouse-alerts.yml=clickhouse/alerts.yml
-      - envoy-jobs.yml=envoy/jobs.yml
-      - envoy-alerts.yml=envoy/alerts.yml
-      - kafka-jobs.yml=kafka/jobs.yml
-      - kafka-alerts.yml=kafka/alerts.yml
-      - postgres-jobs.yml=postgres/jobs.yml
-      - postgres-alerts.yml=postgres/alerts.yml
-      - rabbitmq-jobs.yml=rabbitmq/jobs.yml
-      - rabbitmq-alerts.yml=rabbitmq/alerts.yml
-      - rke2-jobs.yml=rke2/jobs.yml
-      - rke2-alerts.yml=rke2/alerts.yml
-      - seaweedfs-jobs.yml=seaweedfs/jobs.yml
-      - thanos-jobs.yml=thanos/jobs.yml
-      - thanos-alerts.yml=thanos/alerts.yml
-      - valkey-jobs.yml=valkey/jobs.yml
-  - name: dashboards
-    files:
-      - podzone.json=dashboard.json
-      - infrastructure.json
-      - logs.json
-      - metap.json=metap/dashboard.json
-      - clickhouse.json=clickhouse/dashboard.json
-      - envoy.json=envoy/dashboard.json
-      - kafka.json=kafka/dashboard.json
-      - postgres.json=postgres/dashboard.json
-      - rabbitmq.json=rabbitmq/dashboard.json
-      - rke2.json=rke2/dashboard.json
-      - seaweedfs.json=seaweedfs/dashboard.json
-      - valkey.json=valkey/dashboard.json
-  - { name: grafana, files: [grafana-source.yml, grafana-dashboards.yml] }
-  - { name: alertmanager, files: [alertmanager.sh, alertmanager.yml, alertmanager.tmpl] }
-  - { name: kube-state-metrics, files: [rke2/copies.yml] }
-  # Where logs and traces are. For an S3 outside: its address, S3_INSECURE=false, its region and buckets, and no cold.yml above.
-  - { name: cold, literals: ['S3_ENDPOINT=cold:8333', S3_INSECURE=true, S3_REGION=us-east-1, LOGS_BUCKET=logs, TRACES_BUCKET=traces, MEASURES_BUCKET=measures] }
-  - { name: loki, files: [loki.yml] }
-  - { name: alloy, files: [alloy.alloy] }
-  - { name: tempo, files: [tempo.yml] }
-  - { name: traces, files: [traces.alloy, traces-in.alloy] }
+resources: ['https://github.com/metap-org/watch//cluster?ref=2d239e44731724eb84f5fec7f52e1a9a6653a107']
+components: [rules]

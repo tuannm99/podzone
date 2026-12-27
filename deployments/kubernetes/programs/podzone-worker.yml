@@ -14,6 +14,8 @@ spec:
     metadata:
       labels:
         app: podzone-worker
+        # Prometheus finds it with this, see ../monitoring.
+        watch: metap
     spec:
       # Kubernetes would add variables such as PODZONE_PORT.
       enableServiceLinks: false
@@ -30,7 +32,7 @@ spec:
             - containerPort: 4001
               name: http
             - containerPort: 4000
-              name: internal
+              name: metrics
           envFrom:
             - configMapRef: { name: podzone-metap }
             - configMapRef: { name: podzone-cell }
@@ -73,10 +75,10 @@ spec:
               cpu: '1'
               memory: '768Mi'
           readinessProbe:
-            httpGet: { path: /ready, port: internal }
+            httpGet: { path: /ready, port: metrics }
             periodSeconds: 5
           livenessProbe:
-            httpGet: { path: /health, port: internal }
+            httpGet: { path: /health, port: metrics }
             initialDelaySeconds: 15
             periodSeconds: 30
       volumes:

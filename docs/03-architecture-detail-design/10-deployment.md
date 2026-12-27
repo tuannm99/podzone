@@ -98,7 +98,7 @@ and no route has, and the port of the program answers 404 to them. Only the moni
 
 `make watch` starts Prometheus and Grafana beside the running dev: http://localhost:9090/alerts shows what is wrong, and http://localhost:3000 has
 dashboards for any program on metap, shops and orders, what they run on, each technology, and the logs. A cluster gets the same from
-`deployments/kubernetes/monitoring`, once for all environments, or from [`monitoring-three-nodes`](#watching-with-three-nodes). Their `kustomization.yml` say how. It finds pods of all namespaces.
+`kubectl apply -k deployments/kubernetes/monitoring`, once for all environments, or from `monitoring-three-nodes`.
 
 | Measure | Look at it when |
 |---|---|
@@ -118,295 +118,65 @@ Each copy sees the same queue, and may see the same outboxes. So take `max` and 
 `metap_jobs_open`, `metap_jobs_oldest_wait_seconds` and `metap_outbox_*`. podzone reads these every
 `METRICS_DATABASE_SECONDS`, 15, and only looks at outboxes of workspaces in use.
 
-### What it runs on
+### Where the watching is
 
-| Part | Who tells Prometheus |
+It is a repository of its own, [metap-org/watch](https://github.com/metap-org/watch), as other products need the same. It has Prometheus, Alertmanager, Grafana, Loki, Tempo, the alerts and
+dashboards of nodes, databases, brokers, gateway, RKE2 and of all programs on metap, mockhub for staging, and the check from outside.
+[What it watches](https://github.com/metap-org/watch/blob/HEAD/docs/what.md) tells about all of them, and what to do about each alert.
+
+Here is only what podzone knows:
+
+| Here | What it is |
 |---|---|
-| The cluster | its parts themselves, see [the cluster itself](#the-cluster-itself) |
-| Nodes, pods, volumes | `node-exporter`, `kube-state-metrics` and the kubelets, in `monitoring/`. Not in Docker dev |
-| RabbitMQ, ClickHouse | themselves. podzone has neither, but other products do |
-| Postgres | CloudNativePG itself in `onprem`, and `postgres-exporter` elsewhere. Both ask `postgres-measures/queries.yml` |
-| PgBouncer, Valkey | a second container in their pods |
-| Kafka | an exporter by Strimzi, and `kafka-exporter` in staging |
-| Storage | SeaweedFS itself. In a cloud its provider watches it |
-| Gateway | its proxies, also when the next certificate ends |
-| Copies of the databases | the time of the last good nightly job, or that of the archive |
+| `monitoring/kustomization.yml`, `monitoring-three-nodes/` | which commit of `watch` a cluster gets. Change it in both, a test looks |
+| `monitoring/rules/` | the alerts about orders and shops, the [promises](#promises), and their dashboard |
+| the label `watch: metap` and the port `metrics` on our pods | how Prometheus finds them. A test looks for the label |
+| `deployments/outside` | what the check from outside asks |
+| `postgres-measures`, `postgres-exporter` | what every Postgres is asked. `watch` has the same queries, and `make alerts-check` compares them |
 
-- **Postgres has no measures for each database**, as every workspace has one. The usual ones made two rows for each of 837 databases in dev. Ask
-  `pg_stat_database` about a single one.
-- **PgBouncer has two rows for each workspace that was busy in the last hour**, with the name of its database. It has no sum of them.
-- **Not watched:** the Postgres and the storage of a cloud beyond what our queries see. Set alarms of the cloud for their disks and copies.
+- **To apply it** a computer needs `git`, as kubectl fetches `watch` from GitHub.
+- **Docker dev** has the same files in `.watch`, which is not in git. `make watch`, `make alerts-try` and `make alerts-check` put them there. To try a change of `watch`, change them
+  there: a new commit in `monitoring/kustomization.yml` replaces them.
+- To take a newer one: change the commit in both files, then `make alerts-check`.
+- Lines of requests go to Loki. [ClickHouse for them](https://github.com/metap-org/watch/blob/HEAD/docs/lines.md) is there, but podzone does not use it: `storefront`
+  writes only failed requests, and the others have too few.
 - `kubectl apply -k` of the stores starts PgBouncer again, one copy after the other, and in staging and `onprem` also the storage, which has one copy.
   Nobody can upload for some seconds then.
-
-**Each technology has a folder in `monitoring/`,** with how to find it (`jobs.yml`), its alerts with their tests, and its dashboard. A pod of any product in any
-namespace is watched when it has these two, and nothing changes here:
-
-```yaml
-metadata: { labels: { watch: rabbitmq } }
-spec: { containers: [{ ports: [{ name: metrics, containerPort: 15692 }] }] }
-```
-
-| `watch:` | What gives the measures on that port |
-|---|---|
-| `postgres` | [postgres-exporter](../../deployments/kubernetes/postgres-exporter/postgres-exporter.yml) with our queries. CloudNativePG needs no label, but the queries |
-| `pgbouncer` | `pgbouncer-exporter` as a second container |
-| `kafka` | `kafka-exporter`. That of Strimzi needs no label |
-| `valkey` | `redis_exporter` as a second container, also for Redis |
-| `seaweedfs` | itself, with `-metricsPort` |
-| `rabbitmq` | itself, with the plugin `rabbitmq_prometheus`, port 15692 |
-| `clickhouse` | itself, port 9363, with the lines at the head of its `jobs.yml` in `config.d` |
-
-A network policy must let the namespace `monitoring` in. The proxies of Envoy Gateway and the parts of RKE2 need nothing.
-
-Tried on 2026-12-27 in k3s in Docker, with the stores of staging in one namespace and RabbitMQ and ClickHouse in another: all were found. A queue without a reader,
-one with a slow reader, messages in a `.dlq`, RabbitMQ without memory, and ClickHouse with too many parts and with writes that it refused each brought their alert.
-`RabbitPeersAway`, `ClickHouseWritesFail`, `ClickHouseReadOnly` and `ClickHouseReplicaBehind` have tests of their rules but were not caused.
-
-### The cluster itself
-
-RKE2 is watched too, by `monitoring/rke2/`: etcd, API server, scheduler, controller manager, DNS, network, certificates and the copies of etcd.
-The dashboard is "The cluster itself". Another kind of cluster has none of these parts, so there it says nothing.
-
-**Each server needs some lines in its `/etc/rancher/rke2/config.yaml` for that.** [onprem/rke2.yaml](../../deployments/kubernetes/onprem/rke2.yaml) is a
-whole one. Without them `MeasuresMissing` tells about etcd, scheduler and controller manager.
-
-**The firewall of the nodes must let only the nodes and the pods to these ports**, as etcd asks nobody for a password and tells its measures to all:
-
-| Port | Of |
-|---|---|
-| 2381 | etcd |
-| 9091 | network |
-| 10257, 10259 | controller manager, scheduler |
-| 9345, 10250 | RKE2, kubelet |
-
-**A copy of etcd** is made each 12 hours on the disk of each node. To have them outside too, take the two lines at the end of that file, and make this once:
-
-```bash
-kubectl create secret generic etcd-copies -n kube-system --type etcd.rke2.cattle.io/s3-config-secret --from-literal=etcd-s3-endpoint=<host> \
-  --from-literal=etcd-s3-bucket=<bucket> --from-literal=etcd-s3-access-key=<key> --from-literal=etcd-s3-secret-key=<secret>
-```
-
-`etcd` has all secrets of the cluster, so its copies are as secret as they are. The token of the first node is needed to read one, and must be kept elsewhere.
-
-**When more than half of the servers are lost,** on one that is left:
-
-```bash
-kubectl get etcdsnapshotfiles      # before, or look into the bucket. Take the newest
-systemctl stop rke2-server
-rke2 server --cluster-reset --cluster-reset-restore-path=<name of the copy> --etcd-s3 --etcd-s3-endpoint=<host> --etcd-s3-bucket=<bucket> \
-  --etcd-s3-access-key=<key> --etcd-s3-secret-key=<secret>
-systemctl start rke2-server        # then on each other one: remove /var/lib/rancher/rke2/server/db and start it
-```
-
-This brings back what Kubernetes knows, and not the volumes. For a copy on the disk of that node leave out the lines with `s3`.
-
-**Tried** on 2026-12-27 with three nodes of RKE2 1.35 in Docker:
-
-| What was done | What came |
-|---|---|
-| All DNS off | `DnsAway` after 1 minute |
-| The disk of etcd on one node made slow, 0.8 s for a write | `EtcdSlow` after 5 minutes. Kubernetes went on |
-| So slow that etcd did not answer | RKE2 ended itself on that node, another took the lead, then `NodeAway` and `EtcdMemberAway` |
-| Certificates for only 10 days | `ClusterCertificateEnds`. After a new start of RKE2 they had a year again |
-| Two of three nodes off | `EtcdStopped` after 95 seconds. Pods on the third went on, also Prometheus |
-| etcd from its copy in the storage | the API was back after 70 seconds. That the other two join again was not tried |
-
-`DnsAlone`, `DnsFails`, `EtcdFull`, `EtcdChangesLeader`, `EtcdCopyOld`, `ClusterApiFails`, `NetworkFails`, `NodeShortOf` and `ClockWrong` have tests of their rules, or only a
-look at their measures, but were not caused.
-
-### Logs
-
-The dashboard "Logs" has the lines of all programs and of what they run on, for 90 days. It filters by environment, cell, program, level and text.
-Click an alert in it for the lines of that program. A message about an alert has a link that does the same, if `GRAFANA_URL` is in the secret
-`alertmanager`.
-
-- Alloy runs on each node, reads the files of its pods and sends them to Loki. A line has the same `namespace`, `cell` and `service` as the measures of its
-  program. In Docker dev it reads from Docker instead.
-- Good answers to `/health`, `/ready` and `/metrics` are left out, as they are most of the lines of a quiet program.
-- When Loki is away, Alloy waits for it and sends the lines later. After some minutes it gives up, and `LogsLost` tells it. No program waits for Loki.
-- Loki takes 4 MB of lines a second at most, so that one broken program cannot fill the disk in a night.
-- Loki asks for no password. Only Grafana, Alloy and Prometheus reach it, and the lines have ids of customers, so be careful who gets the password of Grafana.
-
-### Where logs and traces are
-
-Loki and Tempo write to an S3 of their own, and have only the last hour on their own disks. It is not the storage of the shops, whose lines are wanted when it is away.
-
-- **`cold` in `monitoring/` is that S3:** SeaweedFS with one copy, on the disk of one node. When that disk dies, all old lines and traces are gone.
-- **An S3 outside of the cluster is better.** Make three buckets and a login for them, put the login in the secret `cold`, and in `kustomization.yml` set the
-  literals of `cold` (address without `https://`, `S3_INSECURE=false`, region, buckets) and take `cold.yml` out. The buckets need no rule that deletes: Loki and Tempo do it.
-- **When Loki or its node dies with its disk, up to about 75 minutes of lines are lost:** a line goes to the S3 after an hour at the latest, and the index
-  that finds it every 15 minutes. For Tempo it is about half an hour. A restart alone loses nothing. With
-  [three nodes](#watching-with-three-nodes) no line is lost.
-- **Loki, Tempo and what packs old measures do not start while the S3 is away.** Those that run go on.
-- **When the S3 is away nothing is lost,** as long as the disks of Loki and Tempo have room. The lines of the last hour can still be searched, and `LogsOnlyHere` tells it.
-  **Older lines are then missing in a search without an error,** and come back up to 5 minutes after the S3 does.
-
-Tried on 2026-12-27 in k3s in Docker: Loki and Tempo killed and their volumes deleted, and the S3 away for 16 minutes. A line of six days ago among 400,000 was found in
-half a second to a second. Not tried: an S3 outside, and the deletion after 90 and 14 days.
-
-How much room: an order made 17 lines in dev, about 5 KB, which Loki packs to an eighth.
-
-| All day | For 90 days |
-|---|---|
-| 1 order a second | 5 GB |
-| 20 orders a second | 100 GB, the volume of `cold` |
-| 500 orders a second | 2.4 TB. Take an S3 outside, or fewer days (`retention_period` in `loki.yml`) |
-
-Nothing is deleted sooner when the disk is full, but `DiskFills` tells it before.
-
-### Watching with three nodes
-
-`monitoring-three-nodes` is `monitoring` with copies on other nodes. Take it when the cluster has three nodes or more:
-
-| Part | Copies | While one node is off |
-|---|---|---|
-| Prometheus | 2, which each see all | Grafana shows both as one, through Thanos |
-| Alertmanager | 2, which agree on who tells it | an alert still comes, and once |
-| Loki | 3, which each have all lines | lines come in and are found. Without two of them no line is taken, and Alloy waits |
-| Grafana, `kube-state-metrics`, the Alloy for traces | 1 | they start elsewhere, a minute and a half after the node is gone |
-| Tempo, `cold` | 1 | no traces and no old lines and measures until their node is back. An S3 outside keeps the last two |
-
-- **Measures stay for a year.** Prometheus has 30 days itself. Beside it Thanos copies them every 2 hours to the bucket `measures`, and Grafana finds them as before.
-  All stay as they are: with fewer measures for old times the dashboards were empty, as they ask for the rate of 1 to 5 minutes.
-- **Room for them:** about 8 GB a year for 1,000 series with both copies, guessed with 2 bytes for each measure. `count({__name__!=""})` says how many series there are.
-- **After two faults within an hour a search can miss lines for a while.** Loki answers when two of three did, and those may be the two that were away. The third
-  still has the lines, and they are found again when it wrote them to the S3, after 80 minutes at the latest.
-- `MeasuresOnlyHere` and `MeasuresNotPacked` tell when Thanos cannot work, `AlertmanagersApart` when messages would come twice.
-- There must be one `thanos-compact` for a bucket. So two clusters need two buckets.
-
-Tried on 2026-12-27 in k3s in Docker with three nodes. The one with a Prometheus, an Alertmanager, a Loki, `cold` and `kube-state-metrics` was killed: no line and no
-heartbeat was missing, and `NodeAway` came once, 5 minutes later. Then
-a second Loki lost its disk: a third of the lines was not found at first, and all of them were once the third had written. A year of measures of our making was drawn in a quarter of a second. All of it together took 0.2 CPUs
-and 1.4 GB of memory, without programs of ours to watch.
-
-### Traces
-
-A trace shows where the time of one request went: each call to another program, each statement, each wait for a connection, and the job that made the
-order. Tempo has them for 14 days. The ways to one, all in Grafana:
-
-- a dot in the chart "99 of 100 are faster than" is a slow or failed request. Click it;
-- open a line in the dashboard "Logs", then "Trace";
-- in "Explore" with Tempo, `{name="job checkout.place" && duration>1s}` finds the slow ones. Each line of a trace leads back to its log.
-
-What to know before you read one:
-
-- **Most traces are not kept.** Alloy waits 10 seconds, then keeps those that failed, those that took 500 ms or longer, and 1 % of the others
-  (`KEEP_PERCENT`). It keeps at most 300 spans a second of the failed ones, and as many of the slow ones. A trace is slow too when its job came late.
 - `storefront` makes spans of only 5 % of its pages, as it has thousands a second. The gateway has none, unless you add
   `components/gateway-traces`, which says what that costs.
-- **The statements of quick work are not there.** A program only sends them when its request or job failed or took 100 ms (`TRACE_PARTS_MS`), as they are most of the
-  spans and of the cost. A trace of 600 ms can so have a part of 80 ms without its statements.
-- Orders that were made together have the same time in each of their traces. The statements are in the trace that the link of the job leads to.
-- A statement has no values, a request has its route and not its path, and a failed statement has its code and not its text.
 - What the storefront does with an event of Kafka, and files that go to the storage, are not in a trace.
-- When nobody takes the spans, they are lost, and a program says so in its log once a minute. No request waits for them. `TracesLost` tells it when Tempo or
-  Alloy refuse some.
-- Without `monitoring/`, remove `OTEL_EXPORTER_OTLP_ENDPOINT` from `base/config.yml`. In Docker dev `make watch` sets it, and keeps all traces with all statements.
-- There is one Alloy for them, as it must see all spans of a trace. While it starts again, about ten seconds of traces are lost.
+- Without the watching, remove `OTEL_EXPORTER_OTLP_ENDPOINT` from `base/config.yml`. In Docker dev `make watch` sets it, and keeps all traces with all statements.
+- How much room logs need: an order made 17 lines, about 5 KB, which Loki packs to an eighth. That is 5 GB in 90 days for 1 order a second, and 2.4 TB for 500.
 
-### Alerts
+### Alerts of podzone
 
-`alerts.yml` has the rules about shops and orders, `infrastructure.yml` those about nodes, pods and the watching itself, and each folder those about its technology. Those that every program needs are in metap, and `metap/` has a copy: after a change of
-metap in `go.mod`, run `make metap-rules`. A test fails without that. `make alerts-check` tests all.
-
-Alertmanager tells Telegram, Slack and a mailbox about all alerts, and sends an SMS for the critical ones. It says it once for an environment,
-again after 2 hours for a critical one and 12 for a warning, and when it is over, but that not by SMS. When a second program fails, the same message comes
-again with both, after a minute for a critical one and 5 for a warning.
-
-**In a cluster nobody is told until the secret `alertmanager` is there.** A channel without its settings is off, so it can begin with one:
-
-| Channel | Settings |
-|---|---|
-| Telegram | `TELEGRAM_BOT_TOKEN` from @BotFather, `TELEGRAM_CHAT_ID` of the person or group. The bot must be in the group |
-| Slack | `SLACK_WEBHOOK_URL`, an "incoming webhook" of a channel |
-| Mail | `MAIL_TO`, `MAIL_FROM`, `SMTP_ADDRESS` as `host:port`, `SMTP_USER`, `SMTP_PASSWORD` |
-| When all of it is gone | `HEARTBEAT_URL`, see [from outside](#from-outside) |
-| Link to the logs | `GRAFANA_URL`, such as `https://grafana.example.com`. Without it the messages have no link |
-| SMS | `SMS_URL`, `SMS_TO`, `SMS_PAYLOAD` such as `{"to": "TO", "body": "TEXT"}`, and `SMS_TOKEN` or `SMS_USER` with `SMS_PASSWORD`. The provider must take JSON, as Alertmanager cannot send forms, which Twilio wants |
-
-```bash
-# alerts.env, which is not for git: one NAME=value in each line, without quotes around the value
-kubectl create secret generic alertmanager -n monitoring --from-env-file=alerts.env
-kubectl rollout restart -n monitoring statefulset/alertmanager
-kubectl logs -n monitoring alertmanager-0 | grep "alerts go to"
-```
-
-In Docker dev all four go to [mockhub](https://github.com/tuannm99/mockhub), with the same files as in a cluster. `make alerts-try` sends a
-critical alert and a warning and checks what arrives, and http://localhost:8686 shows the messages. The first time it builds mockhub, which takes long.
-Without `make alerts-try` before it, mockhub is not there, and `make watch` only shows the alerts.
-
-#### mockhub in staging
-
-`deployments/kubernetes/mockhub` puts mockhub into a staging cluster, in the namespace `mockhub`. The four channels and the mails of podzone end
-there, and nothing goes to a real person. The head of its `kustomization.yml` has the commands. The image has to be built once, as nobody publishes one:
-`make mockhub-image`.
-
-- **To read what came:** `kubectl port-forward -n mockhub svc/mockhub 8686`, then http://localhost:8686 with any name and the token of the secret
-  `mockhub`. All pods can send to it. Only the job below can read, as the mails have links to sign in.
-- **Every 6 hours the job `alerts-try`** gives Alertmanager a critical alert and a warning, and looks whether each channel has them once, and the SMS
-  only the critical one. Its log says which channel is wrong. When it did not succeed for 7 hours, `AlertsNotSeen` tells it.
-  To try it now: `kubectl create job -n mockhub --from=cronjob/alerts-try try`, about a minute.
-- **Not in production.** Alertmanager does not start with an address of mockhub where this folder is not applied, so a secret that was copied by mistake is
-  noticed. A test fails when the settings of `onprem` or `cloud` name mockhub. For production the real channels have to be tried by hand, as nobody else can
-  say that a phone rang: `kubectl exec -n monitoring alertmanager-0 -- amtool --alertmanager.url=http://localhost:9093 alert add Try severity=critical --annotation=summary=try`
-
-Tried on 2026-12-27 in k3s in Docker with two nodes: all four channels got both alerts, with one and with two Alertmanagers. With a wrong setting for
-each channel the job failed and named it. It also failed when the two Alertmanagers could not reach each other, and all came twice.
+`make alerts-check` tests them. In Docker dev all channels go to [mockhub](https://github.com/tuannm99/mockhub): `make alerts-try` sends a critical alert and a warning and checks what
+arrives, and http://localhost:8686 shows the messages. The first time it builds mockhub, which takes long. Without `make alerts-try` before it, mockhub is not there, and `make watch` only shows the alerts.
 
 | Alert | What to do |
 |---|---|
-| `PromiseBreaks`, `PromiseSlips` | [Promises](#promises). Look for what fails with the dashboard "Logs" and the traces, as for `RequestsFail` |
-| `SmsFails` | the log of the service has the answer of the provider: no money left, a login that ended, or it is away |
-| `SmsLimit` | look in `meta_sms` who sends so many. Somebody abuses a page, or the [limits](#sms-of-the-products) are too low by now |
-| `ServiceDown`, `CopyDown` | look why the pods do not run |
-| `DependencyDown` | bring back what `name` says. All goes on by itself after that, see [when a part is away](#when-a-part-is-away) |
-| `RequestsFail`, `RequestsSlow` | look for "internal error" and "slow query" in the log of the service |
 | `OrdersLate` | more copies of `podzone-orders`. If the log says that a database is away, that one first |
 | `OrdersFail` | a buyer has paid and gets no order. The job in `meta_queue_jobs` has the reason in `last_error` |
-| `JobsLate`, `OutboxLate`, `PoolsWait` | more workers, or larger pools |
-| `JobsFail`, `ViewsLost`, `ShopsHearNothing` | the log of the worker, or of the storefront |
-| `ChannelFails` | the log of Alertmanager has the answer of that channel. Mostly a key that ended, or an address that changed. `webhook` is SMS or the heartbeat |
-| `AlertsNotSeen` | `kubectl logs -n mockhub -l app=alerts-try` says which channel is wrong. Only in [staging](#mockhub-in-staging) |
-| `NothingMeasured`, `MeasuresMissing` | Prometheus finds no pods, or cannot reach them: labels, network or rights |
-| `NodeAway`, `PodNotReady` | `kubectl describe` of the node or pod. A copy of Postgres or Kafka waits for its node |
-| `NodeShortOf` | the node has too little memory, disk or processes left. `kubectl describe node` says for what |
-| `ClockWrong` | the time server of the node (`timedatectl`, `chronyc tracking`) |
-| `EtcdStopped` | bring back nodes until more than half of them run. If their disks are lost: [from a copy](#the-cluster-itself) |
-| `EtcdMemberAway` | `journalctl -u rke2-server` on the node. Do not take another one away before it is back |
-| `EtcdSlow`, `EtcdChangesLeader` | something else writes to that disk, or it is too slow. etcd wants an SSD of its own |
-| `EtcdFull` | who writes so much into Kubernetes: `kubectl get events -A`, and what operators keep. Then `etcdctl defrag` |
-| `EtcdCopyOld` | `kubectl get etcdsnapshotfiles`, and the log of `rke2-server` at the hours 0 and 12 |
-| `ClusterApiFails` | the log of `kube-apiserver` in `kube-system`. Often etcd is slow |
-| `ClusterCertificateEnds` | start `rke2-server` again on that node, one node after the other. It then makes new ones |
-| `DnsAway`, `DnsAlone`, `DnsFails` | the pods `rke2-coredns` in `kube-system` |
-| `NetworkFails` | the pod `rke2-canal` of that node |
-| `DiskFull`, `DiskFills` | make room or a larger volume. Kubernetes ends pods on a node with less than 10 % left |
-| `OutOfMemory`, `PodRestarts` | `kubectl logs --previous`. Then a higher limit, or look for the leak |
-| `PostgresArchiveFails` | the storage outside and its key. Until then the log fills its disk, and Postgres stops when that is full |
-| `PostgresConnections`, `PgBouncerWaits`, `PgBouncerBusy` | [connections to Postgres](#connections-to-postgres). PgBouncer uses one CPU, so more copies help |
-| `PostgresReplicaBehind` | the disk and network of that node. If its log is gone, make the replica again |
-| `PostgresTransactionIds` | a transaction that never ends, or a slot that nobody reads, stops vacuum. There are weeks left |
-| `CopyOld` | the log of the last job, or the status of the archive (`kubectl describe objectstore`). A run by hand counts too |
-| `RabbitTakesNothing` | more memory or disk for RabbitMQ, or empty the queue that is largest. Until then all who send wait |
-| `RabbitDeadMessages` | the log of the program that reads the queue says why it failed. Repair it, then move the messages back or delete them |
-| `RabbitNobodyReads`, `RabbitReaderBehind` | the program that reads the queue is away or too slow. If nobody needs it any more, delete the queue |
-| `RabbitPeersAway` | the network between its servers, or one is away |
-| `ClickHouseManyParts`, `ClickHouseRefusesWrites` | write seldom and many rows at once, or turn on `async_insert`. A finer partition than a day makes it worse |
-| `ClickHouseWritesFail` | `system.query_log`, `type != 'QueryFinish'` |
-| `ClickHouseReadOnly`, `ClickHouseReplicaBehind` | whether Keeper answers, then `system.replicas` |
-| `KafkaCopiesMissing`, `KafkaReaderBehind` | a broker is away, or the worker is too slow or down |
-| `LogsLost` | see whether Loki runs and has room. Else the dashboard "Logs" shows which program writes so much |
-| `AlertmanagersApart` | the network between the nodes, port 9094 with TCP and UDP |
-| `MeasuresOnlyHere` | as `LogsOnlyHere`. There is time for 30 days |
-| `MeasuresNotPacked` | the log of `thanos-compact-0` says which block is wrong. Move it out of the bucket, then start the pod again |
-| `LogsOnlyHere` | whether `cold` runs and has room, or the S3 outside answers and takes the login. There is time until the disks of Loki and Tempo are full |
-| `TracesLost` | see whether Tempo and `traces` run, and have room and memory |
-| `GatewayDown`, `GatewayFails` | the pods in `envoy-gateway-system`, then those of `podzone-edge`, which has no measures of its own |
-| `CertificateEnds` | `kubectl describe certificate -n gateway`. cert-manager should have made a new one two weeks ago |
+| `ViewsLost`, `ShopsHearNothing` | the log of the storefront |
+| `PromiseBreaks`, `PromiseSlips` | [Promises](#promises). Look for what fails with the dashboard "Logs" and the traces |
+| `DependencyDown` | bring back what `name` says. All goes on by itself after that, see [when a part is away](#when-a-part-is-away) |
+| `PgBouncerWaits`, `PostgresConnections` | [connections to Postgres](#connections-to-postgres) |
+| `SmsLimit` | who sends so many, or the [limits](#sms-of-the-products) are too low |
+| [all others](https://github.com/metap-org/watch/blob/HEAD/docs/what.md#alerts) | |
 
-A service that was taken away on purpose stays in `ServiceDown` for up to 6 hours. Silence it at http://localhost:9093, in a cluster with
-`kubectl port-forward -n monitoring svc/alertmanager 9093`.
+#### mockhub in staging
+
+`mockhub/` of `watch` plays the four channels and the mailbox of podzone in a staging cluster, and nothing goes to a real person. Never in production: a test fails when
+the settings of `onprem` or `cloud` name mockhub. [How it works](https://github.com/metap-org/watch/blob/HEAD/docs/what.md#mockhub-in-staging).
+
+```bash
+make watch-files && make -C .watch mockhub-image          # once, as nobody publishes one
+kubectl create namespace mockhub
+kubectl create secret generic mockhub -n mockhub --from-literal=token="$(openssl rand -hex 32)"
+kubectl create secret generic alertmanager -n monitoring --from-env-file=.watch/mockhub/alertmanager.env
+kubectl apply -k .watch/mockhub                            # after monitoring/, and always before the next line
+kubectl rollout restart -n monitoring statefulset/alertmanager
+```
 
 ### Promises
 
@@ -427,24 +197,16 @@ away serves nothing and so counts nothing: the check from outside sees that.
 
 ### From outside
 
-Nothing in the cluster can say that the cluster is gone. Two things do, and both are off until somebody sets them up:
-
-1. **A heartbeat.** Make a check at a service such as healthchecks.io that expects a request every minute and waits 5 more. Put its address into the
-   secret `alertmanager` as `HEARTBEAT_URL`. Alertmanager asks it while it and Prometheus work, and the service tells you when that stops. It takes a request
-   with any body.
-2. **`deployments/outside`** on a small computer of another provider, with Docker. It asks for the page of a shop, for what that shop sells, and for an order that
-   does not exist, which only podzone and its database can know. It has its own alerts and channels, and a heartbeat of its own.
+Nothing in the cluster can say that the cluster is gone. [Two things do](https://github.com/metap-org/watch/blob/HEAD/docs/what.md#from-outside), and both are off until somebody sets them up: `HEARTBEAT_URL` in the secret
+`alertmanager`, and a small computer of another provider with Docker. `deployments/outside` has what that one asks: for the page of a shop, for what that shop sells, and for an
+order that does not exist, which only podzone and its database can know.
 
 ```bash
-cd deployments/outside
-cp targets.example.yml targets.yml && cp alerts.example.env alerts.env      # fill in both, neither is for git
-docker compose up -d
-docker compose logs alertmanager | grep "alerts go to"
-curl -s 'localhost:9095/api/v1/query?query=probe_success'                   # 1 for each address
+cp deployments/outside/targets.example.yml deployments/outside/targets.yml      # fill it in, it is not for git
+make watch-files && cd .watch/outside
+cp alerts.example.env alerts.env                                                # who is told, fill it in too
+CHECKS=../../deployments/outside docker compose up -d
 ```
-
-Tried by stopping all of Docker dev, its Prometheus and Alertmanager too: the heartbeat of the cluster stopped at once, and "ShopAway" came from outside after 2 minutes
-and 20 seconds. Not tried yet with a real cluster, a real service for heartbeats or real certificates.
 
 ### From a complaint to its statement
 
@@ -486,7 +248,7 @@ docker compose -f deployments/docker/metap.yml logs | grep <id>      # in Docker
 | `route.yml` | `podzone.tuannm.uk` and `*.podzone.tuannm.uk`, both to the edge, and `s3.tuannm.uk` to SeaweedFS |
 | `persistent/` | Postgres with PgBouncer and a copy each night, SeaweedFS, Kafka, and a copy of the first two outside of the cluster |
 | `cert.yml`, `devops/` | an issuer for certificates, and SonarQube |
-| `../mockhub/` | plays the mailbox, Telegram, Slack and SMS, [see there](#mockhub-in-staging) |
+| `mockhub/` of `watch` | plays the mailbox, Telegram, Slack and SMS, [see there](#mockhub-in-staging) |
 | `../secrets.example.env` | every key of the secret `global-secrets` |
 | `../offsite.example.env` | the storage outside of the cluster, secret `offsite-backup` |
 
@@ -841,7 +603,7 @@ Not rehearsed: `cloud`, a second cell, moving a workspace between cells, more co
 again as people do, while it kills one part after the other or lets it hang. It fails when a confirmed payment has no order or two, when
 an order has no history, when a buyer gave up, or when something does not go on by itself. The dev has one copy of each part, so
 buyers see errors there that several copies hide. `make break BREAK="postgres kafka-hangs"` tries only these.
-`make break ALERTS=1`, next to `make watch`, keeps each part away until its [alert](#alerts) fires. That takes 40 minutes.
+`make break ALERTS=1`, next to `make watch`, keeps each part away until its [alert](#alerts-of-podzone) fires. That takes 40 minutes.
 
 **A program takes 500 requests at once** (podzone: `REQUESTS_AT_ONCE`; `switchyard`: 1,000 for each service of each cell, so that one cell takes no place of another), and one more gets a 503 with
 `too_busy`. While a database hangs, each request waits for seconds and takes about 60 KB. Without the limit `checkout` had no memory left after a

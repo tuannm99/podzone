@@ -1,4 +1,4 @@
-.PHONY: help proto test coverage lint vulncheck fmt sonar dev dev-down dev-check e2e load orders-target watch alerts-check alerts-try metap-rules break edge-image k8s portfw
+.PHONY: help proto test coverage lint vulncheck fmt sonar dev dev-down dev-check e2e load orders-target watch watch-files alerts-check alerts-try break edge-image k8s portfw
 .DEFAULT_GOAL := help
 
 GO := go
@@ -82,31 +82,27 @@ orders-target:
 
 # Prometheus on :9090 and Grafana on :3000, beside a running `make dev`.
 # The programs start again, as they now send their spans.
-watch:
+watch: watch-files
 	TRACES_URL=http://alloy:4318 docker compose -f deployments/docker/metap.yml --profile watch up -d --no-deps prometheus alertmanager grafana \
 	  postgres-exporter pgbouncer-exporter kafka-exporter valkey-exporter loki tempo alloy \
 	  podzone podzone-worker podzone-orders storefront checkout catalog catalog-page
 
-alerts-check:
-	docker run --rm -v $(CURDIR)/deployments/kubernetes/monitoring:/rules:ro --entrypoint sh prom/prometheus:v3.5.0 \
-	  -c 'promtool test rules /rules/*_test.yml /rules/*/*_test.yml'
-	docker run --rm -v $(CURDIR)/deployments/outside:/rules:ro --entrypoint promtool prom/prometheus:v3.5.0 \
-	  test rules /rules/rules_test.yml
+# The commit of https://github.com/metap-org/watch that the clusters take, for Docker and the checks.
+WATCH := $(shell sed -n "s/.*cluster?ref=\([0-9a-f]*\).*/\1/p" deployments/kubernetes/monitoring/kustomization.yml)
+watch-files:
+	@test -d .watch/.git || git init -q .watch
+	@test "$$(git -C .watch rev-parse -q --verify HEAD)" = "$(WATCH)" || \
+	  (git -C .watch fetch -q --depth 1 https://github.com/metap-org/watch $(WATCH) && git -C .watch checkout -q --detach FETCH_HEAD)
+
+# The rules of podzone, and that both ask the same of Postgres. Those of watch have their tests there.
+alerts-check: watch-files
+	docker run --rm -v $(CURDIR)/deployments/kubernetes/monitoring/rules:/rules:ro \
+	  --entrypoint promtool prom/prometheus:v3.5.0 test rules /rules/alerts_test.yml
+	cmp deployments/kubernetes/postgres-measures/queries.yml .watch/cluster/postgres/queries.yml
 
 # What Telegram, Slack, the mailbox and the phone get, in mockhub.
-alerts-try:
-	python3 deployments/kubernetes/mockhub/try_alerts.py
-
-# For staging, see deployments/kubernetes/mockhub. The first build takes long.
-MOCKHUB = 278feb3f32b5147ecfcc4f0eb857e14b827b443b
-mockhub-image:
-	docker build -t tuannm99/podzone-mockhub:$(MOCKHUB) https://github.com/tuannm99/mockhub.git#$(MOCKHUB)
-	docker push tuannm99/podzone-mockhub:$(MOCKHUB)
-
-# After a change of metap in go.mod.
-metap-rules:
-	dir="$$($(GO) list -m -f '{{.Dir}}' github.com/metap-org/metap)/pkg/observe/rules" && install -m 644 \
-	  "$$dir/alerts.yml" "$$dir/alerts_test.yml" "$$dir/dashboard.json" deployments/kubernetes/monitoring/metap/
+alerts-try: watch-files
+	COMPOSE=deployments/docker/metap.yml python3 .watch/mockhub/try_alerts.py
 
 break:
 	python3 scripts/dev/break_metap.py $(if $(ALERTS),--alerts) $(BREAK)
