@@ -86,12 +86,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: metap-org/design-system
-          ref: 0826875b1d5e4bdb25c98b72e32a9f1c07c59509
+          ref: abac540fe271a7b88314a40ad203d32f8145f99b
           path: design-system
       - uses: actions/checkout@v7
         with:
           repository: metap-org/platform-ui
-          ref: 29694487fbbb56cd37b45593d1bb6de3fb904282
+          ref: 10ee763119831d26064d032c484f053d427a1004
           path: platform-ui
       - uses: actions/setup-node@v7
         with:

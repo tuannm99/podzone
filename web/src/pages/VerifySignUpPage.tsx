@@ -1,5 +1,5 @@
 import { ApiError, apiFetch } from "@metap/platform-ui";
-import { Alert } from "@metap/ui";
+import { Alert, buttonVariants } from "@metap/ui";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Loading } from "../Loading";
@@ -24,22 +24,27 @@ export function VerifySignUpPage() {
       body: JSON.stringify({ token }),
     })
       .then(({ data }) => window.location.replace(atHost(data.hostname, "/login")))
-      .catch((failure) => setError(failure instanceof ApiError ? failure.message : ""));
+      .catch((failure) =>
+        setError(
+          text(failure instanceof ApiError && failure.status === 400 ? "linkOld" : "failed"),
+        ),
+      );
+    // The link is used once, whatever the language does.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
   if (error !== null) {
     return (
       <PublicPage title={text("verifyFailed")}>
-        <Alert variant="destructive">{error || text("failed")}</Alert>
-        <Link to="/signup" className="text-center text-sm text-primary hover:underline">
+        <Alert variant="destructive">{error}</Alert>
+        <Link to="/signup" className={buttonVariants()}>
           {text("noWorkspace")}
         </Link>
       </PublicPage>
     );
   }
   return (
-    <PublicPage title={text("signUpTitle")}>
-      <p className="text-sm text-muted-foreground">{text("verifying")}</p>
+    <PublicPage title={text("verifyingTitle")} hint={text("verifying")}>
       <Loading />
     </PublicPage>
   );

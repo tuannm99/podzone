@@ -3,7 +3,8 @@ import { useState, type FormEvent } from "react";
 import { useLocation } from "react-router-dom";
 import { atHost, baseDomain, toAddress } from "../address";
 import { useText } from "../useText";
-import { PublicPage, TryEditorLink } from "./PublicPage";
+import { AddressEnd, addressStyle } from "./AddressEnd";
+import { PublicPage } from "./PublicPage";
 
 /** Asks which workspace a person wants and opens the same page there. */
 export function OpenWorkspacePage() {
@@ -19,28 +20,31 @@ export function OpenWorkspacePage() {
   }
 
   return (
-    <PublicPage title={text("openTitle")}>
-      {missing ? <Alert variant="destructive">{text("notFoundTitle")}</Alert> : null}
-      <p className="text-sm text-muted-foreground">{text("openHint")}</p>
+    <PublicPage title={text("openTitle")} hint={text("openHint")}>
+      {missing ? (
+        <Alert variant="destructive">
+          {text("notFoundTitle")}: {window.location.hostname}
+        </Alert>
+      ) : null}
       <form onSubmit={open} className="flex flex-col gap-4">
         <Input
           label={text("address")}
           autoCapitalize="none"
           value={typed}
           onChange={(event) => setTyped(event.currentTarget.value)}
-          helperText={address ? `${address}.${baseDomain}` : undefined}
+          onBlur={() => setTyped(address)}
+          endAdornment={<AddressEnd />}
+          style={addressStyle}
+          required
         />
-        <Button type="submit" disabled={!address}>
-          {text("open")}
-        </Button>
+        <Button type="submit">{text("open")}</Button>
       </form>
-      <a
-        href={atHost(baseDomain, "/signup")}
-        className="text-center text-sm text-primary hover:underline"
-      >
-        {text("noWorkspace")}
-      </a>
-      <TryEditorLink />
+      <p className="text-sm text-muted-foreground">
+        {text("noneYet")}{" "}
+        <a href={atHost(baseDomain, "/signup")} className="text-primary hover:underline">
+          {text("noWorkspace")}
+        </a>
+      </p>
     </PublicPage>
   );
 }

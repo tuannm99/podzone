@@ -17,6 +17,7 @@ import { Outlet, Route, Routes } from "react-router-dom";
 import { Loading } from "./Loading";
 import { LoginPage } from "./pages/LoginPage";
 import { OpenWorkspacePage } from "./pages/OpenWorkspacePage";
+import { PublicFrame } from "./pages/PublicPage";
 import { SignUpPage } from "./pages/SignUpPage";
 import { VerifySignUpPage } from "./pages/VerifySignUpPage";
 import { CartPage } from "./shop/CartPage";
@@ -79,7 +80,14 @@ function PublicPages() {
       <Route path="/signup" element={<SignUpPage />} />
       <Route path="/signup/verify" element={<VerifySignUpPage />} />
       {/* The address of a workspace that waits to be deleted is none any more, and the link says which it is. */}
-      <Route path="/cancel-deletion" element={<CancelDeletionPage />} />
+      <Route
+        path="/cancel-deletion"
+        element={
+          <PublicFrame>
+            <CancelDeletionPage />
+          </PublicFrame>
+        }
+      />
       {/* The mails of metap link here, as it knows one address only. The page passes the link on. */}
       <Route path="*" element={<OpenWorkspacePage />} />
     </Routes>
@@ -88,11 +96,12 @@ function PublicPages() {
 
 /** The shell of the other pages shows its own messages. Two would show each one twice. */
 const accountPages = (
-  <Route element={<WithMessages />}>
+  <Route element={<AccountFrame />}>
     <Route path="/login" element={<LoginPage />} />
     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
     <Route path="/reset-password" element={<ResetPasswordPage />} />
     <Route path="/accept-invite" element={<AcceptInvitePage />} />
+    <Route path="/cancel-deletion" element={<CancelDeletionPage />} />
     <Route path="/auth/oidc/callback" element={<OidcCallbackPage />} />
   </Route>
 );
@@ -116,16 +125,17 @@ function WorkspacePages() {
       <Route path="/checkout/:key" element={<CheckoutPage />} />
       <Route path="/order/:key" element={<OrderStatusPage />} />
       {accountPages}
-      <Route path="/cancel-deletion" element={<CancelDeletionPage />} />
       <Route path="*" element={<Backoffice />} />
     </Routes>
   );
 }
 
-function WithMessages() {
+function AccountFrame() {
   return (
     <ToastProvider>
-      <Outlet />
+      <PublicFrame inWorkspace>
+        <Outlet />
+      </PublicFrame>
     </ToastProvider>
   );
 }
