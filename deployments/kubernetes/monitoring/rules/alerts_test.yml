@@ -14,13 +14,13 @@ tests:
       - eval_time: 9m
         alertname: OrdersFail
         exp_alerts:
-          - exp_labels: { severity: critical }
+          - exp_labels: { severity: critical, instead_of: JobsFail, kind: checkout.place }
             exp_annotations:
               summary: 'A buyer has paid and will get no order. Look for the job in meta_queue_jobs.'
       - eval_time: 9m
         alertname: OrdersLate
         exp_alerts:
-          - exp_labels: { severity: critical }
+          - exp_labels: { severity: critical, instead_of: JobsLate, kind: checkout.place }
             exp_annotations: { summary: 'A paid order waits for 1m 30s.' }
   - name: shops
     interval: 15s

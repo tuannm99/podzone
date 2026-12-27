@@ -32,9 +32,9 @@ servers. For step 7, `onprem` ran on three nodes in Docker, and lost no paid ord
 before ([PZEP-0073](./09-pzep/PZEP-0073-orders-made-together.md)). Its target of 500 orders a second is not shown yet: it needs a
 larger computer than the one for development, and `make orders-target` is ready for it.
 
-[PZEP-0076](./09-pzep/PZEP-0076-watching-everything-on-rke2.md) plans to watch RKE2, more technologies and all products. Its first six
-steps are built: the cluster itself, one folder for each technology, now also RabbitMQ and ClickHouse, logs and traces in an S3 of their own,
-copies on three nodes with measures for a year, and mockhub in staging, where a job sends an alert every 6 hours and looks whether each channel has it. metap can send SMS now, and a store can [send the tracking number](./09-pzep/PZEP-0077-sms-when-shipped.md) to its buyers.
+[PZEP-0076](./09-pzep/PZEP-0076-watching-everything-on-rke2.md) plans to watch RKE2, more technologies and all products. Its first seven
+steps are built, and are now in [metap-org/watch](https://github.com/metap-org/watch) for all products. Here are only the rules of podzone: the cluster itself, one folder for each technology, now also RabbitMQ and ClickHouse, logs and traces in an S3 of their own,
+copies on three nodes with measures for a year, and mockhub in staging, where a job sends an alert every 6 hours and looks whether each channel has it. ClickHouse for lines of requests is there for products with very many of them, and podzone does not use it. metap can send SMS now, and a store can [send the tracking number](./09-pzep/PZEP-0077-sms-when-shipped.md) to its buyers.
 
 [PZEP-0075](./09-pzep/PZEP-0075-monitoring-and-gateway.md) plans how services and infrastructure are watched. All seven steps are
 built: Gateway API with Envoy Gateway in place of Ingress, tried in k3s in Docker with https and with three nodes, logs in which one

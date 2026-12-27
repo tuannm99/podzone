@@ -1,0 +1,6 @@
+# What Prometheus and Grafana get of podzone.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+configMapGenerator:
+  - { name: prometheus, namespace: monitoring, behavior: merge, files: [podzone-alerts.yml=alerts.yml] }
+  - { name: dashboards, namespace: monitoring, behavior: merge, files: [podzone.json=dashboard.json] }

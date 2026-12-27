@@ -14,6 +14,8 @@ spec:
     metadata:
       labels:
         app: checkout
+        # Prometheus finds it with this, see ../../monitoring.
+        watch: metap
     spec:
       enableServiceLinks: false
       automountServiceAccountToken: false
@@ -28,7 +30,7 @@ spec:
             - containerPort: 4004
               name: http
             - containerPort: 4000
-              name: internal
+              name: metrics
           env:
             - { name: INTERNAL_PORT, value: '4000' }
             # All copies of podzone, so that each gets a share.
@@ -58,10 +60,10 @@ spec:
               cpu: '1'
               memory: '128Mi'
           readinessProbe:
-            httpGet: { path: /ready, port: internal }
+            httpGet: { path: /ready, port: metrics }
             periodSeconds: 5
           livenessProbe:
-            httpGet: { path: /health, port: internal }
+            httpGet: { path: /health, port: metrics }
             initialDelaySeconds: 15
             periodSeconds: 30
 ---

@@ -13,6 +13,8 @@ spec:
     metadata:
       labels:
         app: switchyard
+        # Prometheus finds it with this, see ../../monitoring.
+        watch: metap
     spec:
       enableServiceLinks: false
       automountServiceAccountToken: false
@@ -29,7 +31,7 @@ spec:
           ports:
             - { containerPort: 4001, name: podzone }
             - { containerPort: 4002, name: storefront }
-            - { containerPort: 4005, name: health }
+            - { containerPort: 4005, name: metrics }
           env:
             - name: LOG_FORMAT
               value: json
@@ -55,10 +57,10 @@ spec:
               cpu: '1'
               memory: '256Mi'
           readinessProbe:
-            httpGet: { path: /ready, port: health }
+            httpGet: { path: /ready, port: metrics }
             periodSeconds: 5
           livenessProbe:
-            httpGet: { path: /health, port: health }
+            httpGet: { path: /health, port: metrics }
             initialDelaySeconds: 15
             periodSeconds: 30
 ---

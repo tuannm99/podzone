@@ -9,6 +9,9 @@ node_modules/
 bin/
 .bin/
 
+# https://github.com/metap-org/watch, see `make watch-files`
+.watch/
+
 # testing
 coverage/
 test-results/

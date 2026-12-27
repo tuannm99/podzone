@@ -43,6 +43,9 @@ func TestNewVersionsReachAll(t *testing.T) {
 				continue
 			}
 			ours++
+			if strings.Contains(part, "/metrics") || strings.Contains(part, "path: /ready, port: metrics") {
+				require.Contains(t, part, "        watch: metap\n", "Prometheus does not find %s of %s", name[1], path)
+			}
 			require.True(t, restarts[name[1]], "make k8s does not restart %s of %s", name[1], path)
 		}
 		return nil
@@ -92,4 +95,18 @@ func TestStorageLetsItsProgramsIn(t *testing.T) {
 		}))
 	}
 	require.Greater(t, len(users), 5)
+}
+
+// Docker and the checks take the files of the one, and a cluster those of the other.
+func TestOneVersionOfWatch(t *testing.T) {
+	named := regexp.MustCompile(`metap-org/watch//[a-z-]+\?ref=([0-9a-f]{40})'`)
+	commits := map[string]bool{}
+	for _, folder := range []string{".", filepath.Join("..", "monitoring-three-nodes")} {
+		text, err := os.ReadFile(filepath.Join(folder, "kustomization.yml")) //nolint:gosec // files of this repository
+		require.NoError(t, err)
+		found := named.FindStringSubmatch(string(text))
+		require.NotNil(t, found, folder)
+		commits[found[1]] = true
+	}
+	require.Len(t, commits, 1)
 }

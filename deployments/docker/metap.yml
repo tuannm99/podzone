@@ -506,14 +506,16 @@ services:
     volumes:
       - load_state:/state
 
-  # `make watch`: http://localhost:3000 shows what happens, and http://localhost:9090/alerts what is wrong.
+  # `make watch`: http://localhost:3000 shows what happens, and http://localhost:9090/alerts what is wrong. Most files come from
+  # https://github.com/metap-org/watch, which `make watch-files` puts into .watch.
   prometheus:
     image: prom/prometheus:v3.5.0
     profiles: [watch]
     command: ['--config.file=/etc/prometheus/prometheus.yml', '--storage.tsdb.path=/prometheus', '--enable-feature=exemplar-storage']
     volumes:
       - ./metap/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ../kubernetes/monitoring:/etc/monitoring:ro
+      - ../kubernetes/monitoring/rules:/etc/podzone:ro
+      - ../../.watch/cluster:/etc/monitoring:ro
     ports:
       - '127.0.0.1:9090:9090'
     mem_limit: 256m
@@ -580,7 +582,7 @@ services:
     command: ['-config.file=/etc/loki/loki.yml', '-config.expand-env=true']
     environment: { STORE: filesystem }
     volumes:
-      - ../kubernetes/monitoring/loki.yml:/etc/loki/loki.yml:ro
+      - ../../.watch/cluster/loki.yml:/etc/loki/loki.yml:ro
       - loki_data:/loki
     mem_limit: 512m
     cpus: 0.5
@@ -592,7 +594,7 @@ services:
     command: ['-config.file=/etc/tempo/tempo.yml', '-config.expand-env=true']
     environment: { STORE: local }
     volumes:
-      - ../kubernetes/monitoring/tempo.yml:/etc/tempo/tempo.yml:ro
+      - ../../.watch/cluster/tempo.yml:/etc/tempo/tempo.yml:ro
       - tempo_data:/data
     mem_limit: 512m
     cpus: 0.5
@@ -609,7 +611,7 @@ services:
     volumes:
       - ./metap/alloy.alloy:/config/alloy.alloy:ro
       - ./metap/traces-in.alloy:/config/traces-in.alloy:ro
-      - ../kubernetes/monitoring/traces.alloy:/config/traces.alloy:ro
+      - ../../.watch/cluster/traces.alloy:/config/traces.alloy:ro
       # Whoever has this can do all with the containers of the computer. So Alloy has no port here, and this is only for dev.
       - /var/run/docker.sock:/var/run/docker.sock:ro
     mem_limit: 256m
@@ -635,9 +637,9 @@ services:
       SMS_TO: '+84900000000'
       SMS_PAYLOAD: '{"to": "TO", "from": "podzone", "body": "TEXT"}'
     volumes:
-      - ../kubernetes/monitoring/alertmanager.sh:/etc/alertmanager/alertmanager.sh:ro
-      - ../kubernetes/monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
-      - ../kubernetes/monitoring/alertmanager.tmpl:/etc/alertmanager/alertmanager.tmpl:ro
+      - ../../.watch/cluster/alertmanager.sh:/etc/alertmanager/alertmanager.sh:ro
+      - ../../.watch/cluster/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ../../.watch/cluster/alertmanager.tmpl:/etc/alertmanager/alertmanager.tmpl:ro
     ports:
       - '127.0.0.1:9093:9093'
     mem_limit: 64m
@@ -655,7 +657,7 @@ services:
       # What Telegram and Slack answer.
       MOCKHUB__HTTP_MOCK__STUBS_FILE: /stubs.json
     volumes:
-      - ../kubernetes/mockhub/stubs.json:/stubs.json:ro
+      - ../../.watch/mockhub/stubs.json:/stubs.json:ro
     ports:
       - '127.0.0.1:8686:8686'
       - '127.0.0.1:8053:8053'
@@ -678,12 +680,13 @@ services:
       GF_ANALYTICS_REPORTING_ENABLED: 'false'
       GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
       PROMETHEUS_URL: http://prometheus:9090
-      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/metap/dashboard.json
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/watch/metap/dashboard.json
     volumes:
-      - ../kubernetes/monitoring/grafana-source.yml:/etc/grafana/provisioning/datasources/podzone.yml:ro
-      - ../kubernetes/monitoring/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/podzone.yml:ro
+      - ../../.watch/cluster/grafana-source.yml:/etc/grafana/provisioning/datasources/podzone.yml:ro
+      - ../../.watch/cluster/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/podzone.yml:ro
       # It takes all .json below.
-      - ../kubernetes/monitoring:/etc/grafana/dashboards:ro
+      - ../../.watch/cluster:/etc/grafana/dashboards/watch:ro
+      - ../kubernetes/monitoring/rules:/etc/grafana/dashboards/podzone:ro
     ports:
       - '127.0.0.1:3000:3000'
     mem_limit: 256m
