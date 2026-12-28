@@ -346,8 +346,8 @@ skipped. See [PZEP-0062](../../../09-pzep/PZEP-0062-jobs-at-a-time-for-all-works
 | `checkout.clean` | Ends checkouts that nobody paid for 7 days. Every open workspace gets it each night, by a [schedule](../../../09-pzep/PZEP-0062-jobs-at-a-time-for-all-workspaces.md) |
 | `history.archive` | Puts history older than `AUDIT_KEEP_MONTHS`, 12, into the storage, each night. `tenant-manager` removes it from the database then. See [PZEP-0068](../../../09-pzep/PZEP-0068-data-for-years.md) |
 
-A job is tried three times. Then the record says `failed` or `rejected`. While the database or the storage cannot be reached it
-waits, for up to a day, and that is no try (`queue.WaitIfAway`).
+A job is tried three times. Then the record says `failed` or `rejected`. While the database, the storage, the mail server or the SMS provider
+cannot be reached it waits, for up to a day, and that is no try (`queue.WaitIfAway`).
 
 The jobs of a suspended workspace wait until it opens again, however long that takes, and that is no try. They then start
 after up to 15 minutes. The jobs of a deleted workspace end. See
