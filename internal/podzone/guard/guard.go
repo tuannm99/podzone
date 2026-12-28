@@ -14,6 +14,7 @@ func All(records action.Backend, workspaces Workspaces, sends Sends) action.Back
 		Backend: StoreRecord{Backend: Partner{Backend: Note{Backend: records}}},
 		Entities: []string{
 			entities.Orders, entities.OrderContacts, entities.OrderLines, entities.Fulfillments,
+			entities.Refunds,
 			entities.Checkouts,
 			entities.Pictures, entities.Designs, entities.Revisions, entities.Images,
 		},

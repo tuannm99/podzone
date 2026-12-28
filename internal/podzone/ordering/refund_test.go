@@ -1,0 +1,127 @@
+package ordering_test
+
+import (
+	"context"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+
+	"github.com/tuannm99/podzone/internal/podzone/entities"
+	"github.com/tuannm99/podzone/internal/podzone/migrations"
+	"github.com/tuannm99/podzone/internal/podzone/roles"
+	"github.com/tuannm99/podzone/internal/podzone/shoptest"
+)
+
+func TestPayBack(t *testing.T) {
+	s := shoptest.New(t, "ordering_refund")
+	s.Partner("Shirts", "9", "4", "t-shirt")
+	s.Partner("Posters", "7", "2", "poster")
+	in := s.Order(product(s, "tee", "t-shirt", "8", "20", nil), product(s, "poster", "poster", "3", "15", nil))
+	in["shippingCharged"] = "6"
+	order := s.Place(in)
+	operator, today := s.As(roles.Operator), time.Now().UTC().Format(time.DateOnly)
+	pay := func(amount any) (uuid.UUID, error) {
+		out, err := s.Run(operator, entities.Orders, entities.ActionPayBack, order,
+			object{"amount": amount, "paidOn": today, "reference": " VCB 123 "})
+		if err != nil {
+			return uuid.Nil, err
+		}
+		return uuid.MustParse(out["id"].(string)), nil
+	}
+	is := func(status any, refunded any) {
+		t.Helper()
+		got := s.Get(entities.Orders, order)
+		require.Equal(t, status, got["refundStatus"])
+		require.EqualValues(t, refunded, got["refunded"])
+	}
+	is(nil, nil)
+	_, err := pay(0)
+	shoptest.RequireError(t, err, 409, "")
+
+	parts := s.List(entities.Fulfillments, entities.OrderField, order)
+	first := shoptest.Plain(t, parts[0].Data)["total"].(float64)
+	_, err = s.Run(operator, entities.Fulfillments, entities.ActionCancel, parts[0].ID, object{"cancelReason": "x"})
+	require.NoError(t, err)
+	is("owed", nil)
+	_, err = s.Run(operator, entities.Orders, entities.ActionForgetBuyer, order, nil)
+	shoptest.RequireError(t, err, 409, "", "nobody could pay the buyer then")
+	_, err = pay(first + 1)
+	shoptest.RequireError(t, err, 409, "")
+	_, err = s.Run(operator, entities.Orders, entities.ActionPayBack, order,
+		object{"amount": first, "paidOn": "2020-01-01"})
+	shoptest.RequireError(t, err, 422, "paidOn")
+
+	for _, role := range []string{roles.Designer, roles.Viewer} {
+		_, err = s.Run(s.As(role), entities.Orders, entities.ActionPayBack, order,
+			object{"amount": first, "paidOn": today})
+		shoptest.RequireError(t, err, 403, "", role)
+	}
+
+	// Two people pay at the same moment.
+	var wait sync.WaitGroup
+	ids, failed := make([]uuid.UUID, 2), make([]error, 2)
+	for i := range 2 {
+		wait.Go(func() { ids[i], failed[i] = pay(first) })
+	}
+	wait.Wait()
+	if failed[0] != nil {
+		ids[0], failed[0], failed[1] = ids[1], failed[1], failed[0]
+	}
+	require.NoError(t, failed[0])
+	shoptest.RequireError(t, failed[1], 409, "")
+	is("paid", first)
+	payment := s.Get(entities.Refunds, ids[0])
+	require.Equal(t, today, payment["paidOn"])
+	require.Equal(t, "VCB 123", payment["reference"])
+
+	_, err = s.Run(operator, entities.Orders, entities.ActionCancel, order, object{"cancelReason": "x"})
+	require.NoError(t, err)
+	is("owed", first)
+	second, err := pay(41 - first)
+	require.NoError(t, err, "only the difference")
+	is("paid", 41)
+
+	_, err = s.Run(operator, entities.Refunds, entities.ActionTakeBack, ids[0], object{"reason": " "})
+	shoptest.RequireError(t, err, 422, "reason")
+	_, err = s.Run(operator, entities.Refunds, entities.ActionTakeBack, ids[0], object{"reason": "another order"})
+	require.NoError(t, err)
+	is("owed", 41-first)
+	require.Equal(t, "taken_back", s.Get(entities.Refunds, ids[0])["status"])
+	_, err = s.Run(operator, entities.Refunds, entities.ActionTakeBack, ids[0], object{"reason": "again"})
+	shoptest.RequireError(t, err, 409, "")
+	_, err = pay(first)
+	require.NoError(t, err)
+	is("paid", 41)
+	require.Len(t, s.List(entities.Refunds, entities.OrderField, order), 3)
+
+	shoptest.RequireError(t, s.Set(entities.Refunds, second, object{"reference": "x"}), 403, "", "also for an admin")
+	for _, role := range []string{roles.Designer, roles.Viewer} {
+		_, err = s.Records.Get(context.Background(), entities.Refunds, second, s.As(role))
+		require.Error(t, err, role)
+	}
+	_, err = s.Run(operator, entities.Orders, entities.ActionForgetBuyer, order, nil)
+	require.NoError(t, err)
+}
+
+// The version before did not note whether anybody was paid back.
+func TestOrdersFromBeforeOweTheirRefund(t *testing.T) {
+	s := shoptest.New(t, "ordering_refund_before")
+	s.Partner("Shirts", "9", "4")
+	tee := product(s, "tee", "t-shirt", "8", "20", nil)
+	cancelled, kept := s.Place(s.Order(tee)), s.Place(s.Order(tee))
+	_, err := s.Run(s.As(roles.Operator), entities.Orders, entities.ActionCancel, cancelled, object{"cancelReason": "x"})
+	require.NoError(t, err)
+	ctx := context.Background()
+	_, err = s.Pool.Exec(ctx, `UPDATE pod.pod_orders SET "refundStatus" = NULL;
+		DELETE FROM meta_policies WHERE entity = 'pod.refunds'`)
+	require.NoError(t, err)
+	sql, err := migrations.FS.ReadFile("0024_refund_roles.up.sql")
+	require.NoError(t, err)
+	_, err = s.Pool.Exec(ctx, string(sql))
+	require.NoError(t, err)
+	require.Equal(t, "owed", s.Get(entities.Orders, cancelled)["refundStatus"])
+	require.Nil(t, s.Get(entities.Orders, kept)["refundStatus"])
+}

@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed, 2026-12-28. Waits for the owner.
+Implemented, 2026-12-28. The owner approved it the same day.
 
 ## Requirement source
 
@@ -49,7 +49,7 @@ Kept as fields of the order, a second payment would replace the first. Then nobo
 |---|---|---|
 | `orderId` | order of the same store | Required |
 | `amount`, `currency` | money | Required, above 0 |
-| `paidOn` | day | Required. Not before the order, and not after tomorrow in UTC, as the shop can be ahead of it |
+| `paidOn` | day | Required. Not in the future and not before the order, with a day more on both sides, as shops are not in UTC |
 | `reference` | text | Up to 100 characters, may be empty. For cash or a voucher there is none |
 | `status` | `paid`, `taken_back` | |
 | `takenBackReason` | text | Up to 2,000 characters, required with `taken_back` |
@@ -76,7 +76,7 @@ One migration: the table, the two fields with an index on `refundStatus`, and `o
 | Page | What is new |
 |---|---|
 | Overview | A line with the number of orders that owe money, with a link. None when there are none |
-| **Pay back**, new, in the menu | Two steps, *Owed* and *Paid*, the store, and the sum for each currency. A row has the order, the buyer, the amount and the button. The list goes into a file for the bank |
+| **Pay buyers back**, new, in the menu | Two steps, _Owed_ and _Paid_, the store, and the sum for each currency. A row has the order, the buyer, the amount and the button. The list goes into a file |
 | Order | A card with what is owed and each payment, the button, and "Take back" |
 | Page for the buyer | One line with the state |
 
@@ -102,4 +102,4 @@ One migration: the table, the two fields with an index on `refundStatus`, and `o
 | 4 | A designer and a viewer cannot read or write payments, and nobody sees those of another store | `internal/podzone/roles` |
 | 5 | A buyer is not removed while money is owed | `internal/podzone/ordering` |
 | 6 | The page for the buyer has the state and no sum | `internal/podzone/showcase`, e2e |
-| 7 | Orders from before with a `refund` are owed after the migration | `internal/podzone/migrations` |
+| 7 | Orders from before with a `refund` are owed after the migration | `internal/podzone/ordering` |

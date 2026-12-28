@@ -11,6 +11,7 @@ import {
   ShoppingCart,
   Store,
   UserCog,
+  Undo2,
   Users,
   Wallet,
 } from "lucide-react";
@@ -59,6 +60,13 @@ export function Shell() {
       entity: "pod.order_contacts",
       group: selling,
       icon: <Wallet />,
+    },
+    {
+      to: "/pay-back",
+      label: text("payBuyers"),
+      entity: "pod.refunds",
+      group: selling,
+      icon: <Undo2 />,
     },
     {
       to: "/reports",

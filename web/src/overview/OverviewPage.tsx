@@ -91,6 +91,13 @@ export function OverviewPage() {
     { groupBy: "status", filters: { ...filters, status: "stuck" } },
     stores !== undefined && maySeeCheckouts,
   );
+  const mayPayBack = useCanAccessEntity("pod.refunds", "create");
+  const owed = useAggregate(
+    ORDERS,
+    { groupBy: "refundStatus", filters: { ...filters, refundStatus: "owed" } },
+    ready && mayPayBack,
+  );
+  const owedCount = countOf(owed.data, "owed");
   const stuckCount = countOf(stuck.data, "stuck");
 
   if (stores && !maySeeOrders && !isAdmin) return <EmptyState title={text("nothingForYou")} />;
@@ -125,6 +132,14 @@ export function OverviewPage() {
             to={`${nav.toRecordList("pod.checkouts")}?status=stuck`}
             className="font-medium underline"
           >
+            {text("look")}
+          </nav.Link>
+        </Alert>
+      ) : null}
+      {owedCount > 0 ? (
+        <Alert>
+          {text("owedAlert", { number: String(owedCount) })}{" "}
+          <nav.Link to="/pay-back" className="font-medium underline">
             {text("look")}
           </nav.Link>
         </Alert>

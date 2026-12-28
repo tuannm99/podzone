@@ -33,6 +33,15 @@ type orderOutput struct {
 	Reference string         `json:"reference"`
 	OrderedAt time.Time      `json:"orderedAt"`
 	Parcels   []parcelOutput `json:"parcels"`
+	// Refund is null when no money goes back.
+	Refund *refundOutput `json:"refund"`
+}
+
+// refundOutput says no sum, as the rest of the page has none.
+type refundOutput struct {
+	Status string `json:"status"`
+	// PaidOn is the day of the last payment, once all is paid.
+	PaidOn *string `json:"paidOn"`
 }
 
 type parcelOutput struct {
@@ -55,6 +64,8 @@ type lineOutput struct {
 type orderData struct {
 	StoreID   uuid.UUID `json:"storeId"`
 	Reference string    `json:"reference"`
+
+	RefundStatus string `json:"refundStatus"`
 }
 
 type partData struct {
@@ -115,6 +126,9 @@ func (s *Service) orderPage(ctx context.Context, key string) (orderOutput, error
 		Store: store.Data.Name, Reference: order.Data.Reference, OrderedAt: order.CreatedAt,
 		Parcels: make([]parcelOutput, 0, len(parts)),
 	}
+	if out.Refund, err = s.refundOf(ctx, rc, order.Data.RefundStatus, ofOrder); err != nil {
+		return orderOutput{}, err
+	}
 	for _, part := range parts {
 		parcel := parcel(part.Data)
 		for _, line := range lines {
@@ -148,4 +162,27 @@ func parcel(part partData) parcelOutput {
 	out.Carrier, out.TrackingNumber, out.TrackingURL = part.Carrier, part.TrackingNumber, part.TrackingURL
 	out.SentAt, out.DeliveredAt = part.ShippedAt, part.DeliveredAt
 	return out
+}
+
+func (s *Service) refundOf(
+	ctx context.Context, rc *permission.RequestContext, status string, ofOrder [2]string,
+) (*refundOutput, error) {
+	if status == "" {
+		return nil, nil //nolint:nilnil // No money goes back.
+	}
+	out := &refundOutput{Status: status}
+	if status != orders.RefundPaid {
+		return out, nil
+	}
+	type paymentData struct {
+		PaidOn string `json:"paidOn"`
+	}
+	paid, err := records.All[paymentData](ctx, s.Records, rc, entities.Refunds, "",
+		ofOrder, [2]string{entities.Status, orders.PaymentPaid})
+	for _, payment := range paid {
+		if out.PaidOn == nil || *out.PaidOn < payment.Data.PaidOn {
+			out.PaidOn = &payment.Data.PaidOn
+		}
+	}
+	return out, err
 }

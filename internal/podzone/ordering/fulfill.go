@@ -107,17 +107,22 @@ func followOrder(ctx context.Context, a *action.Ctx, id uuid.UUID, cancelled boo
 		Status string `json:"status"`
 		Margin amount `json:"margin"`
 		Refund amount `json:"refund"`
+		// RefundStatus follows from the refund and what was paid of it.
+		RefundStatus optional `json:"refundStatus"`
 		cancelMailed
 	}
 	before := followed{
 		order.Data.Status, amountOf(order.Data.Margin.in(currency)), amountOf(order.Data.Refund.in(currency)),
+		order.Data.RefundStatus,
 		cancelMailed{order.Data.CancelMail},
 	}
 	shipping, tax := order.Data.ShippingCharged.in(currency), order.Data.Tax.in(currency)
+	refund := orders.OrderRefund(shipping, tax, work)
 	after := followed{
 		orders.OrderStatus(work),
 		amountOf(orders.OrderMargin(shipping, work)),
-		amountOf(orders.OrderRefund(shipping, tax, work)),
+		amountOf(refund),
+		optional(orders.RefundStatus(refund, order.Data.Refunded.in(currency))),
 		before.cancelMailed,
 	}
 	if cancelled {

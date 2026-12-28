@@ -31,6 +31,7 @@ import { countryName } from "./draft";
 import { CancelOrder } from "./CancelOrder";
 import { Contact } from "./Contact";
 import { Notes } from "./Notes";
+import { Refund } from "./Refund";
 import { ShareOrder } from "./ShareOrder";
 import { Facts, Lines, Value } from "./parts";
 
@@ -129,6 +130,7 @@ export function OrderPage({ id }: { id: string }) {
               ]}
             />
           </SectionCard>
+          <Refund order={order} />
           <Contact order={order} parts={parts} />
         </div>
       </div>

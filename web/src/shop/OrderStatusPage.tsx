@@ -3,6 +3,7 @@ import { Badge, buttonVariants, SectionCard } from "@metap/ui";
 import { useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { Loading } from "../Loading";
+import { dayText } from "../orders/refund";
 import { useText } from "../useText";
 import { Closed, Frame, usePublic, useTitle } from "./public";
 
@@ -16,7 +17,13 @@ type Parcel = {
   lines: { title: string; color: string; size: string; quantity: number }[];
 };
 
-type Order = { store: string; reference: string; orderedAt: string; parcels: Parcel[] };
+type Order = {
+  store: string;
+  reference: string;
+  orderedAt: string;
+  parcels: Parcel[];
+  refund: { status: "owed" | "paid"; paidOn: string | null } | null;
+};
 
 const WORDS = {
   preparing: "parcelPreparing",
@@ -60,6 +67,13 @@ export function OrderStatusPage() {
             ? ` · ${text("inParcels", { number: String(order.parcels.length) })}`
             : null}
         </p>
+        {order.refund ? (
+          <p className="font-medium">
+            {order.refund.status === "paid"
+              ? text("refundPaid", { date: dayText(order.refund.paidOn ?? "", locale, "long") })
+              : text("refundOwed")}
+          </p>
+        ) : null}
       </header>
       {order.parcels.map((parcel, index) => (
         <SectionCard

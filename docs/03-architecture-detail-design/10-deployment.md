@@ -426,6 +426,16 @@ Tried in Docker, from the version of #67 to that of #79, with the old and the ne
 requests of buyers and of a signed-in person, and none failed. All 284 written records and all 24 paid orders were there after
 it, and people stayed signed in. Workspaces that were made in each step of it work. One of 13 sign-ups got a 502.
 
+### Money that goes back to buyers
+
+Migration 0024 marks each order with a `refund` as still [owed](../09-pzep/PZEP-0082-pay-buyers-back.md), as nobody noted before whether it
+was paid. Tell the stores, so that they look at the page **Pay buyers back**. An order that the old version cancels after the migration gets
+no mark. Once all programs are new, run this in the database of each workspace. A second time does no harm:
+
+```sql
+UPDATE pod.pod_orders SET "refundStatus" = 'owed' WHERE "refund" > 0 AND "refundStatus" IS NULL;
+```
+
 ### Mails to buyers
 
 podzone sends three mails to people outside, for stores that turn them on: the link to the [order](../09-pzep/PZEP-0079-mail-when-ordered.md), the

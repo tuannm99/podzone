@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/metap-org/metap/pkg/tenancy/tenantctx"
@@ -158,6 +159,7 @@ func TestThePageOfAnOrder(t *testing.T) {
 	require.Equal(t, "Main", page["store"])
 	require.Equal(t, "#1001", page["reference"])
 	require.NotEmpty(t, page["orderedAt"])
+	require.Nil(t, page["refund"])
 	parcels := page["parcels"].([]any)
 	require.Len(t, parcels, 2)
 	for _, parcel := range parcels {
@@ -211,6 +213,15 @@ func TestThePageOfAnOrder(t *testing.T) {
 	_, body, page = get(s.Tenant, key)
 	require.Equal(t, "cancelled", page["parcels"].([]any)[0].(object)["status"])
 	require.NotContains(t, body, "private")
+	require.Equal(t, object{"status": "owed", "paidOn": nil}, page["refund"])
+	today := time.Now().UTC().Format(time.DateOnly)
+	_, err = s.Run(s.As(roles.Operator), entities.Orders, entities.ActionPayBack, order, object{
+		"amount": s.Get(entities.Orders, order)["refund"], "paidOn": today, "reference": "VCB-77",
+	})
+	require.NoError(t, err)
+	_, body, page = get(s.Tenant, key)
+	require.Equal(t, object{"status": "paid", "paidOn": today}, page["refund"], "no sum and no reference")
+	require.NotContains(t, body, "VCB-77")
 
 	_, err = share(roles.Operator, order, false)
 	require.NoError(t, err)
