@@ -8,6 +8,7 @@ import (
 	"github.com/metap-org/metap/pkg/action"
 	"github.com/metap-org/metap/pkg/jobs/queue"
 	"github.com/metap-org/metap/pkg/messaging/outmail"
+	"github.com/metap-org/metap/pkg/tenancy/tenantctx"
 
 	"github.com/tuannm99/podzone/internal/podzone/domain/orders"
 	"github.com/tuannm99/podzone/internal/podzone/entities"
@@ -25,6 +26,22 @@ type mailJob struct {
 	ID uuid.UUID `json:"id"`
 	// Origin is where the buyer ordered, such as https://acme.example.com.
 	Origin string `json:"origin"`
+	// Again makes it another mail than the first one, when a person asks for it.
+	Again *uuid.UUID `json:"again,omitempty"`
+}
+
+// key lets metap send each mail once, however often its job runs.
+func (j mailJob) key() string {
+	key := "ordered:" + j.ID.String()
+	if j.Again != nil {
+		key += ":" + j.Again.String()
+	}
+	return key
+}
+
+type mailingStore struct {
+	Name            string `json:"name"`
+	MailWhenOrdered bool   `json:"mailWhenOrdered"`
 }
 
 type mailedOrder struct {
@@ -41,12 +58,49 @@ type mailed struct {
 }
 
 // askForMail asks for the mail about a new order. See PZEP-0079.
-func askForMail(a *action.Ctx, order uuid.UUID, origin string) error {
-	event, err := queue.Event(a.Tenant, jobMail, order, mailJob{order, origin})
+func askForMail(a *action.Ctx, job mailJob) error {
+	event, err := queue.Event(a.Tenant, jobMail, job.ID, job)
 	if err != nil {
 		return err
 	}
 	return a.Emit(event)
+}
+
+// mailAgain is for a person who has corrected the address, or whose buyer cannot find the mail.
+func (s service) mailAgain(ctx context.Context, a *action.Ctx, _ orderData, _ action.None) (mailed, error) {
+	out := mailed{orders.MailWaiting}
+	err := s.alone(ctx, a, a.ID, func(ctx context.Context) error {
+		// Another change may have ended while this one waited for the lock.
+		var order mailedOrder
+		if err := a.LoadRecord(ctx, &order); err != nil {
+			return err
+		}
+		store, err := records.One[mailingStore](ctx, a.Records, a.RC, entities.Stores, order.StoreID)
+		if err != nil {
+			return err
+		}
+		origin := tenantctx.Origin(ctx)
+		refuse := func(why string) error { return action.Conflict("rule_refused", why) }
+		switch {
+		case order.BuyerMail == "":
+			return refuse("The buyer of this order got no mail, so there is none to send again.")
+		case order.BuyerMail == orders.MailWaiting:
+			return refuse("The mail goes out soon.")
+		case order.ShareKey == "":
+			return refuse("The page for the buyer is closed.")
+		case !store.Data.MailWhenOrdered:
+			return refuse("The store does not send mails to buyers.")
+		case origin == "":
+			return refuse("Send it at the address of the workspace. The link needs it.")
+		}
+		if err := update(ctx, a, entities.Orders, a.ID, a.Current.Version,
+			records.Object(order.mailed), records.Object(out)); err != nil {
+			return err
+		}
+		again := uuid.New()
+		return askForMail(a, mailJob{ID: a.ID, Origin: origin, Again: &again})
+	})
+	return out, asError(err)
 }
 
 func (t *Teller) mail(ctx context.Context, asked queue.Job) error {
@@ -54,10 +108,7 @@ func (t *Teller) mail(ctx context.Context, asked queue.Job) error {
 	if err != nil || order == nil {
 		return err
 	}
-	store, err := records.One[struct {
-		Name            string `json:"name"`
-		MailWhenOrdered bool   `json:"mailWhenOrdered"`
-	}](ctx, a.Records, a.RC, entities.Stores, order.Data.StoreID)
+	store, err := records.One[mailingStore](ctx, a.Records, a.RC, entities.Stores, order.Data.StoreID)
 	if err != nil {
 		return err
 	}
@@ -76,7 +127,7 @@ func (t *Teller) mail(ctx context.Context, asked queue.Job) error {
 	subject, text := orders.OrderedMail(store.Data.Name, order.Data.Country,
 		order.Data.Total.in(order.Data.Currency), in.Origin+"/order/"+string(order.Data.ShareKey))
 	err = t.Mails.Send(ctx, outmail.Message{
-		Tenant: a.Tenant, To: contacts[0].Data.Email, Subject: subject, Text: text, Key: "ordered:" + in.ID.String(),
+		Tenant: a.Tenant, To: contacts[0].Data.Email, Subject: subject, Text: text, Key: in.key(),
 	})
 	switch {
 	case errors.Is(err, outmail.ErrBadRecipient):

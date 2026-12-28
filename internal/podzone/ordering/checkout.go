@@ -606,7 +606,7 @@ func (c *Checkouts) runPlace(ctx context.Context, asked ...queue.Job) error {
 			return err
 		}
 		for order, origin := range origins {
-			if err := askForMail(a, order, origin); err != nil {
+			if err := askForMail(a, mailJob{ID: order, Origin: origin}); err != nil {
 				return err
 			}
 		}

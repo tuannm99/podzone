@@ -361,6 +361,7 @@ that the present state refuses with 409 `rule_refused`. An amount is a number or
 | `recommend` | `storeId`, `country`, `lines`, `discount` | `currency`, `subtotal`, `summary`, `options`, `parts`. Changes nothing |
 | `cancel` on an order | `cancelReason` | `id`, `status`. Cancels all fulfillments. Refused when one is in production or shipped |
 | `share` on an order | `open` | `shareKey`, or `null` when the page is closed. See [PZEP-0042](../../../09-pzep/PZEP-0042-page-for-the-buyer-of-an-order.md) |
+| `mailAgain` on an order | nothing | `buyerMail`. Sends the [mail with the link](../../../09-pzep/PZEP-0079-mail-when-ordered.md) once more, to the address of now. Refused when the order never had one, one waits, the page is closed, or the store turned it off |
 | `forgetBuyer` on an order | nothing | `id`, `status`. Only when everything was delivered or cancelled and no issue is open. See [PZEP-0043](../../../09-pzep/PZEP-0043-remove-the-buyer-of-an-order.md) |
 | `changeContact` on an order | `customerName`, `email`, `phone`, `addressLine1`, `addressLine2`, `city`, `region`, `postalCode` | `id`, `status`. Replaces all of them, until everything was delivered or cancelled. The country stays, as it decides who makes the order |
 

@@ -16,6 +16,7 @@ import {
   DialogTitle,
   Input,
   SectionCard,
+  toast,
 } from "@metap/ui";
 import { useState } from "react";
 import { useText } from "../useText";
@@ -73,8 +74,13 @@ export function Contact({ order, parts }: { order: ApiRecord; parts: ApiRecord[]
         />
       )}
       {order.data.buyerMail ? (
-        <div className="mt-3 border-t pt-3">
+        <div className="mt-3 flex flex-col gap-3 border-t pt-3">
           <Facts entity={ORDERS} record={order} fields={["buyerMail"]} />
+          {order.capabilities.canUpdate &&
+          order.data.shareKey &&
+          order.data.buyerMail !== "waiting" ? (
+            <MailAgain order={order.id} />
+          ) : null}
         </div>
       ) : null}
       {open ? (
@@ -85,6 +91,46 @@ export function Contact({ order, parts }: { order: ApiRecord; parts: ApiRecord[]
         />
       ) : null}
     </SectionCard>
+  );
+}
+
+/** For a corrected address, or a buyer who cannot find the mail. */
+function MailAgain({ order }: { order: string }) {
+  const text = useText();
+  const invalidateRecords = useInvalidateRecords();
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function send() {
+    setBusy(true);
+    setError(null);
+    try {
+      await invokeAction(ORDERS, "mailAgain", { id: order, input: {} });
+      toast(text("mailAgainSent"));
+      invalidateRecords();
+    } catch (failure) {
+      setError(failure);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <>
+      {error ? (
+        <Alert variant="destructive">
+          {error instanceof ApiError ? error.message : text("failed")}
+        </Alert>
+      ) : null}
+      <Button
+        variant="outline"
+        size="sm"
+        className="self-start"
+        loading={busy}
+        onClick={() => void send()}
+      >
+        {text("mailAgain")}
+      </Button>
+    </>
   );
 }
 
