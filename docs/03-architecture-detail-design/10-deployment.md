@@ -426,14 +426,38 @@ Tried in Docker, from the version of #67 to that of #79, with the old and the ne
 requests of buyers and of a signed-in person, and none failed. All 284 written records and all 24 paid orders were there after
 it, and people stayed signed in. Workspaces that were made in each step of it work. One of 13 sign-ups got a 502.
 
+Tried again from the version of #125 to that of #134, with 120,000 orders in one workspace. Metap 0112 and podzone 0020 to 0025 took less
+than 4 seconds for 4 workspaces. The longest step marked 20,000 cancelled orders in 1.1 seconds, and nobody waited longer than 0.2
+seconds for a lock. Of 828 requests one failed, a sign-up with a
+502 while `tenant-manager` was replaced. Two more got the 429 of the limit for one address. All 211 written records and 34 paid orders were there after
+it, and 33 orders that were cancelled during it were owed, once the statement of [the money for buyers](#money-that-goes-back-to-buyers) had run.
+
 ### Money that goes back to buyers
 
 Migration 0024 marks each order with a `refund` as still [owed](../09-pzep/PZEP-0082-pay-buyers-back.md), as nobody noted before whether it
 was paid. Tell the stores, so that they look at the page **Pay buyers back**. An order that the old version cancels after the migration gets
-no mark. Once all programs are new, run this in the database of each workspace. A second time does no harm:
+no mark, and one that was paid a part before keeps `paid`. Once all programs are new, run this in the database of each workspace. A second
+time does no harm:
 
 ```sql
-UPDATE pod.pod_orders SET "refundStatus" = 'owed' WHERE "refund" > 0 AND "refundStatus" IS NULL;
+UPDATE pod.pod_orders SET "refundStatus" = 'owed'
+WHERE refund > coalesce(refunded, 0) AND "refundStatus" IS DISTINCT FROM 'owed';
+```
+
+A store with years of orders has a long list then. The page shows the 100 oldest, so new ones are out of sight behind them. When its owner says that all
+orders from before a day were paid, this notes a payment for each. Any of them can be taken back on the page of its order. The
+history of the orders does not show it:
+
+```sql
+WITH old AS (
+  SELECT id, "storeId", currency, refund - coalesce(refunded, 0) AS open FROM pod.pod_orders
+  WHERE "storeId" = '<store>' AND "refundStatus" = 'owed' AND created_at < '<day>'
+  FOR UPDATE
+), noted AS (
+  INSERT INTO pod.pod_refunds ("orderId", "storeId", amount, currency, "paidOn", reference, status)
+  SELECT id, "storeId", open, currency, current_date, 'before the update', 'paid' FROM old
+)
+UPDATE pod.pod_orders o SET refunded = o.refund, "refundStatus" = 'paid', version = o.version + 1 FROM old WHERE o.id = old.id;
 ```
 
 Migration 0025 adds the amount for an [issue](../09-pzep/PZEP-0083-pay-back-for-an-issue.md). Finish the rollout before somebody enters one: the
