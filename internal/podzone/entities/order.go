@@ -231,6 +231,7 @@ func FulfillmentEntity() metadata.EntityDefinition {
 			note("settlementNotes", "Settlement notes"),
 
 			metadata.EnumField("buyerSms", "SMS to the buyer", orders.SMSStates...),
+			metadata.EnumField("buyerMail", "Mail to the buyer", orders.MailStates...),
 		},
 		ListViews: []metadata.EntityListView{{
 			Name: "default", Label: "Fulfillments",

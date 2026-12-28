@@ -98,6 +98,7 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0077](./PZEP-0077-sms-when-shipped.md) | The buyer gets an SMS when the order is on its way | Implemented | 2026-12-27 |
 | [PZEP-0078](./PZEP-0078-pages-before-signing-in.md) | The pages before signing in | Implemented | 2026-12-27 |
 | [PZEP-0079](./PZEP-0079-mail-when-ordered.md) | The buyer gets a mail with the link to the order | Implemented | 2026-12-27 |
+| [PZEP-0080](./PZEP-0080-mail-when-shipped.md) | The buyer gets a mail when the order is on its way | Implemented | 2026-12-28 |
 
 ## Links Back To Delivery
 

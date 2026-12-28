@@ -481,6 +481,14 @@
             "Backfilled": true
           }
         },
+        "buyerMail": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
         "buyerSms": {
           "SQLType": "text",
           "Nullable": true,
@@ -2951,6 +2959,14 @@
           }
         },
         "mailWhenOrdered": {
+          "SQLType": "boolean",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "mailWhenShipped": {
           "SQLType": "boolean",
           "Nullable": true,
           "Origin": {
