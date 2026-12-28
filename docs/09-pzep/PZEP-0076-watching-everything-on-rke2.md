@@ -25,7 +25,7 @@ Accepted, 2026-12-27, with the four [proposals](#to-decide). Steps 1 to 7 are bu
 | Logs | Loki: search in all lines, 14 days, and from a trace to its lines | on one disk, one copy. A field that is no label is searched by reading the lines, which is slow over many days |
 | Cold | nothing. Logs, traces and measures are on local disks | all of it |
 | Long time | measures of 30 days, one Prometheus | a year, and a second copy: while the only one starts, nobody is told anything but by the heartbeat |
-| mockhub | Docker dev sends Telegram, Slack, mail and SMS of alerts there | staging, there since step 5. metap sends SMS as it sends mail since step 6 |
+| mockhub | Docker dev sends Telegram, Slack, mail and SMS of alerts there, and since 2026-12-28 also the mails of podzone | staging, there since step 5. metap sends SMS as it sends mail since step 6 |
 
 ## Choices of the agent
 

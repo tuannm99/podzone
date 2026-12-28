@@ -27,12 +27,12 @@ Not built yet: orders and payments of buyers, and connections to marketplaces, s
 You need Docker with Compose, Node.js 24, pnpm and `make`.
 
 ```bash
-make dev         # the services; the first build takes a while
+make dev         # the services; the first build takes long, as it also builds mockhub
 make dev-check   # in another terminal: checks that workspaces and stores are apart
 make e2e         # the same: an order from the shop to the paid invoice, in a browser
 make break       # stops one part after the other while buyers order, and counts the orders
 make watch       # Grafana on http://localhost:3000, and alerts on http://localhost:9090/alerts
-make alerts-try  # what Telegram, Slack, mail and SMS get, in mockhub: http://localhost:8686
+make alerts-try  # what alerts send to Telegram, Slack, mail and SMS
 make load        # how many requests it can take, next to the run before
 make dev-down    # stops it
 ```
@@ -44,7 +44,7 @@ says. There is no demo account: sign up at <http://localhost:5180/signup>.
 |---|---|
 | `http://localhost:5180` | web app. A workspace is at `http://<address>.localhost:5180` |
 | `http://localhost:5180/editor/try` | trial of the design editor |
-| `http://localhost:8026` | Mailpit, which catches every email |
+| `http://localhost:8686` | [mockhub](https://github.com/tuannm99/mockhub), which gets every mail and SMS, and the alerts of `make watch` |
 | `http://<address>.localhost:8090` | the API |
 
 ## Folders

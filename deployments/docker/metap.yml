@@ -1,6 +1,6 @@
 # Everything for development: the database, the storage, mail and our services.
 #
-#   make dev     http://<workspace>.localhost:8090, mails on http://localhost:8026
+#   make dev     http://<workspace>.localhost:8090, mails and SMS on http://localhost:8686
 name: podzone-metap
 
 x-service: &service
@@ -35,10 +35,10 @@ x-env: &env
   # The caller's address comes from Caddy.
   TRUSTED_PROXIES: 172.16.0.0/12,192.168.0.0/16,10.0.0.0/8
   COOKIE_SECURE: 'false'
-  SMTP_HOST: mailpit
-  SMTP_PORT: '1025'
+  # Mails and SMS end in mockhub, http://localhost:8686.
+  SMTP_HOST: mockhub
+  SMTP_PORT: '2525'
   SMTP_FROM: no-reply@podzone.dev
-  # SMS that a program sends, for http://localhost:8686. mockhub runs with --profile mockhub.
   SMS_URL: http://mockhub:8081/
   SMS_PAYLOAD: '{"to": "TO", "from": "podzone", "body": "TEXT"}'
   SMS_COUNTRIES: '+84,+1'
@@ -168,14 +168,6 @@ services:
       retries: 30
     mem_limit: 512m
     cpus: 0.5
-    restart: unless-stopped
-
-  mailpit:
-    image: axllent/mailpit:v1.35.1
-    ports:
-      - '127.0.0.1:8026:8025'
-    mem_limit: 64m
-    cpus: 0.25
     restart: unless-stopped
 
   tenant-manager:
@@ -645,12 +637,12 @@ services:
     mem_limit: 64m
     cpus: 0.25
 
-  # Telegram, Slack, mail and SMS of dev: http://localhost:8686 shows what came. The first build takes long, as there is no
-  # image of it to load yet. MOCKHUB_IMAGE names one that is there.
+  # The mailbox and the phone of dev, and Telegram and Slack for alerts: http://localhost:8686 shows what came. The tag is a
+  # commit of https://github.com/tuannm99/mockhub. Nobody publishes an image, so `make mockhub-image` makes it once.
+  # MOCKHUB_IMAGE names another one.
   mockhub:
-    image: ${MOCKHUB_IMAGE:-podzone-mockhub-dev:278feb3}
-    build: https://github.com/tuannm99/mockhub.git#278feb3f32b5147ecfcc4f0eb857e14b827b443b
-    profiles: [mockhub]
+    image: ${MOCKHUB_IMAGE:-podzone-mockhub-dev:278feb3f32b5147ecfcc4f0eb857e14b827b443b}
+    pull_policy: never
     environment:
       MOCKHUB__DATABASE__URL: 'sqlite::memory:'
       MOCKHUB__DNS__ENABLED: 'false'
@@ -668,6 +660,7 @@ services:
       retries: 20
     mem_limit: 128m
     cpus: 0.5
+    restart: unless-stopped
 
   grafana:
     image: grafana/grafana:12.1.1

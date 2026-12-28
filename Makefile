@@ -1,4 +1,4 @@
-.PHONY: help proto test coverage lint vulncheck fmt sonar dev dev-down dev-check e2e load orders-target watch watch-files alerts-check alerts-try break edge-image k8s portfw
+.PHONY: mockhub-image help proto test coverage lint vulncheck fmt sonar dev dev-down dev-check e2e load orders-target watch watch-files alerts-check alerts-try break edge-image k8s portfw
 .DEFAULT_GOAL := help
 
 GO := go
@@ -59,8 +59,15 @@ proto:
 	PATH=$(PROTO_TOOLS):$$PATH protoc --go_out=. --go_opt=paths=source_relative \
 		--go-grpc_out=. --go-grpc_opt=paths=source_relative internal/checkoutpb/checkout.proto
 
-dev:
+# The first time it builds mockhub, which takes long.
+dev: watch-files mockhub-image
 	docker compose -f deployments/docker/metap.yml up --build
+
+MOCKHUB_IMAGE ?= $(shell sed -n "s/.*:-\(podzone-mockhub-dev:[0-9a-f]*\).*/\1/p" deployments/docker/metap.yml)
+export MOCKHUB_IMAGE
+mockhub-image:
+	@docker image inspect $(MOCKHUB_IMAGE) >/dev/null 2>&1 || \
+	  docker build -t $(MOCKHUB_IMAGE) "https://github.com/tuannm99/mockhub.git#$(lastword $(subst :, ,$(MOCKHUB_IMAGE)))"
 
 dev-down:
 	docker compose -f deployments/docker/metap.yml down
@@ -77,7 +84,7 @@ load:
 	docker compose -f deployments/docker/metap.yml --profile load run --rm --no-deps --build load $(LOAD)
 
 # Whether the stack takes 500 orders a second for five minutes. Needs 16 CPUs, and no running `make dev`.
-orders-target:
+orders-target: watch-files mockhub-image
 	python3 scripts/dev/measure_orders.py $(TARGET)
 
 # Prometheus on :9090 and Grafana on :3000, beside a running `make dev`.
@@ -101,7 +108,7 @@ alerts-check: watch-files
 	cmp deployments/kubernetes/postgres-measures/queries.yml .watch/cluster/postgres/queries.yml
 
 # What Telegram, Slack, the mailbox and the phone get, in mockhub.
-alerts-try: watch-files
+alerts-try: watch-files mockhub-image
 	COMPOSE=deployments/docker/metap.yml python3 .watch/mockhub/try_alerts.py
 
 break:

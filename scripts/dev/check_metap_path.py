@@ -4,7 +4,7 @@
     make dev          in one terminal
     make dev-check    in another
 
-Or on staging, whose mails are in mockhub (kubectl port-forward -n mockhub svc/mockhub 8053). Its token is in the secret mockhub:
+Mails are in mockhub. Or on staging (kubectl port-forward -n mockhub svc/mockhub 8053). Its token is in the secret mockhub:
 
     BASE_URL=http://podzone.example.com BASE_DOMAIN=podzone.example.com MOCKHUB_URL=http://localhost:8053 MOCKHUB_TOKEN=... make dev-check
 
@@ -28,8 +28,7 @@ import uuid
 import zlib
 
 BASE = os.environ.get("BASE_URL", "http://localhost:8090")
-MAIL = os.environ.get("MAILPIT_URL", "http://localhost:8026")
-MOCKHUB = os.environ.get("MOCKHUB_URL")  # in place of Mailpit
+MOCKHUB = os.environ.get("MOCKHUB_URL", "http://localhost:8053")
 DOMAIN = os.environ.get("BASE_DOMAIN", "localhost")
 failed = 0
 
@@ -102,18 +101,12 @@ def soon(read, enough, seconds):
 
 def token_from_mail(email, skip):
     """The token of the newest mail to email that is not in skip."""
-    if MOCKHUB:
-        found = call("GET", f"/v1/mail/messages?limit=100&to={urllib.parse.quote(email)}", token=os.environ.get("MOCKHUB_TOKEN"), base=MOCKHUB)[1]["data"]
-        mails = [(mail["id"], mail["text"]) for mail in found if mail["id"] not in skip]
-    else:
-        mails = [(mail["ID"], None) for mail in call("GET", "/api/v1/messages", base=MAIL)[1]["messages"]
-                 if mail["ID"] not in skip and email in [to["Address"] for to in mail["To"]]]
+    found = call("GET", f"/v1/mail/messages?limit=100&to={urllib.parse.quote(email)}", token=os.environ.get("MOCKHUB_TOKEN"), base=MOCKHUB)[1]["data"]
+    mails = [mail for mail in found if mail["id"] not in skip]
     if not mails:
         return None
-    number, text = mails[0]
-    skip.add(number)
-    text = text or call("GET", f"/api/v1/message/{number}", base=MAIL)[1]["Text"]
-    return re.search(r"token=([\w.~%-]+)", text).group(1)
+    skip.add(mails[0]["id"])
+    return re.search(r"token=([\w.~%-]+)", mails[0]["text"]).group(1)
 
 
 def sign_in(tenant, email, password, host=None):

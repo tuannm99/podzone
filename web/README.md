@@ -15,7 +15,7 @@ make -C .. dev   # in another terminal: the server
 pnpm dev                      # http://localhost:5180
 ```
 
-Sign up there, open the link from the mail on http://localhost:8026, and the workspace opens at
+Sign up there, open the link from the mail on http://localhost:8686, and the workspace opens at
 `http://<address>.localhost:5180`.
 
 Before a commit: `pnpm format:check && pnpm lint && pnpm test && pnpm build`. With `make dev` running, `make e2e` follows an order

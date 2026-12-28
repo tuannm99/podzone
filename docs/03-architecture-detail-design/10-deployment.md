@@ -5,9 +5,10 @@ Parent index: [03 Architecture Detail Design](./README.md). The programs are des
 
 ## Development
 
-`make dev` runs `deployments/docker/metap.yml`: PostgreSQL with PgBouncer, SeaweedFS (S3), Mailpit, `tenant-manager`,
+`make dev` runs `deployments/docker/metap.yml`: PostgreSQL with PgBouncer, SeaweedFS (S3), [mockhub](https://github.com/tuannm99/mockhub) for mails and SMS, `tenant-manager`,
 `podzone` twice, `catalog`, `storefront` and `checkout` with Valkey, Kafka, and Caddy on port 8090, which sends requests to the services by path. Vite serves
 `web/` and `editor/` outside of Docker.
+http://localhost:8686 shows the mails and SMS. Nobody publishes an image of mockhub, so the first `make dev` builds it, which takes long. `MOCKHUB_IMAGE` names one that is there.
 Ports, databases and keys are for this computer only.
 
 `http://platform.localhost:5180` is the page for blank products. Sign in with `admin@podzone.dev` and `podzone-dev-admin`.
@@ -150,8 +151,8 @@ Here is only what podzone knows:
 
 ### Alerts of podzone
 
-`make alerts-check` tests them. In Docker dev all channels go to [mockhub](https://github.com/tuannm99/mockhub): `make alerts-try` sends a critical alert and a warning and checks what
-arrives, and http://localhost:8686 shows the messages. The first time it builds mockhub, which takes long. Without `make alerts-try` before it, mockhub is not there, and `make watch` only shows the alerts.
+`make alerts-check` tests them. In Docker dev all channels go to mockhub: `make alerts-try` sends a critical alert and a warning and checks what
+arrives, and http://localhost:8686 shows the messages. It needs a running `make dev`.
 
 | Alert | What to do |
 |---|---|
@@ -428,7 +429,7 @@ it, and people stayed signed in. Workspaces that were made in each step of it wo
 podzone sends two mails to people outside, for stores that turn them on: the link to the [order](../09-pzep/PZEP-0079-mail-when-ordered.md), and the
 tracking number when it is [on its way](../09-pzep/PZEP-0080-mail-when-shipped.md). They go
 over the same `SMTP_*` server as the mails about accounts, from `SMTP_FROM`, and link to the address of the workspace with the scheme and the port of
-`PUBLIC_APP_URL`. In dev it is in Mailpit, in staging in mockhub. The domain of `SMTP_FROM` needs SPF and DKIM, or many buyers find the mail in the spam.
+`PUBLIC_APP_URL`. In dev and staging it is in mockhub. The domain of `SMTP_FROM` needs SPF and DKIM, or many buyers find the mail in the spam.
 
 | Setting | Meaning |
 |---|---|

@@ -53,7 +53,7 @@ services:
   seaweedfs:
     cpuset: ${STACK_CPUS}
     ports: !reset []
-  mailpit:
+  mockhub:
     cpuset: ${STACK_CPUS}
     ports: !reset []
 

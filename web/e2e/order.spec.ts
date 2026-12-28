@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { makeWorkspace, type Workspace } from "./workspace.ts";
+import { mailsTo, makeWorkspace, type Mail, type Workspace } from "./workspace.ts";
 
 test.describe.configure({ mode: "serial" });
 
@@ -10,6 +10,16 @@ let team: Page;
 /** What the partner works on. */
 let references: string[] = [];
 const errors: string[] = [];
+/** The buyer in the shop, who typed the address wrong at first. */
+const buyerAt = (name: string) => `${name}@${workspace.address}.example.com`;
+
+/** The only mail to somebody, once it is there. */
+async function mailTo(email: string, timeout = 30_000): Promise<Mail> {
+  await expect.poll(async () => (await mailsTo(email)).length, { timeout }).toBe(1);
+  return (await mailsTo(email))[0]!;
+}
+
+const linkIn = (mail: Mail) => /https?:\/\/\S+\/order\/\S+/.exec(mail.text)?.[0];
 
 /** Everything that breaks in a page is a failure, also when nobody sees it. */
 function watch(page: Page) {
@@ -75,7 +85,7 @@ test("a buyer orders and pays", async ({ browser }) => {
   await expect(buyer.getByRole("spinbutton", { name: "Quantity: Sun Tee" })).toHaveValue("2");
   for (const [field, value] of [
     ["Your name", "Ann Lee"],
-    ["Email", "ann@example.com"],
+    ["Email", buyerAt("anm")],
     ["Address", "1 Main St"],
     ["City", "Austin"],
   ] as const) {
@@ -92,6 +102,34 @@ test("a buyer orders and pays", async ({ browser }) => {
   await expect(buyer.getByText("Ann Lee")).toHaveCount(0);
   await buyer.goto(`/shop/${workspace.shop}/cart`);
   await expect(buyer.getByText("The cart is empty.")).toBeVisible();
+});
+
+test("the buyer gets the link by mail, also at a corrected address", async ({ browser }) => {
+  const first = await mailTo(buyerAt("anm"));
+  expect(first.subject).toContain("Main shop");
+  expect(first.text).toContain("45");
+
+  await team.goto("/records/pod.orders");
+  await team
+    .getByRole("row", { name: /Ann Lee/ })
+    .getByRole("link")
+    .first()
+    .click();
+  await team.getByRole("button", { name: "Correct", exact: true }).click();
+  const dialog = team.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: /^Email/ }).fill(buyerAt("ann"));
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(team.getByText(buyerAt("ann"))).toBeVisible();
+  await team.getByRole("button", { name: "Send the mail again" }).click();
+
+  const second = await mailTo(buyerAt("ann"));
+  expect(linkIn(second)).toBe(linkIn(first));
+  expect(await mailsTo(buyerAt("anm"))).toHaveLength(1);
+  // Somebody else's browser, as the mail opens anywhere.
+  const buyer = await (await browser.newContext()).newPage();
+  watch(buyer);
+  await buyer.goto(linkIn(second)!);
+  await expect(buyer.getByText("Sun Tee")).toBeVisible();
 });
 
 test("the team imports orders of another shop", async () => {
@@ -216,4 +254,17 @@ test("a new order prints the design", async () => {
   const link = /front: (http[^,\s"]+)/.exec(row)?.[1];
   const file = await team.request.get(link!);
   expect(file.headers()["content-type"]).toBe("image/png");
+});
+
+// The last one, as that mail waits two minutes, in which the team can correct the number.
+test("the buyer gets the tracking number by mail", async () => {
+  test.setTimeout(180_000);
+  await expect
+    .poll(async () => (await mailsTo(buyerAt("ann"))).length, { timeout: 150_000 })
+    .toBe(2);
+  const mail = (await mailsTo(buyerAt("ann")))[0]!;
+  expect(mail.subject).toContain("on its way");
+  expect(mail.text).toContain("DHL");
+  expect(mail.text).toMatch(/TRACK-\d/);
+  expect(linkIn(mail)).toBeTruthy();
 });

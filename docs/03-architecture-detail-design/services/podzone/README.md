@@ -19,7 +19,7 @@ designs and orders. Why it is built this way is in [PZEP-0030](../../../09-pzep/
 | `internal/podzone/media` | The [actions](#actions) of pictures, designs and revisions, their jobs, and the drawing |
 | `internal/podzone/roles` | What each role may do |
 | `internal/podzone/migrations` | SQL, written by `go run ./cmd/podzone migrate generate <name>` and reviewed |
-| `deployments/docker/metap.yml` | Docker dev: PostgreSQL, Caddy, `tenant-manager`, `podzone` twice (requests and jobs), SeaweedFS, Mailpit |
+| `deployments/docker/metap.yml` | Docker dev: PostgreSQL, Caddy, `tenant-manager`, `podzone` twice (requests and jobs), SeaweedFS, mockhub for mails and SMS |
 
 ## Workspaces
 
