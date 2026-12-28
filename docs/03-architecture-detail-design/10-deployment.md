@@ -163,7 +163,7 @@ arrives, and http://localhost:8686 shows the messages. It needs a running `make 
 | `DependencyDown` | bring back what `name` says. All goes on by itself after that, see [when a part is away](#when-a-part-is-away) |
 | `PgBouncerWaits`, `PostgresConnections` | [connections to Postgres](#connections-to-postgres) |
 | `SmsLimit` | who sends so many, or the [limits](#sms-of-the-products) are too low |
-| `MailFails` | buyers get no mail about their orders. The log of `podzone-worker` has the answer of the mail server. Orders that show `failed` then can get the link again by hand, the other two mails not |
+| `MailFails` | buyers get no mail about their orders. The log of `podzone-worker` has the answer of the mail server. While that cannot be reached the mails wait, for up to a day, and go out by themselves after it. Orders that show `failed` then can get the link again by hand, the other two mails not |
 | `MailLimit` | who sends so many, or the [limits](#mails-to-buyers) are too low: a store with all three mails on sends two or three for each order |
 | [all others](https://github.com/metap-org/watch/blob/HEAD/docs/what.md#alerts) | |
 
