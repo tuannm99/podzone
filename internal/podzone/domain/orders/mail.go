@@ -87,6 +87,39 @@ func (f *Fulfillment) ShippedMail(shop, country string, parcels int, link string
 	return subject, text
 }
 
+// CancelledMail is what a buyer reads after an order was cancelled, or a part of it. refund is all that goes back. link
+// is the page of the order, or empty when that is closed.
+func CancelledMail(shop, country string, all bool, refund money.Money, link string) (subject, text string) {
+	begin, of, done, page := "Your order", " from ", " was cancelled", "See the order:"
+	rest, back := "The rest of the order goes on as before.", "To be paid back: "
+	if !all {
+		begin = "A part of your order"
+	}
+	if country == "VN" {
+		begin, of, done, page = "Đơn hàng của bạn", " ở ", " đã bị huỷ", "Xem đơn hàng:"
+		rest, back = "Phần còn lại của đơn vẫn được làm và giao như cũ.", "Số tiền sẽ hoàn lại: "
+		if !all {
+			begin = "Một phần đơn hàng của bạn"
+		}
+	}
+	subject = begin
+	if shop = name(shop, 60); shop != "" {
+		subject += of + shop
+	}
+	subject += done
+	text = subject + ".\n"
+	if !all {
+		text += rest + "\n"
+	}
+	if sign, ok := refund.Compare(money.Zero(refund.Currency())); ok && sign > 0 {
+		text += "\n" + back + refund.Format() + "\n"
+	}
+	if link != "" {
+		text += "\n" + page + "\n" + link + "\n"
+	}
+	return subject, text
+}
+
 // name keeps letters of all languages, digits, single spaces and dashes, so no address of a page is left.
 func name(text string, most int) string {
 	kept := strings.Join(strings.Fields(strings.Map(func(r rune) rune {

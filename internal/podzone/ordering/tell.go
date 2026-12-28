@@ -28,7 +28,7 @@ type Texts interface {
 }
 
 // Teller tells buyers by mail that there is an order (PZEP-0079), and by SMS (PZEP-0077) and mail (PZEP-0080)
-// that it is on its way.
+// that it is on its way, and by mail that it was cancelled (PZEP-0081).
 type Teller struct {
 	// Records must check no permissions.
 	Records action.Backend
@@ -95,6 +95,10 @@ func (t *Teller) Jobs() map[string]queue.Handler {
 		jobShippedMail: {
 			Run:    func(ctx context.Context, asked queue.Job) error { return queue.WaitIfAway(t.shippedMail(ctx, asked)) },
 			Failed: t.shippedMailFailed, MaxAttempts: 5, Timeout: time.Minute,
+		},
+		jobCancelledMail: {
+			Run:    func(ctx context.Context, asked queue.Job) error { return queue.WaitIfAway(t.cancelledMail(ctx, asked)) },
+			Failed: t.cancelledMailFailed, MaxAttempts: 5, Timeout: time.Minute,
 		},
 	}
 }
@@ -169,9 +173,21 @@ func (t *Teller) failed(ctx context.Context, asked queue.Job, _ error) error {
 
 // mark notes on the record of a what became of a message about the order. It waits for its turn, so that a person who
 // changes the order at this moment is not refused.
-func mark[T told | mailed](ctx context.Context, t *Teller, a *action.Ctx, order uuid.UUID, state T) error {
+func mark[T told | mailed | cancelMailed](
+	ctx context.Context, t *Teller, a *action.Ctx, order uuid.UUID, state T,
+) error {
+	return markIf(ctx, t, a, order, state, func(context.Context) error { return nil })
+}
+
+// markIf does so unless check, which runs while nobody else changes the order, has an error.
+func markIf[T told | mailed | cancelMailed](
+	ctx context.Context, t *Teller, a *action.Ctx, order uuid.UUID, state T, check func(ctx context.Context) error,
+) error {
 	return a.Step(ctx, "note the message", func(ctx context.Context) error {
 		return t.Locker.WithKeyLock(ctx, a.Tenant, orderLock(order), func(ctx context.Context) error {
+			if err := check(ctx); err != nil {
+				return err
+			}
 			now, err := records.One[T](ctx, a.Records, a.RC, a.Entity, a.ID)
 			if err != nil {
 				return err

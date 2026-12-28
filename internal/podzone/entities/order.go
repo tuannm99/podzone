@@ -78,6 +78,7 @@ func OrderEntity() metadata.EntityDefinition {
 			// The payment provider, for an order that the buyer made in our shop.
 			short(PaidWith, "Paid with", 40),
 			metadata.EnumField("buyerMail", "Mail to the buyer", orders.MailStates...),
+			metadata.EnumField("cancelMail", "Mail about the cancellation", orders.MailStates...),
 		},
 		ListViews: []metadata.EntityListView{{
 			Name: "default", Label: "Orders",

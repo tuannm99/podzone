@@ -51,3 +51,17 @@ func TestShippedMail(t *testing.T) {
 	require.NotContains(t, text, "evil.example")
 	require.Equal(t, 1, strings.Count(text, "://"))
 }
+
+func TestCancelledMail(t *testing.T) {
+	sum, err := money.Parse("41", "USD")
+	require.NoError(t, err)
+	subject, text := CancelledMail("Tees www.evil.example", "US", true, sum, "")
+	require.Equal(t, "Your order from Tees www evil example was cancelled", subject)
+	require.Equal(t, subject+".\n\nTo be paid back: $41.00\n", text)
+
+	subject, text = CancelledMail("Áo Đẹp", "VN", false, money.Zero("USD"), "https://acme.example.com/order/abc")
+	require.Equal(t, "Một phần đơn hàng của bạn ở Áo Đẹp đã bị huỷ", subject)
+	require.Contains(t, text, "Phần còn lại")
+	require.NotContains(t, text, "hoàn lại")
+	require.Contains(t, text, "\nhttps://acme.example.com/order/abc\n")
+}

@@ -1799,6 +1799,14 @@
             "Backfilled": true
           }
         },
+        "cancelMail": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
         "code": {
           "SQLType": "varchar(120)",
           "Nullable": true,
@@ -2956,6 +2964,14 @@
           "Origin": {
             "Kind": 0,
             "Backfilled": false
+          }
+        },
+        "mailWhenCancelled": {
+          "SQLType": "boolean",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
           }
         },
         "mailWhenOrdered": {

@@ -41,6 +41,7 @@ export function Contact({ order, parts }: { order: ApiRecord; parts: ApiRecord[]
   const { data } = useRecords(CONTACTS, { orderId: order.id }, 1, allowed);
   const contact = data?.[0];
   if (!contact) return null;
+  const mails = ["buyerMail", "cancelMail"].filter((field) => order.data[field]);
   const removed = order.data.customerName === REMOVED;
   const mayCorrect = order.capabilities.canUpdate && order.data.status !== "cancelled" && !removed;
   const done = parts.every(
@@ -73,10 +74,11 @@ export function Contact({ order, parts }: { order: ApiRecord; parts: ApiRecord[]
           fields={ADDRESS_FIELDS.filter((field) => contact.data[field])}
         />
       )}
-      {order.data.buyerMail ? (
+      {mails.length > 0 ? (
         <div className="mt-3 flex flex-col gap-3 border-t pt-3">
-          <Facts entity={ORDERS} record={order} fields={["buyerMail"]} />
+          <Facts entity={ORDERS} record={order} fields={mails} />
           {order.capabilities.canUpdate &&
+          order.data.buyerMail &&
           order.data.shareKey &&
           order.data.buyerMail !== "waiting" ? (
             <MailAgain order={order.id} />

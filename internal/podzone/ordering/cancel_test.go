@@ -2,6 +2,7 @@ package ordering_test
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"testing"
 
@@ -205,4 +206,91 @@ func TestNotes(t *testing.T) {
 	shoptest.RequireError(t, s.Set(entities.OrderNotes, id, object{"text": "Never"}), 403, "", "also for an admin")
 	_, err = s.Records.Delete(ctx, entities.OrderNotes, id, 1, s.As(roles.Operator), nil)
 	shoptest.RequireError(t, err, 403, "")
+}
+
+func TestTheBuyerHearsWhatWasCancelled(t *testing.T) {
+	s := shoptest.New(t, "ordering_cancelled_mail")
+	s.Partner("Shirts", "9", "4", "t-shirt")
+	s.Partner("Posters", "7", "2", "poster")
+	tee, poster := product(s, "tee", "t-shirt", "8", "20", nil), product(s, "poster", "poster", "3", "15", nil)
+	place := func(email string) (uuid.UUID, []uuid.UUID) {
+		in := s.Order(tee, poster)
+		in["shippingCharged"], in["email"] = "6", email
+		id := s.Place(in)
+		var parts []uuid.UUID
+		for _, part := range s.List(entities.Fulfillments, entities.OrderField, id) {
+			parts = append(parts, part.ID)
+		}
+		return id, parts
+	}
+	cancel := func(entity string, id uuid.UUID) {
+		t.Helper()
+		_, err := s.Run(s.As(roles.Operator), entity, entities.ActionCancel, id, object{"cancelReason": "our secret"})
+		require.NoError(t, err)
+	}
+	state := func(id uuid.UUID) any { return s.Get(entities.Orders, id)["cancelMail"] }
+
+	silent, _ := place("ann@example.com")
+	cancel(entities.Orders, silent)
+	require.Nil(t, state(silent), "the store has it off")
+
+	require.NoError(t, s.Set(entities.Stores, s.Store, object{"mailWhenCancelled": true}))
+	// Two parts one after the other are one mail.
+	both, parts := place("ann@example.com")
+	cancel(entities.Fulfillments, parts[0])
+	require.Equal(t, "waiting", state(both))
+	s.Work()
+	require.Empty(t, s.Mails.Sent)
+	cancel(entities.Fulfillments, parts[1])
+	s.Later()
+	require.Equal(t, "sent", state(both))
+	require.Len(t, s.Mails.Sent, 1)
+	mail := s.Mails.Sent[0]
+	require.Equal(t, "ann@example.com", mail.To)
+	require.NotContains(t, mail.Subject, "part")
+	require.Contains(t, mail.Text, "$41.00")
+	require.NotContains(t, mail.Text, "secret")
+
+	// A part, and the rest after that mail.
+	later, parts := place("bob@example.com")
+	cancel(entities.Fulfillments, parts[0])
+	s.Later()
+	require.Contains(t, s.Mails.Sent[1].Subject, "A part of")
+	cancel(entities.Orders, later)
+	require.Equal(t, "waiting", state(later))
+	s.Later()
+	require.Len(t, s.Mails.Sent, 3)
+	require.NotContains(t, s.Mails.Sent[2].Subject, "part")
+	require.NotEqual(t, s.Mails.Sent[1].Key, s.Mails.Sent[2].Key)
+
+	// The rest at the moment when the mail goes out.
+	racing, parts := place("cat@example.com")
+	cancel(entities.Fulfillments, parts[0])
+	s.Mails.Meanwhile = func() { cancel(entities.Fulfillments, parts[1]) }
+	for range 3 {
+		s.Later()
+	}
+	require.Equal(t, "sent", state(racing))
+	require.Len(t, s.Mails.Sent, 5)
+	require.Contains(t, s.Mails.Sent[4].Text, "$41.00")
+
+	noAddress, _ := place("")
+	cancel(entities.Orders, noAddress)
+	off, _ := place("dan@example.com")
+	s.Later()
+	require.Equal(t, "no_address", state(noAddress))
+	cancel(entities.Orders, off)
+	require.NoError(t, s.Set(entities.Stores, s.Store, object{"mailWhenCancelled": false}))
+	s.Later()
+	require.Nil(t, state(off))
+
+	require.NoError(t, s.Set(entities.Stores, s.Store, object{"mailWhenCancelled": true}))
+	s.Mails.Fails = errors.New("the mail server does not answer")
+	away, _ := place("eve@example.com")
+	cancel(entities.Orders, away)
+	for range 6 {
+		s.Later()
+	}
+	require.Equal(t, "failed", state(away))
+	require.Len(t, s.Mails.Sent, 5)
 }

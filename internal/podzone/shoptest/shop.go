@@ -86,10 +86,16 @@ type Mails struct {
 	Sent []outmail.Message
 	// Fails is what the mail server answers.
 	Fails error
+	// Meanwhile happens once, while the next mail goes out.
+	Meanwhile func()
 }
 
 // Send implements ordering.Mails.
 func (m *Mails) Send(_ context.Context, one outmail.Message) error {
+	if do := m.Meanwhile; do != nil {
+		m.Meanwhile = nil
+		do()
+	}
 	if m.Fails == nil {
 		m.Sent = append(m.Sent, one)
 	}

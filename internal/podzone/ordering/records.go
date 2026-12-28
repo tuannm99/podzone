@@ -86,6 +86,7 @@ type orderData struct {
 	Refund          amount    `json:"refund"`
 	RequestID       string    `json:"requestId"`
 	Reference       optional  `json:"reference"`
+	CancelMail      optional  `json:"cancelMail"`
 }
 
 type contactData struct {
