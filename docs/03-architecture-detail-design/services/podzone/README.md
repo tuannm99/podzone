@@ -169,7 +169,7 @@ What one buyer ordered. Written by the [actions](#actions) only, like the three 
 | `customerName`, `country` | text | The country is an ISO 3166-1 code of two letters |
 | `currency`, `subtotal`, `discount`, `shippingCharged`, `tax`, `total` | money | `total` = `subtotal` − `discount` + `shippingCharged` + `tax` |
 | `margin` | money | `shippingCharged` and the margins of the fulfillments. Empty while one of these is unknown |
-| `refund` | money | What goes back to the buyer: the `total` of the cancelled fulfillments, and the shipping and the tax when all are cancelled |
+| `refund` | money | What goes back to the buyer: the `total` of the cancelled fulfillments, the `issueRefund` of the others, and the shipping and the tax when all are cancelled |
 | `refunded` | money | What was [paid back](#podrefunds). Empty before the first payment |
 | `refundStatus` | `owed`, `paid` | `owed` while `refunded` is less than `refund`. Empty when nothing goes back |
 | `status` | see below | Follows from the fulfillments |
@@ -248,7 +248,8 @@ make.
 | `summary`, `blockCode`, `blockReason` | text | Why this partner, or why nobody |
 | `assignee`, `shipBy`, `resolveIssueBy` | text, time | The plan. `shipBy` starts as the day the partner gets the work plus its `slaDays`, or empty when that is 0 or unknown |
 | `daysToShip`, `daysLate` | number | Set once, when the work becomes `shipped`: days since the order with one decimal, and days after `shipBy`. `daysLate` is empty for work in time |
-| `fulfillmentCost`, `shippingCost`, `issueCost`, `margin` | money | `margin` = `total` − the three costs. A cancelled one brings nothing in, so it is what it cost |
+| `issueRefund` | money | What the buyer [gets back](../../../09-pzep/PZEP-0083-pay-back-for-an-issue.md) for an issue. A part of `refund` of the order. Empty for work from before |
+| `fulfillmentCost`, `shippingCost`, `issueCost`, `margin` | money | `margin` = `total` − the three costs − `issueRefund`. What `issueRefund` has above `total` is taken off the margin of the order instead, up to its shipping. A cancelled one brings nothing in, so it is what it cost |
 | `issueType` | `artwork_issue`, `partner_delay`, `address_hold`, `reprint_request` | |
 | `issueStatus` | `open`, `escalated`, `resolved` | |
 | `issueResolution`, `issueNotes` | `monitor`, `reprint`, `refund`, `carrier_claim`, `address_retry` | |
@@ -437,7 +438,7 @@ Each needs the right to update. The answer is `id`, `status` and `orderStatus`.
 | `reroute` | `partnerId` | Only while blocked. Takes a loss, but no partner that cannot make the lines. Sets `shipBy` when it is empty |
 | `openIssue` | `issueType` | One issue at a time |
 | `setIssueStatus` | `issueStatus` | A resolved issue stays resolved |
-| `handleIssue` | `issueCost`, `issueResolution`, `issueNotes` | Needs an issue or a shipment with `delivery_issue` |
+| `handleIssue` | `issueCost`, `issueRefund`, `issueResolution`, `issueNotes` | Needs an issue or a shipment with `delivery_issue`. The resolution `refund` needs an `issueRefund` above 0. 422 when it is more than the `total`, and beyond that more than the shipping and the tax that the whole order has. 409 when it is less than what was paid back, or the buyer was removed |
 | `ship` | `shipmentStatus`, `carrier`, `trackingNumber`, `trackingUrl`, `shipmentNotes` | Replaces all of them. `in_transit` and `delivered` need a carrier and make the work `shipped` |
 | `settle` | `fulfillmentCost`, `shippingCost`, `settlementStatus`, `settlementNotes`, `from` | Both costs are required. With `from`, it is refused with 409 `settlement_changed` when the settlement has another status now |
 | `plan` | `assignee`, `shipBy`, `resolveIssueBy` | Replaces all three. Refused when cancelled |

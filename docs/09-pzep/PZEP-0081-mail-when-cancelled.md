@@ -22,7 +22,7 @@ It works as the other two mails to buyers do, [PZEP-0079](./PZEP-0079-mail-when-
 | Which orders | All with an email, also those that a team entered |
 | When | 2 minutes after a cancellation, so that parts that are cancelled one after the other come in one mail. Cancelling is final, so the time is not for taking it back |
 | Cancelled in several steps | What is cancelled after a mail went out gives another mail, which says how it is now |
-| The text | The shop, whether all or a part is cancelled, `refund` of the order as the sum of all that goes back, and the link when the page is open. No sum when nothing goes back |
+| The text | The shop, whether all or a part is cancelled, what the order still [owes](./PZEP-0082-pay-buyers-back.md), and the link when the page is open. No sum when nothing goes back |
 | The reason | Not in the mail. `cancelReason` is for the team |
 | Paying back | The mail only says the sum. Payments are a mock, and nothing here moves money |
 | How it ended | `cancelMail` on the order: `waiting`, `sent`, `no_address` or `failed` |

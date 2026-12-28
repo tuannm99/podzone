@@ -227,7 +227,8 @@ func FulfillmentEntity() metadata.EntityDefinition {
 			amount("total", "Paid by the buyer").Require(),
 			amount("fulfillmentCost", "Fulfillment cost"),
 			amount("shippingCost", "Shipping cost"),
-			amount("issueCost", "Issue cost"),
+			amount("issueCost", "Cost of the issue for the store"),
+			amount("issueRefund", "Money back to the buyer"),
 			metadata.NewField("margin", "Margin", metadata.KindMoney),
 
 			metadata.EnumField("issueType", "Issue", orders.IssueTypes...),

@@ -101,6 +101,7 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0080](./PZEP-0080-mail-when-shipped.md) | The buyer gets a mail when the order is on its way | Implemented | 2026-12-28 |
 | [PZEP-0081](./PZEP-0081-mail-when-cancelled.md) | The buyer gets a mail when the order is cancelled | Implemented | 2026-12-28 |
 | [PZEP-0082](./PZEP-0082-pay-buyers-back.md) | Know which buyers still get money back | Implemented | 2026-12-28 |
+| [PZEP-0083](./PZEP-0083-pay-back-for-an-issue.md) | Money back for a parcel that went wrong | Implemented | 2026-12-28 |
 
 ## Links Back To Delivery
 

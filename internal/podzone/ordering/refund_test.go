@@ -125,3 +125,47 @@ func TestOrdersFromBeforeOweTheirRefund(t *testing.T) {
 	require.Equal(t, "owed", s.Get(entities.Orders, cancelled)["refundStatus"])
 	require.Nil(t, s.Get(entities.Orders, kept)["refundStatus"])
 }
+
+func TestMoneyBackForAnIssue(t *testing.T) {
+	s := shoptest.New(t, "ordering_refund_issue")
+	s.Partner("Shirts", "9", "4")
+	in := s.Order(product(s, "tee", "t-shirt", "8", "20", nil))
+	in["shippingCharged"] = "6"
+	order := s.Place(in)
+	part := s.List(entities.Fulfillments, entities.OrderField, order)[0].ID
+	operator, today := s.As(roles.Operator), time.Now().UTC().Format(time.DateOnly)
+	run := func(entity, name string, id uuid.UUID, in object) error {
+		_, err := s.Run(operator, entity, name, id, in)
+		return err
+	}
+	handle := func(refund any) error {
+		return run(entities.Fulfillments, entities.ActionHandleIssue, part,
+			object{"issueCost": 0, "issueRefund": refund, "issueResolution": "refund"})
+	}
+	require.NoError(t, run(entities.Fulfillments, entities.ActionShip, part,
+		object{"shipmentStatus": "delivered", "carrier": "DHL"}))
+	require.NoError(t, run(entities.Fulfillments, entities.ActionOpenIssue, part, object{"issueType": "artwork_issue"}))
+	margin := s.Get(entities.Orders, order)["margin"].(float64)
+	shoptest.RequireError(t, handle(nil), 422, "issueRefund")
+	shoptest.RequireError(t, handle(27), 422, "issueRefund", "the buyer paid 26")
+	require.Nil(t, s.Get(entities.Orders, order)["refundStatus"])
+	require.NoError(t, handle(12.5))
+	got := s.Get(entities.Orders, order)
+	require.Equal(t, "owed", got["refundStatus"])
+	require.InDelta(t, 12.5, got["refund"], 0.00001)
+	require.InDelta(t, margin-12.5, got["margin"], 0.00001)
+
+	require.NoError(t, run(entities.Orders, entities.ActionPayBack, order, object{"amount": 12.5, "paidOn": today}))
+	shoptest.RequireError(t, handle(10), 409, "", "the buyer has 12.5 already")
+	require.InDelta(t, 12.5, s.Get(entities.Fulfillments, part)["issueRefund"], 0.00001, "nothing of it is kept")
+	require.NoError(t, handle(20))
+	require.Equal(t, "owed", s.Get(entities.Orders, order)["refundStatus"])
+	shoptest.RequireError(t, run(entities.Orders, entities.ActionPayBack, order,
+		object{"amount": 20, "paidOn": today}), 409, "", "only the difference is open")
+	require.NoError(t, run(entities.Orders, entities.ActionPayBack, order, object{"amount": 7.5, "paidOn": today}))
+
+	require.NoError(t, run(entities.Fulfillments, entities.ActionSetIssueStatus, part, object{"issueStatus": "resolved"}))
+	require.NoError(t, run(entities.Orders, entities.ActionForgetBuyer, order, nil))
+	shoptest.RequireError(t, handle(21), 409, "", "nobody could pay it")
+	require.NoError(t, handle(20))
+}

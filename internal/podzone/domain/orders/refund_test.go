@@ -41,3 +41,50 @@ func TestTheDayOfAPayment(t *testing.T) {
 		require.Equal(t, fits, err == nil, day)
 	}
 }
+
+// Two parcels for 20 and 10, 6 for the shipping and 2 for the tax.
+func TestIssuesGiveBackNoMoreThanWasPaid(t *testing.T) {
+	usd := func(raw string) money.Money {
+		m, err := money.ParseAmount(raw, money.USD)
+		require.NoError(t, err)
+		return m
+	}
+	shipping, tax := usd("6"), usd("2")
+	for _, one := range []struct {
+		first, second             string
+		cancelSecond, cancelFirst bool
+		refund, margin            string
+		fits                      bool
+	}{
+		{"0", "0", false, false, "$0.00", "$36.00", true},
+		{"5", "0", false, false, "$5.00", "$31.00", true},
+		{"20", "10", false, false, "$30.00", "$6.00", true},
+		{"26", "0", false, false, "$26.00", "$10.00", true},
+		{"28", "0", false, false, "$28.00", "$10.00", true}, // The tax was no income.
+		{"28", "0", true, false, "$38.00", "$0.00", true},
+		{"24", "14", false, false, "$38.00", "$0.00", true},
+		{"24", "14", true, false, "$38.00", "$0.00", true},
+		{"5", "4", true, false, "$15.00", "$21.00", true},
+		{"5", "4", true, true, "$38.00", "$0.00", true},
+		{"29", "0", false, false, "", "", false},
+		{"24", "15", false, false, "", "", false},
+	} {
+		parts := []*Fulfillment{
+			{Total: usd("20"), IssueRefund: usd(one.first)}, {Total: usd("10"), IssueRefund: usd(one.second)},
+		}
+		for i, cancelled := range []bool{one.cancelFirst, one.cancelSecond} {
+			parts[i].Status = StatusShipped
+			if cancelled {
+				parts[i].Status = StatusCancelled
+			}
+			parts[i].FulfillmentCost, parts[i].ShippingCost, parts[i].IssueCost = usd("0"), usd("0"), usd("0")
+			parts[i].countMargin()
+		}
+		err := MayRefund(shipping, tax, parts)
+		require.Equal(t, one.fits, err == nil, one)
+		if one.fits {
+			require.Equal(t, one.refund, OrderRefund(shipping, tax, parts).Format(), one)
+			require.Equal(t, one.margin, OrderMargin(shipping, parts).Format(), one)
+		}
+	}
+}

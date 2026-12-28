@@ -308,8 +308,29 @@ test("the buyer sees that the money was paid back", async ({ browser }) => {
   const buyer = await (await browser.newContext()).newPage();
   watch(buyer);
   await buyer.goto(link);
-  await expect(buyer.getByText(/^Your money was paid back on/)).toBeVisible();
+  await expect(buyer.getByText(/^Money was paid back to you on/)).toBeVisible();
   await expect(buyer.getByText("BANK-77")).toHaveCount(0);
+});
+
+test("a buyer gets money back for a parcel that went wrong", async () => {
+  await team.goto("/records/pod.fulfillments");
+  await team.getByRole("row", { name: /Ann/ }).getByRole("link").first().click();
+  await team.getByRole("button", { name: "Report an issue" }).click();
+  const dialog = team.getByRole("dialog");
+  await dialog.getByRole("combobox").click();
+  await team.getByRole("option").first().click();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await team.getByRole("button", { name: "Record what is done" }).click();
+  await dialog.getByRole("combobox").click();
+  await team.getByRole("option", { name: "Refund" }).click();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByText("say how much the buyer gets back")).toBeVisible();
+  await dialog.getByLabel("Money back to the buyer").fill("5");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await team.goto("/pay-back");
+  await expect(team.getByRole("row", { name: /Ann/ })).toContainText("$5.00");
 });
 
 // The last ones, as these mails wait two minutes. In that time the team can correct the number.
@@ -329,6 +350,7 @@ test("the buyer hears that the order was cancelled", async () => {
   test.setTimeout(180_000);
   const mail = await mailTo(buyerAt("di"), 150_000);
   expect(mail.subject).toContain("was cancelled");
-  expect(mail.text).toMatch(/To be paid back: \$\d/);
+  // The money went back before the mail did.
+  expect(mail.text).not.toContain("To be paid back");
   expect(mail.text).not.toContain("ink");
 });

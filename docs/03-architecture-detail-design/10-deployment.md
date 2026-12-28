@@ -436,6 +436,10 @@ no mark. Once all programs are new, run this in the database of each workspace. 
 UPDATE pod.pod_orders SET "refundStatus" = 'owed' WHERE "refund" > 0 AND "refundStatus" IS NULL;
 ```
 
+Migration 0025 adds the amount for an [issue](../09-pzep/PZEP-0083-pay-back-for-an-issue.md). Finish the rollout before somebody enters one: the
+old version does not know the amount, and leaves it out of the refund when it changes that order. The next change by the new version
+corrects it.
+
 ### Mails to buyers
 
 podzone sends three mails to people outside, for stores that turn them on: the link to the [order](../09-pzep/PZEP-0079-mail-when-ordered.md), the

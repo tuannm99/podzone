@@ -44,12 +44,15 @@ const (
 // ResolutionMonitor is where the handling of an issue starts.
 const ResolutionMonitor = "monitor"
 
+// ResolutionRefund needs an amount for the buyer.
+const ResolutionRefund = "refund"
+
 // The values that a person can choose.
 var (
 	Statuses           = []string{StatusQueued, StatusRoutingBlocked, StatusInProduction, StatusShipped, StatusCancelled}
 	IssueTypes         = []string{"artwork_issue", "partner_delay", "address_hold", "reprint_request"}
 	IssueStatuses      = []string{IssueOpen, IssueEscalated, IssueResolved}
-	IssueResolutions   = []string{ResolutionMonitor, "reprint", "refund", "carrier_claim", "address_retry"}
+	IssueResolutions   = []string{ResolutionMonitor, "reprint", ResolutionRefund, "carrier_claim", "address_retry"}
 	SettlementStatuses = []string{SettlementPending, SettlementReconciled, "paid", "disputed"}
 	ShipmentStatuses   = []string{
 		ShipmentAwaitingLabel, ShipmentLabelReady, ShipmentInTransit, ShipmentDelivered, ShipmentDeliveryIssue,
@@ -71,7 +74,9 @@ type Fulfillment struct {
 	Total           money.Money
 	FulfillmentCost money.Money
 	ShippingCost    money.Money
-	IssueCost       money.Money
+	// IssueCost is what an issue costs the store, and IssueRefund what its buyer gets back. Work from before has none.
+	IssueCost   money.Money
+	IssueRefund money.Money
 	// Margin is unknown while one of the costs is.
 	Margin money.Money
 
@@ -101,6 +106,7 @@ func NewFulfillment(order *Order, part RoutingPart) *Fulfillment {
 		FulfillmentCost:  part.FulfillmentCost.In(order.Currency),
 		ShippingCost:     part.ShippingCost.In(order.Currency),
 		IssueCost:        money.Zero(order.Currency),
+		IssueRefund:      money.Zero(order.Currency),
 		IssueResolution:  ResolutionMonitor,
 		ShipmentStatus:   ShipmentAwaitingLabel,
 		SettlementStatus: SettlementPending,
@@ -254,8 +260,9 @@ func (f *Fulfillment) SetIssueStatus(status string) error {
 	return nil
 }
 
-// HandleIssue records what an issue costs and what is done about it.
-func (f *Fulfillment) HandleIssue(cost, resolution, notes string) error {
+// HandleIssue records what an issue costs, what the buyer gets back, and what is done about it. MayRefund has to look
+// at the order after it.
+func (f *Fulfillment) HandleIssue(cost, refund, resolution, notes string) error {
 	if f.IsCancelled() {
 		return refuseCancelled()
 	}
@@ -269,7 +276,15 @@ func (f *Fulfillment) HandleIssue(cost, resolution, notes string) error {
 	if !slices.Contains(IssueResolutions, resolution) {
 		return wrong("issueResolution", "this is not a way to resolve an issue")
 	}
-	f.IssueCost, f.IssueResolution, f.IssueNotes = amount, resolution, strings.TrimSpace(notes)
+	back, err := amountOrZero("issueRefund", refund, f.Total.Currency())
+	if err != nil {
+		return err
+	}
+	if resolution == ResolutionRefund && !above0(back) {
+		return wrong("issueRefund", "say how much the buyer gets back")
+	}
+	f.IssueCost, f.IssueRefund = amount, back
+	f.IssueResolution, f.IssueNotes = resolution, strings.TrimSpace(notes)
 	f.countMargin()
 	return nil
 }
@@ -347,11 +362,19 @@ func (f *Fulfillment) hasOpenIssue() bool {
 }
 
 func (f *Fulfillment) countMargin() {
-	income := f.Total
+	// The shipping that goes back is not in the income of a parcel. See OrderMargin.
+	income := f.Total.Sub(least(f.issueRefund(), f.Total))
 	if f.IsCancelled() {
 		income = money.Zero(f.Total.Currency())
 	}
 	f.Margin = income.Sub(f.FulfillmentCost).Sub(f.ShippingCost).Sub(f.IssueCost)
+}
+
+func (f *Fulfillment) issueRefund() money.Money {
+	if !f.IssueRefund.IsKnown() {
+		return money.Zero(f.Total.Currency())
+	}
+	return f.IssueRefund
 }
 
 // States of an order. They follow from its fulfillments.
@@ -400,9 +423,10 @@ func OrderStatus(parts []*Fulfillment) string {
 }
 
 // OrderMargin adds the shipping the buyer paid to the margins of the fulfillments. Tax is not revenue.
-// The shipping of a cancelled order goes back to the buyer. One unknown margin makes it unknown.
+// The shipping of a cancelled order goes back to the buyer, and issues can give a part of it back. One unknown margin
+// makes it unknown.
 func OrderMargin(shippingCharged money.Money, parts []*Fulfillment) money.Money {
-	margin := shippingCharged
+	margin := shippingCharged.Sub(least(refundBeyondPrice(shippingCharged.Currency(), parts), shippingCharged))
 	if OrderStatus(parts) == OrderCancelled {
 		margin = money.Zero(shippingCharged.Currency())
 	}
@@ -412,19 +436,47 @@ func OrderMargin(shippingCharged money.Money, parts []*Fulfillment) money.Money 
 	return margin
 }
 
-// OrderRefund is what goes back to the buyer: the price of the cancelled lines, and the shipping and the
-// tax when nothing is left. The tax of single lines is not known.
+// OrderRefund is what goes back to the buyer: the price of the cancelled lines, what was promised for issues, and the
+// shipping and the tax when nothing is left. The tax of single lines is not known.
 func OrderRefund(shippingCharged, tax money.Money, parts []*Fulfillment) money.Money {
-	refund := money.Zero(shippingCharged.Currency())
+	refund := refundBeyondPrice(shippingCharged.Currency(), parts)
+	if OrderStatus(parts) == OrderCancelled {
+		refund = shippingCharged.Add(tax)
+	}
 	for _, part := range parts {
 		if part.IsCancelled() {
 			refund = refund.Add(part.Total)
+		} else {
+			refund = refund.Add(least(part.issueRefund(), part.Total))
 		}
 	}
-	if OrderStatus(parts) == OrderCancelled {
-		refund = refund.Add(shippingCharged).Add(tax)
-	}
 	return refund
+}
+
+// MayRefund refuses more for the issues of an order than the buyer paid. Each parcel has its price, and all share the
+// shipping and the tax. So no cancellation that comes later can bring the refund above the total.
+func MayRefund(shippingCharged, tax money.Money, parts []*Fulfillment) error {
+	beyond := refundBeyondPrice(shippingCharged.Currency(), parts)
+	if more, ok := beyond.Compare(shippingCharged.Add(tax)); ok && more > 0 {
+		return wrong("issueRefund", "is more than the buyer paid")
+	}
+	return nil
+}
+
+// refundBeyondPrice is what the issues give back above the prices of their parcels.
+func refundBeyondPrice(currency string, parts []*Fulfillment) money.Money {
+	beyond := money.Zero(currency)
+	for _, part := range parts {
+		beyond = beyond.Add(part.issueRefund().Sub(least(part.issueRefund(), part.Total)))
+	}
+	return beyond
+}
+
+func least(a, b money.Money) money.Money {
+	if order, ok := a.Compare(b); ok && order > 0 {
+		return b
+	}
+	return a
 }
 
 func knownAmount(field, raw, currency string) (money.Money, error) {
