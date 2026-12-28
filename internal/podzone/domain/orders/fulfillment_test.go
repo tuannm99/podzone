@@ -133,7 +133,7 @@ func TestCancel(t *testing.T) {
 	requireRefused(t, f.Reroute(Option{}))
 	requireRefused(t, f.OpenIssue("partner_delay"))
 	requireRefused(t, f.SetIssueStatus(IssueResolved))
-	requireRefused(t, f.HandleIssue("1", "refund", ""))
+	requireRefused(t, f.HandleIssue("1", "", "refund", ""))
 	requireRefused(t, f.Ship(Shipment{Status: ShipmentInTransit, Carrier: "DHL"}, now))
 	require.NoError(t, f.Settle("3", "0", "disputed", ""), "a partner can send a bill later")
 	require.Equal(t, "$-3.00", f.Margin.Format())
@@ -191,17 +191,23 @@ func TestIssue(t *testing.T) {
 
 	f := queued()
 	requireRefused(t, f.SetIssueStatus(IssueResolved))
-	requireRefused(t, f.HandleIssue("6", "reprint", ""))
+	requireRefused(t, f.HandleIssue("6", "", "reprint", ""))
 	requireInvalid(t, f.OpenIssue("bad mood"), "issueType")
 	require.NoError(t, f.OpenIssue("reprint_request"))
 	requireRefused(t, f.OpenIssue("address_hold"))
 	requireInvalid(t, f.SetIssueStatus("gone"), "issueStatus")
 
-	requireInvalid(t, f.HandleIssue("-6", "reprint", ""), "issueCost")
-	requireInvalid(t, f.HandleIssue("6", "forget", ""), "issueResolution")
-	require.NoError(t, f.HandleIssue("6", "reprint", " Reprint approved "))
+	requireInvalid(t, f.HandleIssue("-6", "", "reprint", ""), "issueCost")
+	requireInvalid(t, f.HandleIssue("6", "", "forget", ""), "issueResolution")
+	require.NoError(t, f.HandleIssue("6", "", "reprint", " Reprint approved "))
 	require.Equal(t, "$20.50", f.Margin.Format())
 	require.Equal(t, "Reprint approved", f.IssueNotes)
+	requireInvalid(t, f.HandleIssue("0", "", ResolutionRefund, ""), "issueRefund")
+	requireInvalid(t, f.HandleIssue("0", "0", ResolutionRefund, ""), "issueRefund")
+	require.NoError(t, f.HandleIssue("0", "20.50", ResolutionRefund, ""))
+	require.Equal(t, "$6.00", f.Margin.Format())
+	require.NoError(t, f.HandleIssue("6", "", "reprint", ""))
+	require.Equal(t, "$20.50", f.Margin.Format())
 
 	require.NoError(t, f.SetIssueStatus(IssueResolved))
 	requireRefused(t, f.SetIssueStatus(IssueOpen))
@@ -209,7 +215,7 @@ func TestIssue(t *testing.T) {
 
 	f = queued()
 	require.NoError(t, f.Ship(Shipment{Status: ShipmentDeliveryIssue}, now))
-	require.NoError(t, f.HandleIssue("2", "carrier_claim", ""), "a failed delivery is an issue too")
+	require.NoError(t, f.HandleIssue("2", "", "carrier_claim", ""), "a failed delivery is an issue too")
 }
 
 func TestShip(t *testing.T) {

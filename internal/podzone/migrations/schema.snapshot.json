@@ -633,6 +633,14 @@
             "Backfilled": true
           }
         },
+        "issueRefund": {
+          "SQLType": "numeric(18,4)",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
         "issueResolution": {
           "SQLType": "text",
           "Nullable": true,

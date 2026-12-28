@@ -53,7 +53,7 @@ const FORMS = {
   plan: ["assignee", "shipBy", "resolveIssueBy"],
   openIssue: ["issueType"],
   setIssueStatus: ["issueStatus"],
-  handleIssue: ["issueCost", "issueResolution", "issueNotes"],
+  handleIssue: ["issueResolution", "issueRefund", "issueCost", "issueNotes"],
   ship: ["shipmentStatus", "carrier", "trackingNumber", "trackingUrl", "shipmentNotes"],
   settle: ["fulfillmentCost", "shippingCost", "settlementStatus", "settlementNotes"],
   cancel: ["cancelReason", "fulfillmentCost"],
@@ -184,6 +184,7 @@ export function FulfillmentPage({ id }: { id: string }) {
               "fulfillmentCost",
               "shippingCost",
               "issueCost",
+              ...(Number(data.issueRefund ?? 0) > 0 ? ["issueRefund"] : []),
               "margin",
               "settlementStatus",
               "settlementNotes",
@@ -205,7 +206,14 @@ export function FulfillmentPage({ id }: { id: string }) {
             <Facts
               entity={WORK}
               record={record}
-              fields={["issueType", "issueStatus", "issueResolution", "issueCost", "issueNotes"]}
+              fields={[
+                "issueType",
+                "issueStatus",
+                "issueResolution",
+                "issueRefund",
+                "issueCost",
+                "issueNotes",
+              ]}
             />
           ) : (
             <p className="text-sm text-muted-foreground">{text("noIssue")}</p>

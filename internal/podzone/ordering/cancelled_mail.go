@@ -28,8 +28,9 @@ type cancelledStore struct {
 
 type cancelledOrder struct {
 	mailedOrder
-	Status string `json:"status"`
-	Refund amount `json:"refund"`
+	Status   string `json:"status"`
+	Refund   amount `json:"refund"`
+	Refunded amount `json:"refunded"`
 	cancelMailed
 }
 
@@ -83,7 +84,8 @@ func (t *Teller) cancelledMail(ctx context.Context, asked queue.Job) error {
 		return mark(ctx, t, a, in.ID, cancelMailed{})
 	}
 	subject, text := orders.CancelledMail(store.Data.Name, order.Data.Country,
-		order.Data.Status == orders.StatusCancelled, order.Data.Refund.in(order.Data.Currency),
+		order.Data.Status == orders.StatusCancelled,
+		orders.RefundOpen(order.Data.Refund.in(order.Data.Currency), order.Data.Refunded.in(order.Data.Currency)),
 		pageOf(in.Origin, order.Data.mailedOrder))
 	state, err := t.send(ctx, a, in.ID, outmail.Message{
 		Subject: subject, Text: text, Key: fmt.Sprintf("cancelled:%s:%d", in.ID, count),

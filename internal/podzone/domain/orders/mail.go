@@ -87,8 +87,8 @@ func (f *Fulfillment) ShippedMail(shop, country string, parcels int, link string
 	return subject, text
 }
 
-// CancelledMail is what a buyer reads after an order was cancelled, or a part of it. refund is all that goes back. link
-// is the page of the order, or empty when that is closed.
+// CancelledMail is what a buyer reads after an order was cancelled, or a part of it. refund is what is still to be
+// paid. link is the page of the order, or empty when that is closed.
 func CancelledMail(shop, country string, all bool, refund money.Money, link string) (subject, text string) {
 	begin, of, done, page := "Your order", " from ", " was cancelled", "See the order:"
 	rest, back := "The rest of the order goes on as before.", "To be paid back: "

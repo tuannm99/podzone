@@ -118,6 +118,9 @@ func followOrder(ctx context.Context, a *action.Ctx, id uuid.UUID, cancelled boo
 	}
 	shipping, tax := order.Data.ShippingCharged.in(currency), order.Data.Tax.in(currency)
 	refund := orders.OrderRefund(shipping, tax, work)
+	if err := mayChangeRefund(order.Data, refund, work); err != nil {
+		return "", err
+	}
 	after := followed{
 		orders.OrderStatus(work),
 		amountOf(orders.OrderMargin(shipping, work)),
@@ -185,11 +188,12 @@ func setIssueStatus(_ context.Context, _ *action.Ctx, work *work, in struct {
 
 func handleIssue(_ context.Context, _ *action.Ctx, work *work, in struct {
 	IssueCost       amount `json:"issueCost"`
+	IssueRefund     amount `json:"issueRefund"`
 	IssueResolution string `json:"issueResolution"`
 	IssueNotes      string `json:"issueNotes"`
 },
 ) error {
-	return work.HandleIssue(string(in.IssueCost), in.IssueResolution, in.IssueNotes)
+	return work.HandleIssue(string(in.IssueCost), string(in.IssueRefund), in.IssueResolution, in.IssueNotes)
 }
 
 func ship(_ context.Context, _ *action.Ctx, work *work, in struct {

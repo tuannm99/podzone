@@ -115,6 +115,24 @@ func (s service) takeBack(
 	return out, asError(err)
 }
 
+// mayChangeRefund looks at an order that gets a new refund. Only the amount for an issue can break these rules.
+func mayChangeRefund(order orderData, refund money.Money, parts []*orders.Fulfillment) error {
+	currency := order.Currency
+	if err := orders.MayRefund(order.ShippingCharged.in(currency), order.Tax.in(currency), parts); err != nil {
+		return err
+	}
+	if less, ok := refund.Compare(order.Refunded.in(currency)); ok && less < 0 {
+		return &orders.RefusedError{
+			Message: "the buyer was paid back " + order.Refunded.in(currency).Format() + "; take that payment back first",
+		}
+	}
+	more, ok := refund.Compare(order.Refund.in(currency))
+	if ok && more > 0 && order.CustomerName == orders.Removed {
+		return &orders.RefusedError{Message: "the buyer was removed, so nobody could be paid"}
+	}
+	return nil
+}
+
 // followPayments gives an order the sum of the payments that count, and the state that follows from it.
 func followPayments(ctx context.Context, a *action.Ctx, id uuid.UUID) (refundState, error) {
 	order, err := records.One[orderData](ctx, a.Records, a.RC, entities.Orders, id)

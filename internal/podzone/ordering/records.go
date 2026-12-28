@@ -164,6 +164,7 @@ type fulfillmentData struct {
 	FulfillmentCost amount `json:"fulfillmentCost"`
 	ShippingCost    amount `json:"shippingCost"`
 	IssueCost       amount `json:"issueCost"`
+	IssueRefund     amount `json:"issueRefund"`
 	Margin          amount `json:"margin"`
 
 	IssueType       optional `json:"issueType"`
@@ -199,6 +200,7 @@ func (d fulfillmentData) fulfillment() *orders.Fulfillment {
 		FulfillmentCost:  d.FulfillmentCost.in(d.Currency),
 		ShippingCost:     d.ShippingCost.in(d.Currency),
 		IssueCost:        d.IssueCost.in(d.Currency),
+		IssueRefund:      d.IssueRefund.in(d.Currency),
 		Margin:           d.Margin.in(d.Currency),
 		IssueType:        string(d.IssueType),
 		IssueStatus:      string(d.IssueStatus),
@@ -229,6 +231,7 @@ func (d fulfillmentData) with(f *orders.Fulfillment) fulfillmentData {
 	d.FulfillmentCost = amountOf(f.FulfillmentCost)
 	d.ShippingCost = amountOf(f.ShippingCost)
 	d.IssueCost = amountOf(f.IssueCost)
+	d.IssueRefund = amountOf(f.IssueRefund)
 	d.Margin = amountOf(f.Margin)
 	d.IssueType = optional(f.IssueType)
 	d.IssueStatus = optional(f.IssueStatus)
