@@ -78,12 +78,14 @@ func apply[In any](
 	if err := update(ctx, a, entities.Fulfillments, a.ID, a.Current.Version, before, after); err != nil {
 		return changed{}, err
 	}
-	status, err := followOrder(ctx, a, data.OrderID)
+	cancelled := w.IsCancelled() && data.Status != w.Status
+	status, err := followOrder(ctx, a, data.OrderID, cancelled)
 	return changed{ID: a.ID, Status: w.Status, OrderStatus: status}, err
 }
 
-// followOrder gives the order the status and the amounts that follow from its fulfillments.
-func followOrder(ctx context.Context, a *action.Ctx, id uuid.UUID) (string, error) {
+// followOrder gives the order the status and the amounts that follow from its fulfillments. cancelled says that one of
+// these was cancelled just now, which the buyer may hear of.
+func followOrder(ctx context.Context, a *action.Ctx, id uuid.UUID, cancelled bool) (string, error) {
 	got, err := a.Records.Get(ctx, entities.Orders, id, a.RC)
 	if err != nil {
 		return "", err
@@ -105,15 +107,24 @@ func followOrder(ctx context.Context, a *action.Ctx, id uuid.UUID) (string, erro
 		Status string `json:"status"`
 		Margin amount `json:"margin"`
 		Refund amount `json:"refund"`
+		cancelMailed
 	}
 	before := followed{
 		order.Data.Status, amountOf(order.Data.Margin.in(currency)), amountOf(order.Data.Refund.in(currency)),
+		cancelMailed{order.Data.CancelMail},
 	}
 	shipping, tax := order.Data.ShippingCharged.in(currency), order.Data.Tax.in(currency)
 	after := followed{
 		orders.OrderStatus(work),
 		amountOf(orders.OrderMargin(shipping, work)),
 		amountOf(orders.OrderRefund(shipping, tax, work)),
+		before.cancelMailed,
+	}
+	if cancelled {
+		after.CancelMail, err = cancelledLater(ctx, a, id, order.Data.StoreID, before.CancelMail)
+		if err != nil {
+			return "", err
+		}
 	}
 	return after.Status, update(
 		ctx,

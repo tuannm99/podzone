@@ -46,7 +46,7 @@ func (s service) cancelOrder(ctx context.Context, a *action.Ctx, _ orderData, in
 				return err
 			}
 		}
-		out.Status, err = followOrder(ctx, a, a.ID)
+		out.Status, err = followOrder(ctx, a, a.ID, true)
 		return err
 	})
 	return out, asError(err)

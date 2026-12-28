@@ -241,7 +241,7 @@ test("a new order prints the design", async () => {
     .setInputFiles(
       csv("orders.csv", [
         "reference,name,email,address1,city,region,postal_code,country,sku,quantity",
-        "A-3,Di Fox,di@example.com,4 Main St,Austin,TX,78701,US,SUN-S,1",
+        `A-3,Di Fox,${buyerAt("di")},4 Main St,Austin,TX,78701,US,SUN-S,1`,
       ]),
     );
   await team.getByRole("button", { name: "Place 1 orders" }).click();
@@ -256,7 +256,22 @@ test("a new order prints the design", async () => {
   expect(file.headers()["content-type"]).toBe("image/png");
 });
 
-// The last one, as that mail waits two minutes, in which the team can correct the number.
+test("the team cancels an order", async () => {
+  await team.goto("/records/pod.orders");
+  await team
+    .getByRole("row", { name: /Di Fox/ })
+    .getByRole("link")
+    .first()
+    .click();
+  await team.getByRole("button", { name: "Cancel the order" }).click();
+  const dialog = team.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: /^Why/ }).fill("No more ink");
+  await dialog.getByRole("button", { name: "Cancel the order" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(team.getByText("Goes out within minutes")).toBeVisible();
+});
+
+// The last ones, as these mails wait two minutes. In that time the team can correct the number.
 test("the buyer gets the tracking number by mail", async () => {
   test.setTimeout(180_000);
   await expect
@@ -267,4 +282,12 @@ test("the buyer gets the tracking number by mail", async () => {
   expect(mail.text).toContain("DHL");
   expect(mail.text).toMatch(/TRACK-\d/);
   expect(linkIn(mail)).toBeTruthy();
+});
+
+test("the buyer hears that the order was cancelled", async () => {
+  test.setTimeout(180_000);
+  const mail = await mailTo(buyerAt("di"), 150_000);
+  expect(mail.subject).toContain("was cancelled");
+  expect(mail.text).toMatch(/To be paid back: \$\d/);
+  expect(mail.text).not.toContain("ink");
 });
