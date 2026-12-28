@@ -425,8 +425,9 @@ it, and people stayed signed in. Workspaces that were made in each step of it wo
 
 ### Mails to buyers
 
-podzone sends one mail to people outside: the link to the order, for stores that [turn it on](../09-pzep/PZEP-0079-mail-when-ordered.md). It goes
-over the same `SMTP_*` server as the mails about accounts, from `SMTP_FROM`, and links to the address of the workspace with the scheme and the port of
+podzone sends two mails to people outside, for stores that turn them on: the link to the [order](../09-pzep/PZEP-0079-mail-when-ordered.md), and the
+tracking number when it is [on its way](../09-pzep/PZEP-0080-mail-when-shipped.md). They go
+over the same `SMTP_*` server as the mails about accounts, from `SMTP_FROM`, and link to the address of the workspace with the scheme and the port of
 `PUBLIC_APP_URL`. In dev it is in Mailpit, in staging in mockhub. The domain of `SMTP_FROM` needs SPF and DKIM, or many buyers find the mail in the spam.
 
 | Setting | Meaning |

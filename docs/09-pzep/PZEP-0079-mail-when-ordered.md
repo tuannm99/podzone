@@ -46,7 +46,7 @@ metap has the sending with its limits in `pkg/messaging/outmail`, for every prod
 
 ## Not in this
 
-Mails when an order is sent, late or cancelled, a mail for orders of the team, a design in HTML, a sender for
+A mail when the order is sent, which is [PZEP-0080](./PZEP-0080-mail-when-shipped.md), or when it is late or cancelled, a mail for orders of the team, a design in HTML, a sender for
 each store, other languages.
 
 ## Verification

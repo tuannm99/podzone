@@ -33,6 +33,9 @@ const SMSWhenShipped = "smsWhenShipped"
 // MailWhenOrdered turns on the mail with the link to the order, to buyers who ordered in the shop.
 const MailWhenOrdered = "mailWhenOrdered"
 
+// MailWhenShipped turns on the mail to buyers whose order is on its way.
+const MailWhenShipped = "mailWhenShipped"
+
 // StoreEntity is one shop of a workspace.
 func StoreEntity() metadata.EntityDefinition {
 	name := metadata.NewField("name", "Name", metadata.KindString).Require().Uniq().Sort().Search()
@@ -50,6 +53,7 @@ func StoreEntity() metadata.EntityDefinition {
 			short(StoreAddress, "Address of the public page", 60).Uniq(),
 			metadata.NewField(ShippingPrices, "Shipping prices for buyers", metadata.KindJSON),
 			metadata.NewField(MailWhenOrdered, "Mail to the buyer with the link to the order", metadata.KindBoolean),
+			metadata.NewField(MailWhenShipped, "Mail to the buyer with the tracking number", metadata.KindBoolean),
 			metadata.NewField(SMSWhenShipped, "SMS to the buyer with the tracking number", metadata.KindBoolean),
 			metadata.EnumField("status", "Status", StoreDraft, StoreActive, StoreInactive).Index(),
 		},

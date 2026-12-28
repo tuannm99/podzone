@@ -1,6 +1,7 @@
 package orders
 
 import (
+	"fmt"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -53,6 +54,37 @@ See the order and where it is:
 Everybody with this link sees the order, so do not pass it to strangers.
 If you did not order anything, ignore this mail.
 `
+}
+
+// ShippedMail is what a buyer reads when one of the parcels of an order is on its way. link is the page of the order,
+// or empty when that is closed.
+func (f *Fulfillment) ShippedMail(shop, country string, parcels int, link string) (subject, text string) {
+	shop, carrier, tracking := name(shop, 60), name(f.Carrier, 40), plain(f.TrackingNumber, 40)
+	begin, of, by, number := "Your order", " from ", "Carrier: ", "Tracking number: "
+	done, page := " is on its way", "See the order and where it is:"
+	more := fmt.Sprintf("Your order comes in %d parcels. This is one of them, and each gets its own mail.", parcels)
+	if country == "VN" {
+		begin, of, by, number = "Đơn hàng của bạn", " ở ", "Đơn vị vận chuyển: ", "Mã vận đơn: "
+		done, page = " đã được gửi đi", "Xem đơn hàng và nơi hàng đang ở:"
+		more = fmt.Sprintf("Đơn của bạn có %d kiện. Đây là một kiện, mỗi kiện có một thư riêng.", parcels)
+	}
+	subject = begin
+	if shop != "" {
+		subject += of + shop
+	}
+	subject += done
+	text = subject + ".\n\n"
+	if carrier != "" {
+		text += by + carrier + "\n"
+	}
+	text += number + tracking + "\n"
+	if parcels > 1 {
+		text += "\n" + more + "\n"
+	}
+	if link != "" {
+		text += "\n" + page + "\n" + link + "\n"
+	}
+	return subject, text
 }
 
 // name keeps letters of all languages, digits, single spaces and dashes, so no address of a page is left.

@@ -118,6 +118,12 @@ export const values: Record<string, Record<string, Values>> = {
       paid: ["Paid", "Đã trả"],
       disputed: ["Disputed", "Đang tranh chấp"],
     },
+    buyerMail: {
+      waiting: ["Goes out soon", "Sắp gửi"],
+      sent: ["Sent", "Đã gửi"],
+      no_address: ["The address cannot get mail", "Địa chỉ không nhận được mail"],
+      failed: ["Not sent", "Không gửi được"],
+    },
     buyerSms: {
       waiting: ["Goes out within minutes", "Sẽ gửi trong vài phút"],
       sent: ["Sent", "Đã gửi"],
@@ -148,6 +154,7 @@ const vi: Record<string, EntityLabelOverrides> = {
       shopAddress: "Địa chỉ trang công khai",
       shippingPrices: "Phí giao hàng cho người mua",
       mailWhenOrdered: "Email link xem đơn cho người mua",
+      mailWhenShipped: "Email mã vận đơn cho người mua",
       smsWhenShipped: "SMS mã vận đơn cho người mua",
       status: "Trạng thái",
     },
@@ -326,6 +333,7 @@ const vi: Record<string, EntityLabelOverrides> = {
       deliveredAt: "Ngày giao",
       settlementStatus: "Đối soát",
       settlementNotes: "Ghi chú đối soát",
+      buyerMail: "Email cho người mua",
       buyerSms: "SMS cho người mua",
     },
     actions: {

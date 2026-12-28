@@ -116,28 +116,26 @@ func (t *Teller) mail(ctx context.Context, asked queue.Job) error {
 		// Turned off, or the page is closed, in the meantime.
 		return mark(ctx, t, a, in.ID, mailed{})
 	}
-	contacts, err := records.All[contactData](ctx, a.Records, a.RC, entities.OrderContacts, "",
-		[2]string{entities.OrderField, in.ID.String()})
+	subject, text := orders.OrderedMail(store.Data.Name, order.Data.Country,
+		order.Data.Total.in(order.Data.Currency), pageOf(in.Origin, order.Data))
+	state, err := t.send(ctx, a, in.ID, outmail.Message{Subject: subject, Text: text, Key: in.key()})
 	if err != nil {
 		return err
 	}
-	if len(contacts) == 0 || contacts[0].Data.Email == "" {
-		return mark(ctx, t, a, in.ID, mailed{orders.MailNoAddress})
-	}
-	subject, text := orders.OrderedMail(store.Data.Name, order.Data.Country,
-		order.Data.Total.in(order.Data.Currency), in.Origin+"/order/"+string(order.Data.ShareKey))
-	err = t.Mails.Send(ctx, outmail.Message{
-		Tenant: a.Tenant, To: contacts[0].Data.Email, Subject: subject, Text: text, Key: in.key(),
-	})
+	return mark(ctx, t, a, in.ID, mailed{state})
+}
+
+// mailState is what became of a mail. An error is for another try.
+func mailState(err error) (optional, error) {
 	switch {
 	case errors.Is(err, outmail.ErrBadRecipient):
-		return mark(ctx, t, a, in.ID, mailed{orders.MailNoAddress})
+		return orders.MailNoAddress, nil
 	case errors.Is(err, outmail.ErrNotConfigured):
-		return queue.Permanent(err)
+		return "", queue.Permanent(err)
 	case err != nil:
-		return err
+		return "", err
 	}
-	return mark(ctx, t, a, in.ID, mailed{orders.MailSent})
+	return orders.MailSent, nil
 }
 
 // unmailed is the order that the job is about, or nil when the buyer has the mail.

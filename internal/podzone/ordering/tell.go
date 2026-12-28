@@ -9,6 +9,7 @@ import (
 	"github.com/metap-org/metap/pkg/action"
 	"github.com/metap-org/metap/pkg/jobs/queue"
 	"github.com/metap-org/metap/pkg/messaging/sms"
+	"github.com/metap-org/metap/pkg/tenancy/tenantctx"
 
 	"github.com/tuannm99/podzone/internal/podzone/domain/orders"
 	"github.com/tuannm99/podzone/internal/podzone/entities"
@@ -26,7 +27,8 @@ type Texts interface {
 	Send(ctx context.Context, m sms.Message) error
 }
 
-// Teller tells buyers by mail that there is an order (PZEP-0079), and by SMS that it is on its way (PZEP-0077).
+// Teller tells buyers by mail that there is an order (PZEP-0079), and by SMS (PZEP-0077) and mail (PZEP-0080)
+// that it is on its way.
 type Teller struct {
 	// Records must check no permissions.
 	Records action.Backend
@@ -41,29 +43,42 @@ type tellJob struct {
 }
 
 type tellingStore struct {
-	Name           string `json:"name"`
-	SMSWhenShipped bool   `json:"smsWhenShipped"`
+	Name            string `json:"name"`
+	SMSWhenShipped  bool   `json:"smsWhenShipped"`
+	MailWhenShipped bool   `json:"mailWhenShipped"`
 }
 
 type told struct {
 	BuyerSMS optional `json:"buyerSms"`
 }
 
-// tellLater asks for the SMS when this change is what put the work on its way.
+// tellLater asks for the SMS and the mail when this change is what put the work on its way.
 func tellLater(ctx context.Context, a *action.Ctx, before *orders.Fulfillment, w *work) error {
-	if before.TellsBuyer() || !w.TellsBuyer() || w.data.BuyerSMS != "" {
+	if before.TellsBuyer() || !w.TellsBuyer() || w.data.BuyerSMS != "" && w.data.BuyerMail != "" {
 		return nil
 	}
 	store, err := records.One[tellingStore](ctx, a.Records, a.RC, entities.Stores, w.data.StoreID)
-	if err != nil || !store.Data.SMSWhenShipped {
-		return err
-	}
-	event, err := queue.EventAt(a.Tenant, jobTell, a.ID, tellJob{a.ID}, time.Now().Add(tellAfter))
 	if err != nil {
 		return err
 	}
-	w.data.BuyerSMS = orders.SMSWaiting
-	return a.Emit(event)
+	later := func(kind string, payload any) error {
+		event, err := queue.EventAt(a.Tenant, kind, a.ID, payload, time.Now().Add(tellAfter))
+		if err != nil {
+			return err
+		}
+		return a.Emit(event)
+	}
+	if store.Data.SMSWhenShipped && w.data.BuyerSMS == "" {
+		w.data.BuyerSMS = orders.SMSWaiting
+		if err := later(jobTell, tellJob{a.ID}); err != nil {
+			return err
+		}
+	}
+	if store.Data.MailWhenShipped && w.data.BuyerMail == "" {
+		w.data.BuyerMail = orders.MailWaiting
+		return later(jobShippedMail, mailJob{ID: a.ID, Origin: tenantctx.Origin(ctx)})
+	}
+	return nil
 }
 
 // Jobs are the handlers for metap.
@@ -76,6 +91,10 @@ func (t *Teller) Jobs() map[string]queue.Handler {
 		jobMail: {
 			Run:    func(ctx context.Context, asked queue.Job) error { return queue.WaitIfAway(t.mail(ctx, asked)) },
 			Failed: t.mailFailed, MaxAttempts: 5, Timeout: time.Minute,
+		},
+		jobShippedMail: {
+			Run:    func(ctx context.Context, asked queue.Job) error { return queue.WaitIfAway(t.shippedMail(ctx, asked)) },
+			Failed: t.shippedMailFailed, MaxAttempts: 5, Timeout: time.Minute,
 		},
 	}
 }

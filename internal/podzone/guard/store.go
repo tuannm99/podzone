@@ -74,8 +74,10 @@ func (g Store) form(entity string, in action.Object) (action.Object, error) {
 	if string(data[entities.SMSWhenShipped]) == "true" && !g.Sends.Texts {
 		return nil, invalid(entities.SMSWhenShipped, "SMS is not set up on this server")
 	}
-	if string(data[entities.MailWhenOrdered]) == "true" && !g.Sends.Mails {
-		return nil, invalid(entities.MailWhenOrdered, "mail is not set up on this server")
+	for _, field := range []string{entities.MailWhenOrdered, entities.MailWhenShipped} {
+		if string(data[field]) == "true" && !g.Sends.Mails {
+			return nil, invalid(field, "mail is not set up on this server")
+		}
 	}
 	sent, has := data[entities.ShippingPrices]
 	if !has || string(sent) == "null" {

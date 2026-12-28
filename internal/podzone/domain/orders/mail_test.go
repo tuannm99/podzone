@@ -35,3 +35,19 @@ func TestOrderedMail(t *testing.T) {
 	require.Equal(t, 1, strings.Count(text, "://"))
 	require.NotContains(t, text, "evil.example")
 }
+
+func TestShippedMail(t *testing.T) {
+	work := Fulfillment{Carrier: "Giao Hàng Nhanh", TrackingNumber: "GHN-1"}
+	subject, text := work.ShippedMail("Áo Đẹp", "VN", 1, "")
+	require.Equal(t, "Đơn hàng của bạn ở Áo Đẹp đã được gửi đi", subject)
+	require.Equal(t, subject+".\n\nĐơn vị vận chuyển: Giao Hàng Nhanh\nMã vận đơn: GHN-1\n", text)
+
+	const link = "https://acme.example.com/order/abc"
+	work = Fulfillment{Carrier: "http://evil.example", TrackingNumber: "www.evil.example/pay"}
+	subject, text = work.ShippedMail("", "US", 2, link)
+	require.Equal(t, "Your order is on its way", subject)
+	require.Contains(t, text, "2 parcels")
+	require.Contains(t, text, "\n"+link+"\n")
+	require.NotContains(t, text, "evil.example")
+	require.Equal(t, 1, strings.Count(text, "://"))
+}
