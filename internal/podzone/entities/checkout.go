@@ -60,6 +60,7 @@ func CheckoutEntity() metadata.EntityDefinition {
 			short("payment", "Payment", 200),
 			SameStoreRef(OrderField, "Order", Orders, "title").Index(),
 			short("problem", "Why there is no order", 2000),
+			short("origin", "Address for the mail to the buyer", 300),
 		},
 		ListViews: []metadata.EntityListView{{
 			Name: "default", Label: "Checkouts",

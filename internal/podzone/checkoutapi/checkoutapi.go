@@ -49,20 +49,22 @@ type Server struct {
 	Checkouts *ordering.Checkouts
 
 	token     string
+	publicURL string
 	addresses tenancy.WorkspaceLifecycle
 	known     remember.Answers[uuid.UUID]
 }
 
 // New needs the token that checkout sends. stale is for how long an address keeps its last known workspace while
-// the list of workspaces is away.
+// the list of workspaces is away. publicURL is PUBLIC_APP_URL: the addresses of the shops have its scheme and port.
 func New(
-	checkouts *ordering.Checkouts, addresses tenancy.WorkspaceLifecycle, token string, stale time.Duration,
+	checkouts *ordering.Checkouts, addresses tenancy.WorkspaceLifecycle, token, publicURL string,
+	stale time.Duration,
 ) (*Server, error) {
 	if token == "" {
 		return nil, errors.New("the port for checkout needs a token")
 	}
 	return &Server{
-		Checkouts: checkouts, token: token, addresses: tenancy.LifecycleOrNone(addresses),
+		Checkouts: checkouts, token: token, publicURL: publicURL, addresses: tenancy.LifecycleOrNone(addresses),
 		known: remember.Answers[uuid.UUID]{
 			TTL: 30 * time.Second, Stale: stale, Keep: func(id uuid.UUID) bool { return id != uuid.Nil },
 			Timeout: 3 * time.Second, Max: 4096,
@@ -191,6 +193,7 @@ func (s *Server) workspace(ctx context.Context, host string) (context.Context, u
 	if id == uuid.Nil {
 		return ctx, uuid.Nil, none
 	}
+	ctx = tenantctx.WithOrigin(ctx, id, tenantctx.OriginAt(s.publicURL, host))
 	return tenantctx.With(ctx, id), id, nil
 }
 

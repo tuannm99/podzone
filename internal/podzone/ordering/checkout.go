@@ -19,6 +19,7 @@ import (
 	"github.com/metap-org/metap/pkg/kit/errcode"
 	"github.com/metap-org/metap/pkg/permission"
 	"github.com/metap-org/metap/pkg/tenancy"
+	"github.com/metap-org/metap/pkg/tenancy/tenantctx"
 
 	"github.com/tuannm99/podzone/internal/podzone/domain/money"
 	"github.com/tuannm99/podzone/internal/podzone/domain/orders"
@@ -59,7 +60,7 @@ type Quote struct {
 	Shipping money.Money
 	Total    money.Money
 
-	store  uuid.UUID
+	store  shop
 	basket basket
 }
 
@@ -96,6 +97,14 @@ type Payment struct {
 	Amount money.Money
 }
 
+// shop is a store that sells.
+type shop struct {
+	id     uuid.UUID
+	prices []orders.ShippingPrice
+	// mails is whether buyers get a mail about their order.
+	mails bool
+}
+
 // frozenLine is a variant as it was when the buyer ordered.
 type frozenLine struct {
 	VariantID          uuid.UUID `json:"variantId"`
@@ -129,6 +138,8 @@ type checkoutData struct {
 	Payment  optional      `json:"payment"`
 	OrderID  *uuid.UUID    `json:"orderId"`
 	Problem  optional      `json:"problem"`
+	// Origin is where the buyer ordered, when the store sends a mail with the link.
+	Origin optional `json:"origin"`
 }
 
 func (d checkoutData) request(id uuid.UUID) orders.Request {
@@ -218,11 +229,11 @@ func (c *Checkouts) Quote(ctx context.Context, workspace uuid.UUID, in Basket) (
 }
 
 func quote(ctx context.Context, a *action.Ctx, in Basket) (Quote, error) {
-	store, prices, err := openShop(ctx, a, in.Shop)
+	store, err := openShop(ctx, a, in.Shop)
 	if err != nil {
 		return Quote{}, err
 	}
-	currency, routed, productOf, err := variantLines(ctx, a, store, in.Lines)
+	currency, routed, productOf, err := variantLines(ctx, a, store.id, in.Lines)
 	if err != nil {
 		return Quote{}, forBuyer(err)
 	}
@@ -235,7 +246,7 @@ func quote(ctx context.Context, a *action.Ctx, in Basket) (Quote, error) {
 	if in.Country == "" {
 		return out, nil
 	}
-	if out.Shipping, err = orders.ShippingTo(in.Country, currency, prices); err != nil {
+	if out.Shipping, err = orders.ShippingTo(in.Country, currency, store.prices); err != nil {
 		return Quote{}, err
 	}
 	out.Total = out.Subtotal.Add(out.Shipping)
@@ -255,30 +266,31 @@ func forBuyer(err error) error {
 	return action.InvalidFields(fields)
 }
 
-func openShop(ctx context.Context, a *action.Ctx, address string) (uuid.UUID, []orders.ShippingPrice, error) {
+func openShop(ctx context.Context, a *action.Ctx, address string) (shop, error) {
 	// Code leaves letters, digits and dashes, so the address can stand in a condition.
 	address = guard.Code(address)
 	if address == "" {
-		return uuid.Nil, nil, action.NotFound("There is no shop at this address.")
+		return shop{}, action.NotFound("There is no shop at this address.")
 	}
 	found, err := records.Where[struct {
-		ShippingPrices json.RawMessage `json:"shippingPrices"`
+		ShippingPrices  json.RawMessage `json:"shippingPrices"`
+		MailWhenOrdered bool            `json:"mailWhenOrdered"`
 	}](ctx, a.Records, a.RC, entities.Stores, fmt.Sprintf(
 		"%s = %q AND %s = %q", entities.StoreAddress, address, entities.Status, entities.StoreActive))
 	if err != nil {
-		return uuid.Nil, nil, err
+		return shop{}, err
 	}
 	if len(found) == 0 {
-		return uuid.Nil, nil, action.NotFound("There is no shop at this address.")
+		return shop{}, action.NotFound("There is no shop at this address.")
 	}
 	prices, err := selling.Read(found[0].Data.ShippingPrices)
 	if err != nil {
-		return uuid.Nil, nil, err
+		return shop{}, err
 	}
 	if len(prices) == 0 {
-		return uuid.Nil, nil, action.Conflict("not_selling", "Nobody can order in this shop now.")
+		return shop{}, action.Conflict("not_selling", "Nobody can order in this shop now.")
 	}
-	return found[0].ID, prices, nil
+	return shop{found[0].ID, prices, found[0].Data.MailWhenOrdered}, nil
 }
 
 // Start keeps what a buyer orders, with the prices of now. The same request returns the first checkout.
@@ -297,7 +309,7 @@ func (c *Checkouts) Start(ctx context.Context, workspace uuid.UUID, in Start) (C
 	}
 	// A repeated request gets its first answer, also when the price has changed since.
 	if costs.Total.Amount() != in.Total {
-		first, err := repeatedCheckout(ctx, a, costs.store, request)
+		first, err := repeatedCheckout(ctx, a, costs.store.id, request)
 		if err != nil {
 			return Checkout{}, err
 		}
@@ -311,7 +323,7 @@ func (c *Checkouts) Start(ctx context.Context, workspace uuid.UUID, in Start) (C
 		return Checkout{}, err
 	}
 	data := checkoutData{
-		StoreID: costs.store, Status: entities.CheckoutOpen, Title: orders.SummarizeTitle(plain(costs.basket.routed)),
+		StoreID: costs.store.id, Status: entities.CheckoutOpen, Title: orders.SummarizeTitle(plain(costs.basket.routed)),
 		Key: newKey(), RequestID: request.ID, Country: request.Address.Country, Currency: costs.basket.currency,
 		Subtotal: amountOf(costs.Subtotal), Shipping: amountOf(costs.Shipping), Total: amountOf(costs.Total),
 		Lines: lines,
@@ -321,13 +333,16 @@ func (c *Checkouts) Start(ctx context.Context, workspace uuid.UUID, in Start) (C
 			Region: request.Address.Region, PostalCode: request.Address.PostalCode,
 		},
 	}
+	if costs.store.mails {
+		data.Origin = optional(tenantctx.Origin(ctx))
+	}
 	id := action.NewID()
 	err = a.Step(ctx, "keep the checkout", func(ctx context.Context) error {
 		return records.CreateAll(ctx, a.Records, a.RC,
 			[]action.New{{Entity: entities.Checkouts, ID: id, Data: records.Object(data)}})
 	})
 	if refused, ok := action.AsError(err); ok && refused.Code == errcode.UniqueViolation {
-		first, again := repeatedCheckout(ctx, a, costs.store, request)
+		first, again := repeatedCheckout(ctx, a, costs.store.id, request)
 		if again != nil {
 			return Checkout{}, again
 		}
@@ -555,11 +570,17 @@ func (c *Checkouts) runPlace(ctx context.Context, asked ...queue.Job) error {
 	}
 	var made []action.New
 	changes := make([]action.Change, 0, len(found))
+	origins := map[uuid.UUID]string{}
 	for _, one := range found {
-		order, err := planFrom(one.ID, one.Data.StoreID, one.Data.request(one.ID), one.Data.basket(), with, action.Object{
+		more := action.Object{
 			entities.ShareKey: records.Raw(one.Data.Key),
 			entities.PaidWith: records.Raw(one.Data.PaidWith),
-		})
+		}
+		if one.Data.Origin != "" {
+			origins[one.ID] = string(one.Data.Origin)
+			maps.Copy(more, records.Object(mailed{orders.MailWaiting}))
+		}
+		order, err := planFrom(one.ID, one.Data.StoreID, one.Data.request(one.ID), one.Data.basket(), with, more)
 		if err != nil {
 			return err
 		}
@@ -577,7 +598,20 @@ func (c *Checkouts) runPlace(ctx context.Context, asked ...queue.Job) error {
 		return slices.Index(kinds, x.Entity) - slices.Index(kinds, y.Entity)
 	})
 	// Of two workers only one can change this version of a checkout, and the orders of the other go away.
-	return records.ChangeAll(ctx, a.Records, a.RC, made, changes)
+	if len(origins) == 0 {
+		return records.ChangeAll(ctx, a.Records, a.RC, made, changes)
+	}
+	return a.Step(ctx, "place the orders", func(ctx context.Context) error {
+		if err := records.ChangeAll(ctx, a.Records, a.RC, made, changes); err != nil {
+			return err
+		}
+		for order, origin := range origins {
+			if err := askForMail(a, order, origin); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func (c *Checkouts) placeFailed(ctx context.Context, asked queue.Job, cause error) error {

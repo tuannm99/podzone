@@ -106,6 +106,7 @@ All tables are in the schema `pod`. metap adds `id`, `version`, `deleted`, and w
 | `name` | text | Required, up to 200 characters, unique in the workspace |
 | `description` | text | Up to 2,000 characters |
 | `shopAddress` | text | Up to 60 characters, unique in the workspace. Kept as a to z, digits and dashes. With one, everybody sees the products on sale while the store is active |
+| `mailWhenOrdered` | true or false | Who orders in the shop gets a [mail](../../../09-pzep/PZEP-0079-mail-when-ordered.md) with the link to the order. `true` is refused where the service has no mail server |
 | `smsWhenShipped` | true or false | The buyer gets an [SMS](../../../09-pzep/PZEP-0077-sms-when-shipped.md) with the tracking number. `true` is refused where the service has no SMS settings |
 | `shippingPrices` | list of `region`, `currency`, `price` | What a buyer pays for the shipping of an order. A region is a country, `eu`, `uk` or `worldwide`, and the most exact one counts. Without any, buyers cannot order |
 | `status` | `draft`, `active`, `inactive` | Starts as `draft`. `activate`, `deactivate`, `reactivate` |
@@ -179,11 +180,13 @@ What one buyer ordered. Written by the [actions](#actions) only, like the three 
 | `queued` | None of these |
 
 `paidWith` says how a buyer paid in the shop. `mock` was no real payment. It is empty for orders of the team.
+`buyerMail` says what became of the mail with the link: `waiting`, `sent`, `no_address` or `failed`. It is empty when none was to go.
 
 ### `pod.checkouts`
 
 What a buyer ordered in the shop, before there is an order: `status`, `title`, `key`, `requestId`, `country`, `currency`,
-`subtotal`, `shipping`, `total`, `lines`, `buyer`, `paidWith`, `payment`, `orderId`, `problem`. Store managers and operators
+`subtotal`, `shipping`, `total`, `lines`, `buyer`, `paidWith`, `payment`, `orderId`, `problem`, `origin` (the address in the mail to
+the buyer, empty when none is to go). Store managers and operators
 read it. It has no history, and `buyer` is empty once there is an order, or after 7 days without a payment.
 
 | Status | When |
@@ -334,6 +337,7 @@ skipped. See [PZEP-0062](../../../09-pzep/PZEP-0062-jobs-at-a-time-for-all-works
 | `store.clean` | 30 days after images were asked for: removes those of revisions that were never approved |
 | `checkout.place` | Places the order of a paid checkout. Up to 20 of a workspace that wait are done [together](../../../09-pzep/PZEP-0073-orders-made-together.md). It is tried five times, and then the checkout is `stuck` |
 | `fulfillment.tell` | Sends the buyer an [SMS](../../../09-pzep/PZEP-0077-sms-when-shipped.md), 2 minutes after the work is shipped and has a tracking number. It is tried five times, and `buyerSms` says how it ended |
+| `order.mail` | Sends the buyer a [mail](../../../09-pzep/PZEP-0079-mail-when-ordered.md) with the link, as soon as the order of a checkout is made. It is tried five times, and `buyerMail` says how it ended |
 | `checkout.clean` | Ends checkouts that nobody paid for 7 days. Every open workspace gets it each night, by a [schedule](../../../09-pzep/PZEP-0062-jobs-at-a-time-for-all-workspaces.md) |
 | `history.archive` | Puts history older than `AUDIT_KEEP_MONTHS`, 12, into the storage, each night. `tenant-manager` removes it from the database then. See [PZEP-0068](../../../09-pzep/PZEP-0068-data-for-years.md) |
 

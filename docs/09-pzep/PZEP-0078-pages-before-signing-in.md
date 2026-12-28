@@ -30,6 +30,10 @@ Implemented, 2026-12-27.
 5. **Each end has a next step**: correct the email or send again, sign up again.
 6. **What is general is in the shared packages**: `PasswordInput`, which can show what is typed, and buttons inside of an `Input`.
 
+7. **Signing in goes back to the page that was asked for.** Only a path of the same site is accepted.
+8. **Errors stand below their fields**, the first one gets the focus, and they go away while one types. The fields have letters of 16 pixels on
+   a phone, or Safari zooms in.
+
 ## Risks
 
 - Other apps on `platform-ui` get the new width, title and margins of `LoginForm` and the account pages with their next update.

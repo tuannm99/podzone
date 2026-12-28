@@ -38,6 +38,8 @@ const LABELS = {
   country: "country",
 } as const;
 
+const HINTS = { email: "emailHint", phone: "phoneHint" } as const;
+
 /** The buyer must be reachable, so more is required than for an order of the team. */
 const isRequired = (field: BuyerField) => field === "email" || REQUIRED_BUYER_FIELDS.has(field);
 
@@ -194,7 +196,9 @@ export function CartPage() {
                     setBuyer((before) => ({ ...before, [field]: value }));
                   }}
                   error={fields[field]?.join(", ")}
-                  helperText={field === "phone" ? text("phoneHint") : undefined}
+                  helperText={
+                    field === "email" || field === "phone" ? text(HINTS[field]) : undefined
+                  }
                 />
               ))}
               <CountryPicker

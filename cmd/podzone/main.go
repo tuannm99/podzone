@@ -109,7 +109,9 @@ func main() {
 		Migrations:    migrations.FS,
 		MigrationsDir: "internal/podzone/migrations",
 		WrapBackend: func(state *web.State) (action.Backend, error) {
-			return guard.All(state.Crud, state.Router, state.SMS.Configured()), nil
+			return guard.All(state.Crud, state.Router, guard.Sends{
+				Texts: state.SMS.Configured(), Mails: state.Outmail.Configured(),
+			}), nil
 		},
 		// The actions write orders behind the guards, which refuse every other write to them.
 		Actions: func(state *web.State, registry *action.Registry) error {
@@ -127,7 +129,8 @@ func main() {
 			maps.Copy(jobs, checkouts.Jobs())
 			maps.Copy(jobs, old.Jobs())
 			maps.Copy(jobs, (&ordering.Teller{
-				Records: state.Crud.Trusted(), Sink: action.NewSink(state.Router), Locker: state.Router, Texts: state.SMS,
+				Records: state.Crud.Trusted(), Sink: action.NewSink(state.Router), Locker: state.Router,
+				Texts: state.SMS, Mails: state.Outmail,
 			}).Jobs())
 			return jobs, nil
 		},
@@ -230,7 +233,7 @@ func removeFiles(ctx context.Context, workspaces tenancy.WorkspaceLifecycle, fil
 func openCheckout(
 	ctx context.Context, checkouts *ordering.Checkouts, state *web.State, token string,
 ) (<-chan struct{}, error) {
-	server, err := checkoutapi.New(checkouts, state.Lifecycle, token, state.TenantsWhileAway)
+	server, err := checkoutapi.New(checkouts, state.Lifecycle, token, state.PublicAppURL, state.TenantsWhileAway)
 	if err != nil {
 		return nil, err
 	}

@@ -12,11 +12,13 @@ import (
 	"github.com/tuannm99/podzone/internal/podzone/selling"
 )
 
+// Sends is what the service can send to buyers.
+type Sends struct{ Texts, Mails bool }
+
 // Store keeps the address of the public page and the shipping prices in one form.
 type Store struct {
 	action.Backend
-	// Texts is whether the service can send SMS.
-	Texts bool
+	Sends Sends
 }
 
 // Create implements action.Backend.
@@ -69,8 +71,11 @@ func (g Store) form(entity string, in action.Object) (action.Object, error) {
 	if err != nil || entity != entities.Stores {
 		return data, err
 	}
-	if string(data[entities.SMSWhenShipped]) == "true" && !g.Texts {
+	if string(data[entities.SMSWhenShipped]) == "true" && !g.Sends.Texts {
 		return nil, invalid(entities.SMSWhenShipped, "SMS is not set up on this server")
+	}
+	if string(data[entities.MailWhenOrdered]) == "true" && !g.Sends.Mails {
+		return nil, invalid(entities.MailWhenOrdered, "mail is not set up on this server")
 	}
 	sent, has := data[entities.ShippingPrices]
 	if !has || string(sent) == "null" {
