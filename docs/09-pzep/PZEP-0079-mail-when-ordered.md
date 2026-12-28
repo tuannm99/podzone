@@ -31,6 +31,7 @@ and talked to the buyer in its own channel. An order of the shop has no such cha
 | Abuse | Whoever fills in a checkout chooses the address, and whoever opens a workspace the name of the shop. So the text is ours, the name has letters, digits and dashes only and is cut, and the names of products are not in it. metap limits the mails to 10 for an address in an hour, 1,000 for a workspace and 10,000 for a service in a day |
 | Sent twice | No. The order remembers it in `buyerMail`, and metap by a key, should the job stop in between |
 | What the team sees | `buyerMail` on the order: `waiting`, `sent`, `no_address` or `failed` |
+| Sent again | A person who may work on orders sends it once more with the action `mailAgain`, such as after correcting the address. Only for an order that had one. The link is at the address where that person works |
 | What the buyer is told | The page with the address says that the link may go to the email |
 | Speed of orders | The mail is a job of its own, `order.mail`, in `podzone-worker`. A slow mail server holds up no order. A store that has it off costs nothing more |
 
@@ -45,7 +46,7 @@ metap has the sending with its limits in `pkg/messaging/outmail`, for every prod
 
 ## Not in this
 
-Mails when an order is sent, late or cancelled, a mail for orders of the team, a second try by a person, a design in HTML, a sender for
+Mails when an order is sent, late or cancelled, a mail for orders of the team, a design in HTML, a sender for
 each store, other languages.
 
 ## Verification

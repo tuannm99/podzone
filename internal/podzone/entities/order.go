@@ -36,6 +36,7 @@ const (
 	ActionChangeContact  = "changeContact"
 	ActionShare          = "share"
 	ActionForgetBuyer    = "forgetBuyer"
+	ActionMailAgain      = "mailAgain"
 	ActionRecommend      = "recommend"
 	ActionAdvance        = "advance"
 	ActionPartnerOptions = "partnerOptions"
@@ -111,6 +112,11 @@ func OrderEntity() metadata.EntityDefinition {
 			{
 				Name: ActionShare, Label: "Page for the buyer", Scope: metadata.ActionScopeRecord,
 				Description: "Opens or closes the page where the buyer follows the order.",
+				Requires:    permission.PolicyActionUpdate,
+			},
+			{
+				Name: ActionMailAgain, Label: "Send the mail again", Scope: metadata.ActionScopeRecord,
+				Description: "Sends the buyer the mail with the link once more, such as to a corrected address.",
 				Requires:    permission.PolicyActionUpdate,
 			},
 			{

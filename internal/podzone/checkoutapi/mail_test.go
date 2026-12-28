@@ -5,11 +5,14 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/metap-org/metap/pkg/action"
 	"github.com/metap-org/metap/pkg/messaging/outmail"
+	"github.com/metap-org/metap/pkg/tenancy/tenantctx"
 	"github.com/stretchr/testify/require"
 
 	"github.com/tuannm99/podzone/internal/checkoutpb"
 	"github.com/tuannm99/podzone/internal/podzone/entities"
+	"github.com/tuannm99/podzone/internal/podzone/roles"
 	"github.com/tuannm99/podzone/internal/podzone/shoptest"
 )
 
@@ -90,11 +93,46 @@ func TestTheBuyerGetsOneMailWithTheLink(t *testing.T) {
 	require.Equal(t, "no_address", state(bad))
 	s.Mails.Fails = nil
 
+	// A person corrects the address and sends it again, as another mail than the first.
+	again := func(role string, order uuid.UUID) error {
+		at := tenantctx.WithOrigin(tenantctx.With(ctx, s.Tenant), s.Tenant, "https://acme.example.com")
+		_, err := s.Actions.Invoke(at, action.Call{
+			Entity: entities.Orders, Name: entities.ActionMailAgain, ID: order, RC: s.As(role),
+		})
+		return err
+	}
+	_, err := s.Run(s.As(roles.Operator), entities.Orders, entities.ActionChangeContact, orderOf(bad), object{
+		"customerName": "Dan", "email": "dan@example.org", "addressLine1": "1 Main St", "city": "Austin",
+	})
+	require.NoError(t, err)
+	shoptest.RequireError(t, again(roles.Viewer, orderOf(bad)), 403, "")
+	require.NoError(t, again(roles.Operator, orderOf(bad)))
+	require.Equal(t, "waiting", state(bad))
+	shoptest.RequireError(t, again(roles.Operator, orderOf(bad)), 409, "", "one waits already")
+	s.Work()
+	require.Equal(t, "sent", state(bad))
+	require.NoError(t, again(roles.Operator, orderOf(bad)))
+	s.Work()
+	require.Len(t, s.Mails.Sent, 4)
+	sent, last := s.Mails.Sent[2], s.Mails.Sent[3]
+	require.Equal(t, "dan@example.org", sent.To)
+	require.Contains(t, sent.Text, "\nhttps://acme.example.com/order/"+bad+"\n")
+	require.NotEqual(t, sent.Key, last.Key)
+
+	shoptest.RequireError(t, again(roles.Operator, orderOf(before)), 409, "", "it never got one")
+	_, err = s.Run(s.As(roles.Operator), entities.Orders, entities.ActionMailAgain, orderOf(first), nil)
+	shoptest.RequireError(t, err, 409, "", "no address of the workspace")
+	closed := orderOf(second)
+	_, err = s.Run(s.As(roles.Operator), entities.Orders, entities.ActionShare, closed, object{"open": false})
+	require.NoError(t, err)
+	shoptest.RequireError(t, again(roles.Operator, closed), 409, "", "the page is closed")
+
 	// Turned off while the buyer pays.
 	late := begin("eve@example.com")
 	require.NoError(t, s.Set(entities.Stores, s.Store, object{"mailWhenOrdered": false}))
 	pay(late)
 	s.Work()
 	require.Nil(t, state(late))
-	require.Len(t, s.Mails.Sent, 2)
+	shoptest.RequireError(t, again(roles.Operator, orderOf(first)), 409, "", "the store turned it off")
+	require.Len(t, s.Mails.Sent, 4)
 }
