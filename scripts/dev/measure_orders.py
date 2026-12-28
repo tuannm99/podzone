@@ -32,7 +32,7 @@ import urllib.parse
 
 PROJECT = "podzone-orders-target"
 FILES = ["-f", "deployments/docker/metap.yml", "-f", "deployments/docker/metap/target.yml"]
-SERVICES = ["podzone", "podzone-orders", "podzone-worker", "checkout", "edge", "valkey", "kafka", "mailpit"]
+SERVICES = ["podzone", "podzone-orders", "podzone-worker", "checkout", "edge", "valkey", "kafka", "mockhub"]
 OUT = pathlib.Path("tmp/orders-target")
 SHARES = (0.2, 0.4, 0.6, 0.8)
 FULL = 0.9  # of its limit. A program that uses more is what stops the others

@@ -70,7 +70,7 @@ func main() {
 	flag.StringVar(&catalog, "catalog", "http://catalog:4006", "the same for the editor")
 	flag.StringVar(&entrance, "entrance", "http://edge:8080", "podzone-edge, for the cases that come through it")
 	flag.StringVar(&tenants, "tenants", "http://tenant-manager:4001", "tenant-manager")
-	flag.StringVar(&mail, "mail", "http://mailpit:8025", "Mailpit")
+	flag.StringVar(&mail, "mail", "http://mockhub:8053", "the API of mockhub, which gets the mails")
 	flag.StringVar(&postgres, "postgres", "postgres://postgres:postgres@postgres:5432/postgres", "counts connections")
 	flag.StringVar(&bouncer, "pgbouncer", "postgres://podzone_app:podzone_app@pgbouncer:6432/pgbouncer", "counts SQL")
 	flag.StringVar(&state, "state", "/state", "folder for the workspaces and the last result")

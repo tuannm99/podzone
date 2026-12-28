@@ -147,17 +147,13 @@ func (s *stack) sell(ctx context.Context, shop *shop) error {
 func (s *stack) mailedToken(ctx context.Context, email string) (string, error) {
 	for range 60 {
 		var found struct {
-			Messages []struct{ ID string }
+			Data []struct{ Text string }
 		}
-		if err := get(ctx, s.mail+"/api/v1/search?query=to:"+email, &found); err != nil {
+		if err := get(ctx, s.mail+"/v1/mail/messages?limit=1&to="+email, &found); err != nil {
 			return "", err
 		}
-		if len(found.Messages) > 0 {
-			var mail struct{ Text string }
-			if err := get(ctx, s.mail+"/api/v1/message/"+found.Messages[0].ID, &mail); err != nil {
-				return "", err
-			}
-			if match := tokenInMail.FindStringSubmatch(mail.Text); match != nil {
+		if len(found.Data) > 0 {
+			if match := tokenInMail.FindStringSubmatch(found.Data[0].Text); match != nil {
 				return match[1], nil
 			}
 		}
