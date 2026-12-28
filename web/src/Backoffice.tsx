@@ -10,6 +10,7 @@ import { EmptyState } from "@metap/ui";
 import { Route, Routes } from "react-router-dom";
 import { ApproveDesignsPage } from "./designs/ApproveDesignsPage";
 import { ImportOrdersPage } from "./orders/ImportOrdersPage";
+import { PayBackPage } from "./orders/PayBackPage";
 import { OverviewPage } from "./overview/OverviewPage";
 import { EditRecordPage, NewRecordPage, RecordListPage, RecordPage } from "./pages/RecordPages";
 import { HandOverPage } from "./partners/HandOverPage";
@@ -42,6 +43,7 @@ export default function Backoffice() {
         <Route path="/export-products" element={<ExportProductsPage />} />
         <Route path="/import-products" element={<ImportProductsPage />} />
         <Route path="/settle" element={<SettlePage />} />
+        <Route path="/pay-back" element={<PayBackPage />} />
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/tracking" element={<ShippedPage />} />
         <Route path="/hand-over" element={<HandOverPage />} />

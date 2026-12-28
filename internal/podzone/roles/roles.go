@@ -55,6 +55,10 @@ func Declaration() bootstrap.Bootstrap {
 	}
 	for _, role := range []string{StoreManager, Operator} {
 		grants = append(grants,
+			// Its reference can say more about a buyer than the other roles may know.
+			bootstrap.Grant{
+				Role: role, Entities: []string{entities.Refunds}, Actions: []string{"read", "create", "update"},
+			},
 			// Nothing deletes an order.
 			bootstrap.Grant{
 				Role:     role,

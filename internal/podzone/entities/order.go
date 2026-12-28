@@ -20,6 +20,12 @@ const (
 // OrderNotes is what people write about an order. They make a note as a plain record.
 const OrderNotes = "pod.order_notes"
 
+// Refunds are the payments that brought money back to buyers.
+const Refunds = "pod.refunds"
+
+// RefundStatus says whether an order owes its buyer money.
+const RefundStatus = "refundStatus"
+
 // NoteText is the only field of a note that a person fills in.
 const NoteText = "text"
 
@@ -37,6 +43,8 @@ const (
 	ActionShare          = "share"
 	ActionForgetBuyer    = "forgetBuyer"
 	ActionMailAgain      = "mailAgain"
+	ActionPayBack        = "payBack"
+	ActionTakeBack       = "takeBack"
 	ActionRecommend      = "recommend"
 	ActionAdvance        = "advance"
 	ActionPartnerOptions = "partnerOptions"
@@ -71,6 +79,8 @@ func OrderEntity() metadata.EntityDefinition {
 			amount("total", "Total").Require(),
 			metadata.NewField("margin", "Margin", metadata.KindMoney),
 			amount("refund", "To pay back"),
+			amount("refunded", "Paid back"),
+			metadata.EnumField(RefundStatus, "Money back", orders.RefundStatuses...).Index(),
 			required("requestId", "Request", 100).Uniq(),
 			// The number that the order has in the shop where the buyer ordered. People ask with it.
 			short("reference", "Reference", orders.MaxReferenceChars).Search(),
@@ -83,7 +93,7 @@ func OrderEntity() metadata.EntityDefinition {
 		ListViews: []metadata.EntityListView{{
 			Name: "default", Label: "Orders",
 			Fields:   []string{"title", "customerName", "reference", StoreField, "total", "currency", Status},
-			Filters:  []string{StoreField, Status, "requestId"},
+			Filters:  []string{StoreField, Status, RefundStatus, "requestId"},
 			MaxLimit: 100,
 		}},
 		// The history can never be changed, so who ordered is not in it. The key opens a page.
@@ -118,6 +128,11 @@ func OrderEntity() metadata.EntityDefinition {
 			{
 				Name: ActionMailAgain, Label: "Send the mail again", Scope: metadata.ActionScopeRecord,
 				Description: "Sends the buyer the mail with the link once more, such as to a corrected address.",
+				Requires:    permission.PolicyActionUpdate,
+			},
+			{
+				Name: ActionPayBack, Label: "Paid back", Scope: metadata.ActionScopeRecord,
+				Description: "Notes that a person paid the buyer all that was open. Moves no money.",
 				Requires:    permission.PolicyActionUpdate,
 			},
 			{
@@ -297,6 +312,38 @@ func OrderLineEntity() metadata.EntityDefinition {
 	})
 }
 
+// RefundEntity is money that a person paid back to the buyer of an order. An order that was cancelled in parts can have
+// several.
+func RefundEntity() metadata.EntityDefinition {
+	return StoreRecord(metadata.EntityDefinition{
+		Name:      Refunds,
+		Label:     "Payment to a buyer",
+		TableName: reconciler.QualifiedTableNameIn(Refunds, Schema),
+		Indexes:   newestFirst(),
+		Fields: []metadata.EntityField{
+			SameStoreRef(OrderField, "Order", Orders, "title").Require().Index(),
+			amount("amount", "Amount").Require(),
+			metadata.EnumField("currency", "Currency", money.Currencies()...).Require(),
+			metadata.NewField("paidOn", "Paid on", metadata.KindDate).Require(),
+			short("reference", "Reference of the payment", orders.MaxPaymentReference),
+			metadata.EnumField(Status, "Status", orders.PaymentStates...).Require().Index(),
+			note("takenBackReason", "Why it was taken back"),
+		},
+		ListViews: []metadata.EntityListView{{
+			Name: "default", Label: "Payments to buyers",
+			Fields:   []string{OrderField, StoreField, "amount", "currency", "paidOn", "reference", Status},
+			Filters:  []string{StoreField, OrderField, Status},
+			MaxLimit: 100,
+		}},
+		Audit: &metadata.EntityAuditConfig{Enabled: true},
+		Actions: []metadata.EntityAction{{
+			Name: ActionTakeBack, Label: "Take back", Scope: metadata.ActionScopeRecord,
+			Description: "Says that the payment was noted by mistake. The order owes the money again.",
+			Requires:    permission.PolicyActionUpdate,
+		}},
+	})
+}
+
 func note(name, label string) metadata.EntityField {
 	return short(name, label, 2000).WithWidget(metadata.WidgetTextarea)
 }
@@ -307,6 +354,7 @@ func init() {
 	metadata.SubmitEntity(FulfillmentEntity)
 	metadata.SubmitEntity(OrderLineEntity)
 	metadata.SubmitEntity(OrderNoteEntity)
+	metadata.SubmitEntity(RefundEntity)
 
 	lines := []string{"title", VariantSKU, VariantColor, VariantSize, "quantity", "unitPrice", "discount"}
 	metadata.SubmitRelatedViews(Orders, func() []metadata.RelatedView {

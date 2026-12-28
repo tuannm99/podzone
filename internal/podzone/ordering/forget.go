@@ -24,6 +24,9 @@ func (s service) forgetBuyer(ctx context.Context, a *action.Ctx, _ orderData, _ 
 			return err
 		}
 		out.Status = order.Status
+		if order.RefundStatus == orders.RefundOwed {
+			return action.Conflict("refund_owed", "The buyer still gets money back. Note the payment first.")
+		}
 		parts, err := partsOf(ctx, a, a.ID)
 		if err != nil {
 			return err

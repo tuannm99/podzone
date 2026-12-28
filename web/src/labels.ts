@@ -58,6 +58,7 @@ export const values: Record<string, Record<string, Values>> = {
       no_address: ["The address cannot get mail", "Địa chỉ không nhận được mail"],
       failed: ["Not sent", "Không gửi được"],
     },
+    refundStatus: { owed: ["Owed", "Còn nợ khách"], paid: ["Paid back", "Đã hoàn"] },
     cancelMail: {
       waiting: ["Goes out within minutes", "Sẽ gửi trong vài phút"],
       sent: ["Sent", "Đã gửi"],
@@ -65,6 +66,7 @@ export const values: Record<string, Record<string, Values>> = {
       failed: ["Not sent", "Không gửi được"],
     },
   },
+  "pod.refunds": { status: { paid: ["Paid", "Đã trả"], taken_back: ["Taken back", "Đã rút lại"] } },
   "pod.checkouts": {
     status: {
       open: ["Not paid", "Chưa trả tiền"],
@@ -245,6 +247,8 @@ const vi: Record<string, EntityLabelOverrides> = {
       total: "Tổng tiền",
       margin: "Lãi",
       refund: "Cần trả lại người mua",
+      refunded: "Đã trả lại người mua",
+      refundStatus: "Hoàn tiền",
       requestId: "Mã yêu cầu",
       reference: "Mã đơn ở shop",
       shareKey: "Link cho người mua",
@@ -270,6 +274,20 @@ const vi: Record<string, EntityLabelOverrides> = {
       orderId: "Đơn hàng",
       problem: "Vì sao chưa có đơn",
       origin: "Địa chỉ trong mail cho người mua",
+    },
+  },
+  "pod.refunds": {
+    entity: "Lần hoàn tiền",
+    list: "Lần hoàn tiền",
+    fields: {
+      storeId: "Store",
+      orderId: "Đơn hàng",
+      amount: "Số tiền",
+      currency: "Tiền tệ",
+      paidOn: "Ngày trả",
+      reference: "Mã giao dịch",
+      status: "Trạng thái",
+      takenBackReason: "Vì sao rút lại",
     },
   },
   "pod.order_contacts": {

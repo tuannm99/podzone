@@ -23,6 +23,7 @@ These worked in the old services and are not in the new one:
 ## Next
 
 A real payment provider: buyers can order in a shop, and the payment is a mock, see [PZEP-0053](./09-pzep/PZEP-0053-checkout.md).
+People pay money back by hand and [note it](./09-pzep/PZEP-0082-pay-buyers-back.md).
 Connections to marketplaces, shipping companies and print partners have no PZEP yet.
 
 How the system gets ready for high load is in [PZEP-0048](./09-pzep/PZEP-0048-architecture-for-high-load.md). Steps 1 to 6

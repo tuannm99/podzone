@@ -1,0 +1,139 @@
+package ordering
+
+import (
+	"context"
+
+	"github.com/google/uuid"
+	"github.com/metap-org/metap/pkg/action"
+
+	"github.com/tuannm99/podzone/internal/podzone/domain/money"
+	"github.com/tuannm99/podzone/internal/podzone/domain/orders"
+	"github.com/tuannm99/podzone/internal/podzone/entities"
+	"github.com/tuannm99/podzone/internal/podzone/records"
+)
+
+// refundData is a payment as it is stored.
+type refundData struct {
+	StoreID         uuid.UUID `json:"storeId"`
+	OrderID         uuid.UUID `json:"orderId"`
+	Amount          amount    `json:"amount"`
+	Currency        string    `json:"currency"`
+	PaidOn          string    `json:"paidOn"`
+	Reference       optional  `json:"reference"`
+	Status          string    `json:"status"`
+	TakenBackReason optional  `json:"takenBackReason"`
+}
+
+// refundState is what an order says about the money that goes back.
+type refundState struct {
+	Refunded     amount   `json:"refunded"`
+	RefundStatus optional `json:"refundStatus"`
+}
+
+// refundChanged is the answer: the payment, and how the order is after it.
+type refundChanged struct {
+	ID uuid.UUID `json:"id"`
+	refundState
+}
+
+type payBackInput struct {
+	// Amount is what the caller saw and paid. Another one now is refused, so that nothing is paid twice.
+	Amount    amount `json:"amount"`
+	PaidOn    string `json:"paidOn"`
+	Reference string `json:"reference"`
+}
+
+// payBack notes that a person paid the buyer all that was open. It moves no money.
+func (s service) payBack(ctx context.Context, a *action.Ctx, _ orderData, in payBackInput) (refundChanged, error) {
+	var out refundChanged
+	err := s.alone(ctx, a, a.ID, func(ctx context.Context) error {
+		var order orderData
+		// Another change may have ended while this one waited for the lock.
+		if err := a.LoadRecord(ctx, &order); err != nil {
+			return err
+		}
+		payment, err := orders.NewPayment(in.PaidOn, in.Reference, a.Current.CreatedAt, now())
+		if err != nil {
+			return err
+		}
+		said, err := money.ParseAmount(string(in.Amount), order.Currency)
+		if err != nil {
+			return action.Invalid("amount", "the amount "+err.Error())
+		}
+		open := orders.RefundOpen(order.Refund.in(order.Currency), order.Refunded.in(order.Currency))
+		if order.RefundStatus != orders.RefundOwed {
+			return action.Conflict("refund_changed", "Nothing is to pay back for this order now.")
+		}
+		if same, ok := said.Compare(open); !ok || same != 0 {
+			return action.Conflict("refund_changed", "The amount to pay back is "+open.Format()+" now.")
+		}
+		made, err := a.Records.Create(ctx, entities.Refunds, records.Object(refundData{
+			StoreID: order.StoreID, OrderID: a.ID, Amount: amountOf(open), Currency: order.Currency,
+			PaidOn: payment.PaidOn, Reference: optional(payment.Reference), Status: orders.PaymentPaid,
+		}), a.RC, nil)
+		if err != nil {
+			return err
+		}
+		out.ID = made.ID
+		out.refundState, err = followPayments(ctx, a, a.ID)
+		return err
+	})
+	return out, asError(err)
+}
+
+type takeBackInput struct {
+	Reason string `json:"reason"`
+}
+
+// takeBack says that a payment was noted by mistake. It stays to be seen, and the order owes the money again.
+func (s service) takeBack(
+	ctx context.Context, a *action.Ctx, first refundData, in takeBackInput,
+) (refundChanged, error) {
+	out := refundChanged{ID: a.ID}
+	err := s.alone(ctx, a, first.OrderID, func(ctx context.Context) error {
+		var payment refundData
+		if err := a.LoadRecord(ctx, &payment); err != nil {
+			return err
+		}
+		reason, err := orders.WhyTakenBack(in.Reason)
+		if err != nil {
+			return err
+		}
+		if payment.Status != orders.PaymentPaid {
+			return action.Conflict("refund_changed", "This payment was taken back already.")
+		}
+		before := records.Object(payment)
+		payment.Status, payment.TakenBackReason = orders.PaymentTakenBack, optional(reason)
+		if err := update(
+			ctx, a, entities.Refunds, a.ID, a.Current.Version, before, records.Object(payment),
+		); err != nil {
+			return err
+		}
+		out.refundState, err = followPayments(ctx, a, payment.OrderID)
+		return err
+	})
+	return out, asError(err)
+}
+
+// followPayments gives an order the sum of the payments that count, and the state that follows from it.
+func followPayments(ctx context.Context, a *action.Ctx, id uuid.UUID) (refundState, error) {
+	order, err := records.One[orderData](ctx, a.Records, a.RC, entities.Orders, id)
+	if err != nil {
+		return refundState{}, err
+	}
+	paid, err := records.All[refundData](ctx, a.Records, a.RC, entities.Refunds, "",
+		[2]string{entities.OrderField, id.String()}, [2]string{entities.Status, orders.PaymentPaid})
+	if err != nil {
+		return refundState{}, err
+	}
+	currency := order.Data.Currency
+	sum := money.Zero(currency)
+	for _, payment := range paid {
+		sum = sum.Add(payment.Data.Amount.in(currency))
+	}
+	before := refundState{amountOf(order.Data.Refunded.in(currency)), order.Data.RefundStatus}
+	after := refundState{amountOf(sum), optional(orders.RefundStatus(order.Data.Refund.in(currency), sum))}
+	return after, update(
+		ctx, a, entities.Orders, id, order.Version, records.Object(before), records.Object(after),
+	)
+}

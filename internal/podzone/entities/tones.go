@@ -1,6 +1,10 @@
 package entities
 
-import "github.com/metap-org/metap/pkg/metadata"
+import (
+	"github.com/metap-org/metap/pkg/metadata"
+
+	"github.com/tuannm99/podzone/internal/podzone/domain/orders"
+)
 
 // Colors of a badge in the web app.
 const (
@@ -34,7 +38,9 @@ var tones = map[string]map[string]map[string]string{
 			"shipped":           good,
 			"cancelled":         quiet,
 		},
+		RefundStatus: {orders.RefundOwed: caution, orders.RefundPaid: good},
 	},
+	Refunds: {Status: {orders.PaymentPaid: good, orders.PaymentTakenBack: quiet}},
 	Fulfillments: {
 		Status: {
 			"routing_blocked": bad, "queued": quiet, "in_production": doing, "shipped": good, "cancelled": quiet,

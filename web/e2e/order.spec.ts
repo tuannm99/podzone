@@ -271,6 +271,47 @@ test("the team cancels an order", async () => {
   await expect(team.getByText("Goes out within minutes")).toBeVisible();
 });
 
+test("the team notes that the buyer was paid back", async () => {
+  await team.goto("/");
+  await expect(team.getByText("Orders that still owe their buyer money: 1.")).toBeVisible();
+  await team.goto("/pay-back");
+  const row = team.getByRole("row", { name: /Di Fox/ });
+  await expect(row).toContainText(/\$\d/);
+  await row.getByRole("button", { name: "Mark as paid back" }).click();
+  const dialog = team.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "Number of the payment" }).fill("BANK-77");
+  await dialog.getByRole("button", { name: "Mark as paid back" }).click();
+  await expect(team.getByText("Nobody waits for money.")).toBeVisible();
+  await team.getByRole("tab", { name: "Paid" }).click();
+  await expect(team.getByRole("row", { name: /BANK-77/ })).toBeVisible();
+});
+
+test("the buyer sees that the money was paid back", async ({ browser }) => {
+  await team.goto("/pay-back");
+  await team.getByRole("tab", { name: "Paid" }).click();
+  await team
+    .getByRole("row", { name: /BANK-77/ })
+    .getByRole("link")
+    .click();
+  // Somebody noted the wrong order, and then the right one.
+  await team.getByRole("button", { name: "Take back" }).click();
+  await team.getByRole("dialog").getByRole("textbox", { name: "Why?" }).fill("Wrong day");
+  await team.getByRole("dialog").getByRole("button", { name: "Take back" }).click();
+  await expect(team.getByText("Taken back: Wrong day")).toBeVisible();
+  await team.getByRole("button", { name: "Mark as paid back" }).click();
+  await team.getByRole("dialog").getByRole("button", { name: "Mark as paid back" }).click();
+  await expect(team.getByRole("button", { name: "Take back" })).toBeVisible();
+  // The order came from a file, so nobody opened its page yet.
+  await team.getByRole("button", { name: "Page for the buyer" }).click();
+  await team.getByRole("button", { name: "Make a link" }).click();
+  const link = await team.getByRole("textbox", { name: "Link" }).inputValue();
+  const buyer = await (await browser.newContext()).newPage();
+  watch(buyer);
+  await buyer.goto(link);
+  await expect(buyer.getByText(/^Your money was paid back on/)).toBeVisible();
+  await expect(buyer.getByText("BANK-77")).toHaveCount(0);
+});
+
 // The last ones, as these mails wait two minutes. In that time the team can correct the number.
 test("the buyer gets the tracking number by mail", async () => {
   test.setTimeout(180_000);

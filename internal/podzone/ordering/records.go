@@ -84,6 +84,8 @@ type orderData struct {
 	Total           amount    `json:"total"`
 	Margin          amount    `json:"margin"`
 	Refund          amount    `json:"refund"`
+	Refunded        amount    `json:"refunded"`
+	RefundStatus    optional  `json:"refundStatus"`
 	RequestID       string    `json:"requestId"`
 	Reference       optional  `json:"reference"`
 	CancelMail      optional  `json:"cancelMail"`

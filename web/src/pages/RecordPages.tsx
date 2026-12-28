@@ -34,6 +34,7 @@ const BY_ACTIONS: Record<string, ComponentType<{ id: string }> | null> = {
   "pod.order_lines": null,
   "pod.order_contacts": null,
   "pod.order_notes": null,
+  "pod.refunds": null,
 };
 
 /** The page of a store shows them in a form of its own. */

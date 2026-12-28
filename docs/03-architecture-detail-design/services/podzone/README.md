@@ -63,19 +63,19 @@ All routes come from metap. A signed-in client sends a bearer token, or the sess
 | `GET /public/photos/{store}/{name}` | A photo of an approved design for that page. Its name changes with its content |
 | `POST /public/shops/{shopAddress}/products/{id}/views` | Counts a look at a product. Only at the storefront, see [PZEP-0050](../../../09-pzep/PZEP-0050-events-through-kafka.md) |
 | `/public/checkouts…`, `/public/payments/…` | Buyers order and pay. Only at the program `checkout`, see [PZEP-0053](../../../09-pzep/PZEP-0053-checkout.md) |
-| `GET /public/orders/{shareKey}` | The [page of an order](../../../09-pzep/PZEP-0042-page-for-the-buyer-of-an-order.md) for its buyer, without a login. It says nothing about the buyer |
+| `GET /public/orders/{shareKey}` | The [page of an order](../../../09-pzep/PZEP-0042-page-for-the-buyer-of-an-order.md) for its buyer, without a login. It says nothing about the buyer. `refund` is `null`, or `status` and `paidOn`, without the sum |
 | `GET`, `POST /admin/users` | Members, for an admin |
 | `POST /admin/users/{id}/roles` | Give a role: `role`, and for one store `scopeType` = `store` and `scopeId` |
 
 ## Roles
 
-| Role | Held in | Stores | Partners | Products, variants, designs | Orders | Buyer contact, notes |
+| Role | Held in | Stores | Partners | Products, variants, designs | Orders | Buyer contact, notes, payments back |
 |---|---|---|---|---|---|---|
 | `admin` | workspace | everything | everything | everything | everything | everything |
 | `member` | workspace | nothing | read | nothing | nothing | nothing |
-| `store_manager` | a store | read and change its own | nothing | everything | read and work | read, correct or remove the buyer, write notes |
+| `store_manager` | a store | read and change its own | nothing | everything | read and work | read, correct or remove the buyer, write notes, note payments |
 | `designer` | a store | read its own | nothing | everything | read | nothing |
-| `operator` | a store | read its own | nothing | read | read and work | read, correct or remove the buyer, write notes |
+| `operator` | a store | read its own | nothing | read | read and work | read, correct or remove the buyer, write notes, note payments |
 | `viewer` | a store | read its own | nothing | read | read | nothing |
 
 - A role held in the workspace works in all stores. Give a store role with a scope, never without one.
@@ -170,6 +170,8 @@ What one buyer ordered. Written by the [actions](#actions) only, like the three 
 | `currency`, `subtotal`, `discount`, `shippingCharged`, `tax`, `total` | money | `total` = `subtotal` − `discount` + `shippingCharged` + `tax` |
 | `margin` | money | `shippingCharged` and the margins of the fulfillments. Empty while one of these is unknown |
 | `refund` | money | What goes back to the buyer: the `total` of the cancelled fulfillments, and the shipping and the tax when all are cancelled |
+| `refunded` | money | What was [paid back](#podrefunds). Empty before the first payment |
+| `refundStatus` | `owed`, `paid` | `owed` while `refunded` is less than `refund`. Empty when nothing goes back |
 | `status` | see below | Follows from the fulfillments |
 
 | Status | When |
@@ -183,6 +185,20 @@ What one buyer ordered. Written by the [actions](#actions) only, like the three 
 
 `paidWith` says how a buyer paid in the shop. `mock` was no real payment. It is empty for orders of the team.
 `buyerMail` says what became of the mail with the link: `waiting`, `sent`, `no_address` or `failed`. It is empty when none was to go. `cancelMail` says the same of the [mail about a cancellation](../../../09-pzep/PZEP-0081-mail-when-cancelled.md).
+
+### `pod.refunds`
+
+Money that a person [paid back](../../../09-pzep/PZEP-0082-pay-buyers-back.md) to the buyer of an order. Written by the actions only, with history. Only a store manager
+and an operator read them.
+
+| Field | Type | Rule |
+|---|---|---|
+| `orderId` | order of the same store | |
+| `amount`, `currency` | money | All that was open at that time |
+| `paidOn` | day | Not in the future and not before the order. A day more on both sides, as shops are not in UTC |
+| `reference` | text | The number at the bank, up to 100 characters. It may be empty, and must have no names |
+| `status` | `paid`, `taken_back` | One that was taken back does not count |
+| `takenBackReason` | text | Up to 2,000 characters |
 
 ### `pod.checkouts`
 
@@ -367,7 +383,8 @@ that the present state refuses with 409 `rule_refused`. An amount is a number or
 | `cancel` on an order | `cancelReason` | `id`, `status`. Cancels all fulfillments. Refused when one is in production or shipped |
 | `share` on an order | `open` | `shareKey`, or `null` when the page is closed. See [PZEP-0042](../../../09-pzep/PZEP-0042-page-for-the-buyer-of-an-order.md) |
 | `mailAgain` on an order | nothing | `buyerMail`. Sends the [mail with the link](../../../09-pzep/PZEP-0079-mail-when-ordered.md) once more, to the address of now. Refused when the order never had one, one waits, the page is closed, or the store turned it off |
-| `forgetBuyer` on an order | nothing | `id`, `status`. Only when everything was delivered or cancelled and no issue is open. See [PZEP-0043](../../../09-pzep/PZEP-0043-remove-the-buyer-of-an-order.md) |
+| `payBack` on an order | `amount`, `paidOn`, `reference` | `id` of the payment, `refunded`, `refundStatus`. Notes that all that was open is [paid back](../../../09-pzep/PZEP-0082-pay-buyers-back.md), and moves no money. 409 `refund_changed` when `amount` is not what is open now |
+| `forgetBuyer` on an order | nothing | `id`, `status`. Only when everything was delivered or cancelled and no issue is open. 409 `refund_owed` while money goes back to the buyer. See [PZEP-0043](../../../09-pzep/PZEP-0043-remove-the-buyer-of-an-order.md) |
 | `changeContact` on an order | `customerName`, `email`, `phone`, `addressLine1`, `addressLine2`, `city`, `region`, `postalCode` | `id`, `status`. Replaces all of them, until everything was delivered or cancelled. The country stays, as it decides who makes the order |
 
 - The same `requestId` returns the first order with `created` = `false`. With different content it is refused with 409
@@ -402,6 +419,12 @@ for 7 days without an account, so that another shop can copy the files. See
 
 The number of `margins` is the margin of one piece that is sent alone by the best partner, without what the buyer pays
 for shipping. It is there for a draft too, and also when it is a loss.
+
+### On `pod.refunds`
+
+| Action | Input | Answer |
+|---|---|---|
+| `takeBack` | `reason` | As `payBack`. For a payment that was noted by mistake: it stays to be seen, and the order owes the money again. 409 `refund_changed` when it was taken back before |
 
 ### On `pod.fulfillments`
 
