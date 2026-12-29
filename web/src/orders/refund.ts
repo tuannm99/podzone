@@ -40,7 +40,7 @@ export type Refused = { id: string; name: string; message: string };
 /** Notes that all of these were paid, part by part, and says which were refused. */
 export async function payBackMany(
   debts: Debt[],
-  payment: { paidOn: string; reference: string },
+  payment: { paidOn: string; reference: string; quiet?: boolean },
   onDone: (number: number) => void = () => {},
 ): Promise<Refused[]> {
   const names = new Map(debts.map(({ id, name }) => [id, name]));

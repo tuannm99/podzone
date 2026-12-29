@@ -16,6 +16,7 @@ func TestMessagesAreRefusedWhereNobodyCanSendThem(t *testing.T) {
 		entities.SMSWhenShipped: {Texts: true}, entities.MailWhenOrdered: {Mails: true},
 		entities.MailWhenShipped:   {Mails: true},
 		entities.MailWhenCancelled: {Mails: true},
+		entities.MailWhenPaidBack:  {Mails: true},
 	} {
 		turn := func(to string, sends Sends) error {
 			_, err := Store{Backend: &store{}, Sends: sends}.Update(

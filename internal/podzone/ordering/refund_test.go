@@ -2,6 +2,7 @@ package ordering_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync"
 	"testing"
@@ -232,4 +233,89 @@ func TestPayManyBack(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, gone, out["orders"].([]any)[0].(object)["error"])
 	require.Equal(t, "owed", s.Get(entities.Orders, second)["refundStatus"])
+}
+
+func TestPaidBackMail(t *testing.T) {
+	s := shoptest.New(t, "ordering_paid_mail")
+	s.Partner("Shirts", "9", "4", "t-shirt")
+	tee := product(s, "tee", "t-shirt", "8", "20", nil)
+	operator, today := s.As(roles.Operator), time.Now().UTC().Format(time.DateOnly)
+	owed := func(email string) uuid.UUID {
+		t.Helper()
+		in := s.Order(tee)
+		in["email"] = email
+		id := s.Place(in)
+		_, err := s.Run(operator, entities.Orders, entities.ActionCancel, id, object{"cancelReason": "sold out"})
+		require.NoError(t, err)
+		return id
+	}
+	pay := func(order uuid.UUID) uuid.UUID {
+		t.Helper()
+		out, err := s.Run(operator, entities.Orders, entities.ActionPayBack, order,
+			object{"amount": 20, "paidOn": today, "reference": "VCB 123"})
+		require.NoError(t, err)
+		return uuid.MustParse(out["id"].(string))
+	}
+	turn := func(on bool) {
+		t.Helper()
+		require.NoError(t, s.Set(entities.Stores, s.Store, object{"mailWhenPaidBack": on}))
+	}
+	state := func(payment uuid.UUID) any { return s.Get(entities.Refunds, payment)["buyerMail"] }
+
+	require.Nil(t, state(pay(owed("ann@example.com"))), "the store has it off")
+	turn(true)
+
+	// The first one is a mistake that somebody sees in time.
+	order := owed("ann@example.com")
+	wrong := pay(order)
+	require.Equal(t, "waiting", state(wrong))
+	s.Work()
+	require.Empty(t, s.Mails.Sent)
+	_, err := s.Run(operator, entities.Refunds, entities.ActionTakeBack, wrong, object{"reason": "another order"})
+	require.NoError(t, err)
+	right := pay(order)
+	s.Later()
+	require.Nil(t, state(wrong))
+	require.Equal(t, "sent", state(right))
+	require.Len(t, s.Mails.Sent, 1)
+	mail := s.Mails.Sent[0]
+	require.Equal(t, "ann@example.com", mail.To)
+	require.Contains(t, mail.Text, "$20.00")
+	require.NotContains(t, mail.Text, "VCB")
+	require.Equal(t, "paid", s.Get(entities.Orders, order)["refundStatus"])
+
+	// Several at once, and those of long ago.
+	many := func(order uuid.UUID, quiet bool) uuid.UUID {
+		t.Helper()
+		_, err := s.Run(operator, entities.Orders, entities.ActionPayBackMany, uuid.Nil, object{
+			"orders": []object{{"id": order, "amount": 20}}, "paidOn": today, "quiet": quiet,
+		})
+		require.NoError(t, err)
+		paid := s.List(entities.Refunds, entities.OrderField, order)
+		require.Len(t, paid, 1)
+		return paid[0].ID
+	}
+	require.Nil(t, state(many(owed("old@example.com"), true)))
+	told := many(owed("bob@example.com"), false)
+	s.Later()
+	require.Equal(t, "sent", state(told))
+	require.Len(t, s.Mails.Sent, 2)
+	require.Equal(t, "bob@example.com", s.Mails.Sent[1].To)
+
+	noAddress := pay(owed(""))
+	s.Later()
+	require.Equal(t, "no_address", state(noAddress))
+	off := pay(owed("dan@example.com"))
+	turn(false)
+	s.Later()
+	require.Nil(t, state(off))
+
+	turn(true)
+	s.Mails.Fails = errors.New("the mail server does not answer")
+	away := pay(owed("eve@example.com"))
+	for range 6 {
+		s.Later()
+	}
+	require.Equal(t, "failed", state(away))
+	require.Len(t, s.Mails.Sent, 2)
 }

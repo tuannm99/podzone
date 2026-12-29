@@ -335,6 +335,7 @@ func RefundEntity() metadata.EntityDefinition {
 			short("reference", "Reference of the payment", orders.MaxPaymentReference),
 			metadata.EnumField(Status, "Status", orders.PaymentStates...).Require().Index(),
 			note("takenBackReason", "Why it was taken back"),
+			metadata.EnumField("buyerMail", "Mail to the buyer", orders.MailStates...),
 		},
 		ListViews: []metadata.EntityListView{{
 			Name: "default", Label: "Payments to buyers",

@@ -2797,6 +2797,14 @@
             "Backfilled": true
           }
         },
+        "buyerMail": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
         "code": {
           "SQLType": "varchar(120)",
           "Nullable": true,
@@ -3189,6 +3197,14 @@
           }
         },
         "mailWhenOrdered": {
+          "SQLType": "boolean",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "mailWhenPaidBack": {
           "SQLType": "boolean",
           "Nullable": true,
           "Origin": {

@@ -26,6 +26,7 @@ type refundData struct {
 	Reference       optional  `json:"reference"`
 	Status          string    `json:"status"`
 	TakenBackReason optional  `json:"takenBackReason"`
+	BuyerMail       optional  `json:"buyerMail"`
 }
 
 // refundState is what an order says about the money that goes back.
@@ -49,10 +50,13 @@ type payBackInput struct {
 
 // payBack notes that a person paid the buyer all that was open. It moves no money.
 func (s service) payBack(ctx context.Context, a *action.Ctx, _ orderData, in payBackInput) (refundChanged, error) {
-	return s.noteRefund(ctx, a, a.ID, in)
+	return s.noteRefund(ctx, a, a.ID, in, false)
 }
 
-func (s service) noteRefund(ctx context.Context, a *action.Ctx, id uuid.UUID, in payBackInput) (refundChanged, error) {
+// noteRefund notes a payment for the order id. With quiet the buyer gets no mail about it.
+func (s service) noteRefund(
+	ctx context.Context, a *action.Ctx, id uuid.UUID, in payBackInput, quiet bool,
+) (refundChanged, error) {
 	var out refundChanged
 	err := s.alone(ctx, a, id, func(ctx context.Context) error {
 		// Another change may have ended while this one waited for the lock.
@@ -76,14 +80,26 @@ func (s service) noteRefund(ctx context.Context, a *action.Ctx, id uuid.UUID, in
 		if same, ok := said.Compare(open); !ok || same != 0 {
 			return action.Conflict("refund_changed", "The amount to pay back is "+open.Format()+" now.")
 		}
+		var mail optional
+		if !quiet {
+			if mail, err = paidBackMailState(ctx, a, order.StoreID); err != nil {
+				return err
+			}
+		}
 		made, err := a.Records.Create(ctx, entities.Refunds, records.Object(refundData{
 			StoreID: order.StoreID, OrderID: id, Amount: amountOf(open), Currency: order.Currency,
 			PaidOn: payment.PaidOn, Reference: optional(payment.Reference), Status: orders.PaymentPaid,
+			BuyerMail: mail,
 		}), a.RC, nil)
 		if err != nil {
 			return err
 		}
 		out.ID = made.ID
+		if mail == orders.MailWaiting {
+			if err := paidBackLater(ctx, a, made.ID); err != nil {
+				return err
+			}
+		}
 		out.refundState, err = followPayments(ctx, a, id)
 		return err
 	})
@@ -100,6 +116,8 @@ type payBackManyInput struct {
 	} `json:"orders"`
 	PaidOn    string `json:"paidOn"`
 	Reference string `json:"reference"`
+	// Quiet is for payments of long ago: no buyer gets a mail.
+	Quiet bool `json:"quiet"`
 }
 
 type paidMany struct {
@@ -122,7 +140,7 @@ func (s service) payBackMany(ctx context.Context, a *action.Ctx, in payBackManyI
 		one := paidOne{ID: order.ID}
 		_, err := s.noteRefund(ctx, a, order.ID, payBackInput{
 			Amount: order.Amount, PaidOn: in.PaidOn, Reference: in.Reference,
-		})
+		}, in.Quiet)
 		if err != nil {
 			refused, ok := action.AsError(err)
 			if !ok {

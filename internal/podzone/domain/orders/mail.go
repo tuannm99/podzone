@@ -3,6 +3,7 @@ package orders
 import (
 	"fmt"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -114,6 +115,29 @@ func CancelledMail(shop, country string, all bool, refund money.Money, link stri
 	if sign, ok := refund.Compare(money.Zero(refund.Currency())); ok && sign > 0 {
 		text += "\n" + back + refund.Format() + "\n"
 	}
+	if link != "" {
+		text += "\n" + page + "\n" + link + "\n"
+	}
+	return subject, text
+}
+
+// PaidBackMail is what a buyer reads after a person paid money back. day is as 2026-12-29. link is the page of the
+// order, or empty when that is closed.
+func PaidBackMail(shop, country string, sum money.Money, day, link string) (subject, text string) {
+	begin, of, layout := "Money was paid back to you", " by ", "2 January 2006"
+	paid, on, soon, page := "Paid back: ", "On: ", "Your bank may need some days until you see it.", "See the order:"
+	if country == "VN" {
+		begin, of, layout = "Bạn đã được hoàn tiền", " từ ", "02/01/2006"
+		paid, on, soon, page = "Số tiền: ", "Ngày trả: ", "Ngân hàng có thể cần vài ngày để tiền về.", "Xem đơn hàng:"
+	}
+	subject = begin
+	if shop = name(shop, 60); shop != "" {
+		subject += of + shop
+	}
+	if at, err := time.Parse(time.DateOnly, day); err == nil {
+		day = at.Format(layout)
+	}
+	text = subject + ".\n\n" + paid + sum.Format() + "\n" + on + day + "\n\n" + soon + "\n"
 	if link != "" {
 		text += "\n" + page + "\n" + link + "\n"
 	}

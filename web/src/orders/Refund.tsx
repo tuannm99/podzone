@@ -31,6 +31,7 @@ type Payment = {
   reference?: string | null;
   status: "paid" | "taken_back";
   takenBackReason?: string | null;
+  buyerMail?: string | null;
 };
 
 /** What goes back to the buyer of an order, and each payment. Nothing when nothing does. */
@@ -75,6 +76,12 @@ export function Refund({ order }: { order: ApiRecord }) {
                       ? text("takenBack", { reason: payment.data.takenBackReason ?? "" })
                       : payment.data.reference}
                   </p>
+                  {payment.data.status === "paid" && payment.data.buyerMail ? (
+                    <p className="text-xs text-muted-foreground">
+                      {text("mailToBuyer")}:{" "}
+                      <Value entity={REFUNDS} record={payment} field="buyerMail" />
+                    </p>
+                  ) : null}
                 </div>
                 {payment.data.status === "paid" && order.capabilities.canUpdate ? (
                   <TakeBack payment={payment.id} />

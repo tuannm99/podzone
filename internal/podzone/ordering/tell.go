@@ -28,7 +28,7 @@ type Texts interface {
 }
 
 // Teller tells buyers by mail that there is an order (PZEP-0079), and by SMS (PZEP-0077) and mail (PZEP-0080)
-// that it is on its way, and by mail that it was cancelled (PZEP-0081).
+// that it is on its way, and by mail that it was cancelled (PZEP-0081) and that money was paid back (PZEP-0085).
 type Teller struct {
 	// Records must check no permissions.
 	Records action.Backend
@@ -99,6 +99,10 @@ func (t *Teller) Jobs() map[string]queue.Handler {
 		jobCancelledMail: {
 			Run:    func(ctx context.Context, asked queue.Job) error { return queue.WaitIfAway(t.cancelledMail(ctx, asked)) },
 			Failed: t.cancelledMailFailed, MaxAttempts: 5, Timeout: time.Minute,
+		},
+		jobPaidBackMail: {
+			Run:    func(ctx context.Context, asked queue.Job) error { return queue.WaitIfAway(t.paidBackMail(ctx, asked)) },
+			Failed: t.paidBackMailFailed, MaxAttempts: 5, Timeout: time.Minute,
 		},
 	}
 }
