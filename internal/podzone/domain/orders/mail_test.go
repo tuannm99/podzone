@@ -65,3 +65,17 @@ func TestCancelledMail(t *testing.T) {
 	require.NotContains(t, text, "hoàn lại")
 	require.Contains(t, text, "\nhttps://acme.example.com/order/abc\n")
 }
+
+func TestPaidBackMail(t *testing.T) {
+	sum, err := money.Parse("41", "USD")
+	require.NoError(t, err)
+	subject, text := PaidBackMail("Tees www.evil.example", "US", sum, "2026-12-05", "")
+	require.Equal(t, "Money was paid back to you by Tees www evil example", subject)
+	require.Contains(t, text, "\nPaid back: $41.00\nOn: 5 December 2026\n")
+	require.NotContains(t, text, "See the order")
+
+	subject, text = PaidBackMail("Áo Đẹp", "VN", sum, "2026-12-05", "https://acme.example.com/order/abc")
+	require.Equal(t, "Bạn đã được hoàn tiền từ Áo Đẹp", subject)
+	require.Contains(t, text, "05/12/2026")
+	require.Contains(t, text, "\nhttps://acme.example.com/order/abc\n")
+}

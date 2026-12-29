@@ -109,6 +109,7 @@ All tables are in the schema `pod`. metap adds `id`, `version`, `deleted`, and w
 | `mailWhenOrdered` | true or false | Who orders in the shop gets a [mail](../../../09-pzep/PZEP-0079-mail-when-ordered.md) with the link to the order. `true` is refused where the service has no mail server |
 | `mailWhenShipped` | true or false | The buyer gets a [mail](../../../09-pzep/PZEP-0080-mail-when-shipped.md) with the tracking number. `true` is refused where the service has no mail server |
 | `mailWhenCancelled` | true or false | The buyer gets a [mail](../../../09-pzep/PZEP-0081-mail-when-cancelled.md) when the order or a part of it is cancelled. `true` is refused where the service has no mail server |
+| `mailWhenPaidBack` | true or false | The buyer gets a [mail](../../../09-pzep/PZEP-0085-mail-when-paid-back.md) when a person notes that money was paid back. `true` is refused where the service has no mail server |
 | `smsWhenShipped` | true or false | The buyer gets an [SMS](../../../09-pzep/PZEP-0077-sms-when-shipped.md) with the tracking number. `true` is refused where the service has no SMS settings |
 | `shippingPrices` | list of `region`, `currency`, `price` | What a buyer pays for the shipping of an order. A region is a country, `eu`, `uk` or `worldwide`, and the most exact one counts. Without any, buyers cannot order |
 | `status` | `draft`, `active`, `inactive` | Starts as `draft`. `activate`, `deactivate`, `reactivate` |
@@ -199,6 +200,7 @@ and an operator read them.
 | `reference` | text | The number at the bank, up to 100 characters. It may be empty, and must have no names |
 | `status` | `paid`, `taken_back` | One that was taken back does not count |
 | `takenBackReason` | text | Up to 2,000 characters |
+| `buyerMail` | `waiting`, `sent`, `no_address`, `failed` | What became of the [mail](../../../09-pzep/PZEP-0085-mail-when-paid-back.md) to the buyer. Empty when none was to go |
 
 ### `pod.checkouts`
 
@@ -359,6 +361,7 @@ skipped. See [PZEP-0062](../../../09-pzep/PZEP-0062-jobs-at-a-time-for-all-works
 | `fulfillment.tell` | Sends the buyer an [SMS](../../../09-pzep/PZEP-0077-sms-when-shipped.md), 2 minutes after the work is shipped and has a tracking number. It is tried five times, and `buyerSms` says how it ended |
 | `fulfillment.mail` | The same as `fulfillment.tell`, by [mail](../../../09-pzep/PZEP-0080-mail-when-shipped.md). `buyerMail` of the fulfillment says how it ended |
 | `order.cancelled` | Tells the buyer by [mail](../../../09-pzep/PZEP-0081-mail-when-cancelled.md) what was cancelled and how much goes back, 2 minutes after it. It is tried five times, and `cancelMail` of the order says how it ended |
+| `refund.mail` | Tells the buyer by [mail](../../../09-pzep/PZEP-0085-mail-when-paid-back.md) that money was paid back, 2 minutes after a person noted it, unless it was taken back. It is tried five times, and `buyerMail` of the payment says how it ended |
 | `order.mail` | Sends the buyer a [mail](../../../09-pzep/PZEP-0079-mail-when-ordered.md) with the link, as soon as the order of a checkout is made. It is tried five times, and `buyerMail` says how it ended |
 | `checkout.clean` | Ends checkouts that nobody paid for 7 days. Every open workspace gets it each night, by a [schedule](../../../09-pzep/PZEP-0062-jobs-at-a-time-for-all-workspaces.md) |
 | `history.archive` | Puts history older than `AUDIT_KEEP_MONTHS`, 12, into the storage, each night. `tenant-manager` removes it from the database then. See [PZEP-0068](../../../09-pzep/PZEP-0068-data-for-years.md) |
@@ -385,7 +388,7 @@ that the present state refuses with 409 `rule_refused`. An amount is a number or
 | `share` on an order | `open` | `shareKey`, or `null` when the page is closed. See [PZEP-0042](../../../09-pzep/PZEP-0042-page-for-the-buyer-of-an-order.md) |
 | `mailAgain` on an order | nothing | `buyerMail`. Sends the [mail with the link](../../../09-pzep/PZEP-0079-mail-when-ordered.md) once more, to the address of now. Refused when the order never had one, one waits, the page is closed, or the store turned it off |
 | `payBack` on an order | `amount`, `paidOn`, `reference` | `id` of the payment, `refunded`, `refundStatus`. Notes that all that was open is [paid back](../../../09-pzep/PZEP-0082-pay-buyers-back.md), and moves no money. 409 `refund_changed` when `amount` is not what is open now |
-| `payBackMany` on orders | `orders` (up to 100, each `id` and `amount`), `paidOn`, `reference` | `orders`, each `id` and `error`. Does `payBack` for [each](../../../09-pzep/PZEP-0084-pay-many-buyers-back.md) on its own, and `error` says why one was refused. 422 for none or more than 100 |
+| `payBackMany` on orders | `orders` (up to 100, each `id` and `amount`), `paidOn`, `reference`, `quiet` | `orders`, each `id` and `error`. Does `payBack` for [each](../../../09-pzep/PZEP-0084-pay-many-buyers-back.md) on its own, and `error` says why one was refused. With `quiet` no buyer gets a mail. 422 for none or more than 100 |
 | `forgetBuyer` on an order | nothing | `id`, `status`. Only when everything was delivered or cancelled and no issue is open. 409 `refund_owed` while money goes back to the buyer. See [PZEP-0043](../../../09-pzep/PZEP-0043-remove-the-buyer-of-an-order.md) |
 | `changeContact` on an order | `customerName`, `email`, `phone`, `addressLine1`, `addressLine2`, `city`, `region`, `postalCode` | `id`, `status`. Replaces all of them, until everything was delivered or cancelled. The country stays, as it decides who makes the order |
 

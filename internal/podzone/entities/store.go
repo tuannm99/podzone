@@ -39,6 +39,9 @@ const MailWhenShipped = "mailWhenShipped"
 // MailWhenCancelled turns on the mail to buyers whose order was cancelled, or a part of it.
 const MailWhenCancelled = "mailWhenCancelled"
 
+// MailWhenPaidBack turns on the mail to buyers who were paid back.
+const MailWhenPaidBack = "mailWhenPaidBack"
+
 // StoreEntity is one shop of a workspace.
 func StoreEntity() metadata.EntityDefinition {
 	name := metadata.NewField("name", "Name", metadata.KindString).Require().Uniq().Sort().Search()
@@ -58,6 +61,7 @@ func StoreEntity() metadata.EntityDefinition {
 			metadata.NewField(MailWhenOrdered, "Mail to the buyer with the link to the order", metadata.KindBoolean),
 			metadata.NewField(MailWhenShipped, "Mail to the buyer with the tracking number", metadata.KindBoolean),
 			metadata.NewField(MailWhenCancelled, "Mail to the buyer when the order is cancelled", metadata.KindBoolean),
+			metadata.NewField(MailWhenPaidBack, "Mail to the buyer when money was paid back", metadata.KindBoolean),
 			metadata.NewField(SMSWhenShipped, "SMS to the buyer with the tracking number", metadata.KindBoolean),
 			metadata.EnumField("status", "Status", StoreDraft, StoreActive, StoreInactive).Index(),
 		},

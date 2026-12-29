@@ -304,7 +304,7 @@ function MarkOld({
         const debts = (found ?? []).map(debtOf);
         // Whatever comes of it, the next try has to look again.
         try {
-          onEnd(await payBackMany(debts, payment, setDone));
+          onEnd(await payBackMany(debts, { ...payment, quiet: true }, setDone));
         } finally {
           setFound(undefined);
           setDone(0);

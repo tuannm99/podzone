@@ -379,10 +379,16 @@ test("the buyer gets the tracking number by mail", async () => {
   expect(linkIn(mail)).toBeTruthy();
 });
 
-test("the buyer hears that the order was cancelled", async () => {
+test("the buyer hears that the order was cancelled, and that the money was paid back", async () => {
   test.setTimeout(180_000);
-  const mail = await mailTo(buyerAt("di"), 150_000);
-  expect(mail.subject).toContain("was cancelled");
+  const mails = () => mailsTo(buyerAt("di"));
+  await expect.poll(async () => (await mails()).length, { timeout: 150_000 }).toBe(2);
+  // The payment that was taken back gave no mail.
+  const paid = (await mails()).find(({ subject }) => subject.includes("paid back"))!;
+  expect(paid.text).toContain("Paid back: $");
+  expect(paid.text).not.toContain("BANK-77");
+  expect(linkIn(paid)).toBeTruthy();
+  const mail = (await mails()).find(({ subject }) => subject.includes("was cancelled"))!;
   // The money went back before the mail did.
   expect(mail.text).not.toContain("To be paid back");
   expect(mail.text).not.toContain("ink");

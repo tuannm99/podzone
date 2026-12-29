@@ -88,6 +88,7 @@ export async function makeWorkspace(): Promise<Workspace> {
         mailWhenOrdered: true,
         mailWhenShipped: true,
         mailWhenCancelled: true,
+        mailWhenPaidBack: true,
         shippingPrices: [{ region: "US", currency: "USD", price: 5 }],
       },
     },

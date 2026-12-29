@@ -32,15 +32,17 @@ test("many are sent in parts, and what was refused is collected", async () => {
   }));
   const parts: number[] = [];
   vi.mocked(invokeAction).mockImplementation(async (_entity, _action, options) => {
-    const input = options?.input as { paidOn: string; orders: { id: string; amount: string }[] };
-    expect(input.paidOn).toBe("2026-12-29");
+    const input = options?.input as { orders: { id: string; amount: string }[] };
+    expect(input).toMatchObject({ paidOn: "2026-12-29", quiet: true });
     expect(input.orders[0]!.amount).toBe("15");
     parts.push(input.orders.length);
     return { orders: input.orders.map(({ id }) => ({ id, error: id === "150" ? "changed" : "" })) };
   });
   const done: number[] = [];
-  const refused = await payBackMany(debts, { paidOn: "2026-12-29", reference: "" }, (number) =>
-    done.push(number),
+  const refused = await payBackMany(
+    debts,
+    { paidOn: "2026-12-29", reference: "", quiet: true },
+    (number) => done.push(number),
   );
   expect(parts).toEqual([100, 100, 5]);
   expect(done).toEqual([100, 200, 205]);

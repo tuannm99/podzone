@@ -449,12 +449,12 @@ page [notes a payment for each](../09-pzep/PZEP-0084-pay-many-buyers-back.md). A
 
 Migration 0025 adds the amount for an [issue](../09-pzep/PZEP-0083-pay-back-for-an-issue.md). Finish the rollout before somebody enters one: the
 old version does not know the amount, and leaves it out of the refund when it changes that order. The next change by the new version
-corrects it.
+corrects it. Migration 0026 only adds two empty columns.
 
 ### Mails to buyers
 
-podzone sends three mails to people outside, for stores that turn them on: the link to the [order](../09-pzep/PZEP-0079-mail-when-ordered.md), the
-tracking number when it is [on its way](../09-pzep/PZEP-0080-mail-when-shipped.md), and that it was [cancelled](../09-pzep/PZEP-0081-mail-when-cancelled.md). They go
+podzone sends four mails to people outside, for stores that turn them on: the link to the [order](../09-pzep/PZEP-0079-mail-when-ordered.md), the
+tracking number when it is [on its way](../09-pzep/PZEP-0080-mail-when-shipped.md), that it was [cancelled](../09-pzep/PZEP-0081-mail-when-cancelled.md), and that money was [paid back](../09-pzep/PZEP-0085-mail-when-paid-back.md). They go
 over the same `SMTP_*` server as the mails about accounts, from `SMTP_FROM`, and link to the address of the workspace with the scheme and the port of
 `PUBLIC_APP_URL`. In dev and staging it is in mockhub. The domain of `SMTP_FROM` needs SPF and DKIM, or many buyers find the mail in the spam.
 

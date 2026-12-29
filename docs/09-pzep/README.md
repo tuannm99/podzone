@@ -103,6 +103,7 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0082](./PZEP-0082-pay-buyers-back.md) | Know which buyers still get money back | Implemented | 2026-12-28 |
 | [PZEP-0083](./PZEP-0083-pay-back-for-an-issue.md) | Money back for a parcel that went wrong | Implemented | 2026-12-28 |
 | [PZEP-0084](./PZEP-0084-pay-many-buyers-back.md) | Note many payments to buyers at once | Implemented | 2026-12-29 |
+| [PZEP-0085](./PZEP-0085-mail-when-paid-back.md) | The buyer gets a mail when money was paid back | Implemented | 2026-12-29 |
 
 ## Links Back To Delivery
 

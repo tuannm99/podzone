@@ -310,9 +310,10 @@ const en = {
   notNow: "Not now",
   markPaidBack: "Mark as paid back",
   markChosen: "Mark {{number}} as paid back",
+  mailToBuyer: "Mail to the buyer",
   markOld: "Mark old orders",
   markOldHint:
-    "For orders that you paid back before podzone kept a note of it. Each gets a payment, and you can take it back on the page of the order.",
+    "For orders that you paid back before podzone kept a note of it. Each gets a payment, and you can take it back on the page of the order. The buyers get no mail.",
   orderedBefore: "Ordered before",
   placedOn: "Ordered",
   lookOld: "Look",
@@ -785,9 +786,10 @@ const vi: typeof en = {
   notNow: "Để sau",
   markPaidBack: "Đánh dấu đã hoàn",
   markChosen: "Đánh dấu {{number}} đơn đã hoàn",
+  mailToBuyer: "Email cho người mua",
   markOld: "Đánh dấu đơn cũ",
   markOldHint:
-    "Dùng cho đơn bạn đã hoàn tiền trước khi podzone có chỗ ghi. Mỗi đơn được ghi một lần trả, và rút lại được ở trang của đơn.",
+    "Dùng cho đơn bạn đã hoàn tiền trước khi podzone có chỗ ghi. Mỗi đơn được ghi một lần trả, và rút lại được ở trang của đơn. Người mua không nhận email.",
   orderedBefore: "Đặt trước ngày",
   placedOn: "Ngày đặt",
   lookOld: "Xem",
