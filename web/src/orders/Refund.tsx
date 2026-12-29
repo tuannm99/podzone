@@ -92,19 +92,18 @@ export function Refund({ order }: { order: ApiRecord }) {
 export function PayBack({ order, owing }: { order: string; owing: Owing }) {
   const text = useText();
   const { locale } = useLocale();
-  const [paidOn, setPaidOn] = useState(() => dayOf(new Date()));
-  const [reference, setReference] = useState("");
+  const [payment, setPayment] = usePayment();
   const open = openOf(owing);
   return (
     <Ask
       button={text("markPaidBack")}
       title={text("markPaidBack")}
       submit={text("markPaidBack")}
-      ready={paidOn !== ""}
+      ready={payment.paidOn !== ""}
       run={() =>
         invokeAction("pod.orders", "payBack", {
           id: order,
-          input: { amount: String(open), paidOn, reference },
+          input: { amount: String(open), ...payment },
         })
       }
     >
@@ -112,21 +111,40 @@ export function PayBack({ order, owing }: { order: string; owing: Owing }) {
         {formatAmount(open, locale, owing.currency)}
       </p>
       <p className="text-sm text-muted-foreground">{text("markPaidBackHint")}</p>
+      <PaymentFields payment={payment} onChange={setPayment} />
+    </Ask>
+  );
+}
+
+export const usePayment = () => useState(() => ({ paidOn: dayOf(new Date()), reference: "" }));
+type Paid = ReturnType<typeof usePayment>[0];
+
+/** When it was paid, and with which number. */
+export function PaymentFields({
+  payment,
+  onChange,
+}: {
+  payment: Paid;
+  onChange: (payment: Paid) => void;
+}) {
+  const text = useText();
+  return (
+    <>
       <Input
         type="date"
         label={text("paidOn")}
         required
-        value={paidOn}
-        onChange={(event) => setPaidOn(event.currentTarget.value)}
+        value={payment.paidOn}
+        onChange={(event) => onChange({ ...payment, paidOn: event.currentTarget.value })}
       />
       <Input
         label={text("paymentNumber")}
         helperText={text("noNamesHere")}
         maxLength={100}
-        value={reference}
-        onChange={(event) => setReference(event.currentTarget.value)}
+        value={payment.reference}
+        onChange={(event) => onChange({ ...payment, reference: event.currentTarget.value })}
       />
-    </Ask>
+    </>
   );
 }
 
@@ -155,12 +173,13 @@ function TakeBack({ payment }: { payment: string }) {
 }
 
 /** A button that asks for something in a dialog and then does it. */
-function Ask({
+export function Ask({
   button,
   title,
   submit,
   ready,
   destructive = false,
+  outline = false,
   run,
   children,
 }: {
@@ -169,6 +188,7 @@ function Ask({
   submit: string;
   ready: boolean;
   destructive?: boolean;
+  outline?: boolean;
   run: () => Promise<unknown>;
   children: ReactNode;
 }) {
@@ -196,7 +216,7 @@ function Ask({
     <>
       <Button
         size="sm"
-        variant={destructive ? "ghost" : "default"}
+        variant={destructive ? "ghost" : outline ? "outline" : "default"}
         onClick={() => {
           setError(null);
           setOpen(true);

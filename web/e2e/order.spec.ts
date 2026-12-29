@@ -333,6 +333,39 @@ test("a buyer gets money back for a parcel that went wrong", async () => {
   await expect(team.getByRole("row", { name: /Ann/ })).toContainText("$5.00");
 });
 
+test("the team marks several payments to buyers, and all old ones", async () => {
+  await team.goto("/pay-back");
+  await team.getByRole("checkbox", { name: "Choose all" }).click();
+  await team.getByRole("button", { name: "Mark 1 as paid back" }).click();
+  const dialog = team.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "Number of the payment" }).fill("FILE-7");
+  await dialog.getByRole("button", { name: "Mark as paid back" }).click();
+  await expect(team.getByText("Nobody waits for money.")).toBeVisible();
+
+  await team.getByRole("tab", { name: "Paid" }).click();
+  await team
+    .getByRole("row", { name: /FILE-7/ })
+    .getByRole("link")
+    .click();
+  await team.getByRole("button", { name: "Take back" }).click();
+  await dialog.getByRole("textbox", { name: "Why?" }).fill("Not yet");
+  await dialog.getByRole("button", { name: "Take back" }).click();
+  await expect(team.getByText("Taken back: Not yet")).toBeVisible();
+
+  await team.goto("/pay-back");
+  await team.getByRole("button", { name: "Mark old orders" }).click();
+  await dialog.getByLabel("Ordered before").fill("2020-01-01");
+  await dialog.getByRole("button", { name: "Look" }).click();
+  await expect(dialog.getByText("Nobody waits for money.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Mark as paid back" })).toBeDisabled();
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  await dialog.getByLabel("Ordered before").fill(tomorrow);
+  await dialog.getByRole("button", { name: "Look" }).click();
+  await expect(dialog.getByText("Orders that owe money: 1 · $5.00")).toBeVisible();
+  await dialog.getByRole("button", { name: "Mark as paid back" }).click();
+  await expect(team.getByText("Nobody waits for money.")).toBeVisible();
+});
+
 // The last ones, as these mails wait two minutes. In that time the team can correct the number.
 test("the buyer gets the tracking number by mail", async () => {
   test.setTimeout(180_000);

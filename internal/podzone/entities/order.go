@@ -44,6 +44,7 @@ const (
 	ActionForgetBuyer    = "forgetBuyer"
 	ActionMailAgain      = "mailAgain"
 	ActionPayBack        = "payBack"
+	ActionPayBackMany    = "payBackMany"
 	ActionTakeBack       = "takeBack"
 	ActionRecommend      = "recommend"
 	ActionAdvance        = "advance"
@@ -133,6 +134,11 @@ func OrderEntity() metadata.EntityDefinition {
 			{
 				Name: ActionPayBack, Label: "Paid back", Scope: metadata.ActionScopeRecord,
 				Description: "Notes that a person paid the buyer all that was open. Moves no money.",
+				Requires:    permission.PolicyActionUpdate,
+			},
+			{
+				Name: ActionPayBackMany, Label: "Paid back", Scope: metadata.ActionScopeEntity,
+				Description: "Does payBack for up to 100 orders, and says which were refused.",
 				Requires:    permission.PolicyActionUpdate,
 			},
 			{

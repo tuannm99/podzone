@@ -2,6 +2,7 @@ package ordering_test
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -168,4 +169,67 @@ func TestMoneyBackForAnIssue(t *testing.T) {
 	require.NoError(t, run(entities.Orders, entities.ActionForgetBuyer, order, nil))
 	shoptest.RequireError(t, handle(21), 409, "", "nobody could pay it")
 	require.NoError(t, handle(20))
+}
+
+func TestPayManyBack(t *testing.T) {
+	s := shoptest.New(t, "ordering_refund_many")
+	s.Partner("Shirts", "9", "4")
+	tee := product(s, "tee", "t-shirt", "8", "20", nil)
+	cancelled := func() uuid.UUID {
+		id := s.Place(s.Order(tee))
+		_, err := s.Run(s.As(roles.Operator), entities.Orders, entities.ActionCancel, id, object{"cancelReason": "x"})
+		require.NoError(t, err)
+		return id
+	}
+	const gone = "This order is gone, or you may not change it."
+	first, second, third, open := cancelled(), cancelled(), cancelled(), s.Place(s.Order(tee))
+	today := time.Now().UTC().Format(time.DateOnly)
+	one := func(id uuid.UUID, amount any) object { return object{"id": id, "amount": amount} }
+	pay := func(role, day string, many ...object) ([]string, error) {
+		out, err := s.Run(s.As(role), entities.Orders, entities.ActionPayBackMany, uuid.Nil,
+			object{"orders": many, "paidOn": day, "reference": "FILE 7"})
+		if err != nil {
+			return nil, err
+		}
+		var said []string
+		for i, answer := range out["orders"].([]any) {
+			require.Equal(t, many[i]["id"].(uuid.UUID).String(), answer.(object)["id"])
+			said = append(said, answer.(object)["error"].(string))
+		}
+		return said, nil
+	}
+	_, err := pay(roles.Operator, today)
+	shoptest.RequireError(t, err, 422, "orders")
+	_, err = pay(roles.Operator, today, slices.Repeat([]object{one(first, 20)}, 101)...)
+	shoptest.RequireError(t, err, 422, "orders")
+	said, err := pay(roles.Viewer, today, one(first, 20))
+	require.NoError(t, err)
+	require.Equal(t, []string{gone}, said, "a person can have the right in one store and not in another")
+	require.Empty(t, s.List(entities.Refunds, entities.OrderField, first))
+
+	said, err = pay(roles.Operator, "2020-01-01", one(first, 20))
+	require.NoError(t, err)
+	require.Equal(t, []string{"paidOn must not be before the order"}, said)
+
+	said, err = pay(roles.Operator, today,
+		one(first, 20), one(first, 20), one(second, 19), one(open, 20), one(uuid.New(), 20), one(third, 20))
+	require.NoError(t, err)
+	require.Equal(t, []string{
+		"", "Nothing is to pay back for this order now.", "The amount to pay back is $20.00 now.",
+		"Nothing is to pay back for this order now.", gone, "",
+	}, said)
+	for id, status := range map[uuid.UUID]any{first: "paid", second: "owed", third: "paid", open: nil} {
+		require.Equal(t, status, s.Get(entities.Orders, id)["refundStatus"])
+	}
+	paid := s.List(entities.Refunds, entities.OrderField, first)
+	require.Len(t, paid, 1)
+	require.Equal(t, "FILE 7", shoptest.Plain(t, paid[0].Data)["reference"])
+
+	stranger := s.As(roles.Operator)
+	stranger.ScopedRoles[0].ScopeID = s.Add(entities.Stores, object{"name": "Other"}).String()
+	out, err := s.Run(stranger, entities.Orders, entities.ActionPayBackMany, uuid.Nil,
+		object{"orders": []object{one(second, 20)}, "paidOn": today})
+	require.NoError(t, err)
+	require.Equal(t, gone, out["orders"].([]any)[0].(object)["error"])
+	require.Equal(t, "owed", s.Get(entities.Orders, second)["refundStatus"])
 }
