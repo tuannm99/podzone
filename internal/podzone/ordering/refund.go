@@ -1,7 +1,11 @@
 package ordering
 
 import (
+	"cmp"
 	"context"
+	"maps"
+	"slices"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/metap-org/metap/pkg/action"
@@ -45,14 +49,19 @@ type payBackInput struct {
 
 // payBack notes that a person paid the buyer all that was open. It moves no money.
 func (s service) payBack(ctx context.Context, a *action.Ctx, _ orderData, in payBackInput) (refundChanged, error) {
+	return s.noteRefund(ctx, a, a.ID, in)
+}
+
+func (s service) noteRefund(ctx context.Context, a *action.Ctx, id uuid.UUID, in payBackInput) (refundChanged, error) {
 	var out refundChanged
-	err := s.alone(ctx, a, a.ID, func(ctx context.Context) error {
-		var order orderData
+	err := s.alone(ctx, a, id, func(ctx context.Context) error {
 		// Another change may have ended while this one waited for the lock.
-		if err := a.LoadRecord(ctx, &order); err != nil {
+		found, err := records.One[orderData](ctx, a.Records, a.RC, entities.Orders, id)
+		if err != nil {
 			return err
 		}
-		payment, err := orders.NewPayment(in.PaidOn, in.Reference, a.Current.CreatedAt, now())
+		order := found.Data
+		payment, err := orders.NewPayment(in.PaidOn, in.Reference, found.CreatedAt, now())
 		if err != nil {
 			return err
 		}
@@ -68,17 +77,70 @@ func (s service) payBack(ctx context.Context, a *action.Ctx, _ orderData, in pay
 			return action.Conflict("refund_changed", "The amount to pay back is "+open.Format()+" now.")
 		}
 		made, err := a.Records.Create(ctx, entities.Refunds, records.Object(refundData{
-			StoreID: order.StoreID, OrderID: a.ID, Amount: amountOf(open), Currency: order.Currency,
+			StoreID: order.StoreID, OrderID: id, Amount: amountOf(open), Currency: order.Currency,
 			PaidOn: payment.PaidOn, Reference: optional(payment.Reference), Status: orders.PaymentPaid,
 		}), a.RC, nil)
 		if err != nil {
 			return err
 		}
 		out.ID = made.ID
-		out.refundState, err = followPayments(ctx, a, a.ID)
+		out.refundState, err = followPayments(ctx, a, id)
 		return err
 	})
 	return out, asError(err)
+}
+
+// maxPaidAtOnce keeps a request short. A page of metap has as many records.
+const maxPaidAtOnce = 100
+
+type payBackManyInput struct {
+	Orders []struct {
+		ID     uuid.UUID `json:"id"`
+		Amount amount    `json:"amount"`
+	} `json:"orders"`
+	PaidOn    string `json:"paidOn"`
+	Reference string `json:"reference"`
+}
+
+type paidMany struct {
+	Orders []paidOne `json:"orders"`
+}
+
+type paidOne struct {
+	ID uuid.UUID `json:"id"`
+	// Error says why this one was refused. It is empty when the payment is noted.
+	Error string `json:"error"`
+}
+
+// payBackMany does payBack for each order, in a transaction of its own. One that is refused does not stop the others.
+func (s service) payBackMany(ctx context.Context, a *action.Ctx, in payBackManyInput) (paidMany, error) {
+	if len(in.Orders) == 0 || len(in.Orders) > maxPaidAtOnce {
+		return paidMany{}, action.Invalid("orders", "name 1 to 100 orders")
+	}
+	out := paidMany{Orders: make([]paidOne, 0, len(in.Orders))}
+	for _, order := range in.Orders {
+		one := paidOne{ID: order.ID}
+		_, err := s.noteRefund(ctx, a, order.ID, payBackInput{
+			Amount: order.Amount, PaidOn: in.PaidOn, Reference: in.Reference,
+		})
+		if err != nil {
+			refused, ok := action.AsError(err)
+			if !ok {
+				return out, err
+			}
+			one.Error = sayWhy(refused)
+		}
+		out.Orders = append(out.Orders, one)
+	}
+	return out, nil
+}
+
+// sayWhy is a refusal in one line. One about a field has its text there.
+func sayWhy(refused *action.Error) string {
+	for _, field := range slices.Sorted(maps.Keys(refused.FieldErrors)) {
+		return field + " " + strings.Join(refused.FieldErrors[field], ", ")
+	}
+	return cmp.Or(refused.Message, "This order is gone, or you may not change it.")
 }
 
 type takeBackInput struct {

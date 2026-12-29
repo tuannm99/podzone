@@ -58,6 +58,7 @@ func (s service) actions() []action.Action {
 		action.OnRecord(entities.Orders, entities.ActionForgetBuyer, s.forgetBuyer),
 		action.OnRecord(entities.Orders, entities.ActionMailAgain, s.mailAgain),
 		action.OnRecord(entities.Orders, entities.ActionPayBack, s.payBack),
+		action.OnEntity(entities.Orders, entities.ActionPayBackMany, s.payBackMany),
 		action.OnRecord(entities.Refunds, entities.ActionTakeBack, s.takeBack),
 		action.OnRecord(entities.Checkouts, entities.ActionPlace, s.placeAgain),
 	}

@@ -444,21 +444,8 @@ UPDATE pod.pod_orders SET "refundStatus" = 'owed'
 WHERE refund > coalesce(refunded, 0) AND "refundStatus" IS DISTINCT FROM 'owed';
 ```
 
-A store with years of orders has a long list then. The page shows the 100 oldest, so new ones are out of sight behind them. When its owner says that all
-orders from before a day were paid, this notes a payment for each. Any of them can be taken back on the page of its order. The
-history of the orders does not show it:
-
-```sql
-WITH old AS (
-  SELECT id, "storeId", currency, refund - coalesce(refunded, 0) AS open FROM pod.pod_orders
-  WHERE "storeId" = '<store>' AND "refundStatus" = 'owed' AND created_at < '<day>'
-  FOR UPDATE
-), noted AS (
-  INSERT INTO pod.pod_refunds ("orderId", "storeId", amount, currency, "paidOn", reference, status)
-  SELECT id, "storeId", open, currency, current_date, 'before the update', 'paid' FROM old
-)
-UPDATE pod.pod_orders o SET refunded = o.refund, "refundStatus" = 'paid', version = o.version + 1 FROM old WHERE o.id = old.id;
-```
+A store with years of orders has a long list then. When its owner says that all orders from before a day were paid, **Mark old orders** on that
+page [notes a payment for each](../09-pzep/PZEP-0084-pay-many-buyers-back.md). Any of them can be taken back on the page of its order.
 
 Migration 0025 adds the amount for an [issue](../09-pzep/PZEP-0083-pay-back-for-an-issue.md). Finish the rollout before somebody enters one: the
 old version does not know the amount, and leaves it out of the refund when it changes that order. The next change by the new version
