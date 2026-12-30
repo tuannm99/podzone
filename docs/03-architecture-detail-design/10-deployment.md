@@ -635,7 +635,7 @@ Docker. Lines, traces, measures and the archive of Postgres went to an S3 outsid
 | The machine with the primary of Postgres and that of Valkey | no error | 20 s | 30 of 30 |
 | A node | no error | 0 s | 37 of 37 |
 | Such a machine and a node at once, as the files were | 11 s | 34 to 48 s | 39 of 39 |
-| The same, repaired | 2 to 7 s | 23 to 26 s | 35 of 35 |
+| The same, repaired | 2 to 7 s | 23 to 26 s | 36 of 36 |
 
 It found these, which are repaired:
 
