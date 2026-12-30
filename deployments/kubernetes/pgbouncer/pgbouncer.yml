@@ -85,6 +85,7 @@ spec:
           labelSelector:
             matchLabels:
               app: pgbouncer
+          matchLabelKeys: [pod-template-hash]
       terminationGracePeriodSeconds: 45
       containers:
         - name: pgbouncer

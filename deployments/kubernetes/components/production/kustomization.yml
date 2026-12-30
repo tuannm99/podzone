@@ -19,12 +19,21 @@ patches:
         value:
           - { key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }
           - { key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }
+  # A copy of the DNS of the cluster can be on a node that is gone. By default a program asks it for 5 seconds before it asks
+  # again, and by then most have given up.
+  - target: { kind: Deployment }
+    patch: |
+      - op: add
+        path: /spec/template/spec/dnsConfig
+        value: { options: [{ name: timeout, value: '1' }, { name: attempts, value: '4' }] }
   # What a copy gets for sure. scaling.yml adds copies at 70 % of it.
   - target: { kind: Deployment, name: podzone-edge }
     patch: |
       - { op: replace, path: /spec/template/spec/containers/0/resources/requests/cpu, value: 200m }
       - { op: replace, path: /spec/template/spec/containers/0/resources/limits/cpu, value: '1' }
   # Copies on different nodes, and in different zones if there are some. Not a must, so one node left still runs all.
+  # The nodes are not a topologySpreadConstraint: with one for zones beside it, Kubernetes ignores both on nodes without a zone.
+  # `matchLabelKeys` leaves the copies of the old version out, or a new version ends up on one node.
   - target: { kind: Deployment, name: podzone-edge }
     patch: |
       apiVersion: apps/v1
@@ -33,9 +42,12 @@ patches:
       spec:
         template:
           spec:
+            affinity:
+              podAntiAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - { weight: 100, podAffinityTerm: { topologyKey: kubernetes.io/hostname, labelSelector: { matchLabels: { app: podzone-edge } }, matchLabelKeys: [pod-template-hash] } }
             topologySpreadConstraints:
-              - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: podzone-edge } } }
-              - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: podzone-edge } } }
+              - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: podzone-edge } }, matchLabelKeys: [pod-template-hash] }
   - target: { kind: Deployment, name: catalog }
     patch: |
       apiVersion: apps/v1
@@ -44,9 +56,12 @@ patches:
       spec:
         template:
           spec:
+            affinity:
+              podAntiAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - { weight: 100, podAffinityTerm: { topologyKey: kubernetes.io/hostname, labelSelector: { matchLabels: { app: catalog } }, matchLabelKeys: [pod-template-hash] } }
             topologySpreadConstraints:
-              - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: catalog } } }
-              - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: catalog } } }
+              - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: catalog } }, matchLabelKeys: [pod-template-hash] }
   # The certificate that signed those of Postgres, at /postgres-ca/ca.crt. POSTGRES_OPTIONS names it.
   - target: { kind: Deployment, name: podzone|podzone-worker|podzone-orders|tenant-manager|sleeper }
     patch: |

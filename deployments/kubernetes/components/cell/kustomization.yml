@@ -16,6 +16,8 @@ patches:
       - { op: replace, path: /spec/template/spec/containers/0/resources/requests/cpu, value: 500m }
       - { op: replace, path: /spec/template/spec/containers/0/resources/limits/cpu, value: '2' }
   # Copies on different nodes, and in different zones if there are some. Not a must, so one node left still runs all.
+  # The nodes are not a topologySpreadConstraint: with one for zones beside it, Kubernetes ignores both on nodes without a zone.
+  # `matchLabelKeys` leaves the copies of the old version out, or a new version ends up on one node.
   - target: { kind: Deployment, name: podzone }
     patch: |
       apiVersion: apps/v1
@@ -24,9 +26,12 @@ patches:
       spec:
         template:
           spec:
+            affinity:
+              podAntiAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - { weight: 100, podAffinityTerm: { topologyKey: kubernetes.io/hostname, labelSelector: { matchLabels: { app: podzone } }, matchLabelKeys: [pod-template-hash] } }
             topologySpreadConstraints:
-              - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: podzone } } }
-              - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: podzone } } }
+              - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: podzone } }, matchLabelKeys: [pod-template-hash] }
   - target: { kind: Deployment, name: storefront }
     patch: |
       apiVersion: apps/v1
@@ -35,6 +40,9 @@ patches:
       spec:
         template:
           spec:
+            affinity:
+              podAntiAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - { weight: 100, podAffinityTerm: { topologyKey: kubernetes.io/hostname, labelSelector: { matchLabels: { app: storefront } }, matchLabelKeys: [pod-template-hash] } }
             topologySpreadConstraints:
-              - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: storefront } } }
-              - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: storefront } } }
+              - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: storefront } }, matchLabelKeys: [pod-template-hash] }

@@ -18,9 +18,12 @@ patches:
                   requests: { cpu: 200m, memory: 256Mi }
                   limits: { cpu: '2', memory: 1Gi }
               pod:
+                affinity:
+                  podAntiAffinity:
+                    preferredDuringSchedulingIgnoredDuringExecution:
+                      - { weight: 100, podAffinityTerm: { topologyKey: kubernetes.io/hostname, labelSelector: { matchLabels: { gateway.envoyproxy.io/owning-gateway-name: podzone } }, matchLabelKeys: [pod-template-hash] } }
                 topologySpreadConstraints:
-                  - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { gateway.envoyproxy.io/owning-gateway-name: podzone } } }
-                  - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { gateway.envoyproxy.io/owning-gateway-name: podzone } } }
+                  - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { gateway.envoyproxy.io/owning-gateway-name: podzone } }, matchLabelKeys: [pod-template-hash] }
             envoyPDB: { minAvailable: 1 }
             envoyHpa:
               minReplicas: 2
