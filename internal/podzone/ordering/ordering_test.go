@@ -367,7 +367,7 @@ func TestTheWorkOnAnOrder(t *testing.T) {
 	due, err := time.Parse(time.RFC3339, s.Get(entities.Fulfillments, tee)["shipBy"].(string))
 	require.NoError(t, err)
 	require.WithinDuration(t, time.Now().Add(3*24*time.Hour), due, time.Minute, "the partner promises 3 days")
-	act(tee, entities.ActionPlan, object{"assignee": " Kim ", "shipBy": "2026-12-30T00:00:00Z"})
+	act(tee, entities.ActionPlan, object{"assignee": " Kim ", "shipBy": "2100-12-30T00:00:00Z"})
 	require.Equal(t, "Kim", s.Get(entities.Fulfillments, tee)["assignee"])
 	refuse(400, "", tee, entities.ActionPlan, object{"shipBy": "tomorrow"})
 
