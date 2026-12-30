@@ -20,6 +20,8 @@ import { PlaceOrderPage } from "../orders/PlaceOrderPage";
 import { SimilarProducts } from "../products/SimilarProducts";
 import { VariantTable } from "../products/VariantTable";
 import { Views } from "../products/Views";
+import { BuyerMessages } from "../shop/BuyerMessages";
+import { MESSAGES } from "../shop/messages";
 import { ShippingPrices } from "../shop/ShippingPrices";
 import { ShopLink } from "../shop/ShopLink";
 import { useText } from "../useText";
@@ -37,8 +39,10 @@ const BY_ACTIONS: Record<string, ComponentType<{ id: string }> | null> = {
   "pod.refunds": null,
 };
 
-/** The page of a store shows them in a form of its own. */
-const HIDDEN: Record<string, string[]> = { "pod.stores": ["shippingPrices"] };
+/** The page of a store shows them in forms of its own. */
+const HIDDEN: Record<string, string[]> = {
+  "pod.stores": ["shippingPrices", ...MESSAGES.map(({ field }) => field)],
+};
 
 /** What a list offers besides a new record. */
 const LINKS: Record<string, ReactNode> = {
@@ -161,7 +165,14 @@ export function RecordPage() {
       id={id}
       extraTabs={extraTabs}
       hiddenFields={HIDDEN[entity]}
-      overview={isStore ? <ShippingPrices store={id} /> : undefined}
+      overview={
+        isStore ? (
+          <>
+            <ShippingPrices store={id} />
+            <BuyerMessages store={id} />
+          </>
+        ) : undefined
+      }
       aside={
         isStore ? (
           <ShopLink store={id} />

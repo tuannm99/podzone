@@ -73,6 +73,28 @@ test("the team imports products", async () => {
   await expect(team.getByRole("row", { name: /Sun Tee.*2 new variants/ })).toBeVisible();
 });
 
+test("the team chooses what buyers hear", async () => {
+  await team.goto("/records/pod.stores");
+  await team.getByRole("link", { name: "Main shop" }).click();
+  const paidBack = team.getByRole("checkbox", { name: "Mail when money was paid back" });
+  const shipped = team.getByRole("checkbox", { name: "Mail when a parcel is on its way" });
+  // One right after the other, before the page has read the store again.
+  await paidBack.setChecked(false);
+  await expect(paidBack).toBeEnabled();
+  await shipped.setChecked(false);
+  await expect(shipped).toBeEnabled();
+  await team.reload();
+  await expect(shipped).not.toBeChecked();
+  await expect(paidBack).not.toBeChecked();
+  await paidBack.setChecked(true);
+  await expect(paidBack).toBeEnabled();
+  await shipped.setChecked(true);
+  await expect(shipped).toBeEnabled();
+  await team.reload();
+  await expect(shipped).toBeChecked();
+  await expect(paidBack).toBeChecked();
+});
+
 test("a buyer orders and pays", async ({ browser }) => {
   const buyer = await (await browser.newContext({ baseURL: workspace.url })).newPage();
   watch(buyer);

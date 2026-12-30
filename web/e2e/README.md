@@ -1,6 +1,6 @@
 # Tests in a browser
 
-They follow one order through the pages, as a person would click: the team imports products, a buyer orders and pays, the partner
+They follow one order through the pages, as a person would click: the team imports products and chooses what buyers hear, a buyer orders and pays, the partner
 gets the work and sends tracking numbers, the buyer gets the mails, and its invoice is checked and paid. Then a product gets a design, and a new order
 prints it. One more is cancelled, and its buyer is paid back. The first buyer gets a part back, as the parcel went wrong, and the team marks that with the buttons for many. Why these and no others is in [PZEP-0074](../../docs/09-pzep/PZEP-0074-tests-in-a-browser.md).
 

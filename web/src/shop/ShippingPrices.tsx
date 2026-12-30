@@ -22,8 +22,8 @@ type Store = { shippingPrices?: { region: string; currency: string; price: numbe
 export function ShippingPrices({ store: id }: { store: string }) {
   const { data: store } = useRecord<Store>("pod.stores", id);
   if (!store) return null;
-  // Another version starts the form afresh.
-  return <Prices key={store.version} store={store} />;
+  // Other prices start the form afresh. Another change of the store keeps what somebody types here.
+  return <Prices key={JSON.stringify(store.data.shippingPrices)} store={store} />;
 }
 
 function Prices({ store }: { store: ApiRecord<Store> }) {
@@ -48,6 +48,7 @@ function Prices({ store }: { store: ApiRecord<Store> }) {
         shippingPrices: form.map((one) => ({ ...one, price: one.price.trim() })),
       });
       toast(text("saved"));
+      setPrices(undefined);
       invalidateRecords();
     } catch (failure) {
       setError(failure);

@@ -241,6 +241,24 @@ const en = {
   checkoutEndedHint: "Order again in the shop.",
   backToShop: "Back to the shop",
   shippingPrices: "Shipping prices for buyers",
+  buyerMessages: "Messages to buyers",
+  buyerMessagesHint: "What your buyers hear from this store. Each one is off until you turn it on.",
+  tellOrdered: "Mail when they ordered",
+  tellOrderedHint: "To those who order in your shop, at once: the total and the link to the order.",
+  tellShipped: "Mail when a parcel is on its way",
+  tellShippedHint:
+    "2 minutes after it was sent: the carrier and the tracking number. Each parcel gets its own.",
+  textShipped: "SMS when a parcel is on its way",
+  textShippedHint:
+    "2 minutes after it was sent: the carrier and the tracking number. Only to countries that this server sends SMS to.",
+  tellCancelled: "Mail when an order is cancelled",
+  tellCancelledHint:
+    "2 minutes after it, also for a part: what was cancelled and how much goes back. Your reason is not in it.",
+  tellPaidBack: "Mail when money was paid back",
+  tellPaidBackHint:
+    "2 minutes after you note the payment: the sum and the day. The number of the payment is not in it.",
+  noMailsHere: "This server cannot send mails yet. Ask the person who runs it.",
+  noTextsHere: "This server cannot send SMS yet. Ask the person who runs it.",
   shippingPricesHint:
     "What a buyer pays for one order. The most exact region counts: a country such as us, then eu or uk, then worldwide.",
   startSelling: "Let buyers order",
@@ -718,6 +736,23 @@ const vi: typeof en = {
   checkoutEndedHint: "Hãy đặt lại ở shop.",
   backToShop: "Về shop",
   shippingPrices: "Phí giao hàng cho người mua",
+  buyerMessages: "Tin nhắn cho người mua",
+  buyerMessagesHint:
+    "Những gì người mua nhận được từ store này. Mỗi loại đều tắt cho đến khi bạn bật.",
+  tellOrdered: "Email khi khách đặt hàng",
+  tellOrderedHint: "Gửi ngay cho người đặt ở trang shop: tổng tiền và link xem đơn.",
+  tellShipped: "Email khi kiện hàng được gửi đi",
+  tellShippedHint: "Sau khi gửi 2 phút: đơn vị vận chuyển và mã vận đơn. Mỗi kiện một email.",
+  textShipped: "SMS khi kiện hàng được gửi đi",
+  textShippedHint:
+    "Sau khi gửi 2 phút: đơn vị vận chuyển và mã vận đơn. Chỉ tới các nước mà máy chủ này gửi được SMS.",
+  tellCancelled: "Email khi đơn bị huỷ",
+  tellCancelledHint:
+    "Sau khi huỷ 2 phút, cả khi chỉ huỷ một phần: phần bị huỷ và số tiền sẽ hoàn. Không ghi lý do của bạn.",
+  tellPaidBack: "Email khi đã hoàn tiền",
+  tellPaidBackHint: "Sau khi bạn ghi lần trả 2 phút: số tiền và ngày trả. Không ghi mã giao dịch.",
+  noMailsHere: "Máy chủ này chưa gửi được email. Hãy hỏi người quản trị máy chủ.",
+  noTextsHere: "Máy chủ này chưa gửi được SMS. Hãy hỏi người quản trị máy chủ.",
   shippingPricesHint:
     "Phí người mua trả cho một đơn. Khu vực sát nhất được dùng: mã quốc gia như us, rồi tới eu hoặc uk, rồi tới worldwide.",
   startSelling: "Cho người mua đặt hàng",
