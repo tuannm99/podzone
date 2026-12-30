@@ -39,6 +39,9 @@
 	# The address of a service can lead to a pod on a node that is gone, until Kubernetes knows. The next try gets another
 	# one. Only what reached no pod goes again, and what only reads.
 	lb_retries 3
+	# Without the whole body at hand the next try fails here but not there: the service did it, and the caller reads 502.
+	# As much as max_size below.
+	request_buffers 8MiB
 }
 
 # With programs of their own for each cell, all three are switchyard: PODZONE=switchyard:4001 and so on.

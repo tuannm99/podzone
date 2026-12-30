@@ -40,7 +40,7 @@ spec:
             - name: CELL
               valueFrom: { configMapKeyRef: { name: podzone-cell, key: CELL } }
             - name: KAFKA_BROKERS
-              valueFrom: { configMapKeyRef: { name: podzone-metap, key: KAFKA_BROKERS } }
+              valueFrom: { configMapKeyRef: { name: podzone-metap, key: KAFKA_BROKERS, optional: true } }
             # For pages and photos.
             - name: MEMORY_MB
               value: '128'

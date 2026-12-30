@@ -7,5 +7,5 @@
 # takes this one for Docker.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources: ['https://github.com/metap-org/watch//cluster?ref=4ae817578b76af08bd7e832dbf1aba5691e1c59f']
+resources: ['https://github.com/metap-org/watch//cluster?ref=aafd72a592176fc15c540ed82185e44e4a15636a']
 components: [rules]

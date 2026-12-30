@@ -608,7 +608,7 @@ The CPU that `podzone` and `storefront` ask for was cut to 200m. All checks of `
 A node that came back was part of all again within half a minute. Pictures of shops that no cache has are missing while the node of the storage is off.
 
 Of the 81 seconds, Kubernetes needs 50 until it calls a silent node away, and Postgres 20 to change. `node-monitor-grace-period` of the controller manager makes the first
-shorter, but a node with a slow network is then away more often. Not tried.
+shorter, but a node with a slow network is then away more often. [Tried later](#rehearsed-with-the-data-on-other-machines) with 20 seconds.
 
 It found these, which are repaired:
 
@@ -623,6 +623,37 @@ A new Postgres cluster has no copy to go back to until the first nightly one. Ma
 network policy like that of `pg`, or its operator does not reach it.
 
 Not rehearsed: `cloud`, a second cell, moving a workspace between cells, more copies under load, real machines and networks, and a network that splits.
+
+#### Rehearsed with the data on other machines
+
+On 2026-12-30: three k3s nodes with the programs, and Postgres and Valkey on three other machines that [ground](https://github.com/metap-org/ground) made, all in
+Docker. Lines, traces, measures and the archive of Postgres went to an S3 outside. All checks passed but that of the views, as there was no Kafka. One buyer ordered every 2 seconds
+(every second in the first row):
+
+| Off | Pages of shops | Nobody could order for | Paid orders that were made |
+|---|---|---|---|
+| The machine with the primary of Postgres and that of Valkey | no error | 20 s | 30 of 30 |
+| A node | no error | 0 s | 37 of 37 |
+| Such a machine and a node at once, as the files were | 11 s | 34 to 48 s | 39 of 39 |
+| The same, repaired | 2 to 7 s | 23 to 26 s | 36 of 36 |
+
+It found these, which are repaired:
+
+- **Copies were not on different nodes.** Kubernetes ignores a `topologySpreadConstraint` for nodes when one for zones is beside it and the nodes have no zone, as most of your own.
+  It also counted the copies of the old version, so all three of `storefront` once were on one node. Now a `podAntiAffinity` keeps them apart, and three rollouts gave one on each node.
+- **An order got 502 although it was made.** When the first pod did not answer, the edge tried another one, but had no body left: the service got all of it, and the buyer an
+  error. The edge now keeps the body until there is an answer.
+- **The DNS of the cluster on a dead node** made programs wait for 5 seconds before they asked again. Now it is one second.
+
+What you do yourself:
+
+- **Tell Kubernetes to call a silent node away after 20 seconds.** `ground` does so for RKE2. Elsewhere: `node-monitor-grace-period=20s` for the controller manager, and
+  `node-status-update-frequency=4s` for each kubelet. A cloud mostly does not let you.
+- **When a node is back, nothing moves there by itself:** `kubectl rollout restart deployment -n podzone -l 'app in (podzone, podzone-edge, storefront, checkout, switchyard, catalog)'`.
+
+There is no folder for this yet. The rehearsal used `cloud` with these changes: the virtual address of Postgres in `config.yml` and in the files of `cells/default`; the logins
+`podzone_owner` and `podzone_app` from `pg_logins` of `ground`, with the first one also in `postgres-credentials`; the CA of the cluster of Postgres in `postgres-ca`; and for Valkey
+its address in `VALKEY_URL`, and a rule for it in the network policy of `storefront`.
 
 ### When a part is away
 
