@@ -264,7 +264,7 @@ out with `kubectl kustomize deployments/kubernetes/staging`.
 
 `components/catalog-page` is the page for [blank products](../09-pzep/PZEP-0071-page-for-blank-products.md) at
 `platform.<base domain>`. It is off everywhere: make its two secrets, which the file names, then take the `#` away in the
-`kustomization.yml` of the environment.
+`kustomization.yml` of the environment. `onprem` and `cloud` take `components/catalog-page-production`, which also checks the certificate of Postgres.
 
 ```mermaid
 flowchart LR
