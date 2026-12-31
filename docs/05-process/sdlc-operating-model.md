@@ -337,7 +337,7 @@ Recommended sequence:
 For Podzone it is:
 
 ```text
-sign up or sign in at the address of a workspace
+sign up or sign in, and make or choose a workspace
   -> make a store and a partner
   -> make a product, draw and approve its design
   -> place an order

@@ -54,7 +54,14 @@
 	reverse_proxy @blanks catalog-page:4007 {
 		import keep
 	}
-	reverse_proxy /signup/* tenant-manager:4001 {
+	# People sign in at the address without a workspace, in front of all cells. Only there: a workspace has sessions of its
+	# own. The link that keeps a workspace from being deleted opens there too, and podzone knows it.
+	@accounts {
+		host {$BASE_DOMAIN:localhost}
+		path /auth/* /oauth/* /.well-known/* /me/* /tenant-users /preferences
+		not path /auth/workspace-deletion/*
+	}
+	reverse_proxy @accounts accounts:4001 {
 		import keep
 	}
 	# One for all cells.
@@ -84,7 +91,8 @@
 		max_size 8MiB
 	}
 
-	@api path /api/* /metadata /metadata/* /me/* /preferences /public/* /auth/* /tenant-users
+	# A browser opens /oauth/authorize, and it is no page of ours.
+	@api path /api/* /metadata /metadata/* /me/* /preferences /public/* /auth/* /tenant-users /oauth/* /.well-known/*
 	# The answer of single sign-on is a page.
 	@sso path /auth/oidc/callback
 	# The page of the mock for payments. It is made by a service, and a browser opens it.

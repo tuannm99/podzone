@@ -1,16 +1,5 @@
 import { expect, test } from "vitest";
-import { atHost, pathAfterLogin, toAddress } from "./address";
-
-test.each([
-  ["acme", "acme"],
-  [" Acme Shop ", "acme-shop"],
-  ["Đồ Gỗ Việt", "do-go-viet"],
-  ["acme.localhost", "acme"],
-  ["http://acme.localhost:5180/login", "acme"],
-  ["--", ""],
-])("the address of %j is %j", (typed, address) => {
-  expect(toAddress(typed, "localhost")).toBe(address);
-});
+import { atHost, isAnotherApp, pathAfterLogin } from "./address";
 
 test("a workspace is opened with the port and the protocol of this page", () => {
   const dev = { protocol: "http:", port: "5180" } as Location;
@@ -22,6 +11,10 @@ test("a workspace is opened with the port and the protocol of this page", () => 
 test.each([
   ["/records/pod.orders?q=1", "/records/pod.orders?q=1"],
   ["/editor/?design=1", "/editor/?design=1"],
+  [
+    "/oauth/authorize?client_id=workspaces&redirect_uri=http%3A%2F%2Facme.localhost%3A5180%2Fauth%2Fwith%2Faccounts%2Fcallback&state=a%2Bb",
+    "/oauth/authorize?client_id=workspaces&redirect_uri=http%3A%2F%2Facme.localhost%3A5180%2Fauth%2Fwith%2Faccounts%2Fcallback&state=a%2Bb",
+  ],
   [null, "/"],
   ["https://evil.example/", "/"],
   ["//evil.example/", "/"],
@@ -31,4 +24,13 @@ test.each([
   ["javascript:alert(1)", "/"],
 ])("after the sign-in, next=%j opens %j", (next, path) => {
   expect(pathAfterLogin(next, "https://acme.podzone.example")).toBe(path);
+});
+
+test.each([
+  ["/editor/?design=1", true],
+  ["/oauth/authorize?x=1", true],
+  ["/oauthors", false],
+  ["/", false],
+])("%j leaves this app: %j", (path, leaves) => {
+  expect(isAnotherApp(path)).toBe(leaves);
 });

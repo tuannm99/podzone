@@ -21,7 +21,7 @@ spec:
         - name: databases
           image: postgres:15
           # The two logins of our programs, and the databases that are there once.
-          command: ['sh', '/scripts/roles.sh', 'tenant_manager', 'podzone', 'catalog']
+          command: ['sh', '/scripts/roles.sh', 'tenant_manager', 'podzone', 'catalog', 'accounts']
           envFrom:
             - configMapRef: { name: podzone-metap }
           env:
@@ -79,6 +79,19 @@ spec:
               valueFrom: { secretKeyRef: { name: global-secrets, key: S3_ACCESS_KEY } }
             - name: S3_SECRET_KEY
               valueFrom: { secretKeyRef: { name: global-secrets, key: S3_SECRET_KEY } }
+        - name: accounts
+          image: tuannm99/podzone-metap
+          imagePullPolicy: Always
+          command: ['accounts', 'migrate', 'up']
+          envFrom:
+            - configMapRef: { name: podzone-metap }
+          env:
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-owner, key: POSTGRES_PASSWORD } }
+            - name: DATABASE_URL
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/accounts?$(POSTGRES_OPTIONS)
       containers:
         # Last, as podzone publishes the products that were in its database before.
         - name: catalog

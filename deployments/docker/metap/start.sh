@@ -1,5 +1,5 @@
 #!/bin/sh
-# start.sh <podzone|tenant-manager>: makes the signing key of the service on its first start, brings
+# start.sh <podzone|tenant-manager|accounts>: makes the signing key of the service on its first start, brings
 # its own database up to date, then runs it. tenant-manager also migrates the database of each workspace;
 # podzone starts after it, and may change no table itself: MIGRATE_DATABASE_URL may.
 set -e

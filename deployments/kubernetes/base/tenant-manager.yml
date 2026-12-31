@@ -1,4 +1,4 @@
-# Workspaces: sign-up, addresses, their databases.
+# Workspaces: their addresses, their databases, and who is in which.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -7,7 +7,7 @@ metadata:
     app: tenant-manager
 spec:
   replicas: 1
-  # An old one next to a new one could make a workspace with the old tables, see `make k8s`. Only signing up waits.
+  # An old one next to a new one could make a workspace with the old tables, see `make k8s`. Only new workspaces wait.
   strategy: { type: Recreate }
   selector:
     matchLabels:
@@ -54,6 +54,9 @@ spec:
               valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_USER } }
             - name: TENANT_DSN_TEMPLATE
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/{database}?$(POSTGRES_OPTIONS)&pool_max_conns=4&pool_max_conn_idle_time=20s&pool_health_check_period=10s
+            # Lets the program accounts in, which has new ones made and asks for those of a person.
+            - name: LIFECYCLE_SECRET
+              valueFrom: { secretKeyRef: { name: global-secrets, key: LIFECYCLE_SECRET } }
             - name: SMTP_USER
               valueFrom: { secretKeyRef: { name: global-secrets, key: SMTP_USERNAME, optional: true } }
             - name: SMTP_PASSWORD

@@ -19,15 +19,36 @@ designs and orders. Why it is built this way is in [PZEP-0030](../../../09-pzep/
 | `internal/podzone/media` | The [actions](#actions) of pictures, designs and revisions, their jobs, and the drawing |
 | `internal/podzone/roles` | What each role may do |
 | `internal/podzone/migrations` | SQL, written by `go run ./cmd/podzone migrate generate <name>` and reviewed |
-| `deployments/docker/metap.yml` | Docker dev: PostgreSQL, Caddy, `tenant-manager`, `podzone` twice (requests and jobs), SeaweedFS, mockhub for mails and SMS |
+| `deployments/docker/metap.yml` | Docker dev: PostgreSQL, Caddy, `tenant-manager`, `accounts`, `podzone` twice (requests and jobs), SeaweedFS, mockhub for mails and SMS |
 
 ## Workspaces
 
-Each workspace has its own database, `tenant_<id>`. `tenant-manager` makes it at signup and runs the migrations of
-this service in it. Accounts, sessions, records and the audit trail of a workspace are all in there.
+Each workspace has its own database, `tenant_<id>`. `tenant-manager` makes it with the workspace and runs the migrations of
+this service in it. Members, sessions, records and the audit trail of a workspace are all in there.
 
-Each has an address, asked for at signup: `acme` answers at `acme.localhost:8090` in Docker dev. A browser finds names
+Each has an address, asked for when it is made: `acme` answers at `acme.localhost:8090` in Docker dev. A browser finds names
 under `localhost` by itself. `TENANT_BASE_DOMAIN` of `tenant-manager` sets the part after `acme`.
+
+### Signing in
+
+People have one account for all workspaces, in the program `accounts` at the base address, and choose a workspace after signing in. A workspace sends a person
+without a session there and gets a code back, which it exchanges for who they are:
+
+```text
+/auth/with/accounts/start  ->  <base address>/oauth/authorize  ->  /auth/with/accounts/callback  ->  the page they wanted
+```
+
+- The code is for one workspace, one browser and one use, for 60 seconds.
+- Only a member gets a session. An invitation that waits is accepted by it. The member is found by the id of the account, the first time by the email.
+- A workspace has no passwords: `POST /auth/login` there answers 403 `use_accounts`.
+- Who deletes a workspace signs in once more (403 `sign_in_again` until then).
+- Each change of members reaches the list of workspaces by a job, `metap.members`, and all of them each night.
+- Signing out of a workspace ends the session at the base address too. Other workspaces that are open stay so.
+
+It is set with `ACCOUNTS_URL`, `ACCOUNTS_INTERNAL_URL` and `ACCOUNTS_CLIENT_SECRET`. See
+[PZEP-0087](../../../09-pzep/PZEP-0087-sign-in-before-choosing-a-workspace.md).
+
+### Which workspace a request is for
 
 Until a person is signed in, the workspace is the one in the header `X-Tenant-ID`, or else the one of the address. After
 that it is the one in the token, and neither has an effect. A workspace that is unknown, suspended or deleted is
@@ -50,8 +71,11 @@ All routes come from metap. A signed-in client sends a bearer token, or the sess
 
 | Route | Use |
 |---|---|
-| `POST /signup/request`, `POST /signup/verify` | Sign up, in `tenant-manager`. The answer has the address as `hostname` |
-| `POST /auth/login`, `POST /auth/logout` | Sign in and out |
+| `POST /auth/signup`, `POST /auth/invitations/accept` | At the base address: ask for the mail of a new account, and finish it with its link |
+| `POST /auth/login`, `GET /auth/with/google/start` | At the base address: sign in |
+| `GET`, `POST /me/workspaces` | At the base address: the workspaces of a person, and a new one. At most 5 in a day |
+| `GET /auth/with/accounts/start` | In a workspace: [sign in](#signing-in) with that account |
+| `POST /auth/logout` | Sign out |
 | `GET`, `POST /api/<entity>` | List and create, for each entity under [records](#records) |
 | `GET`, `PATCH`, `DELETE /api/<entity>/{id}` | One record. A change sends the `version` it read |
 | `POST /api/<entity>/{id}/transitions/{action}` | Change the status |

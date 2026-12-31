@@ -6,6 +6,7 @@ resources:
   - config.yml
   - setup.yml
   - tenant-manager.yml
+  - accounts.yml
   - sleeper.yml
   - catalog.yml
   - podzone-edge.yml

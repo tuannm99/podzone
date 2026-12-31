@@ -68,6 +68,10 @@ x-podzone-env: &podzone-env
   TENANT_REGISTRY_STALE_SECONDS: '900'
   # Looks for audit entries and jobs right after its own writes, and else once a minute.
   OUTBOX_IDLE_POLL_SECONDS: '60'
+  # People sign in at the address without a workspace, and that program says who they are.
+  ACCOUNTS_URL: http://localhost:5180
+  ACCOUNTS_INTERNAL_URL: http://accounts:4001
+  ACCOUNTS_CLIENT_SECRET: accounts-dev-secret
   # Changes of shops go there, and views of products come from there.
   KAFKA_BROKERS: kafka:9092
   S3_ENDPOINT: http://seaweedfs:8333
@@ -106,7 +110,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    command: ['sh', '/roles.sh', 'tenant_manager', 'podzone', 'catalog']
+    command: ['sh', '/roles.sh', 'tenant_manager', 'podzone', 'catalog', 'accounts']
     environment:
       SERVER: postgres://postgres:5432/{database}?sslmode=disable
       PGUSER: postgres
@@ -180,8 +184,10 @@ services:
       OUTBOX_EVENTS_UNUSED: 'true'
       TENANT_ADMIN_DATABASE_URL: postgres://podzone_owner:podzone_owner@postgres:5432/postgres?sslmode=disable
       TENANT_APP_ROLE: podzone_app
-      # Signup asks for an address, and the workspace acme answers at http://acme.localhost:8090.
+      # A new workspace gets an address, and acme answers at http://acme.localhost:8090.
       TENANT_BASE_DOMAIN: localhost
+      # Lets the program accounts in.
+      LIFECYCLE_SECRET: lifecycle-dev-secret
       PRODUCT_NAME: podzone
       PRODUCT_MIGRATIONS_DIR: /product-migrations
     volumes:
@@ -191,6 +197,31 @@ services:
       interval: 3s
       timeout: 5s
       retries: 20
+
+  # Where people sign in, before they choose a workspace: http://localhost:5180. It has the list of their workspaces from
+  # tenant-manager. See PZEP-0087.
+  accounts:
+    <<: *service
+    command: ['accounts']
+    depends_on:
+      tenant-manager:
+        condition: service_healthy
+    environment:
+      <<: *env
+      MIGRATE_DATABASE_URL: postgres://podzone_owner:podzone_owner@postgres:5432/accounts?sslmode=disable
+      DATABASE_URL: postgres://podzone_app:podzone_app@postgres:5432/accounts?sslmode=disable&pool_max_conns=4
+      # Nobody reads its events.
+      OUTBOX_EVENTS_UNUSED: 'true'
+      TENANT_MANAGER_URL: http://tenant-manager:4001
+      LIFECYCLE_SECRET: lifecycle-dev-secret
+      ACCOUNTS_CLIENT_SECRET: accounts-dev-secret
+      ACCOUNTS_PRODUCT_NAME: Podzone
+      # "Continue with Google" shows with both.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    volumes:
+      - accounts_keys:/keys
+    healthcheck: *healthy
 
   # Puts workspaces that nobody uses into the storage, and brings them back when somebody comes. PZEP-0069.
   sleeper:
@@ -466,6 +497,8 @@ services:
         condition: service_healthy
       catalog:
         condition: service_healthy
+      accounts:
+        condition: service_healthy
     ports:
       # A browser takes each name under localhost to this machine.
       - '127.0.0.1:8090:8080'
@@ -688,6 +721,7 @@ services:
 volumes:
   postgres_data:
   tenant_manager_keys:
+  accounts_keys:
   podzone_keys:
   catalog_keys:
   seaweedfs_data:

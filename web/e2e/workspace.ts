@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-
-/** Makes a workspace through the API, as signing up is no part of these tests. */
+import { expect, type Browser, type Page } from "@playwright/test";
 
 /** Of an environment that serves its pages itself, such as https://podzone.example.com. */
 const PAGES = process.env.PAGES_URL;
@@ -8,6 +7,9 @@ const API = process.env.API_URL ?? PAGES ?? "http://localhost:8090";
 /** mockhub, which gets all mails. An environment that others can reach has a token for it. */
 const MOCKHUB = process.env.MOCKHUB_URL ?? "http://localhost:8053";
 const MOCKHUB_TOKEN = process.env.MOCKHUB_TOKEN;
+
+/** Where people sign in. */
+export const BASE = new URL(PAGES ?? "http://localhost:5180").origin;
 
 export type Workspace = {
   /** Where its pages are. */
@@ -17,6 +19,8 @@ export type Workspace = {
   email: string;
   password: string;
   shop: string;
+  /** The owner, signed in and on the first page. */
+  page: Page;
 };
 
 type Saved = { id: string; version: number };
@@ -48,7 +52,7 @@ export async function mailsTo(email: string): Promise<Mail[]> {
 }
 
 /** The token in the link that was mailed. */
-async function mailed(email: string): Promise<string> {
+export async function mailed(email: string): Promise<string> {
   for (let tries = 0; tries < 30; tries++) {
     const token = /token=([\w.~%-]+)/.exec((await mailsTo(email))[0]?.text ?? "")?.[1];
     if (token) return token;
@@ -57,26 +61,40 @@ async function mailed(email: string): Promise<string> {
   throw new Error(`no mail came for ${email}`);
 }
 
-export async function makeWorkspace(): Promise<Workspace> {
+/** Opens an account through the API. sign-in.spec.ts does it with the pages. */
+export async function signUp(email: string, password: string, displayName: string) {
+  await call("POST", "/auth/signup", { email });
+  const token = await mailed(email);
+  await call("POST", "/auth/invitations/accept", { token, password, displayName });
+}
+
+export async function signIn(page: Page, email: string, password: string) {
+  await page.goto(`${BASE}/login`);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.keyboard.press("Enter");
+}
+
+/** An account with a workspace that has a shop and a partner. Its owner is on the first page. */
+export async function makeWorkspace(browser: Browser): Promise<Workspace> {
   const address = `e2e-${randomUUID().slice(0, 8)}`;
   const email = `owner@${address}.example.com`;
   const password = "correct horse battery";
-  await call("POST", "/signup/request", {
-    email,
-    password,
-    tenantName: `Test ${address}`,
-    displayName: "Owner",
-    address,
-  });
-  const { tenantId } = await call<{ tenantId: string }>("POST", "/signup/verify", {
-    token: await mailed(email),
-  });
-  const login = await fetch(`${API}/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Tenant-ID": tenantId },
-    body: JSON.stringify({ email, password }),
-  });
-  const { token } = ((await login.json()) as { data: { token: string } }).data;
+  await signUp(email, password, "Owner");
+  const login = await call<{ token: string }>("POST", "/auth/login", { email, password });
+  const made = { name: `Test ${address}`, address };
+  const { url } = await call<{ url: string }>("POST", "/me/workspaces", made, login.token);
+
+  const context = await browser.newContext({ baseURL: url });
+  const page = await context.newPage();
+  await signIn(page, email, password);
+  // The only workspace opens at once.
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  const { hostname } = new URL(url);
+  const session = (await context.cookies()).find(
+    (one) => one.name === "metap_session" && one.domain === hostname,
+  );
+  const token = session?.value;
 
   const store = await call<Saved>(
     "POST",
@@ -113,7 +131,5 @@ export async function makeWorkspace(): Promise<Workspace> {
     },
     token,
   );
-  const url = new URL(PAGES ?? "http://localhost:5180");
-  url.hostname = `${address}.${url.hostname}`;
-  return { url: url.origin, address, email, password, shop: "tees" };
+  return { url, address, email, password, shop: "tees", page };
 }

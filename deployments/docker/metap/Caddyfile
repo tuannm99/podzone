@@ -13,8 +13,14 @@
 	handle @blanks {
 		reverse_proxy catalog-page:4007
 	}
-	handle /signup/* {
-		reverse_proxy tenant-manager:4001
+	# People sign in at the address without a workspace.
+	@accounts {
+		host localhost
+		path /auth/* /oauth/* /.well-known/* /me/* /tenant-users /preferences
+		not path /auth/workspace-deletion/*
+	}
+	handle @accounts {
+		reverse_proxy accounts:4001
 	}
 	handle /public/shops/* {
 		reverse_proxy {$STOREFRONT:storefront:4002}

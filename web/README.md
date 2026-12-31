@@ -15,7 +15,7 @@ make -C .. dev   # in another terminal: the server
 pnpm dev                      # http://localhost:5180
 ```
 
-Sign up there, open the link from the mail on http://localhost:8686, and the workspace opens at
+Sign up there, open the link from the mail on http://localhost:8686, and make a workspace. It opens at
 `http://<address>.localhost:5180`.
 
 Before a commit: `pnpm format:check && pnpm lint && pnpm test && pnpm build`. With `make dev` running, `make e2e` follows an order
@@ -39,7 +39,9 @@ through the pages in a browser, see [e2e](./e2e/README.md).
   the reader.
 - The design editor is a project of its own in [`editor/`](../editor/README.md). `pnpm dev` passes `/editor` on to its
   server, `EDITOR_URL`, or port 5181.
-- `/admin/*` and `/signup/*` are pages and API at the same time. A browser that asks for HTML gets the page.
+- `/admin/*` are pages and API at the same time. A browser that asks for HTML gets the page.
+- The base address and a workspace are the same app with other pages, see `src/App.tsx`. Signing in, the list of workspaces and the account are only at the
+  base address, and come from `platform-ui`.
 
 `VITE_BASE_DOMAIN` is the domain the addresses are under, `localhost` when not set. It is `TENANT_BASE_DOMAIN` of
 `tenant-manager`.

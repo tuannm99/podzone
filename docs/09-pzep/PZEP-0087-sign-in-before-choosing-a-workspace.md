@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed, 2026-12-30. Touches metap, `tenant-manager`, `platform-ui` and podzone.
+Implemented, 2026-12-31, in metap, `tenant-manager`, `platform-ui` and podzone. The real Google was not tried, as there is no client yet: the tests use a mock of it.
 
 ## Requirement source
 
@@ -77,10 +77,10 @@ in the same transaction. The index only makes the list: a workspace asks its own
 
 ## Rules
 
-- **Email and account:** an email counts once it is proven: by the link in a mail, or by Google for `gmail.com` and for the domains of its companies.
-  For any other address at Google, a link is sent the first time.
-- **Google is known by its `sub`**, not by the email, which can change. An account that has a password is not tied to Google silently: the
-  password is asked for once.
+- **Email and account:** an email counts once it is proven: by the link in a mail, or by Google where Google runs the mailbox, which is `gmail.com` and the
+  domains of its companies.
+- **Google is known by its `sub`**, not by the email, which can change. Where Google runs the mailbox, it finds the account with that email. For any other
+  address, people sign in with their password first and connect Google in their account.
 - **The first sign-in ties the account to the member** with the same proven email. After that the id counts. Whoever can read these mails could
   already set a new password today.
 - **A removed member is out at once**, as today: sessions are in the workspace.
@@ -91,9 +91,9 @@ in the same transaction. The index only makes the list: a workspace asks its own
 
 ## What changes for those who exist
 
-Old passwords of workspaces are not taken over: one person can have several, and choosing one would be a guess. A person sets one with "Forgot
-password", or uses Google, and finds all their workspaces in the list. A command fills the index from the workspaces there are. The old sign-in of a
-workspace stays behind a setting until that is done, and then goes.
+Old passwords of workspaces are not taken over: one person can have several, and choosing one would be a guess. A person signs up at the
+base address with the email they have in the workspace, or uses Google, and finds all their workspaces in the list. `tenant-manager index-members` fills the index from the
+workspaces there are. `ACCOUNTS_KEEP_PASSWORDS=true` keeps the old sign-in of workspaces for as long as that takes.
 
 ## Steps
 
@@ -123,4 +123,33 @@ One account for several products, signing out everywhere at once, Facebook or Ap
 
 ## What the owner has to do
 
-A client in the Google Cloud console with the one address `https://<base domain>/auth/sso/callback`. It is not needed before step 4.
+A client in the Google Cloud console with the one address `https://<base domain>/auth/with/google/callback`, and its id and secret in
+`global-secrets`. Without them there is no "Continue with Google".
+
+## What came on top
+
+- **Signing out** of a workspace ends the session at the base address too, or the next person at the computer would be one click away from it. Other workspaces
+  that are open in that browser stay so.
+- **Deleting a workspace** asked for the password, and a workspace has none now. It asks for a new sign-in instead.
+- **Making workspaces** is limited to 5 in a day for each person.
+
+## Found while trying it
+
+| What | Repaired in |
+|---|---|
+| 20 people who signed in at the same moment ended `accounts`, as each check of a password takes 19 MB and nothing limited how many ran at once | metap: as many at once as there are CPUs |
+| Opening a workspace counted for the limit against guessing passwords, so about 20 people of one office used it up | metap: the way to `accounts` does not count, the sign-in page does |
+| Somebody invited without a role got a page that broke, as `/auth/me` said `roles: null` | metap: `[]` |
+| "Set a password now" was still offered for a new member | `platform-ui`: there it only invites |
+
+## Verification
+
+2026-12-31, all services in Docker on one computer with 4 CPUs:
+
+| Check | Result |
+|---|---|
+| `make dev-check`, which now also covers 1 and 3 to 5 of the acceptance | passed. A code that was used after 62 seconds was refused, by hand |
+| `make e2e`, with the new `sign-in.spec.ts` | passed |
+| Google, 2 and 6 of the acceptance | tests of metap with a mock |
+| `accounts` stopped, 7 of the acceptance | who was signed in read and wrote. A new sign-in got 502, and worked again after the start |
+| 100 people sign in at once, one copy of `accounts` with 256 MB | all in after 3.8 seconds, at most 147 MB |

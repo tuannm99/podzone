@@ -7,19 +7,26 @@ import {
   ErrorBoundary,
   ForgotPasswordPage,
   LocaleProvider,
+  MyAccountPage,
+  NewWorkspacePage,
   OidcCallbackPage,
   ResetPasswordPage,
+  SignedOutPage,
+  SignUpPage,
+  useAuth,
+  WorkspacesPage,
 } from "@metap/platform-ui";
 import { Alert, ToastProvider } from "@metap/ui";
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Outlet, Route, Routes } from "react-router-dom";
+import { atHost, baseDomain } from "./address";
 import { Loading } from "./Loading";
+import { AccountFrame } from "./pages/AccountFrame";
 import { LoginPage } from "./pages/LoginPage";
-import { OpenWorkspacePage } from "./pages/OpenWorkspacePage";
-import { PublicFrame } from "./pages/PublicPage";
-import { SignUpPage } from "./pages/SignUpPage";
-import { VerifySignUpPage } from "./pages/VerifySignUpPage";
+import { NoWorkspacePage } from "./pages/NoWorkspacePage";
+import { PublicFrame, WayOut } from "./pages/PublicPage";
+import { ToLogin } from "./pages/ToLogin";
 import { CartPage } from "./shop/CartPage";
 import { CheckoutPage } from "./shop/CheckoutPage";
 import { OrderStatusPage } from "./shop/OrderStatusPage";
@@ -28,18 +35,6 @@ import { useText } from "./useText";
 
 const Backoffice = lazy(() => import("./Backoffice"));
 const BlankProducts = lazy(() => import("./blanks/BlankProducts"));
-
-export function App() {
-  return (
-    <AuthProvider>
-      <LocaleProvider>
-        <ErrorBoundary>
-          <Pages />
-        </ErrorBoundary>
-      </LocaleProvider>
-    </AuthProvider>
-  );
-}
 
 type Place = "workspace" | "blank products" | "outside";
 
@@ -60,44 +55,98 @@ function usePlace() {
   });
 }
 
-function Pages() {
+export function App() {
   const text = useText();
   const { data: place, error } = usePlace();
   if (error) return <Alert variant="destructive">{text("failed")}</Alert>;
   if (place === undefined) return <Loading />;
-  if (place === "outside") return <PublicPages />;
   return (
-    <Suspense fallback={<Loading />}>
-      {place === "workspace" ? <WorkspacePages /> : <PlatformPages />}
-    </Suspense>
+    // The people of a workspace sign in at the base address. The page for blank products has accounts of its own.
+    <AuthProvider accountsUrl={place === "workspace" ? atHost(baseDomain, "") : undefined}>
+      <LocaleProvider>
+        <ErrorBoundary>
+          <Suspense fallback={<Loading />}>
+            <Pages place={place} />
+          </Suspense>
+        </ErrorBoundary>
+      </LocaleProvider>
+    </AuthProvider>
   );
 }
 
-/** Outside of a workspace: make one, or go to one. */
-function PublicPages() {
+function Pages({ place }: { place: Place }) {
+  if (place === "workspace") return <WorkspacePages />;
+  if (place === "blank products") return <PlatformPages />;
+  return window.location.hostname === baseDomain ? <BasePages /> : <NoWorkspacePage />;
+}
+
+/** Where people sign in, and choose or make a workspace. */
+function BasePages() {
+  const text = useText();
+  const signUp = (
+    <WayOut ask={text("noAccount")} to="/signup">
+      {text("createAccount")}
+    </WayOut>
+  );
+  const signIn = (
+    <WayOut ask={text("haveAccount")} to="/login">
+      {text("signIn")}
+    </WayOut>
+  );
   return (
     <Routes>
-      <Route path="/signup" element={<SignUpPage />} />
-      <Route path="/signup/verify" element={<VerifySignUpPage />} />
-      {/* The address of a workspace that waits to be deleted is none any more, and the link says which it is. */}
-      <Route
-        path="/cancel-deletion"
-        element={
-          <PublicFrame>
-            <CancelDeletionPage />
-          </PublicFrame>
-        }
-      />
-      {/* The mails of metap link here, as it knows one address only. The page passes the link on. */}
-      <Route path="*" element={<OpenWorkspacePage />} />
+      <Route element={<Framed links={signUp} />}>
+        <Route path="/login" element={<LoginPage company={false} />} />
+      </Route>
+      <Route element={<Framed links={signIn} />}>
+        <Route path="/signup" element={<SignUpPage />} />
+      </Route>
+      <Route element={<Framed />}>
+        <Route path="/signup/verify" element={<AcceptInvitePage signingUp />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/signed-out" element={<SignedOutPage />} />
+        {/* The address of a workspace that waits to be deleted is none any more, and the link says which it is. */}
+        <Route path="/cancel-deletion" element={<CancelDeletionPage />} />
+        <Route element={<SignedIn />}>
+          <Route path="/workspaces/new" element={<NewWorkspacePage baseDomain={baseDomain} />} />
+          <Route path="*" element={<WorkspacesPage baseDomain={baseDomain} />} />
+        </Route>
+      </Route>
+      <Route element={<SignedIn />}>
+        <Route
+          path="/account/security"
+          element={
+            <AccountFrame>
+              <MyAccountPage />
+            </AccountFrame>
+          }
+        />
+      </Route>
     </Routes>
   );
 }
 
+function SignedIn() {
+  const { status } = useAuth();
+  if (status === "unknown") return <Loading />;
+  return status === "authenticated" ? <Outlet /> : <ToLogin />;
+}
+
 /** The shell of the other pages shows its own messages. Two would show each one twice. */
+function Framed({ links }: { links?: ReactNode }) {
+  return (
+    <ToastProvider>
+      <PublicFrame links={links}>
+        <Outlet />
+      </PublicFrame>
+    </ToastProvider>
+  );
+}
+
 const accountPages = (
-  <Route element={<AccountFrame />}>
-    <Route path="/login" element={<LoginPage />} />
+  <Route element={<Framed />}>
+    <Route path="/login" element={<LoginPage hint={window.location.hostname} />} />
     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
     <Route path="/reset-password" element={<ResetPasswordPage />} />
     <Route path="/accept-invite" element={<AcceptInvitePage />} />
@@ -127,15 +176,5 @@ function WorkspacePages() {
       {accountPages}
       <Route path="*" element={<Backoffice />} />
     </Routes>
-  );
-}
-
-function AccountFrame() {
-  return (
-    <ToastProvider>
-      <PublicFrame inWorkspace>
-        <Outlet />
-      </PublicFrame>
-    </ToastProvider>
   );
 }

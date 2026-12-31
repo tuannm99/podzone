@@ -4,6 +4,10 @@
 // Environment, besides what metap reads (DATABASE_URL, JWKS_KEYS_DIR, ...):
 //
 //	TENANT_MANAGER_DATABASE_URL  the database of tenant-manager
+//	ACCOUNTS_URL                 where people sign in before they choose a workspace, as browsers reach it.
+//	                             ACCOUNTS_INTERNAL_URL is the same for this process, and
+//	                             ACCOUNTS_CLIENT_SECRET its secret there. Without it each workspace has
+//	                             passwords of its own. See PZEP-0087
 //	TENANT_DSN_TEMPLATE          connection string of a workspace, with {database}
 //	TENANT_CELLS                 more servers with workspaces, such as b, each with its TENANT_DSN_TEMPLATE_B
 //	CELL                         this process serves only the workspaces of this cell, with TENANT_DSN_TEMPLATE for it.

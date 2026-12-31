@@ -7,7 +7,7 @@ resources:
   - network.yml
 patches:
   # Their number is in scaling.yml. With one here as well, the deployment would go back to it.
-  - target: { kind: Deployment, name: podzone-edge|catalog }
+  - target: { kind: Deployment, name: podzone-edge|catalog|accounts }
     patch: |
       - { op: remove, path: /spec/replicas }
   # After a node is gone, its programs start on another one within half a minute, and not after five as by default. For the
@@ -27,7 +27,7 @@ patches:
         path: /spec/template/spec/dnsConfig
         value: { options: [{ name: timeout, value: '1' }, { name: attempts, value: '4' }] }
   # What a copy gets for sure. scaling.yml adds copies at 70 % of it.
-  - target: { kind: Deployment, name: podzone-edge }
+  - target: { kind: Deployment, name: podzone-edge|accounts }
     patch: |
       - { op: replace, path: /spec/template/spec/containers/0/resources/requests/cpu, value: 200m }
       - { op: replace, path: /spec/template/spec/containers/0/resources/limits/cpu, value: '1' }
@@ -62,8 +62,22 @@ patches:
                   - { weight: 100, podAffinityTerm: { topologyKey: kubernetes.io/hostname, labelSelector: { matchLabels: { app: catalog } }, matchLabelKeys: [pod-template-hash] } }
             topologySpreadConstraints:
               - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: catalog } }, matchLabelKeys: [pod-template-hash] }
+  - target: { kind: Deployment, name: accounts }
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: accounts }
+      spec:
+        template:
+          spec:
+            affinity:
+              podAntiAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - { weight: 100, podAffinityTerm: { topologyKey: kubernetes.io/hostname, labelSelector: { matchLabels: { app: accounts } }, matchLabelKeys: [pod-template-hash] } }
+            topologySpreadConstraints:
+              - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: accounts } }, matchLabelKeys: [pod-template-hash] }
   # The certificate that signed those of Postgres, at /postgres-ca/ca.crt. POSTGRES_OPTIONS names it.
-  - target: { kind: Deployment, name: podzone|podzone-worker|podzone-orders|tenant-manager|sleeper }
+  - target: { kind: Deployment, name: podzone|podzone-worker|podzone-orders|tenant-manager|accounts|sleeper }
     patch: |
       - { op: add, path: /spec/template/spec/volumes/-, value: { name: postgres-ca, secret: { secretName: postgres-ca, items: [{ key: ca.crt, path: ca.crt }] } } }
       - { op: add, path: /spec/template/spec/containers/0/volumeMounts/-, value: { name: postgres-ca, mountPath: /postgres-ca, readOnly: true } }
@@ -71,5 +85,6 @@ patches:
     patch: |
       - { op: add, path: /spec/template/spec/volumes/-, value: { name: postgres-ca, secret: { secretName: postgres-ca, items: [{ key: ca.crt, path: ca.crt }] } } }
       - { op: add, path: /spec/template/spec/initContainers/2/volumeMounts, value: [{ name: postgres-ca, mountPath: /postgres-ca, readOnly: true }] }
+      - { op: add, path: /spec/template/spec/initContainers/3/volumeMounts, value: [{ name: postgres-ca, mountPath: /postgres-ca, readOnly: true }] }
       - { op: add, path: /spec/template/spec/initContainers/0/volumeMounts/-, value: { name: postgres-ca, mountPath: /postgres-ca, readOnly: true } }
       - { op: add, path: /spec/template/spec/initContainers/1/volumeMounts, value: [{ name: postgres-ca, mountPath: /postgres-ca, readOnly: true }] }

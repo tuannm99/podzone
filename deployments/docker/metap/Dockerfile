@@ -1,4 +1,4 @@
-# podzone, tenant-manager and the key tool of metap for Docker dev.
+# podzone, tenant-manager, accounts and the key tool of metap for Docker dev.
 
 # The version of the Postgres servers, for the image move.
 ARG POSTGRES=16-alpine
@@ -18,6 +18,7 @@ COPY internal/files internal/files
 COPY internal/stream internal/stream
 RUN CGO_ENABLED=0 go build -o /out/ ./cmd/podzone \
 	github.com/metap-org/tenant-manager/cmd/tenant-manager \
+	github.com/metap-org/tenant-manager/cmd/accounts \
 	github.com/metap-org/metap/cmd/dev-tools
 
 FROM build AS build-storefront
