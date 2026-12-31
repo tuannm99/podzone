@@ -3,5 +3,5 @@
 #   kubectl apply -k deployments/kubernetes/monitoring-three-nodes
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources: ['https://github.com/metap-org/watch//three-nodes?ref=02cd7a7a126f3eaad42698e916bcceca51a17a46']
+resources: ['https://github.com/metap-org/watch//three-nodes?ref=c60f5c78312849ff48123f345b2a11b603411864']
 components: [../monitoring/rules]
