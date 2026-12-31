@@ -17,6 +17,8 @@ spec:
     metadata:
       labels:
         app: sleeper
+        # Prometheus finds it with this, see ../../monitoring.
+        watch: metap
     spec:
       enableServiceLinks: false
       automountServiceAccountToken: false
@@ -31,6 +33,9 @@ spec:
           image: tuannm99/podzone-move
           imagePullPolicy: Always
           command: ['tenant-manager', 'sleeper']
+          ports:
+            - containerPort: 4000
+              name: metrics
           envFrom:
             - configMapRef: { name: podzone-metap }
           env:
@@ -53,6 +58,10 @@ spec:
               valueFrom: { secretKeyRef: { name: global-secrets, key: S3_SECRET_KEY } }
           volumeMounts:
             - { name: tmp, mountPath: /tmp }
+          livenessProbe:
+            httpGet: { path: /health, port: metrics }
+            initialDelaySeconds: 15
+            periodSeconds: 30
           resources:
             requests: { cpu: 50m, memory: 64Mi }
             limits: { cpu: '1', memory: 256Mi }

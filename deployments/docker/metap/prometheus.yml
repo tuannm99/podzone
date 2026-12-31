@@ -17,20 +17,27 @@ scrape_configs:
       - { targets: ['podzone-worker:4001'], labels: { service: podzone-worker } }
       - { targets: ['podzone-orders:4001'], labels: { service: podzone-orders } }
       - { targets: ['tenant-manager:4001'], labels: { service: tenant-manager } }
+      - { targets: ['sleeper:4000'], labels: { service: sleeper } }
       - { targets: ['accounts:4001'], labels: { service: accounts } }
       - { targets: ['storefront:4002'], labels: { service: storefront } }
       - { targets: ['checkout:4004'], labels: { service: checkout } }
       - { targets: ['catalog:4006'], labels: { service: catalog } }
       - { targets: ['catalog-page:4007'], labels: { service: catalog-page } }
-  - { job_name: postgres, static_configs: [{ targets: ['postgres-exporter:9187'] }], metric_relabel_configs: [{ regex: server, action: labeldrop }] }
+  # In a cluster it is podzone-edge.
+  - job_name: caddy
+    static_configs: [{ targets: ['ingress:2019'], labels: { service: ingress } }]
+  # The dashboards of others look for these labels, which pods have in a cluster.
+  - job_name: postgres
+    static_configs: [{ targets: ['postgres-exporter:9187'], labels: { namespace: podzone-metap, cluster: podzone-metap-postgres, pod: podzone-metap-postgres-1 } }]
+    metric_relabel_configs:
+      - { source_labels: [__name__], regex: '(backends|pg_(database|postmaster|replication|settings|stat_[a-z]+))_(.+)', target_label: __name__, replacement: 'cnpg_${1}_$3' }
+      - { regex: server, action: labeldrop }
   - job_name: pgbouncer
     static_configs: [{ targets: ['pgbouncer-exporter:9127'] }]
     metric_relabel_configs:
-      - source_labels: [__name__]
-        regex: pgbouncer_(up|used_clients|used_servers|config_.+|pools_client_waiting_connections|pools_client_maxwait_seconds)
-        action: keep
-  - { job_name: kafka, static_configs: [{ targets: ['kafka-exporter:9308'] }] }
-  - { job_name: valkey, static_configs: [{ targets: ['valkey-exporter:9121'] }] }
+      - { source_labels: [__name__], regex: pgbouncer_stats_totals_(.+), target_label: __name__, replacement: pgbouncer_stats_$1 }
+  - { job_name: kafka, static_configs: [{ targets: ['kafka-exporter:9308'], labels: { namespace: podzone-metap, strimzi_io_cluster: kafka } }] }
+  - { job_name: valkey, static_configs: [{ targets: ['valkey-exporter:9121'], labels: { namespace: podzone-metap } }] }
   - job_name: logs-and-traces
     static_configs: [{ targets: ['loki:3100', 'alloy:12345', 'tempo:3200'] }]
     metric_relabel_configs:
@@ -38,3 +45,29 @@ scrape_configs:
         regex: loki_(write_dropped_entries_total|write_sent_entries_total|discarded_samples_total|distributor_bytes_received_total)|otelcol_(exporter_(sent|send_failed)|receiver_(accepted|refused))_spans_total|tempo_discarded_spans_total
         action: keep
   - { job_name: storage, static_configs: [{ targets: ['seaweedfs:9327'] }] }
+  - { job_name: watching, static_configs: [{ targets: ['localhost:9090', 'alertmanager:9093'] }] }
+  # The computer and its containers, with the names of Kubernetes. A project of compose is the namespace.
+  - job_name: nodes
+    metrics_path: /api/v0/component/prometheus.exporter.unix.computer/metrics
+    static_configs: [{ targets: ['machine:12345'], labels: { node: computer } }]
+    metric_relabel_configs:
+      # What programs mount for themselves is no disk.
+      - { source_labels: [__name__, device], regex: 'node_filesystem_.+;[^/].*', action: drop }
+      - { source_labels: [device], regex: (veth|docker|br-).*, action: drop }
+      - { source_labels: [__name__], regex: node_.+, action: keep }
+  - job_name: containers
+    scrape_interval: 15s
+    metrics_path: /api/v0/component/prometheus.exporter.cadvisor.containers/metrics
+    static_configs: [{ targets: ['machine:12345'], labels: { node: computer } }]
+    metric_relabel_configs:
+      - { source_labels: [__name__], regex: container_(cpu_usage_seconds_total|memory_working_set_bytes|spec_memory_limit_bytes|network_(receive|transmit)_(bytes|errors|packets_dropped)_total), action: keep }
+      # The network of the computer, and the rest of each container.
+      - { source_labels: [__name__, id], regex: 'container_network_.+;/.+', action: drop }
+      - { source_labels: [interface], regex: (veth|docker|br-).*, action: drop }
+      - { source_labels: [__name__, name], regex: 'container_(cpu|memory|spec)_.+;', action: drop }
+      - { source_labels: [container_label_com_docker_compose_project], regex: (.+), target_label: namespace }
+      - { source_labels: [container_label_com_docker_compose_service], regex: (.+), target_label: container }
+      - { source_labels: [name], regex: (.+), target_label: pod }
+      - { source_labels: [__name__], regex: container_spec_memory_limit_bytes, target_label: resource, replacement: memory }
+      - { source_labels: [__name__], regex: container_spec_memory_limit_bytes, target_label: __name__, replacement: kube_pod_container_resource_limits }
+      - { regex: id|image|name|container_label_.+, action: labeldrop }

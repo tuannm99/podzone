@@ -3,6 +3,7 @@
 {
 	auto_https off
 	admin off
+	metrics
 	servers {
 		# The address of the caller comes from the gateway in front.
 		trusted_proxies static private_ranges
@@ -80,6 +81,11 @@
 	reverse_proxy {$PODZONE:podzone:4001} {
 		import keep
 	}
+}
+
+# For Prometheus. The gateway and the Service know only 8080.
+:2019 {
+	metrics /metrics
 }
 
 :8080 {

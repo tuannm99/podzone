@@ -97,8 +97,9 @@ All runs on one computer, so the network between nodes and the second copy of ea
 Each of our programs answers `GET /metrics` for Prometheus. In a cluster that, `/health` and `/ready` are on port 4000 (`INTERNAL_PORT`), which no service
 and no route has, and the port of the program answers 404 to them. Only the monitoring and the kubelet reach it. No measure names a workspace.
 
-`make watch` starts Prometheus and Grafana beside the running dev: http://localhost:9090/alerts shows what is wrong, and http://localhost:3000 has
-dashboards for any program on metap, shops and orders, what they run on, each technology, and the logs. A cluster gets the same from
+`make watch` starts Prometheus and Grafana beside the running dev: http://localhost:9090/alerts shows what is wrong, and http://localhost:3000 opens
+with a green or red tile for each program and each part they stand on. A click opens its page. Those of Postgres, Kafka, Valkey and so on are the dashboards
+[that their makers keep](https://github.com/metap-org/watch/blob/HEAD/docs/what.md#the-dashboards). A cluster gets the same from
 `kubectl apply -k deployments/kubernetes/monitoring`, once for all environments, or from `monitoring-three-nodes`.
 
 | Measure | Look at it when |
@@ -113,6 +114,8 @@ dashboards for any program on metap, shops and orders, what they run on, each te
 | `metap_jobs_oldest_wait_seconds`, `metap_jobs_open` | orders or images come late. More than a minute needs more workers |
 | `metap_jobs_total{outcome="failed"}` | orders or images are missing |
 | `metap_outbox_oldest_seconds` | the history of records is behind, or no job starts. Normal is a few seconds |
+| `tenant_manager_wake_duration_seconds`, `tenant_manager_wakes_failed_total` | a team waits for its [workspace that slept](#workspaces-that-sleep) |
+| `caddy_http_request_duration_seconds` | what buyers and teams get from the edge, all programs behind it included |
 | `storefront_answers_total`, `storefront_views_total`, `checkout_requests_total`, `catalog_answers_total` | buyers or guests complain |
 
 Each copy sees the same queue, and may see the same outboxes. So take `max` and not `sum` over the copies for
@@ -131,14 +134,18 @@ Here is only what podzone knows:
 |---|---|
 | `monitoring/kustomization.yml`, `monitoring-three-nodes/` | which commit of `watch` a cluster gets. Change it in both, a test looks |
 | `monitoring/rules/` | the alerts about orders and shops, the [promises](#promises), and their dashboard |
-| the label `watch: metap` and the port `metrics` on our pods | how Prometheus finds them. A test looks for the label |
+| the label `watch: metap` and the port `metrics` on our pods | how Prometheus finds them. A test looks for the label. `podzone-edge` has `watch: caddy` |
 | `deployments/outside` | what the check from outside asks |
 | `postgres-measures`, `postgres-exporter` | what every Postgres is asked. `watch` has the same queries, and `make alerts-check` compares them |
+| `kafka/measures.yml` | what the brokers of Strimzi export. The same in `watch`, compared too |
 
 - **To apply it** a computer needs `git`, as kubectl fetches `watch` from GitHub.
 - **Docker dev** has the same files in `.watch`, which is not in git. `make watch`, `make alerts-try` and `make alerts-check` put them there. To try a change of `watch`, change them
   there: a new commit in `monitoring/kustomization.yml` replaces them.
 - To take a newer one: change the commit in both files, then `make alerts-check`.
+- **Docker dev shows less than a cluster:** Kafka tells of topics and readers and not of its brokers, and Postgres not of volumes, backups and replicas. The gateway, RKE2, ClickHouse and
+  RabbitMQ are not there, so neither are their dashboards.
+- **The edge pays for its measures:** in a try with one CPU and tiny answers Caddy did 8,300 requests a second with them and 9,800 without.
 - Lines of requests go to Loki. [ClickHouse for them](https://github.com/metap-org/watch/blob/HEAD/docs/lines.md) is there, but podzone does not use it: `storefront`
   writes only failed requests, and the others have too few.
 - `kubectl apply -k` of the stores starts PgBouncer again, one copy after the other, and in staging and `onprem` also the storage, which has one copy.
@@ -158,6 +165,8 @@ arrives, and http://localhost:8686 shows the messages. It needs a running `make 
 |---|---|
 | `OrdersLate` | more copies of `podzone-orders`. If the log says that a database is away, that one first |
 | `OrdersFail` | a buyer has paid and gets no order. The job in `meta_queue_jobs` has the reason in `last_error` |
+| `WorkspaceDoesNotWake` | a team cannot open its workspace that slept. The log of `sleeper` says why. It tries again when somebody opens it |
+| `SleeperStands` | the log of `sleeper`. Nothing is lost: workspaces only stay awake, and take their room |
 | `ViewsLost`, `ShopsHearNothing` | the log of the storefront |
 | `PromiseBreaks`, `PromiseSlips` | [Promises](#promises). Look for what fails with the dashboard "Logs" and the traces |
 | `DependencyDown` | bring back what `name` says. All goes on by itself after that, see [when a part is away](#when-a-part-is-away) |

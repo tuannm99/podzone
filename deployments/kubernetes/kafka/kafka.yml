@@ -28,6 +28,10 @@ spec:
       transaction.state.log.min.isr: 2
       log.retention.hours: 168
       log.retention.bytes: 1073741824
+    # What the brokers do, for the dashboards of Strimzi. measures.yml is a copy of that in watch.
+    metricsConfig:
+      type: jmxPrometheusExporter
+      valueFrom: { configMapKeyRef: { name: kafka-measures, key: measures.yml } }
   # Copies of partitions, and how far each reader is.
   kafkaExporter: {}
 ---

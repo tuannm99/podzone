@@ -14,6 +14,8 @@ spec:
     metadata:
       labels:
         app: podzone-edge
+        # Prometheus finds it with this, see ../../monitoring.
+        watch: caddy
     spec:
       enableServiceLinks: false
       containers:
@@ -23,6 +25,8 @@ spec:
           ports:
             - containerPort: 8080
               name: http
+            - containerPort: 2019
+              name: metrics
           env:
             # Whose address has the sign-in.
             - name: BASE_DOMAIN

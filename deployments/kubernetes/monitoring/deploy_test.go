@@ -46,6 +46,9 @@ func TestNewVersionsReachAll(t *testing.T) {
 			if strings.Contains(part, "/metrics") || strings.Contains(part, "path: /ready, port: metrics") {
 				require.Contains(t, part, "        watch: metap\n", "Prometheus does not find %s of %s", name[1], path)
 			}
+			if name[1] == "podzone-edge" {
+				require.Contains(t, part, "        watch: caddy\n", "Prometheus does not find %s", path)
+			}
 			require.True(t, restarts[name[1]], "make k8s does not restart %s of %s", name[1], path)
 		}
 		return nil

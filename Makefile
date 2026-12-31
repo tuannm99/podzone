@@ -90,9 +90,11 @@ orders-target: watch-files mockhub-image
 # Prometheus on :9090 and Grafana on :3000, beside a running `make dev`.
 # The programs start again, as they now send their spans.
 watch: watch-files
-	TRACES_URL=http://alloy:4318 docker compose -f deployments/docker/metap.yml --profile watch up -d --no-deps prometheus alertmanager grafana \
+	TRACES_URL=http://alloy:4318 docker compose -f deployments/docker/metap.yml --profile watch up -d --no-deps prometheus alertmanager grafana machine \
 	  postgres-exporter pgbouncer-exporter kafka-exporter valkey-exporter loki tempo alloy \
 	  podzone podzone-worker podzone-orders storefront checkout catalog catalog-page
+	@# They do not see a file that git replaced.
+	docker compose -f deployments/docker/metap.yml --profile watch restart prometheus grafana postgres-exporter
 
 # The commit of https://github.com/metap-org/watch that the clusters take, for Docker and the checks.
 WATCH := $(shell sed -n "s/.*cluster?ref=\([0-9a-f]*\).*/\1/p" deployments/kubernetes/monitoring/kustomization.yml)
@@ -101,11 +103,13 @@ watch-files:
 	@test "$$(git -C .watch rev-parse -q --verify HEAD)" = "$(WATCH)" || \
 	  (git -C .watch fetch -q --depth 1 https://github.com/metap-org/watch $(WATCH) && git -C .watch checkout -q --detach FETCH_HEAD)
 
-# The rules of podzone, and that both ask the same of Postgres. Those of watch have their tests there.
+# The rules of podzone, and that both ask the same of Postgres and Kafka. Those of watch have their tests there.
 alerts-check: watch-files
 	docker run --rm -v $(CURDIR)/deployments/kubernetes/monitoring/rules:/rules:ro \
 	  --entrypoint promtool prom/prometheus:v3.5.0 test rules /rules/alerts_test.yml
+	docker run --rm -v $(CURDIR)/deployments:/d:ro --entrypoint promtool prom/prometheus:v3.5.0 check config --syntax-only /d/docker/metap/prometheus.yml
 	cmp deployments/kubernetes/postgres-measures/queries.yml .watch/cluster/postgres/queries.yml
+	cmp deployments/kubernetes/kafka/measures.yml .watch/cluster/kafka/measures.yml
 
 # What Telegram, Slack, the mailbox and the phone get, in mockhub.
 alerts-try: watch-files mockhub-image

@@ -1,0 +1,22 @@
+// What the computer and each container of dev take. In a cluster node-exporter and the kubelets tell it. prometheus.yml gives these the
+// same labels, so the same dashboards show them.
+logging {
+	level = "warn"
+}
+
+prometheus.exporter.cadvisor "containers" {
+	docker_only                  = true
+	containerd_host              = sys.env("CONTAINERD")
+	store_container_labels       = false
+	allowlisted_container_labels = ["com.docker.compose.project", "com.docker.compose.service"]
+	enabled_metrics              = ["cpu", "memory", "network"]
+	storage_duration             = "1m"
+}
+
+prometheus.exporter.unix "computer" {
+	procfs_path    = "/host/proc"
+	sysfs_path     = "/host/sys"
+	rootfs_path    = "/host"
+	// As those of node-exporter in ../../../.watch/cluster/exporters.yml.
+	set_collectors = ["arp", "conntrack", "cpu", "diskstats", "entropy", "filefd", "filesystem", "hwmon", "loadavg", "meminfo", "netclass", "netdev", "netstat", "pressure", "processes", "schedstat", "sockstat", "softnet", "stat", "thermal_zone", "time", "timex", "uname", "vmstat"]
+}
