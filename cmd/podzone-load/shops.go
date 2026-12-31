@@ -32,7 +32,7 @@ var client = &http.Client{
 // stack is the Docker dev.
 type stack struct {
 	pods, storefronts, checkouts, catalogs, entrances []string
-	tenants, mail                                     string
+	accounts, mail                                    string
 }
 
 // shop is a workspace with one store, one shirt and some orders.
@@ -83,25 +83,33 @@ func (s *stack) shops(ctx context.Context, path string, count int) ([]*shop, err
 
 var tokenInMail = regexp.MustCompile(`token=([\w.~%-]+)`)
 
+// newShop signs somebody up and makes their workspace.
 func (s *stack) newShop(ctx context.Context) (*shop, error) {
 	name := "load-" + uuid.NewString()[:8]
 	made := &shop{Email: name + "@example.com", Password: uuid.NewString(), Address: name}
-	if err := post(ctx, s.tenants+"/signup/request", made, map[string]any{
-		"email": made.Email, "password": made.Password, "tenantName": name, "displayName": "Load", "address": name,
+	if err := post(ctx, s.accounts+"/auth/signup", nil, map[string]any{"email": made.Email}, nil); err != nil {
+		return nil, err
+	}
+	link, err := s.mailedToken(ctx, made.Email)
+	if err != nil {
+		return nil, err
+	}
+	if err := post(ctx, s.accounts+"/auth/invitations/accept", nil, map[string]any{
+		"token": link, "password": made.Password, "displayName": "Load",
 	}, nil); err != nil {
 		return nil, err
 	}
-	token, err := s.mailedToken(ctx, made.Email)
+	person, err := s.signInPerson(ctx, made)
 	if err != nil {
 		return nil, err
 	}
 	var workspace struct{ TenantID string }
-	err = post(ctx, s.tenants+"/signup/verify", made, map[string]any{"token": token}, &workspace)
-	if err != nil {
+	if err := post(ctx, s.accounts+"/me/workspaces", person,
+		map[string]any{"name": name, "address": name}, &workspace); err != nil {
 		return nil, err
 	}
 	made.Tenant = workspace.TenantID
-	if err := s.signIn(ctx, made); err != nil {
+	if err := s.enter(ctx, made, person); err != nil {
 		return nil, err
 	}
 	if err := s.fill(ctx, made); err != nil {
@@ -167,11 +175,69 @@ func (s *stack) mailedToken(ctx context.Context, email string) (string, error) {
 }
 
 func (s *stack) signIn(ctx context.Context, shop *shop) error {
+	person, err := s.signInPerson(ctx, shop)
+	if err != nil {
+		return err
+	}
+	return s.enter(ctx, shop, person)
+}
+
+// signInPerson signs the owner of of in, before they choose a workspace.
+func (s *stack) signInPerson(ctx context.Context, of *shop) (*shop, error) {
 	var session struct{ Token string }
-	err := post(ctx, s.pods[0]+"/auth/login", shop,
-		map[string]any{"email": shop.Email, "password": shop.Password}, &session)
-	shop.token = session.Token
-	return err
+	err := post(ctx, s.accounts+"/auth/login", nil,
+		map[string]any{"email": of.Email, "password": of.Password}, &session)
+	return &shop{token: session.Token}, err
+}
+
+// enter goes the way of a browser into the workspace: to the sign-in, and back with a code.
+func (s *stack) enter(ctx context.Context, into, person *shop) error {
+	host := into.Address + ".localhost"
+	step := func(base, address, host, token string, cookies []*http.Cookie) (*http.Response, error) {
+		parts, err := url.Parse(address)
+		if err != nil {
+			return nil, err
+		}
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, base+parts.RequestURI(), nil)
+		if err != nil {
+			return nil, err
+		}
+		request.Host = host
+		if token != "" {
+			request.Header.Set("Authorization", "Bearer "+token)
+		}
+		for _, one := range cookies {
+			request.AddCookie(one)
+		}
+		response, err := client.Do(request)
+		if err != nil {
+			return nil, err
+		}
+		response.Body.Close()
+		if response.StatusCode != http.StatusFound && response.StatusCode != http.StatusSeeOther {
+			return nil, fmt.Errorf("GET %s: %d", parts.Path, response.StatusCode)
+		}
+		return response, nil
+	}
+	start, err := step(s.pods[0], "/auth/with/accounts/start?next=/", host, "", nil)
+	if err != nil {
+		return err
+	}
+	code, err := step(s.accounts, start.Header.Get("Location"), "localhost", person.token, nil)
+	if err != nil {
+		return err
+	}
+	in, err := step(s.pods[0], code.Header.Get("Location"), host, "", start.Cookies())
+	if err != nil {
+		return err
+	}
+	for _, one := range in.Cookies() {
+		if one.Name == "metap_session" {
+			into.token = one.Value
+			return nil
+		}
+	}
+	return fmt.Errorf("opening %s ends at %s", host, in.Header.Get("Location"))
 }
 
 // fill makes what the cases read.

@@ -8,9 +8,9 @@ Mails are in mockhub. Or on staging (kubectl port-forward -n mockhub svc/mockhub
 
     BASE_URL=http://podzone.example.com BASE_DOMAIN=podzone.example.com MOCKHUB_URL=http://localhost:8053 MOCKHUB_TOKEN=... make dev-check
 
-It signs up two workspaces with the same email, makes stores and a partner in the first, and tries
-to reach them from the second, also with the first one named in the X-Tenant-ID header or by its
-address. Then a member with a role in one store tries to reach the other.
+Somebody signs up at the address without a workspace, makes two workspaces, and stores and a partner in the first. The
+script tries to reach them from the second, also with the first one named in the X-Tenant-ID header or by its
+address. Then somebody is invited, gets a role in one store and tries to reach the other.
 """
 
 import base64
@@ -109,9 +109,62 @@ def token_from_mail(email, skip):
     return re.search(r"token=([\w.~%-]+)", mails[0]["text"]).group(1)
 
 
-def sign_in(tenant, email, password, host=None):
-    body = {"email": email, "password": password}
-    return call("POST", "/auth/login", body, tenant=tenant, host=host)
+def sign_in(email, password, host=DOMAIN):
+    """With a password. Only the address without a workspace knows any, and the page for blank products its own."""
+    return call("POST", "/auth/login", {"email": email, "password": password}, host=host)
+
+
+def step(url, host, token=None, cookies=None):
+    """One page of the way of a browser through the sign-in: where it goes next, and the cookies that it gets."""
+    scheme, server = BASE.split("://")
+    kind = http.client.HTTPSConnection if scheme == "https" else http.client.HTTPConnection
+    connection = kind(server, timeout=30)
+    headers = {"Host": host, "Accept": "text/html"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    if cookies:
+        headers["Cookie"] = "; ".join(f"{name}={value}" for name, value in cookies.items())
+    connection.request("GET", url, headers=headers)
+    answer = connection.getresponse()
+    answer.read()
+    given = dict(line.split(";")[0].split("=", 1) for line in answer.headers.get_all("Set-Cookie") or [])
+    connection.close()
+    return answer.getheader("Location") or f"{answer.status}", given
+
+
+def path_of(url):
+    parts = urllib.parse.urlsplit(url)
+    return parts.path + ("?" + parts.query if parts.query else "")
+
+
+def ask_for_code(account, host, again=False):
+    """Goes from the workspace to the sign-in and back to its door, and does not go in."""
+    url, browser = step("/auth/with/accounts/start?next=/" + ("&again=1" if again else ""), host)
+    back, _ = step(path_of(url), DOMAIN, account)
+    return back, browser
+
+
+def enter(account, host, again=False):
+    """Opens a workspace: where that ends, and the session there."""
+    back, browser = ask_for_code(account, host, again)
+    if "/callback" not in back:
+        return back, None
+    end, given = step(path_of(back), host, cookies=browser)
+    return end, given.get("metap_session")
+
+
+def sign_up(email, password):
+    """An account for all workspaces, and its session."""
+    status, got = call("POST", "/auth/signup", {"email": email}, host=DOMAIN)
+    need(f"{email}: sign up", status == 202, (status, got))
+    token = until(lambda: token_from_mail(email, seen), 15)
+    need("the mail has a link", token, "no mail")
+    ask = {"token": token, "password": password, "displayName": email.split("-")[0].title()}
+    status, got = call("POST", "/auth/invitations/accept", ask, host=DOMAIN)
+    need("the link opens an account", status == 200, (status, got))
+    status, got = sign_in(email, password)
+    need("sign in", status == 200, (status, got))
+    return got["data"]["token"]
 
 
 def member_of(token):
@@ -123,33 +176,44 @@ email = f"owner-{uuid.uuid4().hex[:8]}@example.com"
 seen = set()
 
 
-def workspace(name, password):
+PASSWORD = "correct horse battery"
+account = sign_up(email, PASSWORD)
+check("a new account has no workspace", call("GET", "/me/workspaces", token=account, host=DOMAIN)[1]["data"] == [])
+
+
+def workspace(name):
     address = f"shop-{uuid.uuid4().hex[:8]}"
-    ask = {"email": email, "password": password, "tenantName": f"{name} {address}", "displayName": "Owner"}
-    status, got = call("POST", "/signup/request", ask)
-    check(f"{name}: signing up needs an address", status == 400, (status, got))
-    status, got = call("POST", "/signup/request", {**ask, "address": address})
-    need(f"{name}: ask to sign up", status == 202, (status, got))
-    token = until(lambda: token_from_mail(email, seen), 15)
-    need(f"{name}: the mail has a link", token, "no mail")
-    status, got = call("POST", "/signup/verify", {"token": token})
-    need(f"{name}: the link makes the workspace", status == 201, (status, got))
-    tenant, host = got["data"]["tenantId"], got["data"]["hostname"]
+    ask = {"name": f"{name} {address}", "address": ""}
+    status, got = call("POST", "/me/workspaces", ask, account, host=DOMAIN)
+    check(f"{name}: a workspace needs an address", 400 <= status < 500, (status, got))
+    status, got = call("POST", "/me/workspaces", {**ask, "address": address}, account, host=DOMAIN)
+    need(f"{name}: make a workspace", status == 201, (status, got))
+    tenant, host = got["data"]["tenantId"], urllib.parse.urlsplit(got["data"]["url"]).hostname
     check(f"{name}: it has its address", host == address + "." + DOMAIN, got)
-    status, got = sign_in(None, email, password, host)
-    need(f"{name}: sign in at the address", status == 200, (status, got))
-    return tenant, host, got["data"]["token"]
+    end, token = enter(account, host)
+    need(f"{name}: open it without another question", end == "/" and token, end)
+    return tenant, host, token
 
 
-a, host_a, token_a = workspace("Shop A", "correct horse a")
-b, host_b, token_b = workspace("Shop B", "correct horse b")
+a, host_a, token_a = workspace("Shop A")
+b, host_b, token_b = workspace("Shop B")
 member_a, member_b = member_of(token_a), member_of(token_b)
 
-check("the password of A does not open B", sign_in(b, email, "correct horse a")[0] == 401)
-check("nor at the address of B", sign_in(None, email, "correct horse a", host_b)[0] == 401)
-check("sign in with the id of the workspace", sign_in(a, email, "correct horse a")[0] == 200)
-check("signing in needs a workspace", sign_in(None, email, "correct horse a")[0] == 401)
-check("an unknown workspace is refused", sign_in(str(uuid.uuid4()), email, "correct horse a")[0] == 404)
+status, got = call("GET", "/me/workspaces", token=account, host=DOMAIN)
+check("the list has both", sorted(one["tenantId"] for one in got["data"]) == sorted([a, b]), got)
+check("a wrong password opens nothing", sign_in(email, "correct horse c")[0] == 401)
+status, got = sign_in(email, PASSWORD, host_a)
+check("a workspace knows no passwords", (status, got["error"]["code"]) == (403, "use_accounts"), (status, got))
+check("the session of the account opens no workspace", call("GET", "/api/pod.stores", token=account, host=host_a)[0] == 401)
+back, browser = ask_for_code(account, host_a)
+check("a code is for one workspace", step(path_of(back), host_b, cookies=browser)[0].startswith("/login?error="))
+back, browser = ask_for_code(account, host_a)
+check("and for one browser", step(path_of(back), host_a)[0].startswith("/login?error="))
+back, browser = ask_for_code(account, host_a)
+check("and for once", [step(path_of(back), host_a, cookies=browser)[0].split("=")[0] for _ in range(2)] == ["/", "/login?error"])
+unknown = step("/oauth/authorize?response_type=code&client_id=workspaces&state=x&scope=openid&redirect_uri="
+               + urllib.parse.quote("https://evil.example/auth/with/accounts/callback"), DOMAIN, account)[0]
+check("no code for another address", "evil" not in unknown, unknown)
 
 STORES, PARTNERS = "/api/pod.stores", "/api/pod.partners"
 status, got = call("POST", STORES, {"data": {"name": "Main shop"}}, token_a)
@@ -227,17 +291,25 @@ status, got = call("POST", STORES, {"data": {"name": "Kids shop"}}, token_a)
 need("make a second store", status in (200, 201), (status, got))
 second = got["data"]
 designer = f"designer-{uuid.uuid4().hex[:8]}@example.com"
-status, got = call(
-    "POST", "/admin/users", {"email": designer, "password": "correct horse d", "roles": ["member"]}, token_a
-)
-need("add a member", status in (200, 201), (status, got))
-member = got["user"]["id"]
+guest_account = sign_up(designer, "correct horse d")
+end, token = enter(guest_account, host_a)
+check("nobody else gets in", end == "/login?error=no_tenant_access" and not token, end)
+status, got = call("POST", "/admin/invitations", {"email": designer, "roles": ["member"]}, token_a)
+need("invite somebody", status == 201, (status, got))
+
+
+def invited():
+    return call("GET", "/me/workspaces", token=guest_account, host=DOMAIN)[1]["data"]
+
+
+got = soon(invited, lambda answer: answer != [], 60)
+check("the invitation is in their list", [(one["tenantId"], one["state"]) for one in got] == [(a, "invited")], got)
+end, token = enter(guest_account, host_a)
+need("they join without another password", end == "/" and token, end)
+member = member_of(token)
 grant = {"role": "store_manager", "scopeType": "store", "scopeId": store["id"]}
 status, got = call("POST", f"/admin/users/{member}/roles", grant, token_a)
 check("give the member a role in the first store", status == 200, (status, got))
-status, got = sign_in(None, designer, "correct horse d", host_a)
-need("the member signs in", status == 200, (status, got))
-token = got["data"]["token"]
 status, got = call("GET", STORES, token=token)
 names = [one["data"]["name"] for one in got["data"]] if status == 200 else got
 check("the member sees the first store only", names == ["Main shop"], (status, got))
@@ -514,7 +586,13 @@ status, got = act(share, "forgetBuyer", {})
 check("no buyer is removed before the order is done", status == 409, (status, got))
 check("B cannot remove a buyer", act(share, "forgetBuyer", {}, token_b)[0] in (403, 404))
 
-check("sign out", call("POST", "/auth/logout", token=token_a)[0] == 204)
+status, got = call("POST", f"/admin/users/{member}/disable", token=token_a)
+check("take the member out", status == 200, (status, got))
+check("their session ends", soon(lambda: call("GET", STORES, token=token)[0], lambda code: code == 401, 10) == 401)
+end, again_in = enter(guest_account, host_a)
+check("and they cannot come back", end.startswith("/login?error=") and not again_in, end)
+
+check("sign out", call("POST", "/auth/logout", token=token_a, host=host_a)[0] == 204)
 check("the token no longer works", call("GET", STORES, token=token_a)[0] == 401)
 
 
@@ -523,9 +601,9 @@ def blank_products():
     PLATFORM, BLANKS = "platform." + DOMAIN, "/api/cat.products"
     status, got = call("GET", "/public/workspace", host=PLATFORM)
     check("the page for blank products has its address", status == 200 and got["data"].get("blankProducts"), (status, got))
-    check("an owner of a workspace is nobody there", sign_in(None, email, "correct horse b", PLATFORM)[0] == 401)
+    check("an owner of a workspace is nobody there", sign_in(email, PASSWORD, PLATFORM)[0] == 401)
     check("nor with a token", call("GET", BLANKS, token=token_b, host=PLATFORM)[0] == 401)
-    status, got = sign_in(None, "admin@podzone.dev", "podzone-dev-admin", PLATFORM)
+    status, got = sign_in("admin@podzone.dev", "podzone-dev-admin", PLATFORM)
     need("sign in at the platform", status == 200, (status, got))
     platform = got["data"]["token"]
     check("its token opens no workspace", call("GET", STORES, token=platform, host=host_b)[0] == 401)
@@ -578,9 +656,12 @@ if DOMAIN == "localhost":
 
 # The owner deletes the second workspace and comes back with the link of the mail. PZEP-0058.
 name = call("GET", "/admin/owner", token=token_b)[1]["workspaceName"]
-ask = {"confirmName": name, "password": "correct horse b"}
-status, got = call("POST", "/admin/workspace/deletion", {**ask, "password": "wrong"}, token=token_b)
-check("deleting a workspace needs the password", status in (400, 401), (status, got))
+ask = {"confirmName": name}
+status, got = call("POST", "/admin/workspace/deletion", ask, token=token_b)
+check("who deletes a workspace has to sign in once more", (status, got["error"]["code"]) == (403, "sign_in_again"), (status, got))
+# A sign-in of the last five minutes does, and the page asks for one after that.
+end, token_b = enter(sign_in(email, PASSWORD)[1]["data"]["token"], host_b, again=True)
+need("sign in once more", token_b, end)
 status, got = call("POST", "/admin/workspace/deletion", ask, token=token_b)
 check("the owner asks to delete the workspace, and the link is only in the mail",
       status == 200 and got.get("effectiveAt") and not got.get("cancelLink"), (status, got))
@@ -589,14 +670,14 @@ need("the link names its workspace", link and link.startswith(b + "."), link)
 # Each process remembers for 30 seconds that the workspace was open.
 status = soon(lambda: call("GET", STORES, token=token_b)[0], lambda code: code != 200, 40)
 check("the workspace is closed", status in (401, 403), status)
-check("the other one is not", sign_in(None, email, "correct horse a", host_a)[0] == 200)
+check("the other one is not", enter(account, host_a)[1])
 moved = a + link[len(b):]
 status, got = call("POST", "/auth/workspace-deletion/cancel", {"token": moved})
 check("the link does nothing for another workspace", status == 400, (status, got))
 status, got = call("POST", "/auth/workspace-deletion/cancel", {"token": link})
 check("the link opens the workspace again", status == 200, (status, got))
-status = soon(lambda: sign_in(None, email, "correct horse b", host_b)[0], lambda code: code == 200, 40)
-check("the owner signs in again", status == 200, status)
+end, token_b = soon(lambda: enter(account, host_b), lambda answer: answer[1], 40)
+check("the owner opens it again", token_b, end)
 again = lambda: call("POST", "/auth/workspace-deletion/cancel", {"token": link})
 status, got = soon(again, lambda answer: answer[0] != 429, 20)
 check("the link works once", status == 400, (status, got))

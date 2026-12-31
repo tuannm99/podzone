@@ -44,6 +44,8 @@ services:
     cpuset: ${STACK_CPUS}
   tenant-manager:
     cpuset: ${STACK_CPUS}
+  accounts:
+    cpuset: ${STACK_CPUS}
   valkey:
     cpuset: ${STACK_CPUS}
   kafka:

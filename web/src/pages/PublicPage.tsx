@@ -1,36 +1,29 @@
-import { AuthLayout, AuthPanel } from "@metap/platform-ui";
+import { AuthLayout, useAuth } from "@metap/platform-ui";
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { atHost, baseDomain } from "../address";
 import { useText } from "../useText";
 import { ShirtInWork } from "./ShirtInWork";
 
 const link = "text-primary hover:underline";
 
-/** The frame of the pages for people who are not signed in. */
-export function PublicFrame({
-  children,
-  inWorkspace = false,
-}: {
-  children: ReactNode;
-  /** The address is that of a workspace, which may be the wrong one. */
-  inWorkspace?: boolean;
-}) {
+/** The frame of the pages for people who are not signed in, or not in a workspace yet. */
+export function PublicFrame({ children, links }: { children: ReactNode; links?: ReactNode }) {
   const text = useText();
+  const { status } = useAuth();
   return (
     <AuthLayout
       brand={<Brand />}
       aside={<AboutPodzone />}
       links={
         <>
-          {inWorkspace ? (
-            <a href={atHost(baseDomain, "/")} className={link}>
-              {text("otherWorkspace")}
+          {links}
+          {/* The trial is on the base domain, as nobody has a workspace yet. Who has an account needs none. */}
+          {status === "authenticated" ? null : (
+            <a href={atHost(baseDomain, "/editor/try")} className={link}>
+              {text("tryEditor")}
             </a>
-          ) : null}
-          {/* The trial is on the base domain, as nobody has a workspace yet. */}
-          <a href={atHost(baseDomain, "/editor/try")} className={link}>
-            {text("tryEditor")}
-          </a>
+          )}
         </>
       }
     >
@@ -39,17 +32,19 @@ export function PublicFrame({
   );
 }
 
-type PublicPageProps = { title: string; hint?: ReactNode; children: ReactNode };
-
-export function PublicPage({ children, ...panel }: PublicPageProps) {
+/** A way out below the form. */
+export function WayOut({ ask, to, children }: { ask?: string; to: string; children: string }) {
   return (
-    <PublicFrame>
-      <AuthPanel {...panel}>{children}</AuthPanel>
-    </PublicFrame>
+    <span>
+      {ask}{" "}
+      <Link to={to} className={link}>
+        {children}
+      </Link>
+    </span>
   );
 }
 
-function Brand() {
+export function Brand() {
   return (
     <span className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
       <svg aria-hidden viewBox="0 0 32 32" className="h-8 w-8">

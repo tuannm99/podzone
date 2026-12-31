@@ -1,0 +1,116 @@
+# Where people sign in, before they choose a workspace. Who is signed in to a workspace goes on without it, but nobody can
+# sign in, so it has two copies. PZEP-0087.
+#
+# It needs three secrets, once: accounts-keys, and ACCOUNTS_CLIENT_SECRET and LIFECYCLE_SECRET in ../secrets.example.env.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: accounts
+  labels:
+    app: accounts
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: accounts
+  template:
+    metadata:
+      labels:
+        app: accounts
+        # Prometheus finds it with this, see ../monitoring.
+        watch: metap
+    spec:
+      # Kubernetes would add variables such as ACCOUNTS_PORT.
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 65532
+        runAsNonRoot: true
+        fsGroup: 65532
+      containers:
+        - name: accounts
+          image: tuannm99/podzone-metap
+          imagePullPolicy: Always
+          command: ['accounts']
+          ports:
+            - containerPort: 4001
+              name: http
+            - containerPort: 4000
+              name: metrics
+          envFrom:
+            - configMapRef: { name: podzone-metap }
+          env:
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-app, key: POSTGRES_PASSWORD } }
+            - name: DATABASE_URL
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_ADDRESS)/accounts?$(POSTGRES_OPTIONS)&pool_max_conns=4
+            # Nobody reads its events.
+            - name: OUTBOX_EVENTS_UNUSED
+              value: 'true'
+            - name: ACCOUNTS_PRODUCT_NAME
+              value: Podzone
+            - name: TENANT_MANAGER_URL
+              value: http://tenant-manager:4001
+            - name: LIFECYCLE_SECRET
+              valueFrom: { secretKeyRef: { name: global-secrets, key: LIFECYCLE_SECRET } }
+            - name: ACCOUNTS_CLIENT_SECRET
+              valueFrom: { secretKeyRef: { name: global-secrets, key: ACCOUNTS_CLIENT_SECRET } }
+            # Without them there is no "Continue with Google".
+            - name: GOOGLE_CLIENT_ID
+              valueFrom: { secretKeyRef: { name: global-secrets, key: GOOGLE_CLIENT_ID, optional: true } }
+            - name: GOOGLE_CLIENT_SECRET
+              valueFrom: { secretKeyRef: { name: global-secrets, key: GOOGLE_CLIENT_SECRET, optional: true } }
+            - name: SMTP_USER
+              valueFrom: { secretKeyRef: { name: global-secrets, key: SMTP_USERNAME, optional: true } }
+            - name: SMTP_PASSWORD
+              valueFrom: { secretKeyRef: { name: global-secrets, key: SMTP_PASSWORD, optional: true } }
+            - name: SECRETS_ENCRYPTION_KEYS
+              valueFrom: { secretKeyRef: { name: global-secrets, key: SECRETS_ENCRYPTION_KEYS } }
+          volumeMounts:
+            - name: keys
+              mountPath: /keys
+              readOnly: true
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '128Mi'
+            # Checking a password takes 19 MB and 20 ms of a CPU.
+            limits:
+              cpu: '1'
+              memory: '512Mi'
+          readinessProbe:
+            httpGet: { path: /ready, port: metrics }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: metrics }
+            initialDelaySeconds: 15
+            periodSeconds: 30
+      volumes:
+        - name: keys
+          secret:
+            secretName: accounts-keys
+            defaultMode: 0440
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: accounts
+spec:
+  selector:
+    app: accounts
+  ports:
+    - port: 4001
+      name: http
+      targetPort: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: accounts
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: accounts

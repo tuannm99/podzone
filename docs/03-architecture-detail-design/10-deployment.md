@@ -5,7 +5,7 @@ Parent index: [03 Architecture Detail Design](./README.md). The programs are des
 
 ## Development
 
-`make dev` runs `deployments/docker/metap.yml`: PostgreSQL with PgBouncer, SeaweedFS (S3), [mockhub](https://github.com/tuannm99/mockhub) for mails and SMS, `tenant-manager`,
+`make dev` runs `deployments/docker/metap.yml`: PostgreSQL with PgBouncer, SeaweedFS (S3), [mockhub](https://github.com/tuannm99/mockhub) for mails and SMS, `tenant-manager`, `accounts`,
 `podzone` twice, `catalog`, `storefront` and `checkout` with Valkey, Kafka, and Caddy on port 8090, which sends requests to the services by path. Vite serves
 `web/` and `editor/` outside of Docker.
 http://localhost:8686 shows the mails and SMS. Nobody publishes an image of mockhub, so the first `make dev` builds it, which takes long. `MOCKHUB_IMAGE` names one that is there.
@@ -256,7 +256,7 @@ docker compose -f deployments/docker/metap.yml logs | grep <id>      # in Docker
 | `../offsite.example.env` | the storage outside of the cluster, secret `offsite-backup` |
 
 `base/` has `setup.yml`, a job for databases, migrations, also of each workspace, and the blank products, and one file for
-each service that is there once: `tenant-manager`, `catalog` (2) and `podzone-edge` (2). `programs/` has what serves workspaces: `podzone` (2),
+each service that is there once: `tenant-manager`, `accounts` (2), `catalog` (2) and `podzone-edge` (2). `programs/` has what serves workspaces: `podzone` (2),
 `podzone-worker`, `storefront` (2) and `valkey`. With [several cells](#several-nodes), each has its own. Staging adds
 `checkout` (2) and `podzone-orders` (2), which only places orders, from `components/checkout`, with a
 [mock for payments](../09-pzep/PZEP-0053-checkout.md): everybody can order there without money. `onprem` and `cloud` have no payments yet, so their shops only show products. See what comes
@@ -278,7 +278,9 @@ flowchart LR
     E --> C["checkout, only staging"] -->|"gRPC, port 4003"| P
     C --> V
     E --> P
-    E --> T["tenant-manager"]
+    E -->|"sign-in"| A["accounts (2)"] --> T["tenant-manager"]
+    P --> A
+    A --> PG
     P --> PB["PgBouncer (2)"] --> PG["Postgres: one database for each workspace"]
     T --> PG
     W["podzone-worker"] --> PB
@@ -338,7 +340,7 @@ of 150 MB with a signed link, and a new version of Envoy under load, where none 
 |---|---|---|
 | `postgres-credentials` | an administrator | the first step of `podzone-setup`, and the copies in staging. `onprem` has none |
 | `postgres-owner` | `podzone_owner`: makes databases and tables | `tenant-manager`, `podzone-setup`, moving a workspace |
-| `postgres-app` | `podzone_app`: reads and writes rows | podzone, its workers, PgBouncer |
+| `postgres-app` | `podzone_app`: reads and writes rows | podzone, its workers, `accounts`, PgBouncer |
 
 `podzone-setup` makes the last two on the server, with the passwords of the secrets. To change a password, change the secret,
 run `make k8s`, and restart PgBouncer and the services. [PZEP-0059](../09-pzep/PZEP-0059-logins-of-postgres.md) says why there are two.
@@ -361,8 +363,8 @@ podzone and its worker reach the databases of workspaces through PgBouncer. It l
 more copies of podzone do not need more connections. Straight to Postgres go `tenant-manager`, the job `podzone-setup` and
 the copies, as a migration holds a lock for longer than a transaction.
 
-**The databases `podzone` and `tenant_manager` are reached past PgBouncer too**, so there each copy of a program counts:
-`pool_max_conns` in its address, times the copies in `production/scaling.yml`. That is 190 at most, with 150 from PgBouncer, and 4 more with the page for blank products.
+**The databases `podzone`, `tenant_manager` and `accounts` are reached past PgBouncer too**, so there each copy of a program counts:
+`pool_max_conns` in its address, times the copies in `production/scaling.yml`. That is 214 at most, with 150 from PgBouncer, and 4 more with the page for blank products.
 `max_connections` of the cluster is 360. Count again before you raise the number of copies, see
 [PZEP-0062](../09-pzep/PZEP-0062-jobs-at-a-time-for-all-workspaces.md#connections-past-pgbouncer).
 
@@ -395,6 +397,20 @@ kubectl patch secret global-secrets -p "{\"stringData\":{\"CHECKOUT_TOKEN\":\"$(
 The secrets `postgres-owner` and `postgres-app` come first too, see [Logins of Postgres](#logins-of-postgres). Its databases
 change their owner by themselves.
 
+An environment from before `accounts` ([PZEP-0087](../09-pzep/PZEP-0087-sign-in-before-choosing-a-workspace.md)) needs two values and the secret
+`accounts-keys`, which is made as `podzone-keys` below:
+
+```bash
+kubectl patch secret global-secrets \
+  -p "{\"stringData\":{\"ACCOUNTS_CLIENT_SECRET\":\"$(openssl rand -hex 32)\",\"LIFECYCLE_SECRET\":\"$(openssl rand -hex 32)\"}}"
+make k8s ENV=staging
+# Once: the workspaces there are get into the lists of their members.
+kubectl exec deploy/tenant-manager -- tenant-manager index-members
+```
+
+The passwords of workspaces end with it. Tell people: each signs up at the base address with the email they have in the workspace, or uses Google, and finds
+their workspaces. Passkeys and second factors are added once more. Who is signed in stays so.
+
 First time: make those two secrets, and apply [mockhub](#mockhub-in-staging), as a sign-up needs a mail. Or set `SMTP_*` in `config.yml` for a real mail server. Then:
 
 ```bash
@@ -404,7 +420,7 @@ kubectl apply -f deployments/kubernetes/staging/persistent/postgres/credentials.
 kubectl apply -k deployments/kubernetes/staging/persistent
 # The keys that sign the sessions.
 docker build -t podzone-metap -f deployments/docker/metap/Dockerfile .
-for name in podzone tenant-manager; do
+for name in podzone tenant-manager accounts; do
   mkdir -p tmp/keys/$name
   docker run --rm --user $(id -u) -v $PWD/tmp/keys/$name:/keys --entrypoint dev-tools podzone-metap gen-jwks-key /keys 1
   kubectl create secret generic $name-keys --from-file=tmp/keys/$name
@@ -413,6 +429,9 @@ make k8s ENV=staging
 ```
 
 Then remove `tmp/keys`. For a new version run only the last line. It ends with an error when a new program does not start.
+
+**Sign in with Google**, if you want it: in the Google Cloud console, a client for a web application with the one address
+`https://<base domain>/auth/with/google/callback`. Its id and secret are `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `global-secrets`. Restart `accounts`.
 
 To check it: `scripts/dev/check_metap_path.py` takes the mails from mockhub, signs up, makes a store and a product, orders and pays through
 the gateway. Its head says how.
@@ -541,7 +560,7 @@ kubectl create secret generic podzone-queue \
 kubectl create secret generic postgres-archive --from-literal=ACCESS_KEY_ID=... --from-literal=SECRET_ACCESS_KEY=...
 ```
 
-`global-secrets`, `podzone-keys` and `tenant-manager-keys` are as in staging.
+`global-secrets`, `podzone-keys`, `tenant-manager-keys` and `accounts-keys` are as in staging.
 
 **Postgres** (`onprem`) keeps each change on two nodes before it answers, and sends its log to the archive. Going back to a
 moment of the last two weeks makes a new cluster next to the old one, see
@@ -660,7 +679,8 @@ its address in `VALKEY_URL`, and a rule for it in the network policy of `storefr
 | Away | What happens |
 |---|---|
 | The database of `tenant-manager`, so the list of workspaces | Workspaces that a pod knew go on for 15 minutes (`TENANT_REGISTRY_STALE_SECONDS`). One that was suspended in this time stays open as long. A pod that just started knows none, and a workspace that nobody used in the last 15 minutes is forgotten: both answer with errors. Nobody can sign up |
-| `tenant-manager` itself | Nobody can sign up. All else goes on |
+| `tenant-manager` itself | Nobody can make a workspace, and the list of workspaces does not open. All else goes on |
+| `accounts`, or its database | Nobody can sign in or sign up. Who is signed in to a workspace goes on, for as long as their session lasts |
 | A Postgres with workspaces, when there are several | Only its own workspaces, with 503. Their jobs and views come later. If it hangs and does not refuse, their requests wait for up to 15 seconds first |
 | podzone, or the database of a workspace | Buyers see shops as they were, for up to a day, if somebody opened that page in the last day. All else fails |
 | Valkey | Each copy of the storefront asks podzone itself, and each copy of `checkout` counts its limits alone |
@@ -790,7 +810,7 @@ rclone copy there:$OFFSITE_BUCKET/postgres /backup
 rclone copy there:$OFFSITE_BUCKET/pictures here:$S3_BUCKET
 ```
 
-Keep copies of `global-secrets` and of the two secrets with keys (`podzone-keys`, `tenant-manager-keys`) in a password
+Keep copies of `global-secrets` and of the three secrets with keys (`podzone-keys`, `tenant-manager-keys`, `accounts-keys`) in a password
 manager. They are in no copy, and `SECRETS_ENCRYPTION_KEYS` cannot be made again.
 
 **Status on 2026-12-26: not applied to the cluster of the owner, but rehearsed from nothing to the end in k3s in Docker,** with one node, all of this part, `make k8s`

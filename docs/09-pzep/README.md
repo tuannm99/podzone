@@ -105,6 +105,7 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0084](./PZEP-0084-pay-many-buyers-back.md) | Note many payments to buyers at once | Implemented | 2026-12-29 |
 | [PZEP-0085](./PZEP-0085-mail-when-paid-back.md) | The buyer gets a mail when money was paid back | Implemented | 2026-12-29 |
 | [PZEP-0086](./PZEP-0086-messages-to-buyers-in-one-place.md) | The messages to buyers in one place | Implemented | 2026-12-30 |
+| [PZEP-0087](./PZEP-0087-sign-in-before-choosing-a-workspace.md) | Sign in first, then choose a workspace. One account for all workspaces, with a password or Google | Implemented | 2026-12-31 |
 
 ## Links Back To Delivery
 

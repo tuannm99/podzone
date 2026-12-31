@@ -100,9 +100,9 @@ SQL
   echo "$name belongs to $OWNER_USER now"
 done
 
-# tenant-manager opens the databases of workspaces, and its own, to APP_USER. These have only podzone and catalog.
+# tenant-manager opens the databases of workspaces, and its own, to APP_USER. These it does not know.
 for name in "$@"; do
-  [ "$name" = podzone ] || [ "$name" = catalog ] || continue
+  case "$name" in podzone | catalog | accounts) ;; *) continue ;; esac
   export NAME="$name"
   in_database "$name" <<'SQL'
 \getenv owner OWNER_USER

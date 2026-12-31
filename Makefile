@@ -145,13 +145,13 @@ endef
 # The version of the Postgres servers. pg_dump has to be of the same one.
 POSTGRES = $(if $(filter staging,$(ENV)),15,16)
 
-# Those that make or wake workspaces, and catalog: podzone-edge asks for it, and it needs no database.
-FIRST = tenant-manager, sleeper, catalog
+# Those that make or wake workspaces, and those that a new podzone and podzone-edge ask: accounts and catalog.
+FIRST = tenant-manager, accounts, sleeper, catalog
 THEN = podzone, podzone-worker, podzone-orders, storefront, checkout, podzone-edge, switchyard, catalog-page
 
 # Builds and pushes the images, migrates, then starts the services. The old tenant-manager may have made a workspace with the
 # old tables after the first setup, and the old sleeper may have brought one back, so the second one comes after both are gone.
-# No other program may be new before that, but for catalog. Fails when a new program does not start.
+# No other program may be new before that, but for accounts and catalog. Fails when a new program does not start.
 k8s: edge-image
 	docker build --build-arg VERSION=$(VERSION) -t tuannm99/podzone-metap:$(ENV) -f deployments/docker/metap/Dockerfile .
 	docker build --build-arg VERSION=$(VERSION) -t tuannm99/podzone-storefront:$(ENV) --target storefront -f deployments/docker/metap/Dockerfile .

@@ -17,7 +17,11 @@ flowchart LR
 ```mermaid
 flowchart LR
     B["Browser"] --> E["edge: Caddy with the pages of web/ and editor/"]
-    E -->|"/signup, addresses of workspaces"| T["tenant-manager"]
+    E -->|"sign-in, at the base address"| A["accounts"]
+    A -->|"makes and lists workspaces"| T["tenant-manager"]
+    A --> ADB[("accounts")]
+    P -->|"who signed in"| A
+    E -->|"addresses of workspaces"| T
     E -->|"shops and their photos"| SF["storefront"]
     E -->|"blank products"| CA["catalog"]
     E -->|"platform.…"| CP["catalog manage"]
@@ -46,7 +50,8 @@ flowchart LR
 | Program | Work |
 |---|---|
 | `edge` | Pages and routing by path. In development, Vite serves the pages and Caddy only routes |
-| `tenant-manager` | Signup, the list of workspaces and their addresses. It makes the database of a workspace |
+| `accounts` | Where people sign up and sign in, with a password or Google, and choose a workspace. A workspace asks it who somebody is, see [PZEP-0087](../09-pzep/PZEP-0087-sign-in-before-choosing-a-workspace.md). A program of `tenant-manager` |
+| `tenant-manager` | The list of workspaces, their addresses and who is in which. It makes the database of a workspace |
 | `catalog` | The blank products that designs are printed on, for everybody. Files in the storage, see [PZEP-0064](../09-pzep/PZEP-0064-catalog.md) |
 | `catalog manage` | The page at `platform.<base domain>` where people of the platform add blank products. It has its own accounts and database, and everything else works without it, see [PZEP-0071](../09-pzep/PZEP-0071-page-for-blank-products.md) |
 | `storefront` | The public pages of shops, which it asks from podzone and keeps, see [PZEP-0049](../09-pzep/PZEP-0049-storefront.md) |
@@ -64,9 +69,10 @@ Everything besides views works without it.
 
 | Where | Data |
 |---|---|
-| `tenant_<id>` | One workspace: accounts, sessions, roles, all records of its stores, history. Nothing of another workspace |
+| `accounts` | The account of each person: password, connection to Google, passkeys, second factor |
+| `tenant_<id>` | One workspace: members, sessions, roles, all records of its stores, history. Nothing of another workspace |
 | `podzone` | What is the same for everybody: blank products. And the queue of jobs, with the workspace on each |
-| `tenant_manager` | Workspaces, their state and address, and signups that are not finished |
+| `tenant_manager` | Workspaces, their state and address, and which email is a member of which. That list only shows the way: a workspace asks its own members |
 | S3 | Pictures, mockups and print files, under the id of the workspace |
 
 ## Boundaries

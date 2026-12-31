@@ -17,6 +17,7 @@ scrape_configs:
       - { targets: ['podzone-worker:4001'], labels: { service: podzone-worker } }
       - { targets: ['podzone-orders:4001'], labels: { service: podzone-orders } }
       - { targets: ['tenant-manager:4001'], labels: { service: tenant-manager } }
+      - { targets: ['accounts:4001'], labels: { service: accounts } }
       - { targets: ['storefront:4002'], labels: { service: storefront } }
       - { targets: ['checkout:4004'], labels: { service: checkout } }
       - { targets: ['catalog:4006'], labels: { service: catalog } }

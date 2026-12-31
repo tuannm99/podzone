@@ -52,7 +52,7 @@ func (r run) has(name string) bool {
 func main() {
 	var (
 		s                                          settings
-		podzone, tenants, mail, postgres, bouncer  string
+		podzone, accounts, mail, postgres, bouncer string
 		state, only, storefront, checkout, catalog string
 		entrance                                   string
 		accept                                     bool
@@ -69,7 +69,7 @@ func main() {
 	flag.StringVar(&checkout, "checkout", "http://checkout:4004", "the same for buyers who order")
 	flag.StringVar(&catalog, "catalog", "http://catalog:4006", "the same for the editor")
 	flag.StringVar(&entrance, "entrance", "http://edge:8080", "podzone-edge, for the cases that come through it")
-	flag.StringVar(&tenants, "tenants", "http://tenant-manager:4001", "tenant-manager")
+	flag.StringVar(&accounts, "accounts", "http://accounts:4001", "where people sign in")
 	flag.StringVar(&mail, "mail", "http://mockhub:8053", "the API of mockhub, which gets the mails")
 	flag.StringVar(&postgres, "postgres", "postgres://postgres:postgres@postgres:5432/postgres", "counts connections")
 	flag.StringVar(&bouncer, "pgbouncer", "postgres://podzone_app:podzone_app@pgbouncer:6432/pgbouncer", "counts SQL")
@@ -89,7 +89,7 @@ func main() {
 	s.Pods = len(pods)
 	entrances, err := addresses(ctx, entrance)
 	fatal(err)
-	stack := &stack{pods: pods, entrances: entrances, tenants: tenants, mail: mail}
+	stack := &stack{pods: pods, entrances: entrances, accounts: accounts, mail: mail}
 	if perSecond == 0 {
 		stack.storefronts, err = addresses(ctx, storefront)
 		fatal(err)

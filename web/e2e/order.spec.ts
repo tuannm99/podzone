@@ -41,13 +41,11 @@ async function download(page: Page) {
 }
 
 test.beforeAll(async ({ browser }) => {
-  workspace = await makeWorkspace();
-  team = await (await browser.newContext({ baseURL: workspace.url })).newPage();
+  workspace = await makeWorkspace(browser);
+  team = workspace.page;
   watch(team);
-  await team.goto("/login");
-  await team.getByLabel("Email").fill(workspace.email);
-  await team.getByLabel("Password", { exact: true }).fill(workspace.password);
-  await team.keyboard.press("Enter");
+  // What FirstSteps shows depends on the shop, which came after the page.
+  await team.goto("/");
   await expect(team.getByRole("heading", { name: "Overview" })).toBeVisible();
 });
 

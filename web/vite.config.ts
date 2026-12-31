@@ -41,11 +41,13 @@ export default defineConfig({
       "/public": api,
       "/blank-products": api,
       "/tenant-users": api,
+      // The sign-in of all workspaces. A browser opens /oauth/authorize, and it is no page of ours.
+      "/oauth": api,
+      "/.well-known": api,
       "^/auth/(?!oidc/callback)": api,
       // The editor is a project of its own, with its own dev server.
       "/editor": { target: process.env.EDITOR_URL ?? "http://localhost:5181", ws: true },
       "/admin": apiOrPage,
-      "/signup": apiOrPage,
     },
   },
 });
