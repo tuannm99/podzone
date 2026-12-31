@@ -141,6 +141,7 @@ A client in the Google Cloud console with the one address `https://<base domain>
 | Opening a workspace counted for the limit against guessing passwords, so about 20 people of one office used it up | metap: the way to `accounts` does not count, the sign-in page does |
 | Somebody invited without a role got a page that broke, as `/auth/me` said `roles: null` | metap: `[]` |
 | "Set a password now" was still offered for a new member | `platform-ui`: there it only invites |
+| mockhub of `make dev` lost its table of mails 30 minutes after its start, so nobody could sign up any more | `metap.yml`: a file in place of the memory |
 
 ## Verification
 
@@ -149,7 +150,7 @@ A client in the Google Cloud console with the one address `https://<base domain>
 | Check | Result |
 |---|---|
 | `make dev-check`, which now also covers 1 and 3 to 5 of the acceptance | passed. A code that was used after 62 seconds was refused, by hand |
-| `make e2e`, with the new `sign-in.spec.ts` | passed |
+| `make e2e`, with the new `sign-in.spec.ts` | passed. Signing in and the passkey also through the edge with the built pages |
 | Google, 2 and 6 of the acceptance | tests of metap with a mock |
 | `accounts` stopped, 7 of the acceptance | who was signed in read and wrote. A new sign-in got 502, and worked again after the start |
 | 100 people sign in at once, one copy of `accounts` with 256 MB | all in after 3.8 seconds, at most 147 MB |

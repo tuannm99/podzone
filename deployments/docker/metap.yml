@@ -677,7 +677,9 @@ services:
     image: ${MOCKHUB_IMAGE:-podzone-mockhub-dev:278feb3f32b5147ecfcc4f0eb857e14b827b443b}
     pull_policy: never
     environment:
-      MOCKHUB__DATABASE__URL: 'sqlite::memory:'
+      # Not sqlite::memory:, which is empty as soon as the program renews its connection, after 30 minutes. A new container
+      # still starts without mails.
+      MOCKHUB__DATABASE__URL: 'sqlite:///tmp/mockhub.db'
       MOCKHUB__DNS__ENABLED: 'false'
       # What Telegram and Slack answer.
       MOCKHUB__HTTP_MOCK__STUBS_FILE: /stubs.json
