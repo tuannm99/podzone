@@ -15,6 +15,7 @@ spec:
         - podSelector: { matchLabels: { app: tenant-manager } }
         - podSelector: { matchLabels: { app: accounts } }
         - podSelector: { matchLabels: { app: sleeper } }
+        - podSelector: { matchLabels: { app: catalog-page } }
         - podSelector: { matchLabels: { app: podzone-setup } }
         - podSelector: { matchLabels: { app: move-tenant } }
         # It counts the jobs that wait.

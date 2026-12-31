@@ -1,0 +1,24 @@
+# ../catalog-page for an environment with ../production, which has to come first. Its patches do not reach what comes after it.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+components:
+  - ../catalog-page
+patches:
+  # As ../production does for the other programs: soon on another node, patient with the DNS, and a checked Postgres.
+  - target: { kind: Deployment, name: catalog-page }
+    patch: |
+      - op: add
+        path: /spec/template/spec/tolerations
+        value:
+          - { key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }
+          - { key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }
+      - op: add
+        path: /spec/template/spec/dnsConfig
+        value: { options: [{ name: timeout, value: '1' }, { name: attempts, value: '4' }] }
+      - { op: add, path: /spec/template/spec/volumes/-, value: { name: postgres-ca, secret: { secretName: postgres-ca, items: [{ key: ca.crt, path: ca.crt }] } } }
+      - { op: add, path: /spec/template/spec/containers/0/volumeMounts/-, value: { name: postgres-ca, mountPath: /postgres-ca, readOnly: true } }
+  # The volume is there already. "test" stops the build when the step of ../catalog-page is not the fifth any more.
+  - target: { kind: Job, name: podzone-setup }
+    patch: |
+      - { op: test, path: /spec/template/spec/initContainers/4/name, value: catalog-page }
+      - { op: add, path: /spec/template/spec/initContainers/4/volumeMounts, value: [{ name: postgres-ca, mountPath: /postgres-ca, readOnly: true }] }
