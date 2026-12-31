@@ -21,7 +21,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/metap-org/metap v1.7.1-0.20261231034414-047042688ffb
-	github.com/metap-org/tenant-manager v0.1.1-0.20261231035035-e1b63ede3e72
+	github.com/metap-org/tenant-manager v0.1.1-0.20261231150222-bc6d97e23a5e
 	github.com/moby/moby/api v1.57.1
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/stretchr/testify v1.12.1

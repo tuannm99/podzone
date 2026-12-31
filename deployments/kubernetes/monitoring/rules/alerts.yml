@@ -84,6 +84,21 @@ groups:
             - sum by (namespace, cell) (rate(metap_job_age_seconds_bucket{kind="checkout.place",le=~"60(\\.0)?"}[5m])), 0)
             + sum by (namespace, cell) (rate(metap_jobs_total{kind="checkout.place",outcome="failed"}[5m]))
 
+  # A workspace that nobody used for 30 days is in the storage. Whoever comes to one that does not wake up reads 503.
+  - name: sleeping workspaces
+    rules:
+      - alert: WorkspaceDoesNotWake
+        expr: sum by (namespace, cell) (increase(tenant_manager_wakes_failed_total[10m])) > 0
+        labels: { severity: critical }
+        annotations: { summary: 'Somebody came to a workspace that slept, and it did not wake up.' }
+
+      # There is a round each hour, and one can take some hours when many go to sleep.
+      - alert: SleeperStands
+        expr: time() - max by (namespace, cell) (tenant_manager_sleep_round_timestamp_seconds > 0) > 6 * 3600
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: 'No workspace went to sleep, or was looked at for it, for {{ $value | humanizeDuration }}.' }
+
   # Always there. Alertmanager sends it to HEARTBEAT_URL, and whoever is there tells you when it stops: nothing in here can say
   # that all of it is gone.
   - name: heartbeat

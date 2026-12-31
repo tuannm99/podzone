@@ -23,6 +23,9 @@ spec:
       from:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: envoy-gateway-system } }
           podSelector: { matchLabels: { gateway.envoyproxy.io/owning-gateway-name: podzone } }
+    - ports: [{ port: 2019 }]
+      from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
   egress:
     - ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
     - ports: [{ port: 4001 }]
@@ -100,6 +103,18 @@ metadata:
   name: podzone-worker
 spec:
   podSelector: { matchLabels: { app: podzone-worker } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 4000 }]
+      from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sleeper
+spec:
+  podSelector: { matchLabels: { app: sleeper } }
   policyTypes: [Ingress]
   ingress:
     - ports: [{ port: 4000 }]

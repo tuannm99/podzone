@@ -1,5 +1,6 @@
-# Each is one row for the whole server. With one for each database there would be 100,000 of them, as every workspace has one.
-# podzone_app may ask all of it.
+# Two parts. The first has a row for the whole server each, for our alerts: with one for each database there would be 100,000 of them,
+# as every workspace has one. The second has what the dashboard of CloudNativePG asks for, with the names of its default-monitoring.yaml.
+# A normal login may ask all of it.
 postgres_connections:
   query: |
     SELECT (SELECT sum(numbackends) FROM pg_stat_database)::bigint AS used,
@@ -41,3 +42,137 @@ postgres_archive:
     FROM pg_stat_archiver
   metrics:
     - failing: { usage: GAUGE, description: 1 while the last try to archive the log failed }
+
+# What it found in its memory, and what it took from the disk or the cache of the system. For the whole server since version 16.
+postgres_pages:
+  runonserver: '>=16.0.0'
+  query: SELECT sum(hits) AS hits_total, sum(reads) AS reads_total FROM pg_stat_io WHERE object = 'relation'
+  metrics:
+    - hits_total: { usage: COUNTER, description: Pages that were in its memory }
+    - reads_total: { usage: COUNTER, description: Pages that were not }
+
+postgres_locks:
+  query: SELECT count(DISTINCT pid) AS waiting FROM pg_locks WHERE NOT granted
+  metrics:
+    - waiting: { usage: GAUGE, description: Sessions that wait for a lock }
+
+# A login sees when a transaction began only of its own sessions. One with pg_read_all_stats, as CloudNativePG has, sees all.
+postgres_open_transactions:
+  query: |
+    SELECT coalesce(max(extract(epoch FROM now() - xact_start)), 0) AS oldest_seconds
+    FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()
+  metrics:
+    - oldest_seconds: { usage: GAUGE, description: How long the oldest open transaction runs }
+
+# --- For the dashboard of CloudNativePG. Its own queries have rows for each database, login and program. These have not.
+
+backends:
+  query: |
+    SELECT coalesce(state, 'none') AS state, count(*) AS total, coalesce(max(extract(epoch FROM now() - xact_start)), 0) AS max_tx_duration_seconds
+    FROM pg_stat_activity WHERE backend_type = 'client backend' GROUP BY 1
+  metrics:
+    - state: { usage: LABEL, description: What they do }
+    - total: { usage: GAUGE, description: Connections }
+    - max_tx_duration_seconds: { usage: GAUGE, description: How long the oldest transaction runs }
+
+backends_waiting:
+  query: SELECT count(DISTINCT pid) AS total FROM pg_locks WHERE NOT granted
+  metrics:
+    - total: { usage: GAUGE, description: Sessions that wait for a lock }
+
+# The 50 busiest databases. A sum over all would jump when one of them is dropped. The size is asked for these only, as it looks at
+# each file.
+pg_database:
+  query: |
+    SELECT d.datname, pg_database_size(d.oid) AS size_bytes, age(d.datfrozenxid) AS xid_age, mxid_age(d.datminmxid) AS mxid_age
+    FROM (SELECT datid FROM pg_stat_database WHERE datid <> 0 ORDER BY xact_commit DESC, datid LIMIT 50) busy
+    JOIN pg_database d ON d.oid = busy.datid WHERE d.datallowconn AND has_database_privilege(d.oid, 'CONNECT')
+  metrics:
+    - datname: { usage: LABEL, description: The database }
+    - size_bytes: { usage: GAUGE, description: What it takes on the disk }
+    - xid_age: { usage: GAUGE, description: Transactions since the oldest that vacuum has not frozen }
+    - mxid_age: { usage: GAUGE, description: The same for locks of several transactions }
+
+pg_stat_database:
+  query: |
+    SELECT datname, xact_commit, xact_rollback, blks_read, blks_hit, tup_returned, tup_fetched, tup_inserted, tup_updated, tup_deleted,
+      temp_bytes, deadlocks
+    FROM pg_stat_database WHERE datid <> 0 ORDER BY pg_stat_database.xact_commit DESC, datid LIMIT 50
+  metrics:
+    - datname: { usage: LABEL, description: The database }
+    - xact_commit: { usage: COUNTER, description: Transactions that were kept }
+    - xact_rollback: { usage: COUNTER, description: Transactions that were not }
+    - blks_read: { usage: COUNTER, description: Pages that were not in its memory }
+    - blks_hit: { usage: COUNTER, description: Pages that were }
+    - tup_returned: { usage: COUNTER, description: Rows that queries read }
+    - tup_fetched: { usage: COUNTER, description: Rows that queries found }
+    - tup_inserted: { usage: COUNTER, description: New rows }
+    - tup_updated: { usage: COUNTER, description: Rows that changed }
+    - tup_deleted: { usage: COUNTER, description: Rows that went away }
+    - temp_bytes: { usage: COUNTER, description: Written to files as memory was not enough }
+    - deadlocks: { usage: COUNTER, description: Transactions that waited for each other }
+
+pg_postmaster:
+  query: SELECT extract(epoch FROM pg_postmaster_start_time()) AS start_time
+  metrics:
+    - start_time: { usage: GAUGE, description: When the server started }
+
+pg_replication:
+  query: |
+    SELECT CASE WHEN NOT pg_is_in_recovery() OR pg_last_wal_receive_lsn() = pg_last_wal_replay_lsn() THEN 0
+        ELSE greatest(0, extract(epoch FROM now() - pg_last_xact_replay_timestamp())) END AS lag,
+      pg_is_in_recovery()::int AS in_recovery, (EXISTS (TABLE pg_stat_wal_receiver))::int AS is_wal_receiver_up,
+      (SELECT count(*) FROM pg_stat_replication) AS streaming_replicas
+  metrics:
+    - lag: { usage: GAUGE, description: Seconds that it is behind the primary }
+    - in_recovery: { usage: GAUGE, description: 1 on a replica }
+    - is_wal_receiver_up: { usage: GAUGE, description: 1 while a replica hears from its primary }
+    - streaming_replicas: { usage: GAUGE, description: Replicas that read from this one }
+
+pg_stat_replication:
+  query: |
+    SELECT coalesce(application_name, '') AS application_name,
+      coalesce(extract(epoch FROM write_lag), 0)::float AS write_lag_seconds,
+      coalesce(extract(epoch FROM flush_lag), 0)::float AS flush_lag_seconds,
+      coalesce(extract(epoch FROM replay_lag), 0)::float AS replay_lag_seconds
+    FROM pg_stat_replication
+  metrics:
+    - application_name: { usage: LABEL, description: The replica }
+    - write_lag_seconds: { usage: GAUGE, description: Until it wrote a change }
+    - flush_lag_seconds: { usage: GAUGE, description: Until the change was on its disk }
+    - replay_lag_seconds: { usage: GAUGE, description: Until queries there saw it }
+
+pg_stat_archiver:
+  query: |
+    SELECT archived_count, failed_count, coalesce(extract(epoch FROM now() - last_archived_time), -1) AS seconds_since_last_archival
+    FROM pg_stat_archiver
+  metrics:
+    - archived_count: { usage: COUNTER, description: Files of the log that were archived }
+    - failed_count: { usage: COUNTER, description: Tries that failed }
+    - seconds_since_last_archival: { usage: GAUGE, description: Since the last one }
+
+# Version 17 moved them to a view of its own. postgres-exporter does not know `runonserver`, and a query that fails is an error each time.
+pg_stat_checkpointer:
+  query: |
+    SELECT (xpath('//a/text()', x))[1]::text::numeric AS checkpoints_timed, (xpath('//b/text()', x))[1]::text::numeric AS checkpoints_req,
+      (xpath('//c/text()', x))[1]::text::numeric AS write_time, (xpath('//d/text()', x))[1]::text::numeric AS sync_time
+    FROM query_to_xml(CASE WHEN current_setting('server_version_num')::int >= 170000
+      THEN 'SELECT num_timed AS a, num_requested AS b, write_time AS c, sync_time AS d FROM pg_stat_checkpointer'
+      ELSE 'SELECT checkpoints_timed AS a, checkpoints_req AS b, checkpoint_write_time AS c, checkpoint_sync_time AS d FROM pg_stat_bgwriter'
+      END, false, false, '') AS x
+  metrics:
+    - checkpoints_timed: { usage: COUNTER, description: Checkpoints when it was time }
+    - checkpoints_req: { usage: COUNTER, description: Checkpoints as there was much to write }
+    - write_time: { usage: COUNTER, description: Milliseconds of writing }
+    - sync_time: { usage: COUNTER, description: Milliseconds until the disk had it }
+
+pg_settings:
+  query: |
+    SELECT name, setting FROM pg_settings WHERE name IN ('autovacuum_max_workers', 'autovacuum_vacuum_cost_limit', 'block_size',
+      'checkpoint_timeout', 'effective_cache_size', 'effective_io_concurrency', 'idle_in_transaction_session_timeout',
+      'lock_timeout', 'maintenance_work_mem', 'max_connections', 'max_locks_per_transaction', 'max_parallel_workers', 'max_wal_senders',
+      'max_wal_size', 'max_worker_processes', 'min_wal_size', 'random_page_cost', 'seq_page_cost', 'shared_buffers', 'statement_timeout',
+      'wal_buffers', 'wal_keep_size', 'work_mem')
+  metrics:
+    - name: { usage: LABEL, description: The setting }
+    - setting: { usage: GAUGE, description: Its value in its own unit }

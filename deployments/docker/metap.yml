@@ -244,6 +244,7 @@ services:
       S3_BUCKET: podzone
       S3_ACCESS_KEY: podzone-dev
       S3_SECRET_KEY: podzone-dev-secret
+      INTERNAL_PORT: '4000'
     depends_on:
       tenant-manager:
         condition: service_healthy
@@ -502,6 +503,8 @@ services:
     ports:
       # A browser takes each name under localhost to this machine.
       - '127.0.0.1:8090:8080'
+    # Its measures, for `make watch`.
+    expose: ['2019']
     volumes:
       - ./metap/Caddyfile:/etc/caddy/Caddyfile:ro
     mem_limit: 64m
@@ -546,7 +549,28 @@ services:
     mem_limit: 256m
     cpus: 0.5
 
-  # Measures of what the programs run on, with the settings of ../kubernetes. Nodes and pods are only watched in a cluster.
+  # CPU, memory, disk and network of the computer and of each container. Alloy has both exporters in it. In a container of its own,
+  # as it must see much of the computer, and dev goes on without it where Docker refuses that.
+  machine:
+    image: grafana/alloy:v1.23.0
+    profiles: [watch]
+    pid: host
+    # Docker has a containerd of its own, or takes that of the system.
+    entrypoint: ['sh', '-c']
+    command:
+      - >-
+        for s in /run/docker/containerd/containerd.sock /run/containerd/containerd.sock; do [ -S "$$s" ] && break; done;
+        CONTAINERD="$$s" exec alloy run /config.alloy --storage.path=/data --server.http.listen-addr=0.0.0.0:12345 --disable-reporting
+    volumes:
+      - ./metap/machine.alloy:/config.alloy:ro
+      - /:/host:ro
+      - /sys:/sys:ro
+      - /var/run:/var/run:ro
+      - /var/lib/docker:/var/lib/docker:ro
+    mem_limit: 256m
+    cpus: 0.25
+
+  # Measures of what the programs run on, with the settings of ../kubernetes.
   postgres-exporter:
     image: prometheuscommunity/postgres-exporter:v0.21.1
     profiles: [watch]
@@ -708,13 +732,26 @@ services:
       GF_ANALYTICS_REPORTING_ENABLED: 'false'
       GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
       PROMETHEUS_URL: http://prometheus:9090
-      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/watch/metap/dashboard.json
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/overview.json
     volumes:
       - ../../.watch/cluster/grafana-source.yml:/etc/grafana/provisioning/datasources/podzone.yml:ro
       - ../../.watch/cluster/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/podzone.yml:ro
-      # It takes all .json below.
-      - ../../.watch/cluster:/etc/grafana/dashboards/watch:ro
-      - ../kubernetes/monitoring/rules:/etc/grafana/dashboards/podzone:ro
+      # Those of what is here. The others of watch would be empty: the gateway, RKE2, RabbitMQ, ClickHouse, and the brokers of Kafka, as
+      # the image of dev cannot tell what they do.
+      - ../../.watch/cluster/overview.json:/etc/grafana/dashboards/overview.json:ro
+      - ../../.watch/cluster/program.json:/etc/grafana/dashboards/program.json:ro
+      - ../../.watch/cluster/infrastructure.json:/etc/grafana/dashboards/infrastructure.json:ro
+      - ../../.watch/cluster/logs.json:/etc/grafana/dashboards/logs.json:ro
+      - ../../.watch/cluster/watching.json:/etc/grafana/dashboards/watching.json:ro
+      - ../../.watch/cluster/node-exporter.json:/etc/grafana/dashboards/node-exporter.json:ro
+      - ../../.watch/cluster/metap/dashboard.json:/etc/grafana/dashboards/metap.json:ro
+      - ../../.watch/cluster/postgres/cloudnativepg.json:/etc/grafana/dashboards/postgres.json:ro
+      - ../../.watch/cluster/postgres/pgbouncer.json:/etc/grafana/dashboards/pgbouncer.json:ro
+      - ../../.watch/cluster/valkey/redis.json:/etc/grafana/dashboards/valkey.json:ro
+      - ../../.watch/cluster/kafka/exporter.json:/etc/grafana/dashboards/kafka.json:ro
+      - ../../.watch/cluster/seaweedfs/seaweedfs.json:/etc/grafana/dashboards/seaweedfs.json:ro
+      - ../../.watch/cluster/caddy/caddy.json:/etc/grafana/dashboards/caddy.json:ro
+      - ../kubernetes/monitoring/rules/dashboard.json:/etc/grafana/dashboards/podzone.json:ro
     ports:
       - '127.0.0.1:3000:3000'
     mem_limit: 256m

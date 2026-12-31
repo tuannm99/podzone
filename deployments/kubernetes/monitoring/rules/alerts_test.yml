@@ -38,6 +38,28 @@ tests:
         exp_alerts:
           - exp_labels: { severity: warning }
             exp_annotations: { summary: 'Views of products are not counted, as Kafka does not take them.' }
+  - name: sleeping workspaces
+    interval: 1m
+    input_series:
+      - { series: 'tenant_manager_wakes_failed_total{namespace="a"}', values: '0x20 1x400' }
+      - { series: 'tenant_manager_wakes_failed_total{namespace="b"}', values: '0x420' }
+      - { series: 'tenant_manager_sleep_round_timestamp_seconds{namespace="a"}', values: '60x420' }
+      # It began just now, and its first round did not end.
+      - { series: 'tenant_manager_sleep_round_timestamp_seconds{namespace="b"}', values: '0x420' }
+    alert_rule_test:
+      - { eval_time: 20m, alertname: WorkspaceDoesNotWake }
+      - eval_time: 25m
+        alertname: WorkspaceDoesNotWake
+        exp_alerts:
+          - exp_labels: { severity: critical, namespace: a }
+            exp_annotations: { summary: 'Somebody came to a workspace that slept, and it did not wake up.' }
+      - { eval_time: 40m, alertname: WorkspaceDoesNotWake }
+      - { eval_time: 5h, alertname: SleeperStands }
+      - eval_time: 380m
+        alertname: SleeperStands
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: a }
+            exp_annotations: { summary: 'No workspace went to sleep, or was looked at for it, for 6h 19m 0s.' }
   - name: promises
     interval: 1m
     input_series:

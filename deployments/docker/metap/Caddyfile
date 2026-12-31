@@ -2,6 +2,12 @@
 {
 	auto_https off
 	admin off
+	metrics
+}
+
+# For `make watch`.
+:2019 {
+	metrics /metrics
 }
 
 :8080 {
