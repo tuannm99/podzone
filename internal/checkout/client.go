@@ -12,6 +12,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/resolver/dns"
 	"google.golang.org/grpc/status"
 
 	"github.com/tuannm99/podzone/internal/checkoutpb"
@@ -29,6 +30,10 @@ const calls = `{
 		}
 	}]
 }`
+
+// Usually gRPC keeps the addresses for 30 seconds, also when nobody is there any more. A new version can replace all
+// copies of podzone sooner than that, and then nobody could order until the 30 seconds are over.
+func init() { dns.SetMinResolutionInterval(time.Second) }
 
 // Dial finds podzone at an address such as dns:///podzone-grpc:4003. It does not connect yet. The network between the
 // two is our own, as for everything else in the cluster.
