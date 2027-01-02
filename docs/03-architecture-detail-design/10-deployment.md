@@ -417,8 +417,11 @@ make k8s ENV=staging
 kubectl exec deploy/tenant-manager -- tenant-manager index-members
 ```
 
+`index-members` says how many workspaces it has. Those that are suspended count too, those that sleep do not, and it says how many they are.
+[How it went](#rehearsed-from-a-version-before-accounts) in a rehearsal.
+
 The passwords of workspaces end with it. Tell people: each signs up at the base address with the email they have in the workspace, or uses Google, and finds
-their workspaces. Passkeys and second factors are added once more. Who is signed in stays so.
+their workspaces. Passkeys and second factors are added once more. Who is signed in stays so. Who has an invitation uses its link as before and makes an account there.
 
 First time: make those two secrets, and apply [mockhub](#mockhub-in-staging), as a sign-up needs a mail. Or set `SMTP_*` in `config.yml` for a real mail server. Then:
 
@@ -866,3 +869,26 @@ Not rehearsed: certificates from Let's Encrypt, the copy outside of the cluster,
 - A workspace without data takes 19 MB of disk, so the 20 GB of Postgres are for some hundred workspaces.
 - Change the password of the administrator, in Postgres and in `postgres-credentials`, before anybody outside can reach the
   cluster.
+
+#### Rehearsed from a version before accounts
+
+On 2027-01-01 in k3s with one node. The old version (`227236f`) first ran its own check, which left workspaces with members, stores, designs and orders.
+Then came the commands for such an environment from above, while buyers ordered every 4 seconds and an owner and a member read all the time:
+
+| Tried | What came out |
+|---|---|
+| `make k8s` from the old version to the new one | 37 seconds. None of 7,708 page views, reads and payments failed, but 6 of 42 orders could not start |
+| `index-members` | all workspaces that were open. One that was suspended was left out |
+| Who was signed in, with a role in all stores or in one | still is |
+| The old password | says to sign in at the base address |
+| An owner of three workspaces signs up with the same email | finds the three, each with the role from before, all stores and all orders |
+| A member of one store, and one with an open invitation | find that workspace and enter it. The member sees only that store |
+| A disabled member, and a stranger | find nothing and do not get in |
+| The link that keeps a workspace, from a mail of the old version | works |
+| The check of the new version afterwards | all 167 passed |
+| `monitoring/` and mockhub | all 38 programs are measured. Telegram, Slack, mail and SMS came. `DiskFull` fired by itself, and was right |
+| The dashboards with one real broker of Strimzi and one real Postgres of CloudNativePG | Kafka: all 71 panels have data. Postgres: 89 of 99, the others are about replicas, backups, tablespaces and extensions, which were not there |
+
+It found two mistakes, which are repaired. `index-members` left out suspended workspaces, so their members would have missed them in the list until the night after they opened again. And `checkout`
+asked the DNS for the copies of `podzone` only every 30 seconds: when a new version replaced all of them sooner, nobody could order for 15 to 32 seconds. Now it asks after a second, and the same `make k8s` under load
+had no failure in 3,411 requests, 38 of them orders.
