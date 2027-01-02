@@ -426,6 +426,19 @@ const en = {
   startWork: "Start production",
   markShipped: "Mark as shipped",
   choose: "Choose",
+  printedAgain: "printed again",
+  sentAgain: "Sent again",
+  goesOnFor: "the work before",
+  goesOnIn: "the new work",
+  printAgainHint:
+    "The partner makes these pieces once more for the same address. The buyer pays nothing, and the cost takes off the margin of the order. The issue is resolved with it.",
+  newDesign: "Print the design that is approved now",
+  piecesOf: "Pieces of {{name}}",
+  otherPartnerHint: "Nobody has started this work, so it goes to the partner that you choose.",
+  otherPartnerStarted:
+    "The work of the partner now ends, and new work begins at the one that you choose. The buyer hears nothing of it. Tell the first partner yourself.",
+  otherPartnerWhy: "Why?",
+  stillAsked: "What the first partner still asks for",
   forgetBuyer: "Remove the buyer",
   forgetBuyerHint:
     "Removes the name, email, phone, address and notes from this order, and closes the page for the buyer. This cannot be undone. Products and amounts stay. Files that you gave to partners are not changed.",
@@ -900,6 +913,19 @@ const vi: typeof en = {
   startWork: "Bắt đầu sản xuất",
   markShipped: "Đánh dấu đã gửi",
   choose: "Chọn",
+  printedAgain: "in lại",
+  sentAgain: "Gửi lại",
+  goesOnFor: "phần việc trước",
+  goesOnIn: "phần việc mới",
+  printAgainHint:
+    "Đối tác làm lại các chiếc này và gửi tới cùng địa chỉ. Người mua không trả thêm, chi phí trừ vào lãi của đơn. Sự cố được đóng luôn.",
+  newDesign: "In thiết kế đang được duyệt",
+  piecesOf: "Số chiếc của {{name}}",
+  otherPartnerHint: "Chưa ai bắt đầu phần việc này nên nó chuyển thẳng sang đối tác bạn chọn.",
+  otherPartnerStarted:
+    "Phần việc của đối tác hiện tại kết thúc, và phần việc mới bắt đầu ở đối tác bạn chọn. Người mua không nhận tin gì. Bạn cần tự báo cho đối tác cũ.",
+  otherPartnerWhy: "Vì sao đổi?",
+  stillAsked: "Đối tác cũ còn đòi bao nhiêu",
   forgetBuyer: "Xoá thông tin người mua",
   forgetBuyerHint:
     "Xoá tên, email, điện thoại, địa chỉ và ghi chú khỏi đơn này, và đóng trang cho người mua. Không hoàn tác được. Sản phẩm và số tiền vẫn giữ. Các file đã giao cho đối tác không thay đổi.",

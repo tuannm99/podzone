@@ -45,6 +45,8 @@ func (s service) actions() []action.Action {
 		action.OnEntity(entities.Fulfillments, entities.ActionSheet, s.sheet),
 		change(s, entities.ActionAdvance, advance),
 		change(s, entities.ActionReroute, reroute),
+		change(s, entities.ActionPrintAgain, printAgain),
+		change(s, entities.ActionChangePartner, changePartner),
 		change(s, entities.ActionOpenIssue, openIssue),
 		change(s, entities.ActionSetIssueStatus, setIssueStatus),
 		change(s, entities.ActionHandleIssue, handleIssue),

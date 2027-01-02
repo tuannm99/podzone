@@ -482,6 +482,10 @@ Migration 0025 adds the amount for an [issue](../09-pzep/PZEP-0083-pay-back-for-
 old version does not know the amount, and leaves it out of the refund when it changes that order. The next change by the new version
 corrects it. Migration 0026 only adds two empty columns.
 
+Migration 0027 adds three columns for a [second print and another partner](../09-pzep/PZEP-0089-print-again-and-another-partner.md), and an index
+without a lock. It rewrites no table. Until the rollout is done, the old version shows a buyer the work that another partner took over as a
+cancelled parcel next to the new one.
+
 ### Mails to buyers
 
 podzone sends four mails to people outside, for stores that turn them on: the link to the [order](../09-pzep/PZEP-0079-mail-when-ordered.md), the

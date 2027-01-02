@@ -10,23 +10,15 @@ import {
   useLocale,
   useNavigationAdapter,
   useRecord,
+  useRecords,
 } from "@metap/platform-ui";
-import {
-  Alert,
-  Button,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  PageHeader,
-  SectionCard,
-} from "@metap/ui";
-import { useQuery } from "@tanstack/react-query";
+import { Alert, Button, PageHeader, SectionCard } from "@metap/ui";
 import { useState } from "react";
 import { Loading } from "../Loading";
 import { useText } from "../useText";
 import { countryName } from "./draft";
-import { Facts, Lines, PartnerOptions, Value, type PartnerOption } from "./parts";
+import { Facts, Lines, Value } from "./parts";
+import { AnotherPartner, PrintAgain, Reroute } from "./Replace";
 
 const WORK = "pod.fulfillments";
 
@@ -37,6 +29,8 @@ type Data = {
   country: string;
   currency: string;
   status: string;
+  partnerId?: string | null;
+  replaces?: string | null;
   blockCode?: string | null;
   cancelReason?: string | null;
   issueType?: string | null;
@@ -59,6 +53,8 @@ const FORMS = {
   cancel: ["cancelReason", "fulfillmentCost"],
 };
 type Form = keyof typeof FORMS;
+/** The dialogs in which a person chooses a partner. */
+type Choice = "reroute" | "printAgain" | "changePartner";
 /** These start empty. The others start with what the record holds. */
 const AFRESH: Form[] = ["openIssue", "setIssueStatus", "cancel"];
 
@@ -78,7 +74,7 @@ export function FulfillmentPage({ id }: { id: string }) {
   const { actionLabel, valueLabel } = useEntityLabels(WORK);
   const invalidateRecords = useInvalidateRecords();
   const { busy, run } = useAsyncAction();
-  const [open, setOpen] = useState<Form | "reroute" | null>(null);
+  const [open, setOpen] = useState<Form | Choice | null>(null);
   const { data: record, error } = useRecord<Data>(WORK, id);
   if (error) return <ApiErrorMessage error={error} />;
   if (!record) return <Loading />;
@@ -91,7 +87,9 @@ export function FulfillmentPage({ id }: { id: string }) {
   const hasOpenIssue = data.issueStatus === "open" || data.issueStatus === "escalated";
   const hasIssue = Boolean(data.issueType) || data.shipmentStatus === "delivery_issue";
 
-  const button = (form: Form) =>
+  const mayChangePartner = data.status === "queued" || data.status === "in_production";
+
+  const button = (form: Form | Choice) =>
     mayWork ? (
       <Button variant="outline" size="sm" onClick={() => setOpen(form)}>
         {actionLabel(form, form)}
@@ -102,6 +100,13 @@ export function FulfillmentPage({ id }: { id: string }) {
       await invokeAction(WORK, "advance", { id });
       invalidateRecords();
     });
+
+  const choice = (action: Choice) => ({
+    id,
+    title: actionLabel(action, action),
+    current: data.partnerId ?? "",
+    onClose: () => setOpen(null),
+  });
 
   return (
     <div className="flex flex-col gap-4">
@@ -146,8 +151,19 @@ export function FulfillmentPage({ id }: { id: string }) {
           {text("cancelled")}: {data.cancelReason}
         </Alert>
       ) : null}
+      <Related id={id} data={data} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <SectionCard title={text("work")} actions={cancelled ? null : button("plan")}>
+        <SectionCard
+          title={text("work")}
+          actions={
+            cancelled ? null : (
+              <>
+                {mayChangePartner ? button("changePartner") : null}
+                {button("plan")}
+              </>
+            )
+          }
+        >
           <Facts
             entity={WORK}
             record={record}
@@ -196,6 +212,7 @@ export function FulfillmentPage({ id }: { id: string }) {
           actions={
             cancelled ? null : (
               <>
+                {hasOpenIssue && data.status === "shipped" ? button("printAgain") : null}
                 {hasOpenIssue ? button("setIssueStatus") : button("openIssue")}
                 {hasIssue ? button("handleIssue") : null}
               </>
@@ -227,15 +244,21 @@ export function FulfillmentPage({ id }: { id: string }) {
         <AuditTrail entityName={WORK} recordId={id} />
       </SectionCard>
 
-      {open === "reroute" ? <Reroute id={id} onClose={() => setOpen(null)} /> : null}
-      {open && open !== "reroute" ? (
+      {open === "reroute" ? <Reroute {...choice(open)} /> : null}
+      {open === "printAgain" ? (
+        <PrintAgain {...choice(open)} artwork={data.issueType === "artwork_issue"} />
+      ) : null}
+      {open === "changePartner" ? (
+        <AnotherPartner {...choice(open)} started={data.status === "in_production"} />
+      ) : null}
+      {open && open in FORMS ? (
         <ActionDialog
           entityName={WORK}
           recordId={id}
           action={open}
           title={actionLabel(open, open)}
-          fields={FORMS[open]}
-          values={AFRESH.includes(open) ? {} : data}
+          fields={FORMS[open as Form]}
+          values={AFRESH.includes(open as Form) ? {} : data}
           choices={choicesOf(data)}
           onClose={() => setOpen(null)}
         />
@@ -253,50 +276,31 @@ function TrackingLink({ url }: { url?: string | null }) {
   );
 }
 
-/** Gives blocked work to a partner that a person picks. */
-function Reroute({ id, onClose }: { id: string; onClose: () => void }) {
+/** The work that this one goes on for, and the work that goes on for it. */
+function Related({ id, data }: { id: string; data: Data }) {
   const text = useText();
-  const { actionLabel } = useEntityLabels(WORK);
-  const invalidateRecords = useInvalidateRecords();
-  const { busy, run } = useAsyncAction();
-  const { data, error } = useQuery({
-    queryKey: ["record", WORK, id, "partnerOptions"],
-    queryFn: () =>
-      invokeAction<{ currency: string; options: PartnerOption[] }>(WORK, "partnerOptions", { id }),
+  const nav = useNavigationAdapter();
+  const { valueLabel } = useEntityLabels(WORK);
+  const { data: after = [] } = useRecords<Data>(WORK, { replaces: id }, 100, true, {
+    sort: "createdAt",
   });
-  const choose = (partnerId: string) =>
-    run(async () => {
-      await invokeAction(WORK, "reroute", { id, input: { partnerId } });
-      invalidateRecords();
-      onClose();
-    });
+  const links = [
+    ...(data.replaces
+      ? [{ to: data.replaces, label: text("goesOnFor"), why: data.replaceReason }]
+      : []),
+    ...after.map((one) => ({ to: one.id, label: text("goesOnIn"), why: one.data.replaceReason })),
+  ];
+  if (links.length === 0) return null;
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent aria-describedby={undefined} className="max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{actionLabel("reroute", "Choose a partner")}</DialogTitle>
-        </DialogHeader>
-        <div className="mt-2">
-          {error ? <ApiErrorMessage error={error} /> : null}
-          {!data && !error ? <Loading /> : null}
-          {data ? (
-            <PartnerOptions
-              options={data.options}
-              currency={data.currency}
-              action={(option) => (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={!option.eligible || busy}
-                  onClick={() => void choose(option.partnerId)}
-                >
-                  {text("choose")}
-                </Button>
-              )}
-            />
-          ) : null}
-        </div>
-      </DialogContent>
-    </Dialog>
+    <Alert className="flex flex-wrap gap-x-6 gap-y-1">
+      {links.map(({ to, label, why }) => (
+        <span key={to}>
+          {valueLabel("replaceReason", String(why ?? ""))}:{" "}
+          <nav.Link to={nav.toRecordDetail(WORK, to)} className="text-primary underline">
+            {label}
+          </nav.Link>
+        </span>
+      ))}
+    </Alert>
   );
 }

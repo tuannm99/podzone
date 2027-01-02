@@ -1,10 +1,12 @@
 package showcase
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -52,6 +54,12 @@ type parcelOutput struct {
 	SentAt         *time.Time   `json:"sentAt"`
 	DeliveredAt    *time.Time   `json:"deliveredAt"`
 	Lines          []lineOutput `json:"lines"`
+	// Again is true for a parcel with what was printed once more for the buyer.
+	Again bool `json:"again"`
+
+	// What the order of the parcels follows from: the place of the first line, and the time for a second print.
+	first  int
+	madeAt time.Time
 }
 
 type lineOutput struct {
@@ -76,10 +84,15 @@ type partData struct {
 	TrackingURL    string     `json:"trackingUrl"`
 	ShippedAt      *time.Time `json:"shippedAt"`
 	DeliveredAt    *time.Time `json:"deliveredAt"`
+
+	Replaces      *uuid.UUID `json:"replaces"`
+	ReplaceReason string     `json:"replaceReason"`
 }
 
 type orderedLine struct {
 	FulfillmentID uuid.UUID `json:"fulfillmentId"`
+	Again         bool      `json:"again"`
+	Position      int       `json:"position"`
 	lineOutput
 }
 
@@ -129,15 +142,43 @@ func (s *Service) orderPage(ctx context.Context, key string) (orderOutput, error
 	if out.Refund, err = s.refundOf(ctx, rc, order.Data.RefundStatus, ofOrder); err != nil {
 		return orderOutput{}, err
 	}
+	// Which partner makes it is not for the buyer, so work that another one took over is no parcel.
+	handedOver := map[uuid.UUID]bool{}
 	for _, part := range parts {
+		if part.Data.Replaces != nil && part.Data.ReplaceReason == orders.ReplaceOtherPartner {
+			handedOver[*part.Data.Replaces] = true
+		}
+	}
+	for _, part := range parts {
+		if handedOver[part.ID] {
+			continue
+		}
 		parcel := parcel(part.Data)
+		parcel.madeAt = part.CreatedAt
 		for _, line := range lines {
 			if line.Data.FulfillmentID == part.ID {
+				if len(parcel.Lines) == 0 {
+					parcel.first = line.Data.Position
+				}
 				parcel.Lines = append(parcel.Lines, line.Data.lineOutput)
+				parcel.Again = parcel.Again || line.Data.Again
 			}
 		}
 		out.Parcels = append(out.Parcels, parcel)
 	}
+	// The number of a parcel stays when another partner takes it over, and when more is sent.
+	slices.SortFunc(out.Parcels, func(x, y parcelOutput) int {
+		if x.Again != y.Again {
+			if y.Again {
+				return -1
+			}
+			return 1
+		}
+		if x.Again {
+			return x.madeAt.Compare(y.madeAt)
+		}
+		return cmp.Compare(x.first, y.first)
+	})
 	return out, nil
 }
 

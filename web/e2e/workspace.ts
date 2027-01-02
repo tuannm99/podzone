@@ -21,6 +21,7 @@ export type Workspace = {
   shop: string;
   /** The owner, signed in and on the first page. */
   page: Page;
+  addPartner: (name: string, shipping: number) => Promise<unknown>;
 };
 
 type Saved = { id: string; version: number };
@@ -118,18 +119,20 @@ export async function makeWorkspace(browser: Browser): Promise<Workspace> {
     { version: store.version },
     token,
   );
-  await call(
-    "POST",
-    "/api/pod.partners",
-    {
-      data: {
-        name: "Print Fast",
-        partnerType: "print_on_demand",
-        supportedRegions: ["us"],
-        shippingCostRules: [{ region: "us", cost: 3.5 }],
+  const addPartner = (name: string, cost: number) =>
+    call(
+      "POST",
+      "/api/pod.partners",
+      {
+        data: {
+          name,
+          partnerType: "print_on_demand",
+          supportedRegions: ["us"],
+          shippingCostRules: [{ region: "us", cost }],
+        },
       },
-    },
-    token,
-  );
-  return { url, address, email, password, shop: "tees", page };
+      token,
+    );
+  await addPartner("Print Fast", 3.5);
+  return { url, address, email, password, shop: "tees", page, addPartner };
 }

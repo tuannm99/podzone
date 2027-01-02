@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed, 2027-01-02.
+Implemented, 2027-01-02. The owner approved it on the same day.
 
 ## Requirement sources
 
@@ -36,6 +36,7 @@ Both make a second fulfillment in the same order, with a new id, so the sheet, t
 | `issueCost` of the first work | Stays what it was. The second print is not put in there, as it has its own costs |
 | The order | Is `partially_shipped` again until the new parcel leaves. The page of the buyer shows it as "Sent again", and the mail and SMS with the tracking number go out as for each parcel |
 | The reports | The pieces do not count as ordered once more. The work counts for its partner |
+| An order whose buyer was removed | Is refused, as there is no address |
 | Cancelling it | As other work. The buyer gets nothing back for it by itself, as the price is in the first work. A person can give money back there |
 
 ### Another partner
@@ -46,6 +47,7 @@ Both make a second fulfillment in the same order, with a new id, so the sheet, t
 | Work that did not start | The same fulfillment gets the other partner and its costs, as `reroute` does |
 | Work that started | It ends as `cancelled`, with the reason and what the first partner still asks for, so that it can be settled. The new fulfillment takes the lines, the price, what was promised for an issue, and the day to ship by |
 | The buyer | Owes and gets nothing, sees one parcel, and hears nothing of it |
+| An issue that is open | Goes along, as a wrong address or design is still wrong. One about a late partner is resolved |
 | A late tracking number of the first partner | Is refused, as its work is cancelled |
 
 ## Contract
@@ -58,7 +60,9 @@ line that is printed once more.
 | `printAgain` | `lines` (`lineId`, `quantity`), `partnerId`, `newDesign` | 409 `rule_refused` when it is not shipped, has no open issue, or the partner cannot make it. 422 `lines` for a line of other work, none, or more pieces than were ordered. 409 with `newDesign` when no design is approved |
 | `changePartner` | `partnerId`, `reason`, `fulfillmentCost` | 409 `rule_refused` when it is blocked, shipped or cancelled, it is the same partner, or the new one cannot make it. 422 for work in production without `reason` |
 
-Both answer as the other actions, and `id` is the work that goes on. Both need the right to update the work, as `reroute` does. `partnerOptions` works for them too.
+`partnerOptions` takes `lines` too, and then prices them as a second print.
+
+Both answer as the other actions, and `id` is the work that goes on. Both need the right to update the work, as `reroute` does.
 
 One migration with three columns. No new service, dependency, role or permission.
 

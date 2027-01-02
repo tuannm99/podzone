@@ -697,6 +697,22 @@
             "Backfilled": true
           }
         },
+        "replaceReason": {
+          "SQLType": "text",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
+        "replaces": {
+          "SQLType": "uuid",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
         "resolveIssueBy": {
           "SQLType": "timestamptz",
           "Nullable": true,
@@ -871,6 +887,13 @@
           "Valid": true,
           "WhereClause": ""
         },
+        "idx_pod_fulfillments_replaces": {
+          "Expression": "\"replaces\"",
+          "Unique": false,
+          "Using": "",
+          "Valid": true,
+          "WhereClause": ""
+        },
         "idx_pod_fulfillments_settlementStatus": {
           "Expression": "\"settlementStatus\"",
           "Unique": false,
@@ -941,6 +964,14 @@
           "Column": "partnerId",
           "RefTable": "pod.pod_partners",
           "RefColumn": "id",
+          "OnDelete": 0,
+          "Validated": true
+        },
+        "fk_pod_fulfillments_replaces": {
+          "Column": "replaces",
+          "RefTable": "pod.pod_fulfillments",
+          "RefColumn": "id",
+          "ScopeColumn": "storeId",
           "OnDelete": 0,
           "Validated": true
         },
@@ -1363,6 +1394,14 @@
       "HasLegacyData": false,
       "LegacySyncTriggers": null,
       "Columns": {
+        "again": {
+          "SQLType": "boolean",
+          "Nullable": true,
+          "Origin": {
+            "Kind": 1,
+            "Backfilled": true
+          }
+        },
         "code": {
           "SQLType": "varchar(120)",
           "Nullable": true,

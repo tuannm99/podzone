@@ -87,7 +87,7 @@ All routes come from metap. A signed-in client sends a bearer token, or the sess
 | `GET /public/photos/{store}/{name}` | A photo of an approved design for that page. Its name changes with its content |
 | `POST /public/shops/{shopAddress}/products/{id}/views` | Counts a look at a product. Only at the storefront, see [PZEP-0050](../../../09-pzep/PZEP-0050-events-through-kafka.md) |
 | `/public/checkouts…`, `/public/payments/…` | Buyers order and pay. Only at the program `checkout`, see [PZEP-0053](../../../09-pzep/PZEP-0053-checkout.md) |
-| `GET /public/orders/{shareKey}` | The [page of an order](../../../09-pzep/PZEP-0042-page-for-the-buyer-of-an-order.md) for its buyer, without a login. It says nothing about the buyer. `refund` is `null`, or `status` and `paidOn`, without the sum |
+| `GET /public/orders/{shareKey}` | The [page of an order](../../../09-pzep/PZEP-0042-page-for-the-buyer-of-an-order.md) for its buyer, without a login. It says nothing about the buyer. `refund` is `null`, or `status` and `paidOn`, without the sum. Of each parcel `again` says that it has a second print. Work that another partner took over is no parcel |
 | `GET`, `POST /admin/users` | Members, for an admin |
 | `POST /admin/users/{id}/roles` | Give a role: `role`, and for one store `scopeType` = `store` and `scopeId` |
 
@@ -258,12 +258,13 @@ phone numbers and addresses into them.
 A copy of the variant when it was ordered, so a later change of the product does not change the order: `orderId`,
 `fulfillmentId`, `position`, `variantId`, `title`, `productType`, `sku`, `color`, `size`, `quantity`, `unitPrice`,
 `unitBaseCost`, `discount`. The discount of the order is divided by the value of the lines, and the last line takes the
-rest.
+rest. `again` is true for a line that is [printed once more](../../../09-pzep/PZEP-0089-print-again-and-another-partner.md) for the buyer: its price is 0, and the pieces of the order
+do not count it.
 
 ### `pod.fulfillments`
 
 The work of one partner for an order. An order has one for each partner, and one more for the lines that no partner can
-make.
+make. A second print for the buyer, and work that another partner goes on with, are one more each.
 
 | Field | Type | Rule |
 |---|---|---|
@@ -282,6 +283,7 @@ make.
 | `shipmentStatus` | `awaiting_label`, `label_ready`, `in_transit`, `delivered`, `delivery_issue` | |
 | `carrier`, `trackingNumber`, `trackingUrl`, `shipmentNotes`, `shippedAt`, `deliveredAt` | text, time | The link is http or https |
 | `settlementStatus`, `settlementNotes` | `pending`, `reconciled`, `paid`, `disputed` | |
+| `replaces`, `replaceReason` | fulfillment; `printed_again`, `other_partner` | The work that this one follows, and [why](../../../09-pzep/PZEP-0089-print-again-and-another-partner.md). Empty for most |
 | `buyerMail` | `waiting`, `sent`, `no_address`, `failed` | What became of the [mail](../../../09-pzep/PZEP-0080-mail-when-shipped.md) to the buyer. Empty when none was asked for |
 | `buyerSms` | `waiting`, `sent`, `no_number`, `failed` | What became of the [SMS](../../../09-pzep/PZEP-0077-sms-when-shipped.md) to the buyer. Empty when none was asked for |
 
@@ -457,13 +459,16 @@ for shipping. It is there for a draft too, and also when it is a loss.
 
 ### On `pod.fulfillments`
 
-Each needs the right to update. The answer is `id`, `status` and `orderStatus`.
+Each needs the right to update. The answer is `id`, `status` and `orderStatus`. `id` is the work that goes on: a new one after `printAgain`, and
+after `changePartner` of work in production.
 
 | Action | Input | Rule |
 |---|---|---|
 | `advance` | none | `queued` → `in_production` → `shipped`. Refused while blocked or with an issue that is not resolved |
-| `partnerOptions` | none | Answers `currency` and `options`. Changes nothing |
+| `partnerOptions` | `lines` as for `printAgain`, or none for the work as it is | Answers `currency` and `options`. Changes nothing |
 | `reroute` | `partnerId` | Only while blocked. Takes a loss, but no partner that cannot make the lines. Sets `shipBy` when it is empty |
+| `printAgain` | `lines` with `lineId` and `quantity`, `partnerId`, `newDesign` | Makes [new work](../../../09-pzep/PZEP-0089-print-again-and-another-partner.md) for which the buyer pays nothing, and resolves the issue as `reprint`. Only for shipped work with an issue that is not resolved. `newDesign` prints the approved design instead of the one that was printed, and is refused with 409 without one. 422 `lines` for a line of other work, twice the same, or more pieces than were ordered |
+| `changePartner` | `partnerId`, `reason`, `fulfillmentCost` | `queued` work changes in place. Work `in_production` needs a `reason`, ends as `cancelled` with the cost that its partner still asks for, and new work takes its lines, `total`, `issueRefund`, `assignee` and `shipBy`. An open issue goes along, and one about a late partner is resolved. The refund of the order stays, and the buyer gets no mail |
 | `openIssue` | `issueType` | One issue at a time |
 | `setIssueStatus` | `issueStatus` | A resolved issue stays resolved |
 | `handleIssue` | `issueCost`, `issueRefund`, `issueResolution`, `issueNotes` | Needs an issue or a shipment with `delivery_issue`. The resolution `refund` needs an `issueRefund` above 0. 422 when it is more than the `total`, and beyond that more than the shipping and the tax that the whole order has. 409 when it is less than what was paid back, or the buyer was removed |

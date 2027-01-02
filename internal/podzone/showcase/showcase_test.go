@@ -201,6 +201,28 @@ func TestThePageOfAnOrder(t *testing.T) {
 	shipment["shipmentStatus"] = "delivered"
 	run(entities.ActionShip, shipment)
 	require.Equal(t, "delivered", state()["status"])
+	require.Equal(t, false, state()["again"])
+
+	// A second print is one more parcel. That another partner then goes on with it is not for the buyer.
+	run(entities.ActionOpenIssue, object{"issueType": "artwork_issue"})
+	more := func(name string, in object) {
+		out, err := s.Run(s.As(roles.Operator), entities.Fulfillments, name, work, in)
+		require.NoError(t, err)
+		work = uuid.MustParse(out["id"].(string))
+	}
+	more(entities.ActionPrintAgain, object{
+		"partnerId": s.Get(entities.Fulfillments, work)["partnerId"],
+		"lines":     []object{{"lineId": s.List(entities.OrderLines, "fulfillmentId", work)[0].ID, "quantity": 1}},
+	})
+	run(entities.ActionAdvance, nil)
+	more(entities.ActionChangePartner, object{"partnerId": s.Partner("Second", "9", "2", "t-shirt"), "reason": "private"})
+	_, body, page = get(s.Tenant, foreign)
+	require.NotContains(t, body, "private")
+	require.Len(t, page["parcels"], 2)
+	require.Equal(t, "delivered", state()["status"], "the first parcel keeps its number")
+	last := page["parcels"].([]any)[1].(object)
+	require.Equal(t, true, last["again"])
+	require.Equal(t, "preparing", last["status"])
 
 	_, err = s.Run(
 		s.As(roles.Operator),

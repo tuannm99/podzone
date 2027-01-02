@@ -392,6 +392,27 @@ func TestFromADesignToAnOrder(t *testing.T) {
 	require.Equal(t, again.String(), s.lineOf(s.Place(s.Order(variants[1])))["revisionId"])
 	require.Equal(t, revision.String(), s.lineOf(first)["revisionId"], "an order keeps its design")
 
+	// A second print has the design of the first, or the one that is approved now.
+	work := s.List(entities.Fulfillments, entities.OrderField, first)[0].ID
+	for _, want := range []struct {
+		fresh    bool
+		revision uuid.UUID
+	}{{false, revision}, {true, again}} {
+		operate := func(name string, in object) object {
+			out, err := s.Run(s.As(roles.Operator), entities.Fulfillments, name, work, in)
+			require.NoError(t, err)
+			return out
+		}
+		operate(entities.ActionShip, object{"shipmentStatus": "in_transit", "carrier": "DHL"})
+		operate(entities.ActionOpenIssue, object{"issueType": "artwork_issue"})
+		made := operate(entities.ActionPrintAgain, object{
+			"partnerId": s.Get(entities.Fulfillments, work)["partnerId"], "newDesign": want.fresh,
+			"lines": []object{{"lineId": s.List(entities.OrderLines, "fulfillmentId", work)[0].ID, "quantity": 1}},
+		})
+		lines := s.List(entities.OrderLines, "fulfillmentId", uuid.MustParse(made["id"].(string)))
+		require.Equal(t, want.revision.String(), shoptest.Plain(t, lines[0].Data)["revisionId"])
+	}
+
 	// 1000 pixels on 10.2 inches are below 100 DPI.
 	id, version, err := s.save(product, version, front(layer("sun", sun, "1", 260)))
 	require.NoError(t, err)

@@ -386,6 +386,45 @@ test("the team marks several payments to buyers, and all old ones", async () => 
   await expect(team.getByText("Nobody waits for money.")).toBeVisible();
 });
 
+test("the team prints again for a buyer, and another partner goes on with it", async ({
+  browser,
+}) => {
+  await workspace.addPartner("Second Press", 4);
+  await team.goto("/records/pod.fulfillments");
+  await team.getByRole("row", { name: /Ann/ }).getByRole("link").first().click();
+  await team.getByRole("button", { name: "Print again" }).click();
+  const dialog = team.getByRole("dialog");
+  const choose = (partner: string) =>
+    dialog
+      .getByRole("listitem")
+      .filter({ hasText: partner })
+      .getByRole("button", { name: "Choose" })
+      .click();
+  await choose("Print Fast");
+  await expect(team.getByText("Printed again: the work before")).toBeVisible();
+  await team.getByRole("button", { name: "Start production" }).click();
+  await expect(team.getByRole("button", { name: "Mark as shipped" })).toBeVisible();
+
+  await team.getByRole("button", { name: "Another partner" }).click();
+  await expect(dialog.getByText("Print Fast")).toHaveCount(0);
+  await dialog.getByRole("textbox", { name: "Why?" }).fill("No ink");
+  await choose("Second Press");
+  await expect(team.getByText("Another partner: the work before")).toBeVisible();
+  await expect(team.getByText("Second Press").first()).toBeVisible();
+
+  await team.getByRole("link", { name: "Order", exact: true }).click();
+  await team.getByRole("button", { name: "Page for the buyer" }).click();
+  const link = await team.getByRole("textbox", { name: "Link" }).inputValue();
+  const buyer = await (await browser.newContext()).newPage();
+  watch(buyer);
+  await buyer.goto(link);
+  await expect(buyer.getByText("Parcel 2 · Sent again")).toBeVisible();
+  await expect(buyer.getByText(/Parcel 3|Cancelled|No ink/)).toHaveCount(0);
+  // The pieces that were ordered stay.
+  await team.goto("/reports");
+  await expect(team.getByText("Most ordered")).toBeVisible();
+});
+
 // The last ones, as these mails wait two minutes. In that time the team can correct the number.
 test("the buyer gets the tracking number by mail", async () => {
   test.setTimeout(180_000);

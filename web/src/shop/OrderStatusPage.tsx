@@ -14,6 +14,8 @@ type Parcel = {
   trackingUrl: string;
   sentAt: string | null;
   deliveredAt: string | null;
+  /** Printed once more for the buyer. */
+  again: boolean;
   lines: { title: string; color: string; size: string; quantity: number }[];
 };
 
@@ -78,11 +80,14 @@ export function OrderStatusPage() {
       {order.parcels.map((parcel, index) => (
         <SectionCard
           key={index}
-          title={
+          title={[
             order.parcels.length > 1
               ? text("parcelNumber", { number: String(index + 1) })
-              : text("yourParcel")
-          }
+              : text("yourParcel"),
+            parcel.again && text("sentAgain"),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
           actions={<Badge variant={TONES[parcel.status]}>{text(WORDS[parcel.status])}</Badge>}
         >
           <div className="flex flex-col gap-4">
