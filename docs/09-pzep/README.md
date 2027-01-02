@@ -108,6 +108,7 @@ does not replace an ADR for pure architecture-boundary decisions (see
 | [PZEP-0087](./PZEP-0087-sign-in-before-choosing-a-workspace.md) | Sign in first, then choose a workspace. One account for all workspaces, with a password or Google | Implemented | 2026-12-31 |
 | [PZEP-0088](./PZEP-0088-see-each-component.md) | See each component: a page with all at a glance, one for each program, and the dashboards of who makes each technology | Implemented | 2026-12-31 |
 | [PZEP-0089](./PZEP-0089-print-again-and-another-partner.md) | Print again for a buyer, and give work that started to another partner, in the same order | Implemented | 2027-01-02 |
+| [PZEP-0090](./PZEP-0090-cancel-some-pieces-and-returns.md) | Cancel some pieces of the work of a partner, and follow parcels that come back | Proposed | 2027-01-02 |
 
 ## Links Back To Delivery
 
