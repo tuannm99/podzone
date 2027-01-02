@@ -262,7 +262,8 @@ function MostOrdered({ since, store }: { since: string; store?: string }) {
     metrics: ["sum:quantity"],
     timeField: "createdAt",
     since,
-    filters: { storeId: store },
+    // What was printed again was ordered once.
+    filters: { storeId: store, again: "false" },
     limit: MOST,
   });
   const ids = (pieces.data ?? []).map((row) => String(row.group));

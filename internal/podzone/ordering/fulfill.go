@@ -18,6 +18,12 @@ import (
 type work struct {
 	*orders.Fulfillment
 	data fulfillmentData
+
+	// next is new work that goes on for this one, with what is written for it. It is zero for most actions.
+	next       uuid.UUID
+	nextStatus string
+	made       []action.New
+	moved      []action.Change
 }
 
 type changed struct {
@@ -78,9 +84,24 @@ func apply[In any](
 	if err := update(ctx, a, entities.Fulfillments, a.ID, a.Current.Version, before, after); err != nil {
 		return changed{}, err
 	}
+	out := changed{ID: a.ID, Status: w.Status}
 	cancelled := w.IsCancelled() && data.Status != w.Status
-	status, err := followOrder(ctx, a, data.OrderID, cancelled)
-	return changed{ID: a.ID, Status: w.Status, OrderStatus: status}, err
+	if w.next != uuid.Nil {
+		if err := records.ChangeAll(ctx, a.Records, a.RC, w.made, w.moved); err != nil {
+			return changed{}, err
+		}
+		out.ID, out.Status, cancelled = w.next, w.nextStatus, false
+	}
+	if cancelled {
+		again, err := isAgain(ctx, a)
+		if err != nil {
+			return changed{}, err
+		}
+		cancelled = !again
+	}
+	var err error
+	out.OrderStatus, err = followOrder(ctx, a, data.OrderID, cancelled)
+	return out, err
 }
 
 // followOrder gives the order the status and the amounts that follow from its fulfillments. cancelled says that one of

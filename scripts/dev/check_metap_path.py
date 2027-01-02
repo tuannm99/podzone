@@ -395,6 +395,34 @@ check("the order is shipped", status == 200 and got["data"]["orderStatus"] == "s
 status, got = act(path, "advance", who=token_b)
 check("B cannot touch it", status in (403, 404), (status, got))
 
+# The print was wrong, so the buyer gets a second one. Then the partner runs out of ink.
+margin = float(call("GET", ORDERS + "/" + placed, token=token)[1]["data"]["data"]["margin"])
+status, got = call("GET", f"/api/pod.order_lines?fulfillmentId={work['id']}", token=token)
+again = {"partnerId": work["data"]["partnerId"], "lines": [{"lineId": got["data"][0]["id"], "quantity": 1}]}
+check("nothing is printed again without an issue", act(path, "printAgain", again)[0] == 409)
+check("the print is wrong", act(path, "openIssue", {"issueType": "artwork_issue"})[0] == 200)
+check("B cannot print it again", act(path, "printAgain", again, token_b)[0] in (403, 404))
+status, got = act(path, "printAgain", again)
+need("the buyer gets a second print", status == 200 and got["data"]["orderStatus"] == "partially_shipped", (status, got))
+second_print = WORK + "/" + got["data"]["id"]
+order_now = call("GET", ORDERS + "/" + placed, token=token)[1]["data"]["data"]
+check("that costs the store 8 and 3.50", float(order_now["margin"]) == margin - 11.5, (margin, order_now))
+check("the same issue prints once", act(path, "printAgain", again)[0] == 409)
+partner = call("GET", "/api/pod.partners/" + work["data"]["partnerId"], token=token_a)[1]["data"]["data"]
+fields = ("partnerType", "supportedProductTypes", "supportedRegions", "slaDays", "routingPriority", "baseFulfillmentCost", "shippingCostRules")
+status, got = call("POST", "/api/pod.partners", {"data": {
+    **{k: partner[k] for k in fields if partner.get(k) is not None}, "name": "Other"}}, token_a)
+need("a second partner", status in (200, 201), (status, got))
+other = got["data"]["id"]
+check("the second print starts", act(second_print, "advance")[0] == 200)
+change = {"partnerId": other, "reason": "no ink", "fulfillmentCost": 0}
+status, got = act(second_print, "changePartner", change)
+need("the other partner goes on with it", status == 200 and got["data"]["status"] == "queued", (status, got))
+status, got = act(WORK + "/" + got["data"]["id"], "ship", {"shipmentStatus": "in_transit", "carrier": "DHL"})
+check("and ships it", status == 200 and got["data"]["orderStatus"] == "shipped", (status, got))
+order_now = call("GET", ORDERS + "/" + placed, token=token)[1]["data"]["data"]
+check("nobody owes the buyer money", not order_now.get("refundStatus"), order_now)
+
 
 def png(size):
     """A blue square."""

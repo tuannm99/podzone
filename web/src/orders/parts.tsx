@@ -104,6 +104,7 @@ type Line = {
   discount: Amount;
   /** The design that was approved when the order came in. */
   revisionId?: string | null;
+  again?: boolean | null;
 };
 
 /** The lines of an order, or those of one fulfillment. */
@@ -135,7 +136,9 @@ export function Lines({ by, id, currency }: { by: string; id: string; currency: 
               <TableCell>
                 {data.title}
                 <span className="block text-xs text-muted-foreground">
-                  {[data.color, data.size].filter(Boolean).join(" / ")}
+                  {[data.color, data.size, data.again && text("printedAgain")]
+                    .filter(Boolean)
+                    .join(" / ")}
                 </span>
               </TableCell>
               <TableCell>{data.sku}</TableCell>

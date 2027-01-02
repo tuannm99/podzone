@@ -44,6 +44,9 @@ const (
 // ResolutionMonitor is where the handling of an issue starts.
 const ResolutionMonitor = "monitor"
 
+// ResolutionReprint is also what PrintAgain leaves behind.
+const ResolutionReprint = "reprint"
+
 // ResolutionRefund needs an amount for the buyer.
 const ResolutionRefund = "refund"
 
@@ -52,7 +55,7 @@ var (
 	Statuses           = []string{StatusQueued, StatusRoutingBlocked, StatusInProduction, StatusShipped, StatusCancelled}
 	IssueTypes         = []string{"artwork_issue", "partner_delay", "address_hold", "reprint_request"}
 	IssueStatuses      = []string{IssueOpen, IssueEscalated, IssueResolved}
-	IssueResolutions   = []string{ResolutionMonitor, "reprint", ResolutionRefund, "carrier_claim", "address_retry"}
+	IssueResolutions   = []string{ResolutionMonitor, ResolutionReprint, ResolutionRefund, "carrier_claim", "address_retry"}
 	SettlementStatuses = []string{SettlementPending, SettlementReconciled, "paid", "disputed"}
 	ShipmentStatuses   = []string{
 		ShipmentAwaitingLabel, ShipmentLabelReady, ShipmentInTransit, ShipmentDelivered, ShipmentDeliveryIssue,
@@ -219,13 +222,8 @@ func (f *Fulfillment) Reroute(option Option) error {
 	if f.Status != StatusRoutingBlocked {
 		return refuse("only a blocked order can be given to another partner")
 	}
-	currency := f.Total.Currency()
 	f.Status, f.BlockCode, f.BlockReason = StatusQueued, "", ""
-	f.PartnerID = option.Partner.ID
-	f.Summary = "Chosen by hand: " + option.Reason
-	f.FulfillmentCost = option.FulfillmentCost.In(currency)
-	f.ShippingCost = option.ShippingCost.In(currency)
-	f.countMargin()
+	f.give(option)
 	return nil
 }
 

@@ -109,6 +109,10 @@ export const values: Record<string, Record<string, Values>> = {
       address_hold: ["Address", "Vướng địa chỉ"],
       reprint_request: ["Reprint", "Yêu cầu in lại"],
     },
+    replaceReason: {
+      printed_again: ["Printed again", "In lại"],
+      other_partner: ["Another partner", "Đổi đối tác"],
+    },
     issueStatus: {
       open: ["Open", "Đang mở"],
       escalated: ["Escalated", "Đã báo cấp trên"],
@@ -325,6 +329,7 @@ const vi: Record<string, EntityLabelOverrides> = {
       unitPrice: "Đơn giá",
       unitBaseCost: "Giá vốn",
       discount: "Giảm giá",
+      again: "In lại",
     },
   },
   "pod.order_notes": {
@@ -372,10 +377,14 @@ const vi: Record<string, EntityLabelOverrides> = {
       settlementNotes: "Ghi chú đối soát",
       buyerMail: "Email cho người mua",
       buyerSms: "SMS cho người mua",
+      replaces: "Tiếp nối phần việc",
+      replaceReason: "Vì sao có phần việc mới",
     },
     actions: {
       plan: "Phân công",
       reroute: "Chọn đối tác",
+      printAgain: "In lại",
+      changePartner: "Đổi đối tác",
       openIssue: "Báo sự cố",
       setIssueStatus: "Đổi tình trạng",
       handleIssue: "Ghi cách xử lý",
@@ -414,6 +423,8 @@ const en: Record<string, EntityLabelOverrides> = {
     actions: {
       plan: "Assign",
       reroute: "Choose a partner",
+      printAgain: "Print again",
+      changePartner: "Another partner",
       openIssue: "Report an issue",
       setIssueStatus: "Change the status",
       handleIssue: "Record what is done",

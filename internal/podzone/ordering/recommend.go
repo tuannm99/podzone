@@ -113,7 +113,11 @@ func options(found []orders.Option, currency string) []option {
 
 // partnerOptions compares the partners for a fulfillment, for the one who routes it by hand.
 func (s service) partnerOptions(ctx context.Context, a *action.Ctx) (any, error) {
-	if err := a.Decode(&action.None{}); err != nil {
+	var in struct {
+		// Lines are those of a second print. Empty means the work as it is.
+		Lines []againInput `json:"lines"`
+	}
+	if err := a.Decode(&in); err != nil {
 		return nil, err
 	}
 	var data fulfillmentData
@@ -123,6 +127,15 @@ func (s service) partnerOptions(ctx context.Context, a *action.Ctx) (any, error)
 	lines, partners, err := routing(ctx, a, data)
 	if err != nil {
 		return nil, err
+	}
+	if len(in.Lines) > 0 {
+		stored, err := storedLines(ctx, a)
+		if err != nil {
+			return nil, err
+		}
+		if _, lines, err = linesAgain(stored, data.Currency, in.Lines); err != nil {
+			return nil, asError(err)
+		}
 	}
 	found := orders.Recommend(lines, orders.DestinationForCountry(data.Country), partners)
 	return map[string]any{"currency": data.Currency, "options": options(found.Options, data.Currency)}, nil

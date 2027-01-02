@@ -120,6 +120,8 @@ type lineData struct {
 	Discount      amount    `json:"discount"`
 	// RevisionID is the design to print, nil when the product had none.
 	RevisionID *uuid.UUID `json:"revisionId"`
+	// Again is true for a line that is printed once more.
+	Again bool `json:"again"`
 }
 
 func (d lineData) line(currency string) orders.Line {
@@ -185,6 +187,10 @@ type fulfillmentData struct {
 
 	BuyerSMS  optional `json:"buyerSms"`
 	BuyerMail optional `json:"buyerMail"`
+
+	// Replaces is the fulfillment that this one follows, and ReplaceReason says why.
+	Replaces      *uuid.UUID `json:"replaces"`
+	ReplaceReason optional   `json:"replaceReason"`
 }
 
 func (d fulfillmentData) fulfillment() *orders.Fulfillment {

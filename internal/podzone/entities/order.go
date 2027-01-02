@@ -50,6 +50,8 @@ const (
 	ActionAdvance        = "advance"
 	ActionPartnerOptions = "partnerOptions"
 	ActionReroute        = "reroute"
+	ActionPrintAgain     = "printAgain"
+	ActionChangePartner  = "changePartner"
 	ActionOpenIssue      = "openIssue"
 	ActionSetIssueStatus = "setIssueStatus"
 	ActionHandleIssue    = "handleIssue"
@@ -255,12 +257,16 @@ func FulfillmentEntity() metadata.EntityDefinition {
 
 			metadata.EnumField("buyerSms", "SMS to the buyer", orders.SMSStates...),
 			metadata.EnumField("buyerMail", "Mail to the buyer", orders.MailStates...),
+
+			SameStoreRef("replaces", "Goes on for", Fulfillments, "title").Index(),
+			metadata.EnumField("replaceReason", "Why there is new work", orders.ReplaceReasons...),
 		},
 		ListViews: []metadata.EntityListView{{
 			Name: "default", Label: "Fulfillments",
 			Fields: []string{"title", "customerName", "partnerId", Status, "issueStatus", "shipmentStatus", "assignee"},
 			Filters: []string{
 				StoreField, OrderField, "partnerId", Status, "issueStatus", "shipmentStatus", "settlementStatus",
+				"replaces",
 			},
 			MaxLimit: 100,
 		}},
@@ -269,6 +275,8 @@ func FulfillmentEntity() metadata.EntityDefinition {
 			action(ActionAdvance, "Next step"),
 			action(ActionPartnerOptions, "Compare partners"),
 			action(ActionReroute, "Choose a partner"),
+			action(ActionPrintAgain, "Print again"),
+			action(ActionChangePartner, "Another partner"),
 			action(ActionOpenIssue, "Report an issue"),
 			action(ActionSetIssueStatus, "Change the issue"),
 			action(ActionHandleIssue, "Record the cost of the issue"),
@@ -308,11 +316,13 @@ func OrderLineEntity() metadata.EntityDefinition {
 			amount("discount", "Discount").Require(),
 			// What to print. Empty when the product had no approved design at the time of the order.
 			SameStoreRef(RevisionField, "Design", Revisions, "title").Index(),
+			// A line that is printed once more, which the buyer did not order again.
+			metadata.NewField("again", "Printed again", metadata.KindBoolean),
 		},
 		ListViews: []metadata.EntityListView{{
 			Name: "default", Label: "Order lines",
 			Fields:      []string{"position", "title", VariantSKU, VariantColor, VariantSize, "quantity", "unitPrice"},
-			Filters:     []string{StoreField, OrderField, "fulfillmentId", "variantId"},
+			Filters:     []string{StoreField, OrderField, "fulfillmentId", "variantId", "again"},
 			DefaultSort: metadata.Ptr("position"),
 			MaxLimit:    100,
 		}},

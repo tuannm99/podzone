@@ -104,9 +104,9 @@ func (t *Teller) cancelledMail(ctx context.Context, asked queue.Job) error {
 // countCancelled counts the fulfillments of the order of a that are cancelled.
 func countCancelled(ctx context.Context, a *action.Ctx) (int, error) {
 	parts, err := partsOf(ctx, a, a.ID)
-	count := 0
+	count, others := 0, handedOver(parts)
 	for _, part := range parts {
-		if part.Data.Status == orders.StatusCancelled {
+		if part.Data.Status == orders.StatusCancelled && !others[part.ID] {
 			count++
 		}
 	}
